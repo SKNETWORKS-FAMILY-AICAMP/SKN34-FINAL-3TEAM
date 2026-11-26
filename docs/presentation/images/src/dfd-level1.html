@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>DFD 레벨 1</title>
+<!-- 원천: docs/design/architecture.md 1.1·1.4·1.5, docs/design/sequence-diagram.md 3.2·5·6.1 -->
+<!-- PNG 출력 방법은 dfd.js 머리 주석 -->
+<style>body{margin:0;background:#fff}svg{display:block}</style>
+<script src="dfd.js"></script>
+</head>
+<body>
+<script>
+render({
+  w: 1470, h: 760,
+  nodes: [
+    { id: 'admin', type: 'entity', title: '관리자', x: 30, y: 75, w: 160, h: 60 },
+    { id: 'student', type: 'entity', title: '학생', x: 30, y: 305, w: 160, h: 60 },
+    { id: 'parent', type: 'entity', title: '학부모', x: 440, y: 668, w: 660, h: 56 },
+    { id: 'llm', type: 'ai', title: '외부\nLLM API', x: 1320, y: 60, w: 130, h: 550, size: 20 },
+    { id: 'sllm', type: 'ai', title: '리포트 sLLM', sub: 'SageMaker Gemma', x: 30, y: 528, w: 160, h: 74 },
+
+    { id: 'P1', type: 'process', no: 1, title: '콘텐츠 생성·게시', sub: 'core · learning · ai', x: 310, y: 60, w: 240, h: 90 },
+    { id: 'P2', type: 'process', no: 2, title: '미션 학습', sub: 'core · learning', x: 310, y: 290, w: 240, h: 90 },
+    { id: 'P3', type: 'process', no: 3, title: 'AI 피드백', sub: 'ai · scoring', x: 970, y: 290, w: 240, h: 90 },
+    { id: 'P4', type: 'process', no: 4, title: '리포트 생성', sub: 'core · report · ai', x: 310, y: 520, w: 240, h: 90 },
+    { id: 'P5', type: 'process', no: 5, title: '분석 대화', sub: 'core · ai (LangGraph)', x: 970, y: 520, w: 240, h: 90 },
+
+    { id: 'D1', type: 'store', title: '미션·기준표', sub: 'learning_db', x: 310, y: 195, w: 240, h: 50 },
+    { id: 'D2', type: 'store', title: '학습 기록', sub: 'learning_db', x: 660, y: 425, w: 210, h: 50 },
+    { id: 'D3', type: 'store', title: '리포트', sub: 'report_db · S3', x: 30, y: 425, w: 170, h: 50 },
+    { id: 'D4', type: 'store', title: '대화 이력', sub: 'core_db', x: 1040, y: 425, w: 170, h: 50 },
+  ],
+  edges: () => [
+    // 1 콘텐츠
+    { pts: [p('admin', 'r', 0.33), atX(p('admin', 'r', 0.33), 310)], label: '검수·게시' },
+    { pts: [atX(p('admin', 'r', 0.75), 310), p('admin', 'r', 0.75)], label: '초안', side: 'below' },
+    { pts: [p('P1', 'r', 0.36), atX(p('P1', 'r', 0.36), 1320)], label: '생성 요청' },
+    { pts: [atX(p('P1', 'r', 0.64), 1320), p('P1', 'r', 0.64)], label: '미션·테마 초안', side: 'below' },
+    { pts: [p('P1', 'b'), p('D1', 't')], label: '게시' },
+    { pts: [p('D1', 'b'), p('P2', 't')], label: '미션·기준표' },
+    // 2·3 학습·피드백
+    { pts: [p('student', 'r', 0.3), atX(p('student', 'r', 0.3), 310)], label: '답변' },
+    { pts: [atX(p('student', 'r', 0.7), 310), p('student', 'r', 0.7)], label: '미션·피드백', side: 'below' },
+    { pts: [p('P2', 'r', 0.36), atX(p('P2', 'r', 0.36), 970)], label: '답변·기준표' },
+    { pts: [atX(p('P2', 'r', 0.64), 970), p('P2', 'r', 0.64)], label: '판정·되묻기', side: 'below' },
+    { pts: [p('P3', 'r', 0.36), atX(p('P3', 'r', 0.36), 1320)], label: '요청' },
+    { pts: [atX(p('P3', 'r', 0.64), 1320), p('P3', 'r', 0.64)], label: '근거·되묻기', side: 'below' },
+    { pts: [p('P2', 'b', 0.8), [502, 450], p('D2', 'l')], label: '답변·판정 저장', seg: 1 },
+    // 4 리포트
+    { pts: [p('D2', 'b', 0.2), [702, 497], [500, 497], p('P4', 't', 0.79)], label: '기간 내 기록', seg: 1, side: 'above', t: 0.45 },
+    { pts: [p('P4', 't', 0.12), [339, 450], p('D3', 'r')], label: '리포트 파일', seg: 1 },
+    { pts: [p('P4', 'l', 0.36), atX(p('P4', 'l', 0.36), 190)], label: '요청' },
+    { pts: [atX(p('P4', 'l', 0.64), 190), p('P4', 'l', 0.64)], label: '서술·설명', side: 'below' },
+    { pts: [p('P4', 'b', 0.62), atY(p('P4', 'b', 0.62), 668)], label: '리포트 알림' },
+    // 5 분석 대화
+    { pts: [p('D2', 'r'), [1000, 450], p('P5', 't', 0.125)], label: '허용 범위 기록', seg: 0, t: 0.48 },
+    { pts: [p('P5', 't', 0.71), [1140, 475]], both: true, label: '질문·답변', side: 'right' },
+    { pts: [[1050, 668], atY([1050, 668], 610)], label: '질문', side: 'left' },
+    { pts: [atY([1080, 668], 610), [1080, 668]], label: '답변', side: 'right' },
+    { pts: [p('P5', 'r', 0.36), atX(p('P5', 'r', 0.36), 1320)], label: '질문·기록' },
+    { pts: [atX(p('P5', 'r', 0.64), 1320), p('P5', 'r', 0.64)], label: '답변', side: 'below' },
+  ],
+  legend: [660, 215],
+  notes: [[30, 742, '생략: 로그인·자녀 연결 권한 확인, 결제, 커뮤니티·추억 기능']],
+});
+</script>
+</body>
+</html>

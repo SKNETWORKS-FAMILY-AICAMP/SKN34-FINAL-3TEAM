@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>DFD 레벨 2 - 3 AI 피드백</title>
+<!-- 원천: docs/design/sequence-diagram.md 3.2, docs/design/architecture.md 1.5 2번 -->
+<style>body{margin:0;background:#fff}svg{display:block}</style>
+<script src="dfd.js"></script>
+</head>
+<body>
+<script>
+render({
+  w: 1400, h: 650,
+  nodes: [
+    { id: 'P2', type: 'process', no: 2, title: '미션 학습', sub: 'learning', x: 30, y: 110, w: 190, h: 450, size: 20 },
+    { id: 'llm', type: 'ai', title: '외부 LLM API', x: 330, y: 290, w: 200, h: 80 },
+
+    { id: 'P31', type: 'process', no: '3.1', title: '근거 구절 추출', sub: 'ai · LLM', x: 315, y: 120, w: 230, h: 90 },
+    { id: 'P32', type: 'process', no: '3.2', title: '원문 대조·판정', sub: 'ai · 코드', x: 700, y: 120, w: 230, h: 90 },
+    { id: 'P33', type: 'process', no: '3.3', title: '점수 모델 확인', sub: 'scoring · M2 켜진 경우', x: 1085, y: 120, w: 260, h: 90, dashed: true },
+    { id: 'P34', type: 'process', no: '3.4', title: '되묻기 생성', sub: 'ai · LLM', x: 315, y: 450, w: 230, h: 90 },
+    { id: 'P35', type: 'process', no: '3.5', title: '유출 검사', sub: 'ai · 정답·금지어', x: 700, y: 450, w: 230, h: 90 },
+  ],
+  edges: () => [
+    // 판정
+    { pts: [atY(p('P2', 'r'), 165), [315, 165]], label: '답변·기준표' },
+    { pts: [p('P31', 'b', 0.3), atY(p('P31', 'b', 0.3), 290)], label: '추출 요청\n(이름 제외)', side: 'left' },
+    { pts: [atY(p('P31', 'b', 0.7), 290), p('P31', 'b', 0.7)], label: '근거 구절', side: 'right' },
+    { pts: [p('P31', 'r'), p('P32', 'l')], label: '근거 구절' },
+    { pts: [p('P32', 'r'), p('P33', 'l')], label: '요소별 판정' },
+    { pts: [p('P33', 't'), [1215, 60], [125, 60], p('P2', 't')], label: '판정·보류 사유', seg: 1 },
+    // 되묻기
+    { pts: [atY(p('P2', 'r'), 495), [315, 495]], label: '판정·대화' },
+    { pts: [p('P34', 't', 0.3), atY(p('P34', 't', 0.3), 370)], label: '생성 요청', side: 'left' },
+    { pts: [atY(p('P34', 't', 0.7), 370), p('P34', 't', 0.7)], label: '되묻기 초안', side: 'right' },
+    { pts: [p('P34', 'r', 0.33), atX(p('P34', 'r', 0.33), 700)], label: '되묻기 초안' },
+    { pts: [atX(p('P34', 'r', 0.72), 700), p('P34', 'r', 0.72)], label: '실패 시 1회 재생성', side: 'below' },
+    { pts: [p('P35', 'b'), [815, 610], [125, 610], p('P2', 'b')], label: '되묻기·검사 결과', seg: 1 },
+  ],
+  legend: [1010, 300, true],
+  notes: [
+    [1010, 470, '· 3.3은 교차 확인이 켜진 경우만 실행'],
+    [1010, 492, '  (꺼지면 3.2 판정을 그대로 반환)'],
+    [1010, 522, '· 고르기·수학 최종 답은 2가 규칙으로 판정'],
+    [1010, 552, '· 재생성도 실패하면 2가 질문 은행에서 대체'],
+  ],
+});
+</script>
+</body>
+</html>
