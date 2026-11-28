@@ -936,8 +936,9 @@
 #class-journal .cj-app-student .st-activity-type:not([data-done]) strong i { opacity: .55; }
 #class-journal .cj-app-student .st-activity-types-wrap { display: flex; flex-direction: column; gap: 10px; }
 #class-journal .cj-app-student .st-activity-types-wrap h2 { margin: 0; font-family: var(--st-display); font-weight: 400; font-size: 22px; }
-#class-journal .cj-app-student .st-activity-type:nth-child(odd) { transform: rotate(-0.8deg); }
-#class-journal .cj-app-student .st-activity-type:nth-child(even) { transform: rotate(0.8deg); }
+/* 칸 기울기(±0.8도)는 뺐다: 실수로 삐뚤어진 것처럼 보여서 줄을 맞춤(#미니룸이슈 45) */
+/* 아직 안 한 칸 글: 흐린 칸 색(55%)을 따르지 않고 흰 바탕에서 읽히는 회색 */
+#class-journal .cj-app-student .st-activity-type .st-activity-todo { color: #56625f; }
 #class-journal .cj-app-student .st-activity-type strong { display: flex; align-items: center; gap: 8px; font-family: var(--st-display); font-weight: 400; font-size: 20px; }
 #class-journal .cj-app-student .st-activity-type strong i { width: 14px; height: 14px; border: 2px solid var(--sk-line); border-radius: 50%; background: var(--st-hue); }
 #class-journal .cj-app-student .st-activity-list { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
