@@ -298,17 +298,34 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
   // 뭉치에 가장 가까운 물건(말풍선이 뜨는 거리 MAT_RADIUS 안) 팻말만 천천히 둥둥(#미니룸이슈 59). 걷는 중에도 따라 바뀌고, 안에 물건이 없으면 아무것도 안 움직인다
   const nearSign: MatId | null = editing ? null : near?.id ?? null
   // 말풍선이 물건 팻말을 덮으면(768에서 추억의 벽 앞, 고칠 것 43) 뭉치 오른쪽으로 옮기고 꼬리를 왼쪽(얼굴 쪽)으로.
-  // 그리기 전에 방 좌표로 어림한다: 말풍선 크기는 CSS 최대 폭(240·좁은 화면 200)과 두 줄 높이, 팻말 폭은 글자 수 × 16px 글자 반 폭 + 안쪽 여백
+  // 그린 뒤 실제 상자로 판단한다(#1096: 글자 수 어림이 넉넉해 1280에서도 옆으로 갔다). 말풍선 크기는 offsetWidth·Height(튀어나오는
+  // 애니메이션의 scale과 무관), 자리는 기본(위) 자리 그대로 계산해 옆으로 옮긴 뒤에도 판단이 흔들리지 않게 한다. 팻말은 글자 판(.st-room-sign) 상자
   const compact = fit.w < 640
   const bubbleLeft = clamp(bubbleAt.x, 110, fit.w - 110), bubbleTop = Math.max(bubbleAt.y, compact ? 96 : 120)
-  const bubbleW = compact ? 200 : 240, bubbleH = compact ? 96 : 118
-  const coversSign = !!bubble && SPOTS.some((s) => {
-    const c = toHolder(s.sign.x, s.sign.y, s.sign.z)
-    const half = s.label.length * 7.5 + 17
-    return Math.abs(c.x - bubbleLeft) < bubbleW / 2 + half && c.y + 16 > bubbleTop - 22 - bubbleH && c.y - 16 < bubbleTop - 22
-  })
+  const [coversSign, setCoversSign] = useState(false)
+  const bubbleId = bubble?.id
+  useLayoutEffect(() => {
+    const holder = holderRef.current
+    const el = holder?.querySelector<HTMLElement>('.st-room-bubble')
+    let hit = false
+    if (holder && el) {
+      const h = holder.getBoundingClientRect()
+      const w = el.offsetWidth, ht = el.offsetHeight
+      // 기본 자리: CSS translate(-50%, -100% - 22px)
+      const box = { left: bubbleLeft - w / 2, right: bubbleLeft + w / 2, top: bubbleTop - 22 - ht, bottom: bubbleTop - 22 }
+      hit = [...holder.querySelectorAll<HTMLElement>('.st-room-sign')].some((t) => {
+        const q = t.getBoundingClientRect()
+        const left = q.left - h.left - holder.clientLeft, top = q.top - h.top - holder.clientTop
+        return q.width > 0 && left < box.right && left + q.width > box.left && top < box.bottom && top + q.height > box.top
+      })
+    }
+    // 그린 뒤 재야 아는 값이라 측정 → 상태(그리기 전 layout effect라 깜빡임 없음, 값이 같으면 React가 다시 그리지 않음)
+    // eslint-disable-next-line react/set-state-in-effect
+    setCoversSign(hit)
+  }, [bubbleId, bubbleLeft, bubbleTop, holderRef])
+  const bubbleW = compact ? 200 : 240
   const sideAt = toHolder(pos.x + 58, -105, pos.z)
-  const bubbleSide = coversSign && sideAt.x + bubbleW + 24 < fit.w
+  const bubbleSide = !!bubble && coversSign && sideAt.x + bubbleW + 24 < fit.w
 
   // 액자 고르기 창: 열리면 첫 버튼으로, Esc로 닫으면 그 자리 버튼으로 초점을 돌린다
   const pickerRef = useRef<HTMLDivElement>(null)
