@@ -1330,7 +1330,8 @@
 #class-journal .st-world .sw-stick-title { flex-basis: 100%; margin: 0; font-family: var(--st-display); font-weight: 400; font-size: 18px; color: var(--sk-ink); }
 #class-journal .st-world .sw-stick-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #class-journal .st-world .sw-stick-row > b { flex: none; font-size: 15px; color: var(--sk-ink); }
-#class-journal .st-world .sw-stick-row-no > b { color: #6b7a78; }
+/* "아직 못 찾았어" 제목: 바탕 #fff1d6에서 4.5:1 넘게(#6b7a78 4.02:1 → #5a6866 5.21:1, #미니룸이슈 학생 화면 점검) */
+#class-journal .st-world .sw-stick-row-no > b { color: #5a6866; }
 /* 아직 못 찾은 생각: 누르는 것이 아니라 알약 없이 흐린 글자 목록(#1093: 점선 알약은 눌러도 아무 일 없는 단추처럼 보였다). 글자색 대비 4.5:1 넘게 */
 #class-journal .st-world .sw-stick-plain { display: flex; flex-wrap: wrap; gap: 2px 0; margin: 0; padding: 0; list-style: none; color: #56625f; font-size: 15px; }
 #class-journal .st-world .sw-stick-plain li + li::before { content: '·'; margin: 0 8px; }
