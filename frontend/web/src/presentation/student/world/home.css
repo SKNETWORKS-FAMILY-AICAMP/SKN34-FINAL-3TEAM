@@ -120,7 +120,7 @@
   box-shadow: var(--sk-shadow);
 }
 #class-journal .st-world .sh-stat small { font-size: 15px; font-weight: var(--st-ui-weight); }
-#class-journal .st-world .sh-stat b { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 30px; line-height: 1; }
+#class-journal .st-world .sh-stat b { font-family: var(--st-display); font-weight: 400; font-size: 30px; line-height: 1; }
 #class-journal .st-world .sh-stat-clue { background: #e8e0ff; }
 #class-journal .st-world .sh-stat-point { background: #ddf6d2; cursor: pointer; }
 #class-journal .st-world .sh-links { display: flex; flex-wrap: wrap; gap: 16px; }

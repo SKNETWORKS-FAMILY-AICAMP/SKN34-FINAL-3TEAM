@@ -1588,8 +1588,8 @@ PR #966 검증 때 `tests/queryHooks.test.ts`의 '#950 자녀 삭제 접수 응�
 
 | 변수 | 글꼴(CSS 이름) | 쓰는 곳 |
 |---|---|---|
-| `--st-display` | Black Han Sans(`St Black Han Sans`) 400 | 28px 이상 제목, 로고 `.st-wordmark` |
-| `--st-ui` + `font-weight: var(--st-ui-weight)`(800) | SagoRound ExtraBold | 28px 미만이던 BHS(작은 제목·단추·칩), 단추·링크·칩·방 팻말 글자, 홈 포인트 숫자(`.sh-stat b`) |
+| `--st-display` | Black Han Sans(`St Black Han Sans`) 400 | 28px 이상 제목·숫자(홈 포인트 숫자 `.sh-stat b` 30px 포함), 로고 `.st-wordmark` |
+| `--st-ui` + `font-weight: var(--st-ui-weight)`(800) | SagoRound ExtraBold | 28px 미만이던 BHS(작은 제목·단추·칩), 단추·링크·칩·방 팻말 글자 |
 | `--st-body` + 700 | SagoRound Bold | 메뉴(위쪽 `.st-nav`, 도움말 메뉴의 `summary`·링크) |
 | `--st-body` | SagoRound Regular(400)·Bold(700) | 본문. 고운바탕(`--st-hand`, 인사·질문·말풍선)과 고운돋움을 쓰던 곳 |
 
