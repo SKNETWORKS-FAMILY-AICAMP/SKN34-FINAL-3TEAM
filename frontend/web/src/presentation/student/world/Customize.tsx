@@ -4,7 +4,7 @@ import { ArrowLeft } from 'lucide-react'
 import type { Child } from '../../../domain/classroom.ts'
 import { companionToFriend, friendById, FRIENDS, THEMES } from '../../../domain/studentLook.ts'
 import type { FriendId, ThemeId } from '../../../domain/studentLook.ts'
-import { companionKey, DECOR_MAX_OWNED, ITEM_SLOTS, SLOT_LABELS, themeKey, wornAssets } from '../../../domain/retention.ts'
+import { companionKey, DECOR_MAX_OWNED, ITEM_SLOTS, POINT_RULES, SLOT_LABELS, themeKey, wornAssets } from '../../../domain/retention.ts'
 import type { CharacterSlot, WearableSlot as ItemSlot, LookItem } from '../../../domain/retention.ts'
 import { ErrorNotice } from '../../shared/ClassroomParts.tsx'
 import { Companion } from './Companion.tsx'
@@ -261,6 +261,36 @@ function TabContent({ shop, picks, tab }: { shop: LookShop; picks: Picks; tab: C
   )
 }
 
+/** 이 화면에서 여는 꾸미기 종류(화면 테마·캐릭터·옷 입히기). 방 꾸미기(벽지·가구·소품)는 내 방 서랍이라 셈에서 뺀다 */
+const SCREEN_SLOTS = new Set<string>(['THEME', 'COMPANION', ...WEAR_SLOTS])
+/** 미션 하나를 처음 끝내면 받는 포인트(POINT_RULES MISSION_COMPLETED, 숫자를 따로 적지 않음) */
+const MISSION_POINTS = POINT_RULES.find((r) => r.type === 'MISSION_COMPLETED')?.amount ?? 0
+
+/**
+ * 다음 꾸미기까지(#미니룸이슈 47): 아직 안 연·파는 꾸미기 가운데 지금 포인트로 못 여는 가장 싼 것까지 남은 포인트와 미션 수.
+ * 미션 수 = 남은 포인트 ÷ 미션 하나 포인트(올림). 다른 방법(되돌아보기·개근 등)으로도 쌓이니 "미션만으로"의 어림이다.
+ * 이 화면 꾸미기를 다 열었으면 막대 대신 축하 한 줄. 잔액·목록을 모르면 아무것도 안 그린다
+ */
+function NextUnlock({ shop }: { shop: LookShop }) {
+  const { catalog, balance } = shop
+  if (!catalog || balance === undefined) return null
+  const left = catalog.filter((i) => SCREEN_SLOTS.has(i.slot) && !i.unlocked && i.onSale && i.pricePoints > 0)
+  if (!left.length) return <p className="st-next-unlock is-done" role="status">이 화면 꾸미기를 모두 열었어요. 멋져요!</p>
+  const next = left.filter((i) => i.pricePoints > balance).sort((a, b) => a.pricePoints - b.pricePoints)[0]
+  if (!next) return null
+  const need = next.pricePoints - balance
+  const missions = MISSION_POINTS > 0 ? Math.ceil(need / MISSION_POINTS) : null
+  return (
+    <div className="st-next-unlock">
+      <p>다음 꾸미기 <b>{itemName(next)}</b>까지 <b>{won(need)}포인트</b>{missions !== null && <> = 미션 <b>{missions}개</b></>}</p>
+      <div className="st-next-bar" role="progressbar" aria-label={`다음 꾸미기 ${itemName(next)}까지`} aria-valuemin={0} aria-valuemax={next.pricePoints} aria-valuenow={balance}
+        aria-valuetext={`${won(next.pricePoints)}포인트 가운데 ${won(balance)}포인트`}>
+        <span style={{ width: `${Math.min(100, (balance / next.pricePoints) * 100)}%` }} />
+      </div>
+    </div>
+  )
+}
+
 /** 탭 줄 + 고르기 영역 + 아래 버튼(꾸미기 화면 오른쪽). 탭은 WAI-ARIA 탭 패턴(좌우 화살표로 이동) */
 function CustomizeTabs({ shop, picks, tab, onTab }: { shop: LookShop; picks: Picks; tab: CustomizeTab; onTab: (tab: CustomizeTab) => void }) {
   const current = CUSTOMIZE_TABS.find((x) => x.id === tab)!
@@ -288,6 +318,7 @@ function CustomizeTabs({ shop, picks, tab, onTab }: { shop: LookShop; picks: Pic
         <p className="st-points-pill" role="status">{shop.balance !== undefined ? `내 포인트 ${won(shop.balance)}`
           : shop.points.isPending ? '포인트를 확인하고 있어요.' : '포인트를 확인하지 못했어요.'}</p>
       </div>
+      <NextUnlock shop={shop} />
       <LookLoadState shop={shop} />
       <div id="custom-panel" role="tabpanel" className="st-custom-panel" aria-labelledby={`custom-tab-${tab}`}>
         <section aria-labelledby={`pick-${tab}`} className="st-custom-list">

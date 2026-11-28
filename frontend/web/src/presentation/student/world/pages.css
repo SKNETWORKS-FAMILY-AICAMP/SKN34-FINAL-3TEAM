@@ -595,6 +595,12 @@
   font-size: var(--st-fs-xs, 14px);
 }
 #class-journal .cj-app-student .st-custom-page .st-pick-theme .st-pick-pill:not([data-kind='locked']) { background: var(--sk-yellow); }
+/* 다음 꾸미기까지 진행 막대(#미니룸이슈 47): 탭 줄 아래 한 줄 + 굵은 막대(테두리는 화면 선 색) */
+#class-journal .cj-app-student .st-custom-page .st-next-unlock { display: flex; flex-direction: column; gap: 6px; margin: 0; font-size: 15px; color: var(--sk-ink); }
+#class-journal .cj-app-student .st-custom-page .st-next-unlock p { margin: 0; }
+#class-journal .cj-app-student .st-custom-page .st-next-unlock.is-done { font-weight: 700; }
+#class-journal .cj-app-student .st-custom-page .st-next-bar { height: 14px; overflow: hidden; border: 2px solid var(--sk-line); border-radius: 999px; background: #ffffff; }
+#class-journal .cj-app-student .st-custom-page .st-next-bar > span { display: block; height: 100%; border-radius: 999px; background: var(--sk-accent); }
 #class-journal .cj-app-student .st-world .st-custom-page .st-pick-friend { gap: 4px; padding: 10px 8px 12px; background: var(--st-friend-tint, var(--sk-paper)); }
 #class-journal .cj-app-student .st-custom-page .st-pick-friend strong { font-size: 18px; }
 #class-journal .cj-app-student .st-custom-page .st-pick-friend .st-pick-pill { align-self: center; padding: 2px 10px; background: var(--sk-paper); font-size: var(--st-fs-xs, 14px); }
