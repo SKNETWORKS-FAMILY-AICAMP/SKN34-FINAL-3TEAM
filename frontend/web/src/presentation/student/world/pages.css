@@ -203,6 +203,8 @@
   font-weight: 700;
 }
 #class-journal .cj-app-student .st-points-page .st-balance strong { font-size: 80px; line-height: 1; margin: 0 6px; }
+/* 이번 주 진행(#미니룸이슈 49): 잔액 아래 한 줄 */
+#class-journal .cj-app-student .st-points-page .st-week-progress { margin: 0; font-size: 16px; color: var(--sk-ink); }
 #class-journal .cj-app-student .st-points-page .st-button.st-primary { align-self: flex-start; border-radius: 999px; min-height: 52px; font-size: 19px; }
 #class-journal .cj-app-student .st-points-page h2 { margin: 6px 0 0; font-family: var(--st-display); font-weight: 400; font-size: 26px; }
 #class-journal .cj-app-student .st-points-page .st-rules li {
