@@ -668,8 +668,9 @@
   cursor: pointer;
   transition: background 0.2s, color 0.2s;
 }
-#class-journal .cj-app-student .st-world .st-custom-go:not(:disabled):hover { background: var(--sk-ink); color: var(--sk-yellow); }
-#class-journal .cj-app-student .st-world .st-custom-go:disabled { cursor: default; opacity: 1; background: #e6e1d6; }
+#class-journal .cj-app-student .st-world .st-custom-go:not(:disabled, [aria-disabled='true']):hover { background: var(--sk-ink); color: var(--sk-yellow); }
+/* 포인트가 모자란 열기 단추(aria-disabled, #미니룸이슈 46)도 누를 수 없는 단추와 같은 모양 */
+#class-journal .cj-app-student .st-world .st-custom-go:is(:disabled, [aria-disabled='true']) { cursor: default; opacity: 1; background: #e6e1d6; }
 #class-journal .cj-app-student .st-custom-page .st-unlock-confirm,
 #class-journal .cj-app-student .st-friends-page .st-unlock-confirm {
   border: 3px solid var(--sk-line);

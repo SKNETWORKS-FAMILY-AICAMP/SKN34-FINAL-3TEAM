@@ -123,15 +123,20 @@ function usePicks(shop: LookShop) {
 }
 type Picks = ReturnType<typeof usePicks>
 
-type Action = { title: string; note: string; label: string; ready: boolean; using: boolean; run?: () => void }
+/** short: 포인트가 모자랄 때 단추 설명(단추는 누를 수 없어 보이되 aria-disabled라 Tab·화면 읽기에 남는다) */
+type Action = { title: string; note: string; label: string; ready: boolean; using: boolean; run?: () => void; short?: string }
 
 /** 아래 버튼 하나: 고른 것을 쓰거나(저장), 아직 안 열었으면 해금 확인을 연다 */
 function tabAction(shop: LookShop, picks: Picks, tab: CustomizeTab): Action {
   const { locked, price, onSale, choose, choosingBlocked, busy, confirming, balance, catalog } = shop
   const canUnlock = !busy && confirming === null && balance !== undefined
-  const unlockOr = (key: string, label: string): Pick<Action, 'label' | 'ready' | 'run'> =>
-    onSale(key) ? { label, ready: canUnlock, run: () => shop.startUnlock(key) }
-      : { label: catalog ? '지금은 열 수 없어요' : '해금 확인 필요', ready: false }
+  // 포인트가 모자라면 확인 창을 열기 전에 단추에서 미리 알린다(#미니룸이슈 46). 잔액을 모르면 예전처럼 확인 창에서
+  const unlockOr = (key: string, label: string): Pick<Action, 'label' | 'ready' | 'run' | 'short'> =>
+    !onSale(key) ? { label: catalog ? '지금은 열 수 없어요' : '해금 확인 필요', ready: false }
+      : balance !== undefined && price(key) > balance
+        ? { label: `${won(price(key) - balance)}포인트 더 모으면 열려요`, ready: false,
+          short: `지금 ${won(balance)}포인트, 여는 데 ${won(price(key))}포인트가 필요해요. 미션을 끝내면 포인트가 쌓여요.` }
+        : { label, ready: canUnlock, run: () => shop.startUnlock(key) }
   if (tab === 'theme') {
     const th = THEMES[picks.theme]
     const key = themeKey(th.id)
@@ -291,8 +296,10 @@ function CustomizeTabs({ shop, picks, tab, onTab }: { shop: LookShop; picks: Pic
         </section>
       </div>
       <div className="st-custom-action">
-        <span><b>{action.title}</b><small>{action.note}</small></span>
-        <button type="button" className="st-custom-go" data-using={action.using} disabled={!action.ready} onClick={action.run}>{action.label}</button>
+        <span><b>{action.title}</b><small id={action.short ? 'custom-go-short' : undefined}>{action.short ?? action.note}</small></span>
+        {action.short
+          ? <button type="button" className="st-custom-go" aria-disabled="true" aria-describedby="custom-go-short">{action.label}</button>
+          : <button type="button" className="st-custom-go" data-using={action.using} disabled={!action.ready} onClick={action.run}>{action.label}</button>}
       </div>
       <UnlockConfirm shop={shop} />
       {!shop.confirming && <p className="st-meta st-custom-note">한 번 열면 계속 쓸 수 있어요. 쓴 포인트는 돌려받을 수 없어요.</p>}
