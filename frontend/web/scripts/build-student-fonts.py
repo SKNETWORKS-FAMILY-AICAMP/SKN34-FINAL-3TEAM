@@ -35,7 +35,9 @@ def chars() -> str:
     out |= {chr(c) for c in range(0x3131, 0x3164)}  # 낱자 ㄱ~ㅣ
     # 자주 쓰는 기호 55자. 첫 글자는 NBSP(U+00A0)라 복사하다 보통 공백으로 바뀌지 않게 이스케이프로 적는다
     out |= set(' ·…‘’“”–—•※○●◎△▲▽▼□■◇◆☆★♥♡♪→←↑↓①②③④⑤⑥⑦⑧⑨⑩〈〉《》「」『』【】～×÷°')
-    assert len(out) == 2551, len(out)
+    # 홈 주황 단추의 ▶(U+25B6). 맑은 고딕으로 그려지던 것을 전체 점검에서 찾음(#1095, 2026-11-29). Black Han Sans 원본에는 없다
+    out |= {'▶'}
+    assert len(out) == 2552, len(out)
     return ''.join(sorted(out))
 
 

@@ -2,12 +2,12 @@
 
 학생 화면(`/student/…`)에서만 쓰는 글꼴입니다. CSS `@font-face`의 `url()`로 불러오며, 빌드할 때 파일 이름에 해시가 붙습니다.
 
-| 파일 | 크기(B) | 원본 | 라이선스 |
-|---|---|---|---|
-| `SagoRound-Regular.woff2` | 178,472 | 나눔스퀘어라운드 `NanumSquareRoundR.ttf` | `OFL-NanumSquareRound.txt` |
-| `SagoRound-Bold.woff2` | 164,332 | 나눔스퀘어라운드 `NanumSquareRoundB.ttf` | `OFL-NanumSquareRound.txt` |
-| `SagoRound-ExtraBold.woff2` | 159,548 | 나눔스퀘어라운드 `NanumSquareRoundEB.ttf` | `OFL-NanumSquareRound.txt` |
-| `BlackHanSans-Regular.woff2` | 169,160 | Black Han Sans `BlackHanSans-Regular.ttf` | `OFL-BlackHanSans.txt` |
+| 파일 | 크기(B) | SHA-256 | 원본 | 라이선스 |
+|---|---|---|---|---|
+| `SagoRound-Regular.woff2` | 178,128 | `c5d12daa8079637711a2d6b8c633e7c894dcb6f36eacf7f7140f31473fcc434d` | 나눔스퀘어라운드 `NanumSquareRoundR.ttf` | `OFL-NanumSquareRound.txt` |
+| `SagoRound-Bold.woff2` | 164,584 | `5a59995fd649f787cd33072b6908c74d627035be9784fbd41a31fba478525999` | 나눔스퀘어라운드 `NanumSquareRoundB.ttf` | `OFL-NanumSquareRound.txt` |
+| `SagoRound-ExtraBold.woff2` | 159,436 | `64c38151510b2c30f49fc6c047c78496c8c36cbdf88959fb84c0bfe0ad23b3c9` | 나눔스퀘어라운드 `NanumSquareRoundEB.ttf` | `OFL-NanumSquareRound.txt` |
+| `BlackHanSans-Regular.woff2` | 169,160 | `aea6e8f0b595b4c5423a5d2ac0003c17ff36ecc4232277deef587ec37847fc07` | Black Han Sans `BlackHanSans-Regular.ttf` | `OFL-BlackHanSans.txt` |
 
 ## SagoRound는 수정본입니다
 
@@ -44,8 +44,9 @@ Black Han Sans는 Reserved Font Name이 없어서 이름은 그대로 두고 부
 
 ## 부분 집합 규칙
 
-- 글자 2,551자: KS X 1001 완성형 한글 2,350 + ASCII 0x20~0x7E 95 + 낱자 ㄱ~ㅣ(U+3131~U+3163) 51 + 자주 쓰는 기호 55(NBSP U+00A0 포함)
-- 나눔스퀘어라운드에는 U+2022(•)가 없어서 SagoRound 파일에는 2,550자가 들어 있습니다. Black Han Sans에는 기호 일부가 없어서 2,501자가 들어 있습니다.
+- 글자 2,552자: KS X 1001 완성형 한글 2,350 + ASCII 0x20~0x7E 95 + 낱자 ㄱ~ㅣ(U+3131~U+3163) 51 + 자주 쓰는 기호 56(NBSP U+00A0 포함)
+- 기호 56자 중 ▶(U+25B6)는 2026-11-29 전체 점검에서 더했습니다(홈 주황 단추의 ▶가 맑은 고딕으로 그려지던 것)
+- 나눔스퀘어라운드에는 U+2022(•)가 없어서 SagoRound 파일에는 2,551자가 들어 있습니다. Black Han Sans에는 ▶를 비롯한 기호 일부가 없어서 2,501자가 들어 있습니다(▶를 더하기 전과 같은 파일).
 - `pyftsubset --flavor=woff2 --layout-features='*' --name-IDs='*' --notdef-outline`
 
 ## 다시 만들기

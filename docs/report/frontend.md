@@ -1600,7 +1600,7 @@ PR #966 검증 때 `tests/queryHooks.test.ts`의 '#950 자녀 삭제 접수 응�
 #### 글꼴 파일·라이선스
 
 - `frontend/web/src/assets/fonts/student/`에 woff2 4개와 OFL 원문 2개, README(출처·SHA-256·부분 집합 규칙)를 두었다. 빌드하면 파일 이름에 해시가 붙는다
-- 부분 집합: KS X 1001 한글 2,350 + ASCII 95 + 낱자 51 + 기호 55(NBSP 포함) = 2,551자. 만드는 스크립트는 `frontend/web/scripts/build-student-fonts.py`(fonttools는 `uvx`로 한 번만 받아 씀)
+- 부분 집합: KS X 1001 한글 2,350 + ASCII 95 + 낱자 51 + 기호 56(NBSP·▶ 포함) = 2,552자(SagoRound 파일 2,551자, Black Han Sans 2,501자). 만드는 스크립트는 `frontend/web/scripts/build-student-fonts.py`(fonttools는 `uvx`로 한 번만 받아 씀)
 - 나눔스퀘어라운드는 OFL Reserved Font Name이라 부분 집합(수정본)에 원래 이름을 쓸 수 없다. 파일 안 name 표 1·2·3·4·6·16·17번을 `SagoRound`로 바꾸고 7번(상표)은 지웠다. 0·13·14번은 그대로 두었다. BHS는 RFN이 없어 이름은 그대로다
 - CSS 이름은 첫 화면이 Google Fonts로 부르는 `'Black Han Sans'`와 겹치지 않게 `'St Black Han Sans'`로 붙였다
 
@@ -1620,5 +1620,4 @@ PR #966 검증 때 `tests/queryHooks.test.ts`의 '#950 자녀 삭제 접수 응�
 #### 남은 것
 
 - 학생 화면에서도 Google Fonts 요청이 12건 남는다. `classroom.css`(Gaegu·Noto Sans KR)와 `workspace-parent.css`(IBM Plex Sans KR)의 `@import`가 공통 CSS에 들어가 있기 때문이다. 이 두 파일은 학생 화면 밖에서도 쓰여서 이번에는 바꾸지 않았다
-- `▶`(U+25B6)는 글자 목록에 없다. 그래서 홈 주황 단추 안의 ▶는 맑은 고딕으로 그려진다
 - 글꼴 역할을 5개 화면(홈·미션 안내·답변 쓰기·도움말·미니룸)에서 요소별로 확인했다. 그 밖의 화면(주말 되돌아보기·추억 앨범·친구 생각 등)은 CSS 규칙만 같은 기준으로 바꿨고, 요소별로는 보지 않았다
