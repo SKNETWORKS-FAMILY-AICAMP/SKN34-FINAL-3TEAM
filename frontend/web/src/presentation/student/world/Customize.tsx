@@ -270,28 +270,40 @@ function TabContent({ shop, picks, tab }: { shop: LookShop; picks: Picks; tab: C
   )
 }
 
-/** 이 화면에서 여는 꾸미기 종류(화면 테마·캐릭터·옷 입히기). 방 꾸미기(벽지·가구·소품)는 내 방 서랍이라 셈에서 뺀다 */
-const SCREEN_SLOTS = new Set<string>(['THEME', 'COMPANION', ...WEAR_SLOTS])
+/**
+ * 탭 하나의 꾸미기를 그 탭 목록에 보이는 차례대로(값이 같으면 목록에서 먼저인 것, #1096 47).
+ * 화면 테마는 THEMES, 캐릭터는 FRIENDS(카드 차례), 옷 입히기는 모자·옷·소품 칸 차례 + 목록 차례. 방 꾸미기는 내 방 서랍이라 없다
+ */
+function tabOrder(catalog: LookItem[], tab: CustomizeTab): LookItem[] {
+  const keys = tab === 'theme' ? Object.values(THEMES).map((th) => themeKey(th.id))
+    : tab === 'friend' ? FRIENDS.map((f) => companionKey(f.companion))
+      : WEAR_SLOTS.flatMap((s) => catalog.filter((i) => i.slot === s).map((i) => i.itemKey))
+  return keys.flatMap((k) => catalog.filter((i) => i.itemKey === k))
+}
 /** 미션 하나를 처음 끝내면 받는 포인트(POINT_RULES MISSION_COMPLETED, 숫자를 따로 적지 않음) */
 const MISSION_POINTS = POINT_RULES.find((r) => r.type === 'MISSION_COMPLETED')?.amount ?? 0
 
 /**
- * 다음 꾸미기까지(#미니룸이슈 47): 아직 안 연·파는 꾸미기 가운데 지금 포인트로 못 여는 가장 싼 것까지 남은 포인트와 미션 수.
- * 미션 수 = 남은 포인트 ÷ 미션 하나 포인트(올림). 다른 방법(되돌아보기·개근 등)으로도 쌓이니 "미션만으로"의 어림이다.
- * 이 화면 꾸미기를 다 열었으면 막대 대신 축하 한 줄. 잔액·목록을 모르면 아무것도 안 그린다
+ * 다음 꾸미기까지(#미니룸이슈 47, #1096): 지금 보는 탭(화면 테마·캐릭터·옷 입히기)의 아직 안 연·파는 꾸미기만 본다.
+ * - 그 탭에 지금 포인트로 열 수 있는 것이 있으면 막대 대신 "지금 열 수 있는 꾸미기 N개" 한 줄(카드의 연두 꼬리표와 같은 것)
+ * - 없으면 가장 싼 것(값이 같으면 목록에서 먼저인 것)까지 남은 포인트 막대와 미션 수
+ *   미션 수 = 남은 포인트 ÷ 미션 하나 포인트(올림). 다른 방법(되돌아보기·개근 등)으로도 쌓이니 "쯤"을 붙인 어림이다
+ * - 그 탭을 다 열었으면 축하 한 줄. 잔액·목록을 모르면 아무것도 안 그린다
  */
-function NextUnlock({ shop }: { shop: LookShop }) {
+function NextUnlock({ shop, tab }: { shop: LookShop; tab: CustomizeTab }) {
   const { catalog, balance } = shop
   if (!catalog || balance === undefined) return null
-  const left = catalog.filter((i) => SCREEN_SLOTS.has(i.slot) && !i.unlocked && i.onSale && i.pricePoints > 0)
+  const left = tabOrder(catalog, tab).filter((i) => !i.unlocked && i.onSale && i.pricePoints > 0)
   if (!left.length) return <p className="st-next-unlock is-done" role="status">이 화면 꾸미기를 모두 열었어요. 멋져요!</p>
-  const next = left.filter((i) => i.pricePoints > balance).sort((a, b) => a.pricePoints - b.pricePoints)[0]
-  if (!next) return null
+  const ready = left.filter((i) => i.pricePoints <= balance).length
+  if (ready) return <p className="st-next-unlock is-ready">지금 열 수 있는 꾸미기 <b>{ready}개</b> · 연두 표시를 눌러 봐</p>
+  // sort는 안정 정렬이라 값이 같으면 목록 차례가 남는다
+  const next = [...left].sort((a, b) => a.pricePoints - b.pricePoints)[0]
   const need = next.pricePoints - balance
   const missions = MISSION_POINTS > 0 ? Math.ceil(need / MISSION_POINTS) : null
   return (
     <div className="st-next-unlock">
-      <p>다음 꾸미기 <b>{itemName(next)}</b>까지 <b>{won(need)}포인트</b>{missions !== null && <> = 미션 <b>{missions}개</b></>}</p>
+      <p>다음 꾸미기 <b>{itemName(next)}</b>까지 <b>{won(need)}포인트</b>{missions !== null && <> · 미션 <b>{missions}개</b>쯤</>}</p>
       <div className="st-next-bar" role="progressbar" aria-label={`다음 꾸미기 ${itemName(next)}까지`} aria-valuemin={0} aria-valuemax={next.pricePoints} aria-valuenow={balance}
         aria-valuetext={`${won(next.pricePoints)}포인트 가운데 ${won(balance)}포인트`}>
         <span style={{ width: `${Math.min(100, (balance / next.pricePoints) * 100)}%` }} />
@@ -327,7 +339,7 @@ function CustomizeTabs({ shop, picks, tab, onTab }: { shop: LookShop; picks: Pic
         <p className="st-points-pill" role="status">{shop.balance !== undefined ? `내 포인트 ${won(shop.balance)}`
           : shop.points.isPending ? '포인트를 확인하고 있어요.' : '포인트를 확인하지 못했어요.'}</p>
       </div>
-      <NextUnlock shop={shop} />
+      <NextUnlock shop={shop} tab={tab} />
       <LookLoadState shop={shop} />
       <div id="custom-panel" role="tabpanel" className="st-custom-panel" aria-labelledby={`custom-tab-${tab}`}>
         <section aria-labelledby={`pick-${tab}`} className="st-custom-list">

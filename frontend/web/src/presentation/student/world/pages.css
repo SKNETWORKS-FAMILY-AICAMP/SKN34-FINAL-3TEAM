@@ -606,6 +606,8 @@
 #class-journal .cj-app-student .st-custom-page .st-next-unlock { display: flex; flex-direction: column; gap: 6px; margin: 0; font-size: 15px; color: var(--sk-ink); }
 #class-journal .cj-app-student .st-custom-page .st-next-unlock p { margin: 0; }
 #class-journal .cj-app-student .st-custom-page .st-next-unlock.is-done { font-weight: 700; }
+/* 이 탭에 지금 열 수 있는 것이 있을 때 막대 대신 한 줄(#1096). 굵은 글자가 세로로 갈라지지 않게 flex를 풀었다 */
+#class-journal .cj-app-student .st-custom-page .st-next-unlock.is-ready { display: block; }
 #class-journal .cj-app-student .st-custom-page .st-next-bar { height: 14px; overflow: hidden; border: 2px solid var(--sk-line); border-radius: 999px; background: #ffffff; }
 #class-journal .cj-app-student .st-custom-page .st-next-bar > span { display: block; height: 100%; border-radius: 999px; background: var(--sk-accent); }
 #class-journal .cj-app-student .st-world .st-custom-page .st-pick-friend { gap: 4px; padding: 10px 8px 12px; background: var(--st-friend-tint, var(--sk-paper)); }
