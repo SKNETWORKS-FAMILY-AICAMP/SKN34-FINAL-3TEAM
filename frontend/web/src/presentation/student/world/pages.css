@@ -501,7 +501,8 @@
 #class-journal .cj-app-student .st-preview-home { padding: 16px; }
 #class-journal .cj-app-student .st-preview-paper { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 20px; background: var(--sk-paper); }
 #class-journal .cj-app-student .st-preview-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0; font-size: 14px; }
-#class-journal .cj-app-student .st-preview-head span { display: flex; gap: 4px; }
+/* 홈·내 방 꼬리표는 칸이 좁아져도 글자 단위로 세로 접히지 않게(#미니룸이슈 50) */
+#class-journal .cj-app-student .st-preview-head span { display: flex; flex: none; gap: 4px; white-space: nowrap; }
 #class-journal .cj-app-student .st-preview-head em,
 #class-journal .cj-app-student .st-preview-head i { padding: 4px 10px; border-radius: 999px; font-style: normal; font-weight: 700; font-size: var(--st-fs-xs, 14px); }
 #class-journal .cj-app-student .st-preview-head em { background: var(--st-preview-frame, var(--sk-frame)); color: var(--sk-ink); }
@@ -701,6 +702,15 @@
   #class-journal .cj-app-student .st-custom-right { padding-top: 56px; }
   #class-journal .cj-app-student .st-custom-left .st-preview-stage { width: min(100%, calc(100dvh - 430px)); align-self: center; }
   #class-journal .cj-app-student .st-custom-left .st-preview-home { width: min(100%, calc((100dvh - 470px) * 1.25)); align-self: center; box-sizing: border-box; }
+}
+/* 넓은 화면(1280 이상, #미니룸이슈 50): 왼쪽 미리 보기 칸을 화면 폭에 맞춰 넓힘(420 고정 → 1280 약 435, 1440 약 490, 최대 520).
+   작은 홈 미리 보기는 화면 높이로만 줄던 것을 360px 아래로는 줄지 않게(1280×720에서 313px이었음) */
+@media (min-width: 1280px) {
+  #class-journal .cj-app-student .st-custom-page { grid-template-columns: minmax(0, clamp(420px, 34vw, 520px)) minmax(0, 1fr); }
+}
+@media (min-width: 1280px) and (min-height: 700px) {
+  #class-journal .cj-app-student .st-custom-left .st-preview-home { width: min(100%, max(360px, calc((100dvh - 470px) * 1.25))); }
+  #class-journal .cj-app-student .st-custom-left .st-preview-stage { width: min(100%, max(320px, calc(100dvh - 430px))); }
 }
 /* 1024 같은 중간 폭: 왼쪽을 좁히고 탭·버튼 줄을 줄여 고르기 칸이 보이게 */
 @media (min-width: 901px) and (max-width: 1200px) {
