@@ -171,13 +171,16 @@ function tabAction(shop: LookShop, picks: Picks, tab: CustomizeTab): Action {
 /** 고르기 탭 하나의 내용(카드를 누르면 미리 보기만 바뀐다) */
 function TabContent({ shop, picks, tab }: { shop: LookShop; picks: Picks; tab: CustomizeTab }) {
   const { t, companion, catalog, locked, price, onSale, balance } = shop
-  // 지금 포인트로 바로 열 수 있는 것(#미니룸이슈 48): 꼬리표에 "지금 열 수 있어요"를 붙이고 색을 따로(data-kind ready). 없으면 표시도 없다
+  // 지금 포인트로 바로 열 수 있는 것(#미니룸이슈 48): 가격 꼬리표 색을 따로(data-kind ready) + 모서리 "열 수 있어요". 없으면 표시도 없다
   const canOpen = (itemKey: string) => balance !== undefined && locked(itemKey) && onSale(itemKey) && price(itemKey) <= balance
   const lockKind = (itemKey: string) => (canOpen(itemKey) ? 'ready' : 'locked')
   // 옷 입히기는 칸(모자·옷·소품)을 하나씩 골라 본다(사용자 의견 2026-11-16 "너무 밑에 스크롤해야 하는 거야")
   const lockText = (itemKey: string) => (catalog?.some((i) => i.itemKey === itemKey) ? `${won(price(itemKey))}포인트` : '해금 확인 필요')
-  // 꼬리표(가격) 아래 한 줄. 꼬리표에 붙이면 옷 칸 폭이 제각각 늘어서 따로 둔다
-  const readyNote = (show: boolean) => (show ? <small className="st-pick-ready">지금 열 수 있어요</small> : null)
+  // 그림 왼쪽 위 모서리에 한 줄 꼬리표(#1096 48: 카드 글 아래 두 줄로 꺾이던 것). 보이는 꼬리표는 화면 읽기에서 빼고
+  // 이름·가격 뒤에 ", 열 수 있어요"를 읽게 한다("새로 나왔어요"와 같은 방식, 단추 이름이 꾸미기 이름으로 시작하게)
+  const readyNote = (show: boolean) => (show ? (
+    <><span className="st-ready-tag" aria-hidden="true">열 수 있어요</span><span className="st-visually-hidden">, 열 수 있어요</span></>
+  ) : null)
   const slotItems = (slot: ItemSlot): LookItem[] => (catalog ?? []).filter((i) => i.slot === slot)
 
   if (tab === 'theme')
