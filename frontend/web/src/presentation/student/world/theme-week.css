@@ -18,7 +18,7 @@
 #class-journal .st-world .tw-kicker,
 #class-journal .st-world .tw-question {
   margin: 0;
-  font-family: var(--st-hand);
+  font-family: var(--st-body);
   font-weight: 700;
   font-size: var(--st-fs-md, 22px);
   line-height: 1.4;
@@ -32,7 +32,7 @@
   border: 2px solid var(--sk-line);
   border-radius: 14px;
   background: #e8e0ff;
-  font-family: var(--st-display);
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   font-size: var(--st-fs-md, 22px);
   rotate: -4deg;
 }
@@ -40,8 +40,8 @@
 #class-journal .st-world .tw-section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 #class-journal .st-world .tw-section h2 {
   margin: 0;
-  font-family: var(--st-display);
-  font-weight: 400;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: var(--st-fs-md, 20px);
 }
 #class-journal .st-world .tw-section h2 b { font-weight: 400; }
@@ -57,8 +57,8 @@
   border-radius: 999px;
   background: var(--sk-accent);
   color: var(--sk-ink);
-  font-family: inherit;
-  font-weight: 700;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: var(--st-fs-md, 20px);
   cursor: pointer;
   transition: background 0.2s, color 0.2s;
@@ -68,7 +68,7 @@
 #class-journal .st-world .tw-go:disabled { opacity: 0.6; cursor: default; }
 #class-journal .st-world .tw-go-plain { background: var(--sk-paper); }
 #class-journal .st-world .tw-go-yellow { background: var(--sk-yellow); }
-#class-journal .st-world .tw-go-big { min-height: 66px; font-family: var(--st-display); font-weight: 400; font-size: var(--st-fs-lg, 24px); }
+#class-journal .st-world .tw-go-big { min-height: 66px; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: calc(var(--st-fs-lg, 24px) + 1px); }
 #class-journal .st-world .tw-go-small { min-height: 48px; padding: 0 20px; font-size: var(--st-fs-sm, 16px); border-width: 2px; }
 #class-journal .st-world .tw-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 #class-journal .st-world .tw-pill {
@@ -121,7 +121,7 @@
 }
 #class-journal .st-world .tw-cands > li[data-out] { background: #eef2f5; }
 #class-journal .st-world .tw-cands > li[data-answer] { background: #ddf6d2; }
-#class-journal .st-world .tw-cands > li > strong { font-family: var(--st-display); font-weight: 400; font-size: var(--st-fs-lg, 26px); line-height: 1.15; padding-right: 64px; }
+#class-journal .st-world .tw-cands > li > strong { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: var(--st-fs-lg, 26px); line-height: 1.15; padding-right: 64px; }
 #class-journal .st-world .tw-cands > li[data-out] strong { opacity: 0.45; }
 #class-journal .st-world .tw-cand-note { font-size: var(--st-fs-sm, 16px); font-weight: 700; }
 #class-journal .st-world .tw-stamp {
@@ -133,7 +133,7 @@
   border-radius: 10px;
   background: rgb(255 253 246 / 0.85);
   color: #c2410c;
-  font-family: var(--st-display);
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   font-size: var(--st-fs-lg, 24px);
   rotate: -14deg;
 }
@@ -170,7 +170,7 @@
 @keyframes tw-pop { from { transform: scale(0.85); opacity: 0; } to { transform: none; opacity: 1; } }
 #class-journal .st-world .tw-clue-top { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: var(--st-fs-xs, 15px); }
 #class-journal .st-world .tw-day { padding: 2px 10px; border-radius: 999px; background: var(--sk-ink); color: #fff; }
-#class-journal .st-world .tw-clue-text { margin: 0; font-family: var(--st-hand); font-weight: 700; font-size: var(--st-fs-sm, 16px); line-height: 1.5; }
+#class-journal .st-world .tw-clue-text { margin: 0; font-family: var(--st-body); font-weight: 700; font-size: var(--st-fs-sm, 16px); line-height: 1.5; }
 #class-journal .st-world .tw-effect { font-size: var(--st-fs-xs, 15px); font-weight: 700; color: #4a5d59; }
 #class-journal .st-world .tw-effect[data-fresh] { color: #c2410c; }
 #class-journal .st-world p.tw-facts { margin: 0; padding: 6px 10px; border-radius: 12px; background: #eef7ff; font-size: var(--st-fs-xs, 13px); line-height: 1.5; }
@@ -225,7 +225,7 @@
   padding: 14px 20px;
   /* 바탕·테두리·둥글기·그림자·꼬리는 공통 말풍선(SpeechBubble, bubble.css) */
 }
-#class-journal .st-world .tw-bubble p { margin: 0; font-family: var(--st-hand); font-weight: 700; font-size: var(--st-fs-md, 20px); line-height: 1.5; }
+#class-journal .st-world .tw-bubble p { margin: 0; font-family: var(--st-body); font-weight: 700; font-size: var(--st-fs-md, 20px); line-height: 1.5; }
 #class-journal .st-world .tw-bubble-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 #class-journal .st-world .tw-bubble-btn,
 #class-journal .st-world .tw-buddy-mini {
@@ -235,8 +235,8 @@
   border-radius: 999px;
   background: var(--sk-paper);
   color: var(--sk-ink);
-  font-family: inherit;
-  font-weight: 700;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: var(--st-fs-xs, 15px);
   cursor: pointer;
 }
@@ -280,7 +280,7 @@
 }
 #class-journal .st-world .tw-clue-rows > li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 #class-journal .st-world .tw-row-day { font-size: var(--st-fs-xs, 13px); font-weight: 700; }
-#class-journal .st-world .tw-row-text { font-family: var(--st-hand); font-weight: 700; font-size: var(--st-fs-xs, 15px); line-height: 1.45; }
+#class-journal .st-world .tw-row-text { font-family: var(--st-body); font-weight: 700; font-size: var(--st-fs-xs, 15px); line-height: 1.45; }
 #class-journal .st-world .tw-row-outs { display: flex; flex-wrap: wrap; gap: 6px; }
 #class-journal .st-world .tw-row-outs s,
 #class-journal .st-world .tw-row-outs i {
@@ -320,7 +320,7 @@
 #class-journal .st-world .tw-pick-cand:disabled { cursor: default; }
 #class-journal .st-world .tw-pick-cand[data-out] { background: #f7f5ef; }
 #class-journal .st-world .tw-pick-cand[aria-pressed='true'] { border: 4px solid var(--sk-accent); background: #fff1d6; box-shadow: 8px 8px 0 var(--sk-accent); }
-#class-journal .st-world .tw-pick-cand strong { font-family: var(--st-display); font-weight: 400; font-size: var(--st-fs-lg, 26px); line-height: 1.15; }
+#class-journal .st-world .tw-pick-cand strong { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: var(--st-fs-lg, 26px); line-height: 1.15; }
 #class-journal .st-world .tw-pick-cand .tw-known { align-self: stretch; }
 #class-journal .st-world .tw-pick-cand[data-out] strong { text-decoration: line-through; }
 #class-journal .st-world .tw-pick-cand .tw-pill { background: var(--sk-yellow); font-size: var(--st-fs-xs, 14px); }
@@ -341,7 +341,7 @@
   box-shadow: 0 6px 0 rgb(31 78 107 / 0.18);
   animation: tw-pop 0.35s ease-out both;
 }
-#class-journal .st-world .tw-confirm h3 { margin: 0; font-family: var(--st-display); font-weight: 400; font-size: var(--st-fs-lg, 30px); }
+#class-journal .st-world .tw-confirm h3 { margin: 0; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: var(--st-fs-lg, 30px); }
 #class-journal .st-world .tw-confirm h3:focus { outline: none; }
 #class-journal .st-world .tw-confirm p,
 #class-journal .st-world .tw-note-box p,
@@ -355,7 +355,7 @@
 #class-journal .st-world .tw-result strong,
 #class-journal .st-world .tw-note-box strong { font-family: var(--st-display); font-weight: 400; font-size: var(--st-fs-xl, 36px); line-height: 1.1; }
 #class-journal .st-world .tw-result p.tw-result-lead,
-#class-journal .st-world .tw-result[data-tone='right'] p { font-family: var(--st-hand); font-weight: 700; font-size: var(--st-fs-md, 20px); }
+#class-journal .st-world .tw-result[data-tone='right'] p { font-family: var(--st-body); font-weight: 700; font-size: var(--st-fs-md, 20px); }
 #class-journal .st-world .tw-result-row { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; }
 #class-journal .st-world .tw-result-face { flex: none; }
 #class-journal .st-world .tw-result .tw-go,
@@ -384,7 +384,7 @@
 #class-journal .st-world .tm-empty { font-size: var(--st-fs-sm, 15px); }
 #class-journal .st-world .tw-video-box .tm-player { margin: 0; border: 3px solid #fff; border-radius: 22px; overflow: hidden; }
 #class-journal .st-world .tw-video-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; width: 100%; max-width: 1180px; }
-#class-journal .st-world .tw-video-foot span { font-family: var(--st-hand); font-size: var(--st-fs-base, 18px); }
+#class-journal .st-world .tw-video-foot span { font-family: var(--st-body); font-size: var(--st-fs-base, 18px); }
 #class-journal .st-world .tw-video-foot button {
   min-height: 48px;
   padding: 0 22px;
@@ -392,8 +392,8 @@
   border-radius: 999px;
   background: transparent;
   color: #fff;
-  font-family: inherit;
-  font-weight: 700;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: var(--st-fs-base, 17px);
   cursor: pointer;
 }
@@ -418,7 +418,7 @@
 #class-journal .st-world .tw-story-art .tm-player { margin: 0; border-radius: 14px; overflow: hidden; }
 /* 시작 이야기는 그림 상자를 기울이지 않는다(기울이면 왼쪽 아래가 잘려 보임, 사용자 의견 2026-11-16 "왼쪽 밑이 잘리고 비스듬하고") */
 #class-journal .st-world .tw-intro .tw-story-art { rotate: none; }
-#class-journal .st-world .tw-story-text { margin: 0; max-width: 62ch; font-family: var(--st-hand); font-weight: 700; font-size: var(--st-fs-md, 21px); line-height: 1.75; white-space: pre-line; }
+#class-journal .st-world .tw-story-text { margin: 0; max-width: 62ch; font-family: var(--st-body); font-weight: 700; font-size: var(--st-fs-md, 21px); line-height: 1.75; white-space: pre-line; }
 #class-journal .st-world .tw-answer-card {
   display: flex;
   flex-direction: column;
@@ -428,10 +428,10 @@
   border-radius: 24px;
   background: #fff1d6;
 }
-#class-journal .st-world .tw-answer-card > span:first-child { font-family: var(--st-hand); font-weight: 700; font-size: var(--st-fs-base, 18px); }
+#class-journal .st-world .tw-answer-card > span:first-child { font-family: var(--st-body); font-weight: 700; font-size: var(--st-fs-base, 18px); }
 #class-journal .st-world .tw-answer-card p { margin: 0; font-size: var(--st-fs-sm, 16px); line-height: 1.6; }
 #class-journal .st-world .tw-answer { font-family: var(--st-display); font-weight: 400; font-size: var(--st-fs-2xl, 52px); line-height: 1.05; }
-#class-journal .st-world .tw-story-q { font-family: var(--st-display); font-weight: 400; font-size: var(--st-fs-lg, 28px); line-height: 1.3; }
+#class-journal .st-world .tw-story-q { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: var(--st-fs-lg, 28px); line-height: 1.3; }
 #class-journal .st-world .tw-story-how { margin: 0; font-size: var(--st-fs-base, 17px); line-height: 1.6; }
 #class-journal .st-world .tw-rewards {
   display: flex;
@@ -442,7 +442,7 @@
   border-radius: 24px;
   background: var(--sk-paper);
 }
-#class-journal .st-world .tw-rewards h2 { margin: 0; font-family: var(--st-display); font-weight: 400; font-size: var(--st-fs-lg, 26px); }
+#class-journal .st-world .tw-rewards h2 { margin: 0; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: var(--st-fs-lg, 26px); }
 #class-journal .st-world .tw-rewards p { margin: 0; font-size: var(--st-fs-xs, 15px); line-height: 1.6; }
 #class-journal .st-world .tw-frame-row { display: flex; gap: 12px; align-items: center; }
 #class-journal .st-world .tw-frame-row img { flex: none; width: 76px; aspect-ratio: 4 / 3; object-fit: cover; border: 6px solid #8a5a33; border-radius: 4px; }
@@ -469,7 +469,7 @@
 #class-journal .st-world .tw-review-days img,
 #class-journal .st-world .tw-review-days .tw-row-art { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border: 2px solid var(--sk-line); border-radius: 14px; }
 #class-journal .st-world .tw-review-meta { font-size: var(--st-fs-xs, 14px); font-weight: 700; }
-#class-journal .st-world .tw-review-days strong { font-family: var(--st-display); font-weight: 400; font-size: var(--st-fs-md, 20px); line-height: 1.25; }
+#class-journal .st-world .tw-review-days strong { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: var(--st-fs-md, 20px); line-height: 1.25; }
 #class-journal .st-world .tw-review-days span:not(.tw-review-meta):not(.tw-row-art) { font-size: var(--st-fs-xs, 14px); }
 #class-journal .st-world .tw-review-days .tw-go { margin-top: auto; min-height: 48px; padding: 0 12px; font-size: var(--st-fs-sm, 16px); }
 #class-journal .st-world .tw-review-note { margin: 0; font-size: var(--st-fs-sm, 16px); line-height: 1.6; }

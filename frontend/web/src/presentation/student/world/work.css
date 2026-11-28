@@ -26,7 +26,7 @@
   min-width: 0;
 }
 #class-journal .st-world .sw-title h1 {
-  font-family: var(--st-display);
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   font-size: var(--st-fs-lg, 26px);
   line-height: 1.15;
   color: var(--sk-ink);
@@ -102,7 +102,7 @@
   border-radius: 999px;
   background: var(--sk-paper);
   color: var(--sk-ink);
-  font-weight: 700;
+  font-weight: var(--st-ui-weight);
   font-size: var(--st-fs-sm, 15px);
   cursor: pointer;
 }
@@ -173,7 +173,7 @@
   border: 2px solid var(--sk-line);
   border-radius: 10px;
   background: var(--sk-yellow, #ffd84d);
-  font-family: var(--st-display);
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   font-size: 16px;
   line-height: 1.3;
 }
@@ -185,8 +185,8 @@
   border: 0;
   background: transparent;
   color: var(--sk-ink);
-  font-family: inherit;
-  font-weight: 700;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: var(--st-fs-sm, 15px);
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -195,7 +195,7 @@
 #class-journal .st-world .sw-question {
   margin: 0;
   padding: 0;
-  font-family: var(--st-hand);
+  font-family: var(--st-body);
   font-weight: 700;
   font-size: var(--st-fs-md, 20px);
   line-height: 1.55;
@@ -207,7 +207,7 @@
   border-radius: 999px;
   background: #fff1d6;
   color: var(--sk-ink);
-  font-weight: 700;
+  font-weight: var(--st-ui-weight);
   cursor: pointer;
 }
 #class-journal .st-world .sw-hint:hover { background: #ffe6b3; }
@@ -268,7 +268,7 @@
 }
 #class-journal .st-world .sw-bubble p {
   margin: 0;
-  font-family: var(--st-hand);
+  font-family: var(--st-body);
   font-weight: 700;
   font-size: var(--st-fs-md, 19px);
   line-height: 1.45;
@@ -306,7 +306,7 @@
   min-width: 0;
   min-height: 60px;
   padding: 0 32px;
-  font-size: clamp(20px, 1.6vw, 24px);
+  font-size: clamp(21px, calc(1.6vw + 1px), 25px);
 }
 
 /* 입력 틀(시안 InputTypes·Problems): 남청 2px 선 칸, 손글씨 아닌 본문 글꼴 */
@@ -337,7 +337,7 @@
   border-radius: 14px;
   background: var(--sk-paper);
   color: var(--sk-ink);
-  font-family: 'Gowun Dodum', 'Malgun Gothic', sans-serif;
+  font-family: var(--st-body);
   font-weight: 400;
   font-size: var(--st-fs-base, 18px);
   line-height: 1.6;
@@ -362,8 +362,8 @@
   border-radius: 999px;
   background: #fff1d6;
   color: var(--sk-ink);
-  font-family: inherit;
-  font-weight: 700;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: 15px;
   text-align: left;
   cursor: pointer;
@@ -396,8 +396,8 @@
   background: var(--sk-paper);
   box-shadow: none;
   color: var(--sk-ink);
-  font-family: inherit;
-  font-weight: 400;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: var(--st-fs-base, 18px);
   text-align: left;
   counter-increment: sw-choice;
@@ -415,7 +415,7 @@
   box-sizing: border-box;
   background: var(--sk-ink);
   color: #ffffff;
-  font-family: var(--st-display);
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   font-size: 15px;
 }
 #class-journal .st-world .sw-work .ux-choices button[aria-pressed='true'] {
@@ -453,8 +453,8 @@
   border-radius: 999px;
   background: var(--sk-paper);
   color: var(--sk-ink);
-  font-family: inherit;
-  font-weight: 700;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: var(--st-fs-sm, 15px);
 }
 #class-journal .st-world .sw-work .ux-answer-fields > .cj-secondary { align-self: flex-start; }
@@ -515,8 +515,8 @@
 }
 #class-journal .st-world .sw-memo p { margin: 0; font-size: var(--st-fs-sm, 15px); }
 #class-journal .st-world .sw-memo-title {
-  font-family: var(--st-display);
-  font-weight: 400;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: var(--st-fs-md, 22px);
 }
 #class-journal .st-world .sw-memo .cj-field textarea {
@@ -535,8 +535,8 @@
   min-height: 44px;
   padding: 0 14px;
   background: var(--sk-paper);
-  font-family: inherit;
-  font-weight: 700;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
 }
 #class-journal .st-world .sw-memo .ux-memo-drawing small { font-size: var(--st-fs-xs, 14px); }
 #class-journal .st-world .sw-memo-move {
@@ -576,7 +576,7 @@
   border: 2px solid var(--sk-line);
   border-radius: 20px;
   background: var(--sk-paper);
-  font-family: var(--st-hand);
+  font-family: var(--st-body);
   font-weight: 700;
   font-size: var(--st-fs-base, 19px);
   line-height: 1.7;
@@ -668,7 +668,7 @@
   border: 2px solid var(--sk-line);
   border-radius: 4px 18px 18px 18px;
   background: var(--sk-paper);
-  font-family: var(--st-hand);
+  font-family: var(--st-body);
   font-weight: 700;
   font-size: var(--st-fs-md, 21px);
   line-height: 1.55;
@@ -976,7 +976,7 @@
    글자 크기는 패널 폭을 따라 16~21px */
 #class-journal .st-world .sw-wait-bubble p {
   margin: 0;
-  font-family: var(--st-hand);
+  font-family: var(--st-body);
   font-weight: 700;
   font-size: clamp(16px, 4.6cqi, 21px);
   line-height: 1.45;
@@ -1048,7 +1048,7 @@
   border: 2px solid var(--sk-line);
   border-radius: 999px;
   background: #fffbea;
-  font-family: var(--st-hand);
+  font-family: var(--st-body);
   font-weight: 700;
   font-size: var(--st-fs-md, 21px);
   pointer-events: none;
@@ -1121,7 +1121,7 @@
   border: 0;
   border-radius: 0;
   background: none;
-  font-family: var(--st-hand);
+  font-family: var(--st-body);
   font-weight: 700;
   font-size: var(--st-fs-base, 18px);
   line-height: 1.7;
@@ -1243,7 +1243,7 @@
   border: 2px solid var(--sk-line);
   border-radius: 14px;
   background: var(--sk-yellow, #ffd84d);
-  font-family: var(--st-display);
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   font-size: 20px;
 }
 #class-journal .st-world .sw-done-note { margin: 0; font-size: var(--st-fs-base, 18px); }
@@ -1258,8 +1258,8 @@
   border-radius: 20px;
   background: #e8e0ff;
 }
-#class-journal .st-world .sw-done-clue strong { font-family: var(--st-display); font-weight: 400; font-size: 24px; }
-#class-journal .st-world .sw-done-clue p { margin: 0; font-family: var(--st-hand); font-weight: 700; font-size: var(--st-fs-base, 17px); line-height: 1.55; }
+#class-journal .st-world .sw-done-clue strong { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 24px; }
+#class-journal .st-world .sw-done-clue p { margin: 0; font-family: var(--st-body); font-weight: 700; font-size: var(--st-fs-base, 17px); line-height: 1.55; }
 #class-journal .st-world .sw-done-go,
 #class-journal .st-world .sw-done-home {
   min-height: 56px;
@@ -1268,12 +1268,12 @@
   border-radius: 999px;
   background: var(--sk-accent, #ff8a1f);
   color: var(--sk-ink);
-  font-family: var(--st-display);
-  font-size: 21px;
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
+  font-size: 22px;
   white-space: nowrap;
   cursor: pointer;
 }
-#class-journal .st-world .sw-done-home { min-height: 52px; font-size: 19px; }
+#class-journal .st-world .sw-done-home { min-height: 52px; font-size: 20px; }
 #class-journal .st-world .sw-done-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 #class-journal .st-world .sw-done-sub {
   min-height: 52px;
@@ -1282,8 +1282,8 @@
   border-radius: 999px;
   background: var(--sk-paper);
   color: var(--sk-ink);
-  font-family: inherit;
-  font-weight: 700;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: var(--st-fs-sm, 16px);
   white-space: nowrap;
   cursor: pointer;
@@ -1309,7 +1309,7 @@
 #class-journal .st-world .sw-clamp-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 #class-journal .st-world .sw-clamp-foot:empty { display: none; }
 #class-journal .st-world .sw-more,
-#class-journal .st-world .sw-read-reveal { min-height: 44px; padding: 6px 16px; border: 2px solid var(--sk-line); border-radius: 999px; background: var(--sk-paper); font: inherit; font-weight: 700; cursor: pointer; }
+#class-journal .st-world .sw-read-reveal { min-height: 44px; padding: 6px 16px; border: 2px solid var(--sk-line); border-radius: 999px; background: var(--sk-paper); font: inherit; font-family: var(--st-ui); font-weight: var(--st-ui-weight); cursor: pointer; }
 #class-journal .st-world .sw-more { margin-left: auto; font-size: 16px; }
 #class-journal .st-world .sw-read-reveal { text-decoration: none; }
 #class-journal .st-world .sw-reveal-none { margin: 0; color: var(--sk-sub); font-size: var(--st-fs-sm, 16px); }
@@ -1327,7 +1327,7 @@
 #class-journal .st-world .sw-stickers-wrap { display: flex; flex-direction: column; gap: 6px; flex: none; padding-top: 6px; }
 #class-journal .st-world .sw-version .sw-stickers-wrap { padding-top: 10px; }
 #class-journal .st-world .sw-card-reveal .sw-stickers-wrap { margin-top: auto; padding-top: 10px; border-top: 2px dashed rgba(15, 59, 54, .25); }
-#class-journal .st-world .sw-stick-title { flex-basis: 100%; margin: 0; font-family: var(--st-display); font-weight: 400; font-size: 18px; color: var(--sk-ink); }
+#class-journal .st-world .sw-stick-title { flex-basis: 100%; margin: 0; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 18px; color: var(--sk-ink); }
 #class-journal .st-world .sw-stick-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #class-journal .st-world .sw-stick-row > b { flex: none; font-size: 15px; color: var(--sk-ink); }
 /* "아직 못 찾았어" 제목: 바탕 #fff1d6에서 4.5:1 넘게(#6b7a78 4.02:1 → #5a6866 5.21:1, #미니룸이슈 학생 화면 점검) */
@@ -1342,14 +1342,14 @@
 #class-journal .st-world .sw-stickers li[data-n='2'] { background: #bfe8d4; }
 #class-journal .st-world .sw-stickers li[data-n='3'] { background: #ffcfdc; }
 #class-journal .st-world .sw-stickers li[data-n='4'] { background: #cfe3ff; }
-#class-journal .st-world .sw-stickers li[data-checked] > button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 3px 12px; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+#class-journal .st-world .sw-stickers li[data-checked] > button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 3px 12px; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; font-family: var(--st-ui); font-weight: var(--st-ui-weight); cursor: pointer; }
 #class-journal .st-world .sw-stickers li[data-lit] { outline: 3px solid var(--sk-line); outline-offset: 2px; }
 #class-journal .st-world .sw-stick-n { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--sk-line); color: #fff; font-size: 12px; }
 #class-journal .st-world .sw-new { margin-left: 2px; padding: 0 7px; border-radius: 999px; background: #ff8a1f; color: #fff; font-size: 12px; font-weight: 700; transform: rotate(-4deg); }
 
 /* 어땠나요(난이도 필수, 달라진 생각 한 줄은 선택). 난이도 단추는 반듯하게(옆 입력칸·단추와 줄이 맞게, 사용자 결정 2026-11-23) */
 #class-journal .st-world .sw-howwas { padding: 12px 18px 14px; }
-#class-journal .st-world .sw-howwas h3 { margin: 0; font-family: var(--st-display); font-weight: 400; font-size: 22px; }
+#class-journal .st-world .sw-howwas h3 { margin: 0; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 22px; }
 #class-journal .st-world .sw-howwas h3 small { margin-left: 8px; font-family: inherit; font-size: 15px; color: var(--sk-muted, #5d6b69); white-space: nowrap; }
 /* 제목은 윗줄 전체, 그 아래 한 줄에 입력칸 | 난이도 단추를 같은 높이·같은 모서리로. 열은 위 카드(내 답 | 예시 답)와 같은 1:1·간격 20px라
  * 경계가 위아래로 맞는다(사용자 의견 2026-11-23: 단추가 제목과 입력칸 사이에 떠 보이고 높이·모서리가 달랐음) */
@@ -1358,7 +1358,7 @@
 #class-journal .st-world .sw-howwas .sw-reflect h3 { grid-column: 1 / -1; }
 #class-journal .st-world .sw-howwas-input { box-sizing: border-box; width: 100%; min-height: 52px; padding: 8px 14px; border: 2px solid var(--sk-line); border-radius: 14px; background: var(--sk-paper); font: inherit; font-size: 16px; }
 #class-journal .st-world .sw-howwas .cj-difficulties { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
-#class-journal .st-world .sw-howwas .cj-difficulties button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 52px; padding: 8px; border: 2px solid var(--sk-line); border-radius: 14px; background: var(--sk-paper); box-shadow: none; color: var(--sk-ink); font-family: var(--st-display); font-size: 19px; cursor: pointer; }
+#class-journal .st-world .sw-howwas .cj-difficulties button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 52px; padding: 8px; border: 2px solid var(--sk-line); border-radius: 14px; background: var(--sk-paper); box-shadow: none; color: var(--sk-ink); font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 20px; cursor: pointer; }
 #class-journal .st-world .sw-howwas .cj-difficulties button[aria-pressed='true'] { border: 4px solid var(--sk-accent); }
 #class-journal .st-world .sw-howwas .cj-difficulties button[aria-pressed='true'][data-level='쉬웠어'] { background: #ddf6d2; }
 #class-journal .st-world .sw-howwas .cj-difficulties button[aria-pressed='true'][data-level='보통'] { background: #fff1d6; }
@@ -1414,7 +1414,7 @@
 }
 /* 태블릿 폭: 난이도 단추는 얼굴 위·말 아래, 스티커 작게 */
 @media (max-width: 1100px) and (min-width: 761px) {
-  #class-journal .st-world .sw-howwas .cj-difficulties button { flex-direction: column; gap: 0; padding: 4px 2px; font-size: 16px; white-space: nowrap; }
+  #class-journal .st-world .sw-howwas .cj-difficulties button { flex-direction: column; gap: 0; padding: 4px 2px; font-size: 17px; white-space: nowrap; }
   #class-journal .st-world .sw-finish[data-wide] .sw-howwas .cj-difficulties button { flex-direction: row; gap: 10px; padding: 2px 14px; }
   #class-journal .st-world .sw-stick-row { flex-wrap: nowrap; align-items: flex-start; }
   #class-journal .st-world .sw-stick-row:first-child,
@@ -1431,6 +1431,6 @@
 @media (max-width: 520px) {
   #class-journal .st-world .sw-howwas h3 small { display: block; margin: 2px 0 0; }
   #class-journal .st-world .sw-howwas .cj-difficulties { gap: 8px; }
-  #class-journal .st-world .sw-howwas .cj-difficulties button { flex-direction: column; gap: 2px; padding: 4px 2px; font-size: 15px; white-space: nowrap; }
+  #class-journal .st-world .sw-howwas .cj-difficulties button { flex-direction: column; gap: 2px; padding: 4px 2px; font-size: 16px; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) { #class-journal .st-world .sw-hl { animation: none; } }

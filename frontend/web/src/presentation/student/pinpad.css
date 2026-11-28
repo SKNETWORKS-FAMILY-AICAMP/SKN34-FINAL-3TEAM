@@ -38,8 +38,8 @@
   border-radius: 999px;
   background: var(--sk-paper);
   color: var(--sk-ink);
-  font-family: 'Gowun Dodum', 'Malgun Gothic', sans-serif;
-  font-weight: 700;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: 16px;
   cursor: pointer;
 }
@@ -105,9 +105,9 @@
   border-radius: 999px;
   background: var(--sk-accent);
   color: var(--sk-ink);
-  font-family: var(--st-display);
-  font-weight: 400;
-  font-size: 22px;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
+  font-size: 23px;
   cursor: pointer;
   transition: background 0.2s, color 0.2s;
 }
@@ -182,12 +182,12 @@
   border-radius: 14px;
   background: #ffffff;
   color: var(--sk-ink);
-  font-family: 'Gowun Dodum', 'Malgun Gothic', sans-serif;
+  font-family: var(--st-body);
   font-size: 18px;
 }
 #class-journal .sl-register-form .device-code {
   min-height: 56px;
-  font-family: var(--st-display);
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   font-size: 26px;
   letter-spacing: 4px;
   text-transform: uppercase;
@@ -248,7 +248,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--st-display);
+  font-family: var(--st-display); font-weight: 400;
   font-size: 40px;
 }
 #class-journal .sl-profile strong { font-family: var(--st-display); font-weight: 400; font-size: 28px; }
@@ -313,7 +313,7 @@
 }
 #class-journal .sl-pin-title {
   margin: 0;
-  font-family: var(--st-hand);
+  font-family: var(--st-body);
   font-weight: 700;
   font-size: 22px;
 }
@@ -421,7 +421,7 @@
   #class-journal .cj-app-student .st-world .device-login .st-title-mix { font-size: 34px; }
   #class-journal .sl-register { gap: 12px; }
   #class-journal .sl-register-form { padding: 16px; gap: 10px; }
-  #class-journal .device-login .sl-go { min-height: 54px; font-size: 20px; }
+  #class-journal .device-login .sl-go { min-height: 54px; font-size: 21px; }
 
   #class-journal .sl-choose { gap: 18px; }
   #class-journal .cj-app-student .st-world .device-login .sl-choose .st-title-mix { font-size: 44px; letter-spacing: -1px; }

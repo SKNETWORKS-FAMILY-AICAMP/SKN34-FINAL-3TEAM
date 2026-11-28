@@ -1,4 +1,9 @@
-@import url('https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&display=swap');
+/* 학생 화면 글꼴(#1095): 저장소 안 부분 집합 파일(src/assets/fonts/student, 출처·라이선스는 그 폴더 README).
+   CSS 이름은 첫 화면(landing.css가 Google Fonts로 부르는 'Black Han Sans')과 겹치지 않게 따로 붙인다 */
+@font-face { font-family: 'St Black Han Sans'; src: url('../../../assets/fonts/student/BlackHanSans-Regular.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'SagoRound'; src: url('../../../assets/fonts/student/SagoRound-Regular.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'SagoRound'; src: url('../../../assets/fonts/student/SagoRound-Bold.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'SagoRound'; src: url('../../../assets/fonts/student/SagoRound-ExtraBold.woff2') format('woff2'); font-weight: 800; font-style: normal; font-display: swap; }
 
 /* 학생 화면 (테마 캔버스). 테마 색은 StudentWorld가 --st-* 변수로 넣는다. */
 #class-journal .cj-app-student {
@@ -21,8 +26,12 @@
   --st-paper: #ffffff;
   --st-ink: #0f3b36;
   --st-accent: #ff8a1f;
-  --st-display: 'Black Han Sans', 'Gowun Dodum', 'Malgun Gothic', sans-serif;
-  --st-hand: 'Gowun Batang', 'Malgun Gothic', serif;
+  /* 글꼴 역할(#1095). display: 28px 이상 제목과 로고만 / ui: 작은 제목·단추·칩 = SagoRound EB(--st-ui를 쓰는 곳은
+     font-weight: var(--st-ui-weight)를 같이 준다) / body: 본문 R(400)·B(700). 메뉴 글자는 --st-body + 700(B) */
+  --st-display: 'St Black Han Sans', system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --st-ui: 'SagoRound', system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --st-ui-weight: 800;
+  --st-body: 'SagoRound', system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   /* 글자 크기 토큰(#431): 화면 폭에 따라 커지고 상한에서 멈춤. 본문(base)은 이슈 설계대로 16~18px 안(17~18px),
      제목·버튼 단계(md 이상)는 화면 폭에 맞춰 더 커짐.
      학생 화면 밖(학부모 기기 관리 등)에서는 각 선언의 대체 px 값을 쓴다 */
@@ -40,7 +49,7 @@
   border: 0;
   background: transparent;
   overflow: visible;
-  font-family: 'Gowun Dodum', 'Malgun Gothic', sans-serif;
+  font-family: var(--st-body);
   /* 한글을 낱말 단위로 줄 바꿈(#431). .st-world에만 있어 그 밖에 그려지는 대화상자에서 '주세/요.'처럼 낱말이 쪼개졌음 */
   word-break: keep-all;
   overflow-wrap: anywhere;
@@ -55,25 +64,25 @@
   border-radius: 18px;
 }
 #class-journal .cj-app-student .cj-modal-head h2 {
-  font-family: var(--st-display);
-  font-weight: 400;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: var(--st-fs-lg, 24px);
 }
 #class-journal .cj-app-student .cj-primary {
   min-height: 48px;
   padding: 0 22px;
   border-radius: 12px;
-  font-family: var(--st-display);
-  font-weight: 400;
-  font-size: var(--st-fs-base, 18px);
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
+  font-size: calc(var(--st-fs-base, 18px) + 1px);
 }
 #class-journal .cj-app-student .cj-secondary {
   min-height: 44px;
   border: 2px solid var(--st-ink);
   border-radius: 999px;
   color: var(--st-ink);
-  font-family: var(--st-display);
-  font-size: var(--st-fs-sm, 16px);
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
+  font-size: calc(var(--st-fs-sm, 16px) + 1px);
 }
 
 #class-journal .st-world {
@@ -87,7 +96,7 @@
   /* 테마별 바탕 무늬(생성 그림, 반복 타일, #648). 틀 색은 우리 집 그림 대표 색, 무늬는 흰 종이 바깥에서만 보인다 */
   background: var(--sk-frame) var(--sk-pattern, url('/student-assets/pattern/lake.jpg')) repeat center / 160px 160px;
   color: var(--sk-ink);
-  font-family: 'Gowun Dodum', 'Malgun Gothic', sans-serif;
+  font-family: var(--st-body);
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
@@ -109,11 +118,15 @@
 #class-journal .st-world h2,
 #class-journal .st-world h3 {
   margin: 0;
-  font-family: 'Black Han Sans', 'Gowun Dodum', sans-serif;
-  font-weight: 400;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
 }
 #class-journal .st-world button {
-  font-family: inherit;
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
+}
+/* 링크 글자도 단추처럼 --st-ui(#1095). :where로 우선순위를 낮춰 로고(.st-wordmark) 같은 개별 규칙이 이기게 한다 */
+#class-journal .st-world :where(a) {
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
 }
 #class-journal .st-world :focus-visible {
   outline: 3px solid #f2a65a;
@@ -158,6 +171,7 @@
 }
 #class-journal .st-wordmark {
   font-family: var(--st-display);
+  font-weight: 400;
   font-size: var(--st-fs-lg, 26px);
   line-height: 1;
   color: var(--sk-ink);
@@ -184,7 +198,7 @@
   border-radius: 999px;
   background: none;
   color: var(--sk-ink);
-  font-family: 'Gowun Dodum', 'Malgun Gothic', sans-serif;
+  font-family: var(--st-body);
   font-weight: 700;
   font-size: var(--st-fs-sm, 15px);
   cursor: pointer;
@@ -231,6 +245,7 @@
   flex-wrap: wrap;
 }
 #class-journal .st-sheet h1 {
+  font-family: var(--st-display); font-weight: 400; /* 30px 이상 제목(#1095). 위 h1~h3 공통 규칙은 --st-ui */
   font-size: var(--st-fs-xl, 36px);
 }
 #class-journal .st-sheet h2 {
@@ -244,7 +259,7 @@
 }
 #class-journal .st-kicker {
   margin: 0;
-  font-family: 'Black Han Sans', sans-serif;
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   font-size: var(--st-fs-sm, 15px);
   color: #3f6400;
 }
@@ -259,7 +274,7 @@
   border-radius: 12px;
   background: #fffdf7;
   color: var(--st-ink);
-  font-family: 'Black Han Sans', sans-serif;
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   font-size: var(--st-fs-md, 19px);
 }
 #class-journal .st-button.st-primary {
@@ -283,7 +298,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-family: 'Black Han Sans', sans-serif;
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   font-size: var(--st-fs-base, 17px);
 }
 #class-journal .st-select select {
@@ -333,8 +348,8 @@
   border-radius: 999px;
   background: #fffdf7;
   color: var(--st-ink);
-  font-family: 'Black Han Sans', sans-serif;
-  font-size: var(--st-fs-base, 17px);
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
+  font-size: calc(var(--st-fs-base, 17px) + 1px);
 }
 #class-journal .st-chips button[aria-pressed='true'] {
   background: var(--st-ink);
@@ -391,7 +406,7 @@
   padding: 4px 12px;
   border-radius: 999px;
   border: 1.5px solid rgb(31 36 33 / 0.4);
-  font-family: 'Black Han Sans', sans-serif;
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   font-size: var(--st-fs-sm, 15px);
 }
 #class-journal .st-card[data-status='COMPLETED'] .st-status {
@@ -412,8 +427,8 @@
   gap: 16px;
 }
 #class-journal .st-custom h3 {
-  font-family: 'Black Han Sans', sans-serif;
-  font-weight: 400;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: var(--st-fs-md, 20px);
   margin: 0;
 }
@@ -451,8 +466,8 @@
   text-align: center;
 }
 #class-journal .st-pick strong {
-  font-family: 'Black Han Sans', sans-serif;
-  font-weight: 400;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: var(--st-fs-md, 20px);
 }
 #class-journal .st-pick small {
@@ -638,7 +653,7 @@
 #class-journal .st-activity-note {
   display: block;
   margin-top: 4px;
-  font-family: var(--st-hand);
+  font-family: var(--st-body);
   font-size: 1.15rem;
 }
 
@@ -659,7 +674,9 @@
 #class-journal .cj-app-student .st-meta { font-size: var(--st-fs-sm, 15px); line-height: 1.6; }
 
 #class-journal .cj-app-student .st-support-menu { position: relative; font-size: var(--st-fs-sm, 15px); color: var(--sk-ink); }
-#class-journal .cj-app-student .st-support-menu summary { cursor: pointer; min-height: 44px; padding-block: 10px; }
+#class-journal .cj-app-student .st-support-menu summary { cursor: pointer; min-height: 44px; padding-block: 10px; font-family: var(--st-body); font-weight: 700; }
+/* 메뉴 글자는 B(#1095): 위쪽 메뉴(.st-nav)와 도움말 메뉴의 링크 */
+#class-journal .cj-app-student .st-support-menu a { font-family: var(--st-body); font-weight: 700; }
 /* 펼친 메뉴: 도움말 아래로 뜨는 작은 카드(예전에는 그 자리에서 칸이 늘어나 옆 글이 밀리고 맨 글자만 보였음) */
 #class-journal .cj-app-student .st-support-pop {
   position: absolute;

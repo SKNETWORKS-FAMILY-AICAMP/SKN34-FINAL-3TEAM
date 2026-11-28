@@ -331,7 +331,7 @@ PR 통합 검증: origin/develop c4c5b6b6를 충돌 없이 로컬 병합했다. 
 | 말풍선 도우미 | 문제 화면 왼쪽 아래(900px 이하는 아래쪽 줄)에 동행 캐릭터 말풍선. 규칙 기반 문구(AI 호출 없음), 낱말 물어보기는 #599 방식 | 사용자 결정 2026-11-13 |
 | 동행 캐릭터 | 화면은 12종. 실서버는 지금 5종만 저장되므로 5개만 대응(솜뭉치↔뭉치·구름뭉치↔몽글·솔방울뭉치↔토리·모래뭉치↔몽돌·이끼뭉치↔콩이, 기준안)하고 나머지 7개 잠금. core 반영은 나중 | 사용자 결정 2026-11-14 |
 | 화면 테마 | 호수·숲·공장·우주·바닷속이 우리 집 배경 그림(생성 그림, 2D 만화 화풍, 캐릭터·글자 없음)을 바꿈. 생성 도구·프롬프트는 아래 "화면 테마 그림 (#648)" 절 | 사용자 결정 2026-11-13 |
-| 디자인 기준 | 색 "맑은 하늘"(틀 `#3EAFED`, 2026-11-15에 `#8ED0F5`에서 바꿈·종이 `#FFFFFF`·글자 `#0F3B36`·주황 `#FF8A1F` 위 글자는 진한 색·선 `#1F4E6B` 2px), 글꼴 Black Han Sans·Gowun Batang·Gowun Dodum | 사용자 결정 2026-11-13. 이전 주황 버튼 글자 대비 2.3:1 미달 |
+| 디자인 기준 | 색 "맑은 하늘"(틀 `#3EAFED`, 2026-11-15에 `#8ED0F5`에서 바꿈·종이 `#FFFFFF`·글자 `#0F3B36`·주황 `#FF8A1F` 위 글자는 진한 색·선 `#1F4E6B` 2px), 글꼴: 28px 이상 제목·로고 Black Han Sans, 작은 제목·단추·칩 SagoRound ExtraBold(나눔스퀘어라운드를 줄이고 이름을 바꾼 수정본), 메뉴 SagoRound Bold, 본문 SagoRound Regular·Bold(2026-11-28 #1095, 61절. 전: Black Han Sans·Gowun Batang·Gowun Dodum) | 사용자 결정 2026-11-13(글꼴은 2026-11-28). 이전 주황 버튼 글자 대비 2.3:1 미달 |
 | 화면 크기 | PC 1440×900에서 스크롤 없이 핵심이 보이게, 긴 목록·글은 그 칸 안에서만 스크롤, 900px 이하 반응형 | 사용자 결정 2026-11-14 |
 | 화면 ID | 화면설계서 개정 없음. 새 화면은 이름·URL(user-flow 7장, URL은 기준안) | 사용자 결정 2026-11-14 |
 | 후보 단위 | 후보가 장소가 아닐 수 있어(#634 줄거리 종류 넓히기) "곳" 대신 "개": "남은 후보 n개", "후보 네 개", 대사 "빠진 후보가 없어"·"남은 후보는 두 개야". 홈 `StudentHome.tsx`와 캔버스 단서 모음·정답 고르기·홈 | 사용자 결정 2026-11-15(#634 작업 세션 통해 전달) |
@@ -1579,3 +1579,46 @@ PR #966 검증 때 `tests/queryHooks.test.ts`의 '#950 자녀 삭제 접수 응�
 
 - 실서버 연동: core #1061(GUARDIAN 1.2 시드·비공개 차단 제거)이 병합되기 전 실서버는 학생 기본 비공개라 원문 요청이 403이다. 그래서 e2e `learning-journey`·`parent-reports`·`memory-book`은 임시로 `allowParentOriginals`(`tests/e2e/support/memoryBook.ts`)를 부른다. 컬럼이 있을 때만 `parent_sharing_enabled`를 켜고, #1061 병합 뒤에는 아무 일도 하지 않는다. #1061 병합 뒤 함수와 호출을 지운다. CI에 없는 `transfer-local/transfer-ui.spec.ts`는 #1061 병합 뒤에 돌려야 통과한다
 - `docs/design` 정책 문구는 #1058(병합됨)이 바꿨다. 이 PR은 develop과 합치면서 `user-flow.md`를 #1058 판으로 두었다
+
+## 61. 학생 화면 글꼴 정리 (#1095, 확인표 고칠 것 40번, 2026-11-28)
+
+학생 화면이 Google Fonts에서 Black Han Sans(BHS)·고운바탕·고운돋움을 받아 화면마다 조각 37~44개를 내려받았고, 작은 제목·단추까지 BHS라 무거워 보였다. 수빈 결정(11/28, font2 비교의 A'안)에 따라 큰 제목만 BHS로 두고 나머지는 나눔스퀘어라운드 계열 한 집안으로 바꿨다. 첫 화면(/)·학부모 화면·그림책 PDF 글꼴은 건드리지 않았다.
+
+#### 글꼴 역할
+
+| 변수 | 글꼴(CSS 이름) | 쓰는 곳 |
+|---|---|---|
+| `--st-display` | Black Han Sans(`St Black Han Sans`) 400 | 28px 이상 제목, 로고 `.st-wordmark` |
+| `--st-ui` + `font-weight: var(--st-ui-weight)`(800) | SagoRound ExtraBold | 28px 미만이던 BHS(작은 제목·단추·칩), 단추·링크·칩·방 팻말 글자, 홈 포인트 숫자(`.sh-stat b`) |
+| `--st-body` + 700 | SagoRound Bold | 메뉴(위쪽 `.st-nav`, 도움말 메뉴의 `summary`·링크) |
+| `--st-body` | SagoRound Regular(400)·Bold(700) | 본문. 고운바탕(`--st-hand`, 인사·질문·말풍선)과 고운돋움을 쓰던 곳 |
+
+- 대신 쓸 글꼴은 `system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`, `font-display: swap`
+- BHS였던 단추(`.sh-cta`·`.mg-start`·`.sw-submit`·`.cj-primary`·`.cj-secondary`·`.st-help-tour`·`.st-room-go`·`.st-room-album` 등)는 글자를 1px 키웠다. 화면 크기마다 크기를 다시 정한 규칙도 같이 키웠다
+- 미션 안내 말풍선에서 "봐!"만 다음 줄로 넘어가던 것은 `.mg-bubble p { word-break: keep-all; text-wrap: pretty; }`로 "눌러 봐!"가 같이 넘어가게 했다
+
+#### 글꼴 파일·라이선스
+
+- `frontend/web/src/assets/fonts/student/`에 woff2 4개와 OFL 원문 2개, README(출처·SHA-256·부분 집합 규칙)를 두었다. 빌드하면 파일 이름에 해시가 붙는다
+- 부분 집합: KS X 1001 한글 2,350 + ASCII 95 + 낱자 51 + 기호 55(NBSP 포함) = 2,551자. 만드는 스크립트는 `frontend/web/scripts/build-student-fonts.py`(fonttools는 `uvx`로 한 번만 받아 씀)
+- 나눔스퀘어라운드는 OFL Reserved Font Name이라 부분 집합(수정본)에 원래 이름을 쓸 수 없다. 파일 안 name 표 1·2·3·4·6·16·17번을 `SagoRound`로 바꾸고 7번(상표)은 지웠다. 0·13·14번은 그대로 두었다. BHS는 RFN이 없어 이름은 그대로다
+- CSS 이름은 첫 화면이 Google Fonts로 부르는 `'Black Han Sans'`와 겹치지 않게 `'St Black Han Sans'`로 붙였다
+
+#### 용량 (목업, 1280×800, 처음 방문·캐시 없음)
+
+| 화면 | 전: Google BHS·고운바탕·고운돋움 | 후: 저장소 글꼴 |
+|---|---|---|
+| 홈 | 534.5KB (37개) | 655.8KB (4개) |
+| 미션 안내 | 628.0KB (44개) | 655.8KB (4개) |
+| 답변 쓰기 | 593.1KB (41개) | 655.8KB (4개) |
+| 도움말 | 547.5KB (38개) | 655.8KB (4개) |
+| 미니룸 | 595.5KB (41개) | 655.8KB (4개) |
+
+- 처음 한 번 받는 양은 조금 늘었다. 대신 파일이 4개로 고정되고, 다른 화면으로 가면 캐시에서 읽는다
+- Noto Sans KR 조각 10개(168.3KB)는 전후 같다. 목업 안내 줄과 `.cj-announcement`(학생 화면 틀 밖)에서 쓴다
+
+#### 남은 것
+
+- 학생 화면에서도 Google Fonts 요청이 12건 남는다. `classroom.css`(Gaegu·Noto Sans KR)와 `workspace-parent.css`(IBM Plex Sans KR)의 `@import`가 공통 CSS에 들어가 있기 때문이다. 이 두 파일은 학생 화면 밖에서도 쓰여서 이번에는 바꾸지 않았다
+- `▶`(U+25B6)는 글자 목록에 없다. 그래서 홈 주황 단추 안의 ▶는 맑은 고딕으로 그려진다
+- 글꼴 역할을 5개 화면(홈·미션 안내·답변 쓰기·도움말·미니룸)에서 요소별로 확인했다. 그 밖의 화면(주말 되돌아보기·추억 앨범·친구 생각 등)은 CSS 규칙만 같은 기준으로 바꿨고, 요소별로는 보지 않았다
