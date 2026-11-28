@@ -42,7 +42,7 @@ export function StudentPoints({ child, onSettings, onCustomize }: { child: Child
           <p className="st-week-progress">
             {week.completed
               ? <>이번 주 개근했어요! <b>{week.days.length}일</b> 모두 그날 끝냈어요.</>
-              : <>이번 주 그날 끝낸 문제 <b>{onTimeCount(week)} / {week.days.length}일</b>{streakBonus ? <> · 모두 끝내면 개근 <b>+{streakBonus}</b></> : null}</>}
+              : <>이번 주 개근 <b>{onTimeCount(week)}/{week.days.length}일</b>{streakBonus ? <> · {week.days.length}일 다 채우면 <b>+{streakBonus}</b></> : null}</>}
           </p>
         )}
         <button type="button" className="st-button st-primary" onClick={onCustomize}>
