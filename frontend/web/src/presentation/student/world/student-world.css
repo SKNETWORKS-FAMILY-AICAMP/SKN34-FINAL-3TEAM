@@ -128,6 +128,11 @@
 #class-journal .st-world :where(a) {
   font-family: var(--st-ui); font-weight: var(--st-ui-weight);
 }
+/* 굵기 규칙(#1095): SagoRound는 400·700·800만. 공용 classroom.css의 strong 500은 본문 굵게(700)로, 단추·링크·summary 안은 바깥 굵기 그대로.
+   b는 브라우저 기본 bolder라 700·800 글자 안에서 900이 되므로(그리는 건 ExtraBold) 그 자리만 800으로 */
+#class-journal .cj-app-student :where(strong) { font-weight: 700; }
+#class-journal .cj-app-student :where(button, a, summary) :where(strong) { font-weight: inherit; }
+#class-journal .cj-app-student :where(.sh-missed, .sh-chip-note, .sw-qline, .st-album-card small, .st-room-choice) b { font-weight: 800; }
 #class-journal .st-world :focus-visible {
   outline: 3px solid #f2a65a;
   outline-offset: 3px;
@@ -548,6 +553,7 @@
   padding-left: 18px;
 }
 #class-journal .st-word-source summary {
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   cursor: pointer;
 }
 #class-journal .st-word-form {

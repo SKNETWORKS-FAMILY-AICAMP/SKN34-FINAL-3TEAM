@@ -44,7 +44,7 @@
 }
 #class-journal .st-world .sw-ask .sw-report,
 #class-journal .st-world .sw-card .sw-report { justify-content: flex-start; }
-#class-journal .st-world .sw-report a { color: var(--sk-sub); font-weight: 700; }
+#class-journal .st-world .sw-report a { color: var(--sk-sub); font-weight: var(--st-ui-weight); }
 
 /* ── 공통 칸 ── */
 #class-journal .st-world .sw-body {
@@ -546,7 +546,7 @@
   border-radius: 999px;
   background: var(--sk-paper);
   color: var(--sk-ink);
-  font-weight: 700;
+  font-weight: var(--st-ui-weight);
   font-size: var(--st-fs-sm, 15px);
   cursor: pointer;
 }

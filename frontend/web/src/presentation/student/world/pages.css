@@ -1158,7 +1158,7 @@
   border: 2px solid var(--sk-ink);
   border-radius: 999px;
   color: var(--sk-ink);
-  font-weight: 700;
+  font-weight: var(--st-ui-weight);
   text-decoration: none;
 }
 /* 설정: 공개 설정 카드가 좁은 3열 칸에서 넘쳐 안쪽 스크롤이 생기던 것(사용자 확인 2026-11-15).
@@ -1220,7 +1220,7 @@
   border-radius: 999px;
   background: transparent;
   color: var(--sk-ink);
-  font-weight: 700;
+  font-weight: var(--st-ui-weight);
   font-size: 15px;
   cursor: pointer;
 }
