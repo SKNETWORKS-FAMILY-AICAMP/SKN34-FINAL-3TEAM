@@ -170,9 +170,14 @@ function tabAction(shop: LookShop, picks: Picks, tab: CustomizeTab): Action {
 
 /** 고르기 탭 하나의 내용(카드를 누르면 미리 보기만 바뀐다) */
 function TabContent({ shop, picks, tab }: { shop: LookShop; picks: Picks; tab: CustomizeTab }) {
-  const { t, companion, catalog, locked, price } = shop
+  const { t, companion, catalog, locked, price, onSale, balance } = shop
+  // 지금 포인트로 바로 열 수 있는 것(#미니룸이슈 48): 꼬리표에 "지금 열 수 있어요"를 붙이고 색을 따로(data-kind ready). 없으면 표시도 없다
+  const canOpen = (itemKey: string) => balance !== undefined && locked(itemKey) && onSale(itemKey) && price(itemKey) <= balance
+  const lockKind = (itemKey: string) => (canOpen(itemKey) ? 'ready' : 'locked')
   // 옷 입히기는 칸(모자·옷·소품)을 하나씩 골라 본다(사용자 의견 2026-11-16 "너무 밑에 스크롤해야 하는 거야")
   const lockText = (itemKey: string) => (catalog?.some((i) => i.itemKey === itemKey) ? `${won(price(itemKey))}포인트` : '해금 확인 필요')
+  // 꼬리표(가격) 아래 한 줄. 꼬리표에 붙이면 옷 칸 폭이 제각각 늘어서 따로 둔다
+  const readyNote = (show: boolean) => (show ? <small className="st-pick-ready">지금 열 수 있어요</small> : null)
   const slotItems = (slot: ItemSlot): LookItem[] => (catalog ?? []).filter((i) => i.slot === slot)
 
   if (tab === 'theme')
@@ -188,9 +193,10 @@ function TabContent({ shop, picks, tab }: { shop: LookShop; picks: Picks; tab: C
               {/* 카드 이름·설명은 시안 Customize대로 "생각 호수 · 생각이 뭉치는 호수"(점검 2026-11-15) */}
               <strong>{th.title}</strong>
               <small>{th.sub}</small>
-              <span className="st-pick-pill" data-kind={th.id === t.id ? 'using' : own ? 'owned' : 'locked'}>
+              <span className="st-pick-pill" data-kind={th.id === t.id ? 'using' : own ? 'owned' : lockKind(key)}>
                 {th.id === t.id ? '쓰는 중' : own ? '가지고 있어요' : lockText(key)}
               </span>
+              {readyNote(!own && canOpen(key))}
             </button>
           )
         })}
@@ -204,7 +210,7 @@ function TabContent({ shop, picks, tab }: { shop: LookShop; picks: Picks; tab: C
           const c = f.companion
           const style = { '--st-friend-tint': f.color } as CSSProperties
           const own = !locked(companionKey(c))
-          const kind = c === companion ? 'using' : own ? 'owned' : 'locked'
+          const kind = c === companion ? 'using' : own ? 'owned' : lockKind(companionKey(c))
           return (
             <button key={f.id} type="button" className="st-pick st-pick-buddy st-pick-friend" style={style}
               aria-pressed={picks.friend === f.id} disabled={!own && !catalog} onClick={() => picks.pickFriend(f.id)}>
@@ -213,6 +219,7 @@ function TabContent({ shop, picks, tab }: { shop: LookShop; picks: Picks; tab: C
               <span className="st-pick-pill" data-kind={kind}>
                 {c === companion ? '함께 다니는 중' : own ? '가지고 있어요' : lockText(companionKey(c))}
               </span>
+              {readyNote(!own && canOpen(companionKey(c)))}
             </button>
           )
         })}
@@ -223,6 +230,7 @@ function TabContent({ shop, picks, tab }: { shop: LookShop; picks: Picks; tab: C
     const lockedItem = !!item && !item.unlocked
     const name = item ? itemName(item) : NONE_LABEL[slot as CharacterSlot]
     const using = (shop.equipped[slot] ?? null) === key
+    const ready = lockedItem && item.onSale && balance !== undefined && item.pricePoints <= balance
     const status = lockedItem ? (item.onSale ? `${won(item.pricePoints)}포인트` : '지금은 열 수 없어요') : item ? '가지고 있어요' : ''
     return (
       <button key={`${slot}:${key ?? 'none'}`} type="button" className="st-pick-tile"
@@ -233,7 +241,8 @@ function TabContent({ shop, picks, tab }: { shop: LookShop; picks: Picks; tab: C
           <Companion friend={picks.friend} size={64} decorative worn={item?.assetKey ? { [slot]: item.assetKey } : {}} />
         </span>
         <strong>{name}</strong>
-        {status && <span className="st-pick-pill" data-kind={lockedItem ? 'locked' : using ? 'using' : 'owned'}>{status}</span>}
+        {status && <span className="st-pick-pill" data-kind={lockedItem ? (ready ? 'ready' : 'locked') : using ? 'using' : 'owned'}>{status}</span>}
+        {readyNote(!!ready)}
         {item && isNewItem(item) && <span className="st-visually-hidden">, 새로 나왔어요</span>}
       </button>
     )

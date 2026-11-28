@@ -594,7 +594,11 @@
   font-weight: 700;
   font-size: var(--st-fs-xs, 14px);
 }
-#class-journal .cj-app-student .st-custom-page .st-pick-theme .st-pick-pill:not([data-kind='locked']) { background: var(--sk-yellow); }
+#class-journal .cj-app-student .st-custom-page .st-pick-theme .st-pick-pill:not([data-kind='locked'], [data-kind='ready']) { background: var(--sk-yellow); }
+/* 지금 포인트로 열 수 있는 꾸미기(#미니룸이슈 48): 연두 바탕 + 선 색 테두리로 "잠김"·"가진 것"과 구분 */
+#class-journal .cj-app-student .st-custom-page :is(.st-pick, .st-pick-tile) .st-pick-pill[data-kind='ready'] { background: #ddf6d2; box-shadow: inset 0 0 0 2px var(--sk-line); }
+#class-journal .cj-app-student .st-custom-page .st-pick-ready { align-self: center; color: #2c6a35; font-weight: 700; font-size: 13px; }
+#class-journal .cj-app-student .st-custom-page .st-pick-theme .st-pick-ready { align-self: flex-start; margin: -10px 14px 12px; color: #2c6a35; font-size: 13px; }
 /* 다음 꾸미기까지 진행 막대(#미니룸이슈 47): 탭 줄 아래 한 줄 + 굵은 막대(테두리는 화면 선 색) */
 #class-journal .cj-app-student .st-custom-page .st-next-unlock { display: flex; flex-direction: column; gap: 6px; margin: 0; font-size: 15px; color: var(--sk-ink); }
 #class-journal .cj-app-student .st-custom-page .st-next-unlock p { margin: 0; }
