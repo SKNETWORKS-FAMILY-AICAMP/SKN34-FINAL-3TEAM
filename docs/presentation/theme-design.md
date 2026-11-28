@@ -150,6 +150,7 @@ npm install pptxgenjs
 NODE_PATH=<임시폴더>/node_modules node docs/presentation/build_deck.js [출력경로]
 ```
 
+- 발표 본문(스토리보드 S01~S49): `node docs/presentation/build_presentation.js [출력경로]` → 기본 출력 `docs/presentation/presentation.pptx`. 색·마스터·조각 함수는 `deck_theme.js`를 `build_deck.js`와 함께 씀. 아직 없는 캡처·그림은 점선 "자리" 상자, 말할 요점은 발표자 노트, 한글은 어절 단위 줄바꿈
 - 생성 스크립트는 테마 색과 한글 테마 글꼴(ea·Hang)도 함께 고침. pptxgenjs만으로는 한글이 맑은 고딕으로 표시됨
 - 폰트 Black Han Sans·Gowun Dodum·IBM Plex Sans KR(Google Fonts, OFL)을 PC에 설치한 뒤 PowerPoint에서 "파일에 글꼴 포함"으로 저장. 저장된 `final-presentation.pptx`는 4종(Black Han Sans·Gowun Dodum·IBM Plex Sans KR·Noto Sans KR) 포함 상태라 폰트 없는 PC에서도 같은 모양 유지
 - 스크립트로 다시 만들면 글꼴 포함이 빠지므로 PowerPoint에서 다시 저장 필요
