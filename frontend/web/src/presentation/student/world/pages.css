@@ -465,7 +465,7 @@
 /* 문제 칸에 그 문제 장면 그림(2026-11-16), 왼쪽 위에 요일 */
 #class-journal .cj-app-student .st-episode-tile.has-art { position: relative; overflow: hidden; background: var(--sk-paper); }
 #class-journal .cj-app-student .st-episode-tile.has-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-#class-journal .cj-app-student .st-episode-tile.has-art b { position: absolute; left: 6px; top: 6px; padding: 0 10px; border: 2px solid var(--sk-line); border-radius: 999px; background: var(--sk-paper); font-weight: 400; font-size: 18px; line-height: 1.5; }
+#class-journal .cj-app-student .st-episode-tile.has-art b { position: absolute; left: 6px; top: 6px; padding: 0 10px; border: 2px solid var(--sk-line); border-radius: 999px; background: var(--sk-paper); font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 18px; line-height: 1.5; } /* 그림 위 요일 칩은 28px 미만이라 --st-ui(#1095) */
 #class-journal .cj-app-student .st-episode-kind { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; }
 #class-journal .cj-app-student .st-episode-kind i { width: 12px; height: 12px; border-radius: 50%; background: var(--st-hue); }
 #class-journal .cj-app-student .st-episode-page .st-episode-kind .st-day { display: inline; width: auto; height: auto; border: 0; background: none; }
