@@ -143,11 +143,13 @@ test('잔액 부족은 추가 요청 없이 안내하고 목록 장애는 유료
   const state = await rewardServer(page, 20)
   const screen = await openCustomize(page)
   await screen.getByRole('button', { name: /^생각 숲 생각이 자라는 숲/ }).click()
-  await screen.getByRole('button', { name: '100포인트로 열기', exact: true }).click()
-  await expect(screen.getByText('100포인트를 써요. 80포인트가 더 필요해요.')).toBeVisible()
-  await expect(screen.getByRole('button', { name: '포인트로 해금하기' })).toBeDisabled()
+  // 모자라면 확인 창을 열기 전에 단추에서 미리 알린다(#미니룸이슈 46). 누를 수 없어 보이되(aria-disabled) 화면 읽기에는 설명과 함께 남는다
+  const short = screen.getByRole('button', { name: '80포인트 더 모으면 열려요', exact: true })
+  await expect(short).toHaveAttribute('aria-disabled', 'true')
+  await expect(short).toHaveAccessibleDescription('지금 20포인트, 여는 데 100포인트가 필요해요. 미션을 끝내면 포인트가 쌓여요.')
+  await short.click({ force: true }) // aria-disabled라 Playwright가 기본으로는 누르지 않음: 눌러도 확인 창·요청이 없는지 본다
+  await expect(screen.getByRole('button', { name: '포인트로 해금하기' })).toHaveCount(0)
   expect(state.keys).toHaveLength(0)
-  await screen.getByRole('button', { name: '취소', exact: true }).click()
   await screen.getByRole('button', { name: '내 방', exact: true }).click()
   state.catalogFails = true
   await openPoints(page)
