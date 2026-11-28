@@ -295,6 +295,20 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
   })
   const bubble = onMat ? SPOTS.find((s) => s.id === onMat) : undefined
   const bubbleAt = toHolder(pos.x, -150, pos.z)
+  // 뭉치에 가장 가까운 물건(말풍선이 뜨는 거리 MAT_RADIUS 안) 팻말만 천천히 둥둥(#미니룸이슈 59). 걷는 중에도 따라 바뀌고, 안에 물건이 없으면 아무것도 안 움직인다
+  const nearSign: MatId | null = editing ? null : near?.id ?? null
+  // 말풍선이 물건 팻말을 덮으면(768에서 추억의 벽 앞, 고칠 것 43) 뭉치 오른쪽으로 옮기고 꼬리를 왼쪽(얼굴 쪽)으로.
+  // 그리기 전에 방 좌표로 어림한다: 말풍선 크기는 CSS 최대 폭(240·좁은 화면 200)과 두 줄 높이, 팻말 폭은 글자 수 × 16px 글자 반 폭 + 안쪽 여백
+  const compact = fit.w < 640
+  const bubbleLeft = clamp(bubbleAt.x, 110, fit.w - 110), bubbleTop = Math.max(bubbleAt.y, compact ? 96 : 120)
+  const bubbleW = compact ? 200 : 240, bubbleH = compact ? 96 : 118
+  const coversSign = !!bubble && SPOTS.some((s) => {
+    const c = toHolder(s.sign.x, s.sign.y, s.sign.z)
+    const half = s.label.length * 7.5 + 17
+    return Math.abs(c.x - bubbleLeft) < bubbleW / 2 + half && c.y + 16 > bubbleTop - 22 - bubbleH && c.y - 16 < bubbleTop - 22
+  })
+  const sideAt = toHolder(pos.x + 58, -105, pos.z)
+  const bubbleSide = coversSign && sideAt.x + bubbleW + 24 < fit.w
 
   // 액자 고르기 창: 열리면 첫 버튼으로, Esc로 닫으면 그 자리 버튼으로 초점을 돌린다
   const pickerRef = useRef<HTMLDivElement>(null)
@@ -503,7 +517,7 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
               })}
               {/* 가구 팻말: 걷지 않아도 누르면 바로 간다(SPOTS.sign, #1093). 흔들림은 안쪽 글자 판에만(바깥 transform은 자리) */}
               {!editing && SPOTS.filter((s) => s.go).map((s) => (
-                <button key={s.id} type="button" className={`st-f st-room-tag st-tag-${s.id}`} style={{ transform: signTransform(s.sign), '--st-sign-px': signPx(s.sign) } as CSSProperties} onClick={s.go}>
+                <button key={s.id} type="button" className={`st-f st-room-tag st-tag-${s.id}${nearSign === s.id ? ' is-near' : ''}`} style={{ transform: signTransform(s.sign), '--st-sign-px': signPx(s.sign) } as CSSProperties} onClick={s.go}>
                   <span className="st-room-sign">{s.label}</span>
                 </button>
               ))}
@@ -519,7 +533,8 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
           </div>
           {/* 발판에 서면 뭉치 말풍선 + 단추 하나(①). 방 그림 크기와 상관없이 읽히게 방 칸 위에 그린다 */}
           {bubble && (
-            <SpeechBubble className="st-room-bubble" style={{ left: clamp(bubbleAt.x, 110, fit.w - 110), top: Math.max(bubbleAt.y, fit.w < 640 ? 96 : 120) }} role="group" aria-label="뭉치 말풍선">
+            <SpeechBubble tail={bubbleSide ? 'left' : 'down'} className={`st-room-bubble${bubbleSide ? ' is-side' : ''}`}
+              style={bubbleSide ? { left: sideAt.x, top: sideAt.y } : { left: bubbleLeft, top: bubbleTop }} role="group" aria-label="뭉치 말풍선">
               <p>{bubble.say}</p>
               {bubble.go && <button type="button" className="st-room-bubble-go" onClick={bubble.go}>{bubble.button}</button>}
               {bubble.more && <button type="button" className="st-room-bubble-go is-second" onClick={bubble.more.go}>{bubble.more.label}</button>}

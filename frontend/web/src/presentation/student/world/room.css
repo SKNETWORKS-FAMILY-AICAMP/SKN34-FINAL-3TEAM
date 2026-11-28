@@ -428,6 +428,15 @@
 #class-journal .cj-app-student .st-world .st-room-tag:hover .st-room-sign { background: var(--sk-yellow); }
 #class-journal .cj-app-student .st-world .st-room-tag:focus-visible { outline: none; }
 #class-journal .cj-app-student .st-world .st-room-tag:focus-visible .st-room-sign { outline: 0.2em solid var(--sk-accent); outline-offset: 0.12em; }
+/* 뭉치에 가장 가까운 물건 팻말(is-near, 말풍선 거리 안)과 키보드 초점이 간 팻말만 위아래로 천천히(#미니룸이슈 59).
+   0.16em = 화면 약 2.5px(팻말 글자가 화면 16px), 2초 한 번, 그림자는 늘리지 않음. 움직임 줄이기면 멈춤(팻말은 그대로 보임) */
+@keyframes st-sign-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-0.16em); } }
+#class-journal .cj-app-student .st-world .st-room-tag.is-near .st-room-sign,
+#class-journal .cj-app-student .st-world .st-room-tag:focus-visible .st-room-sign { animation: st-sign-bob 2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  #class-journal .cj-app-student .st-world .st-room-tag.is-near .st-room-sign,
+  #class-journal .cj-app-student .st-world .st-room-tag:focus-visible .st-room-sign { animation: none; }
+}
 /* 캐릭터와 그림자: 바닥을 누르면 걸어가고, 점프하면 그림자가 작고 옅어진다 */
 #class-journal .cj-app-student .st-room-shadow {
   width: 100px;
@@ -834,6 +843,8 @@
   transform-origin: 50% 100%;
   animation: st-room-pop 0.25s ease-out both;
 }
+/* 팻말을 덮을 때는 뭉치 오른쪽(왼쪽 꼬리 끝이 얼굴 옆 자리, 꼬리 끝은 말풍선 왼쪽 밖 약 20px·아래에서 26px, bubble.css) */
+#class-journal .cj-app-student .st-room-bubble.is-side { translate: 20px calc(-100% + 26px); transform-origin: 0 100%; }
 #class-journal .cj-app-student .st-world .st-room-bubble p { margin: 0; font-family: var(--st-display); font-size: 20px; line-height: 1.25; text-align: center; }
 #class-journal .cj-app-student .st-world .st-room-bubble-go {
   position: relative;
