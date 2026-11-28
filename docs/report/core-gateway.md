@@ -1177,3 +1177,4 @@ ROLLBACK;
 - `WithdrawalEligibilityService`도 `paymentClock`을 주입받고 현재 시각을 repository·MyBatis에 전달한다. 만료일 09:00 KST 경계, 자동 갱신 중·갱신 실패·미처리 환불·진행 중 결제의 탈퇴 차단 조건은 유지한다. API·DB 스키마 변경은 없다.
 - 실제 PostgreSQL 통합 검사에 만료 1초 전·정확한 만료 시각·1초 후와 만료 뒤 자동 갱신/갱신 실패 차단을 추가했다. 원래 실패한 상품 스냅숏·권한 검사도 그대로 유지한다.
 - 로컬 `PaymentIntegrationTest` 41개와 `AccountHttpTest` 9개, 총 50개 통과(격리된 PostgreSQL 컨테이너). 외부 PG는 합성 대역을 사용했다.
+- 2026-11-29 중단했던 전체 검증 재개: core 787개 통과·기존 별도 실행 조건 3개 제외, 실패·오류 0개. JAR 빌드와 실제 생성 산출물의 core 계약 검사 9종 통과([testing-ci 11.1절](testing-ci.md#111-중단-후-로컬-전체-검증-2026-11-29)).
