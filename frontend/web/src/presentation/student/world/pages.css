@@ -1233,7 +1233,7 @@
   #class-journal .cj-app-student .st-settings-page .st-page-head p { margin-top: 2px; font-size: 15px; }
   #class-journal .cj-app-student .st-settings-page .st-set-grid { gap: 10px; }
   #class-journal .cj-app-student .st-settings-page .st-set-card { gap: 6px; padding: 12px 16px; border-radius: 22px; }
-  #class-journal .cj-app-student .st-settings-page .st-set-card h2 { font-size: 22px; }
+  #class-journal .cj-app-student .st-settings-page .st-set-card h2 { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 22px; } /* 22px로 줄면 28px 미만이라 --st-ui(#1095) */
   #class-journal .cj-app-student .st-settings-page .st-set-card p { font-size: 14px; line-height: 1.45; }
   #class-journal .cj-app-student .st-settings-page .st-set-balance { font-size: 48px; }
   #class-journal .cj-app-student .st-set-sharing .st-sharing { gap: 6px; }

@@ -375,7 +375,8 @@
 }
 #class-journal .device-login .pin-keys button:hover:not(:disabled) { background: var(--sk-yellow, #ffd84d); }
 #class-journal .device-login .pin-keys button:disabled { opacity: 0.45; cursor: default; }
-#class-journal .device-login .pin-keys .pin-fn { background: #eef2f5; font-size: 20px; }
+/* 지우기·다시·확인은 28px 미만이라 숫자 키(Black Han Sans 28px)와 달리 --st-ui(#1095). 확인 옆 →도 SagoRound에 있음 */
+#class-journal .device-login .pin-keys .pin-fn { background: #eef2f5; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 20px; }
 #class-journal .device-login .pin-keys .pin-back { flex-direction: column; gap: 0; font-size: 15px; }
 #class-journal .device-login .pin-keys .pin-back svg { width: 24px; height: 24px; }
 #class-journal .device-login .pin-keys .pin-ok {
@@ -385,6 +386,7 @@
   border-radius: 999px;
   background: var(--sk-accent, #ff8a1f);
   color: var(--sk-ink, #0f3b36); /* 주황 위 글자는 진한 색(대비 5.2:1). 흰 글자는 2.36:1로 미달(#648) */
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   font-size: 26px;
   transition: background 0.2s, color 0.2s;
 }

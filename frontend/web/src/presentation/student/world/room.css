@@ -754,7 +754,7 @@
 #class-journal .cj-app-student .st-room-record.is-green { background: #ddf6d2; }
 #class-journal .cj-app-student .st-room-record > span:first-child { font-family: var(--st-body); font-weight: 700; font-size: 18px; }
 #class-journal .cj-app-student .st-room-record strong { font-family: var(--st-display); font-weight: 400; font-size: 56px; line-height: 1; }
-#class-journal .cj-app-student .st-room-record strong small { font-size: 26px; }
+#class-journal .cj-app-student .st-room-record strong small { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 26px; } /* 숫자 옆 "/ 5"·"개"는 28px 미만이라 --st-ui(#1095) */
 #class-journal .cj-app-student .st-room-record strong.st-room-record-words { font-size: 30px; line-height: 1.2; }
 #class-journal .cj-app-student .st-sheet .st-room-record p { margin: 0; font-size: 15px; }
 #class-journal .cj-app-student .st-room-links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
