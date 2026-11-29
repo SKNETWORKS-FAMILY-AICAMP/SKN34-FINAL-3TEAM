@@ -13,10 +13,10 @@
 
 | 항목 | 값 | 근거 |
 |---|---|---|
-| 기반 모델 | `cyankiwi/gemma-4-26B-A4B-it-qat-AWQ-INT4` (Apache-2.0, 17.2GB `model.safetensors` 1개) | SageMaker는 S3 `base-awq/`를 쓴다. 이 파일은 HF에서 받은 단일 파일(sha256 `c0b6bbe9…`, HF LFS 값과 같음)을 4조각으로 나눈 것이다(#745). RunPod 이미지에 들어간 저장소는 빌드 기록이 없어 **미확인** |
-| 기반 revision | `76373001e106330a6815f237ef00838c7fed9356` (2026-10-19 수정) | S3 `base-awq/`의 원본 revision. RunPod 이미지에 들어간 revision은 **미확인** |
+| 기반 모델 | `cyankiwi/gemma-4-26B-A4B-it-qat-AWQ-INT4` (Apache-2.0, 17.2GB `model.safetensors` 1개) | SageMaker는 S3 `base-awq/`를 쓴다. 이 파일은 HF에서 받은 단일 파일(sha256 `c0b6bbe9…`, HF LFS 값과 같음)을 4조각으로 나눈 것이다(#745). 이전 RunPod 서버리스 서빙 이미지에 들어간 저장소는 빌드 기록이 없어 **미확인** |
+| 기반 revision | `76373001e106330a6815f237ef00838c7fed9356` (2026-10-19 수정) | S3 `base-awq/`의 원본 revision. 이전 RunPod 서빙 이미지에 들어간 revision은 **미확인** |
 | 어댑터 | PEFT LoRA, r=16, alpha=16, dropout 0, `q_proj`·`k_proj`·`v_proj`·`o_proj` | `adapter_config.json` |
-| 학습 기준 모델 | `google/gemma-4-26B-A4B-it-qat-q4_0-unquantized`(QAT 16비트 원본). Pod 경로 `/workspace/models/gemma-4-26b-qat`, `train_lora.py` `load_in_4bit=False` | 학습 담당 kim-4480 확인(2026-11-18, #745). revision은 **미확인**. 학습은 16비트 원본으로 했고, 서빙은 AWQ 양자화본에 얹는다(학습 때와 기반이 다름) |
+| 학습 기준 모델 | `google/gemma-4-26B-A4B-it-qat-q4_0-unquantized`(QAT 16비트 원본). 학습 환경 경로 `models/gemma-4-26b-qat`(작업 폴더 기준), `train_lora.py` `load_in_4bit=False` | 학습 담당 kim-4480 확인(2026-11-18, #745). revision은 **미확인**. 학습은 16비트 원본으로 했고, 서빙은 AWQ 양자화본에 얹는다(학습 때와 기반이 다름) |
 | merge 버전 | 없음 | AWQ에 합치려면 bf16 원본에 합친 뒤 다시 양자화해야 함 |
 
 ### 어댑터 파일
@@ -30,7 +30,9 @@
 
 ## 스크립트 (`scripts/`)
 
-RunPod Pod(`/workspace`) 안에서만 돌린다. 화면에는 개수·지표 숫자만 찍고, 학생 글·이유 문장·생성 원문은 Pod 안 파일에만 쓴다.
+학습 환경 안에서만 돌린다. 기본 경로는 작업 폴더 기준 상대 경로(`data/`·`models/`·`outputs/`)이고, 다른 곳이면 인자로 넘긴다.
+화면에는 개수·지표 숫자만 찍고, 학생 글·이유 문장·생성 원문은 학습 환경 안 파일에만 쓴다.
+초기 학습(2026-11)은 RunPod GPU Pod에서 했다. Pod·네트워크 볼륨에 AI Hub 원본·가공본이 남지 않았는지의 확인일은 #1100 댓글에 기록한다.
 AI Hub 원본·JSONL·생성 결과는 저장소에 넣지 않는다.
 
 | 순서 | 파일 | 내용 |
@@ -53,7 +55,7 @@ AI Hub 원본·JSONL·생성 결과는 저장소에 넣지 않는다.
 ### vLLM 확인 설정 (`vllm_check.py` 기본값)
 
 `enable_lora=True`, `max_lora_rank=16`, `max_loras=1`, `max_model_len=4096`, `gpu_memory_utilization=0.88`, `temperature` 0, 최대 800토큰.
-vLLM은 Unsloth와 패키지가 충돌해 별도 가상환경(`/workspace/vllm-env`)에서 돌린다. 이전 운영 RunPod 엔드포인트는 `max_model_len` 8192였다.
+vLLM은 Unsloth와 패키지가 충돌해 별도 가상환경(`vllm-env/`)에서 돌린다. 이전 운영 RunPod 엔드포인트는 `max_model_len` 8192였다.
 
 ### 서빙 비교·반입 (`scripts/serving/`, #743·#745)
 
@@ -72,7 +74,7 @@ vLLM은 Unsloth와 패키지가 충돌해 별도 가상환경(`/workspace/vllm-e
 
 - GGUF 변환 스크립트: 따로 없음. CPU용은 Google 공식 QAT Q4_0 GGUF를 받고, LoRA만 llama.cpp `convert_lora_to_gguf.py --base <QAT 16비트 원본 설정>`으로 바꿨다(infra 9.13)
 - 테스트(가짜 데이터): 없음
-- 평가 결과 숫자: `eval_lora.py`·`vllm_check.py` 실행 결과는 Pod 안에만 남아 `results/`에 없다
+- 평가 결과 숫자: `eval_lora.py`·`vllm_check.py` 실행 결과는 학습 환경 안에만 남아 `results/`에 없다
 
 ## 서빙
 
@@ -170,7 +172,7 @@ report-service `input_scores` 기준: 서술 초5·6, 논술 초4~6. 프리미�
 ## 확인 필요
 
 - [ ] 71818·71819 이유 문장 이용 조건 (#475). 학습에 논술 71819를 썼다(M2 논술 점수는 545 에세이)
-- [ ] `eval_lora.py`·`vllm_check.py` 실행 결과 숫자를 Pod에서 옮겨 `results/`에 기록
+- [ ] `eval_lora.py`·`vllm_check.py` 실행 결과 숫자를 학습 환경에서 옮겨 `results/`에 기록
 - [x] 학습 기준 모델 저장소: `google/gemma-4-26B-A4B-it-qat-q4_0-unquantized`(kim-4480 확인, 2026-11-18, #745)
 - [ ] 학습 기준 모델 revision
 - [x] S3 경로·manifest: 위 S3 반입 절(`manifest.json` sha256 `adb264cb…`, 13개 파일)
