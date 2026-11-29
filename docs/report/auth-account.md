@@ -378,7 +378,7 @@ Google 계정이 없는 사용자는 가입할 수 없었고 부하 시험 계�
 
 ## 19. 첫 사용 안내 완료 기록 (#1035, 2026-11-25)
 
-에픽 #1034의 core 부분. 제안 [onboarding 7.1 B안](../proposals/onboarding.md)대로 학부모·학생이 첫 사용 안내를 끝냈는지 서버에 남긴다. DB 변경 근거는 [infra 9.29](infra.md#929-첫-사용-안내-완료-기록-migration-v58-1035-2026-11-25).
+에픽 #1034의 core 부분. 제안 [onboarding 7.1 B안](../proposals/onboarding.md)대로 학부모·학생이 첫 사용 안내를 끝냈는지 서버에 남긴다. DB 변경 근거는 [infra 9.30](infra.md#930-첫-사용-안내-완료-기록-migration-v58-1035-2026-11-25).
 
 ### API·권한·저장
 
