@@ -226,8 +226,6 @@
   justify-content: space-between;
   gap: 12px 16px;
 }
-#class-journal .cj-app-student .st-world .st-room-head .st-title-mix { font-size: 54px; }
-#class-journal .cj-app-student .st-room-head .st-title-mix span { font-size: 0.78em; }
 #class-journal .cj-app-student .st-room-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 #class-journal .cj-app-student .st-world .st-room-btn {
   display: inline-flex;
@@ -790,7 +788,6 @@
 }
 /* 좁은 화면: 방이 작아 그 위에 겹치던 알림·고르기 창을 방 아래로 내리고, 가구 이름표 대신 아래 버튼 */
 @media (max-width: 640px) {
-  #class-journal .cj-app-student .st-world .st-room-head .st-title-mix { font-size: 40px; }
   #class-journal .cj-app-student .st-room-actions { width: 100%; }
   #class-journal .cj-app-student .st-world .st-room-actions > button { flex: 1 1 auto; }
   #class-journal .cj-app-student .st-world .st-room-tag { display: none; }
@@ -1120,4 +1117,9 @@
 #class-journal .cj-app-student .st-world .st-room-chip.is-yellow { border-color: var(--st-line-cream); background: var(--st-cream); box-shadow: 0 4px 0 var(--st-line-cream); }
 @media (max-width: 640px) {
   #class-journal .cj-app-student .st-room-new { max-width: none; }
+}
+/* 태블릿 세로(641~900): 방이 낮아 왼쪽 아래 새 액자 알림이 책상 이름표를 덮었다(#1110). 오른쪽 아래로 옮기고, 그동안 걷기 안내는 숨긴다 */
+@media (min-width: 641px) and (max-width: 900px) {
+  #class-journal .cj-app-student .st-room-new { left: auto; right: 20px; max-width: min(300px, 42%); }
+  #class-journal .cj-app-student .st-mini-room:has(.st-room-new) .st-room-hint { display: none; }
 }

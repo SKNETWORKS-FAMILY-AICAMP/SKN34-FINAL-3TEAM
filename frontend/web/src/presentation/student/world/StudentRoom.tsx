@@ -66,6 +66,10 @@ function FrameArt({ frame }: { frame: { themeId: string; title?: string; imageUr
   return <FrameScene className="st-room-scene" themeId={frame.themeId} title={frame.title} />
 }
 
+/** 팻말을 방 칸 안으로 당길 때 화면 끝과 띄우는 거리(px)와, 옷장 앞면(WARDROBE.z + 65)보다 앞인 깊이 */
+const SIGN_EDGE = 8
+const SIGN_FRONT_Z = WARDROBE.z + 72
+
 /**
  * 내 방(/student/room, P27·FN-RET-09, #556·#648). 시안 MyPage의 그림체를 방 안 시점·고정 시점으로 그린다.
  * 사용자 결정 2026-11-16: 가구 = 메뉴. 방 가운데(출발 자리)에서 출발한 뭉치가 바닥을 누르거나 방향키로 걸어가 갈 곳 앞 발판에 서면 말풍선 단추로 간다
@@ -73,6 +77,7 @@ function FrameArt({ frame }: { frame: { themeId: string; title?: string; imageUr
  * "방 꾸미기"를 누르면 아래 서랍(액자 걸기·벽지·가구)에서 고른 것이 위 방에 바로 보이고, 저장해야 반영된다
  * (액자는 추억의 벽 저장 PUT, 벽지·가구는 착용 저장 PUT). 뭉치 자리는 저장하지 않는다.
  */
+
 export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, onStory, onJournal, onCommunity }: {
   child: Child
   onTheme: () => void
@@ -293,6 +298,37 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
     })
     hint.style.visibility = hit ? 'hidden' : ''
   })
+  // 팻말이 방 칸 밖으로 나가면(768·1024에서 문 팻말이 오른쪽 끝에서 잘림, #1110) 화면 안쪽으로 당긴다. 팻말 화면 폭은 글자가 늘 화면 16px이라
+  // 자리와 상관없이 거의 같아, 그린 뒤 한 번 재 둔다. 뒷벽에서 그대로 당기면 옷장 뒤에 가려지므로, 당길 때만 옷장 앞면보다 앞(SIGN_FRONT_Z)에서
+  // 화면 높이는 그대로, 가로는 안쪽 자리가 되는 방 좌표를 찾는다(왼쪽 벽 팻말은 그대로)
+  const [signW, setSignW] = useState<Partial<Record<MatId, number>>>({})
+  useLayoutEffect(() => {
+    const holder = holderRef.current
+    if (!holder) return
+    const next: Partial<Record<MatId, number>> = {}
+    for (const t of holder.querySelectorAll<HTMLElement>('.st-room-tag[data-sign]')) {
+      const w = t.querySelector('.st-room-sign')?.getBoundingClientRect().width ?? 0
+      if (w > 0) next[t.dataset.sign as MatId] = Math.round(w)
+    }
+    const changed = (Object.keys(next) as MatId[]).some((k) => Math.abs((signW[k] ?? 0) - (next[k] ?? 0)) > 2)
+    // 그린 뒤 재야 아는 값(아래 말풍선과 같은 방식, 값이 같으면 다시 그리지 않음)
+    // eslint-disable-next-line react/set-state-in-effect
+    if (changed) setSignW(next)
+  }, [editing, fit.w, signW, holderRef])
+  const placeSign = (id: MatId, sign: { x: number; y: number; z: number; left?: boolean }) => {
+    const w = signW[id]
+    if (sign.left || !w) return sign
+    const c = toHolder(sign.x, sign.y, sign.z)
+    const tx = clamp(c.x, SIGN_EDGE + w / 2, fit.w - SIGN_EDGE - w / 2)
+    if (Math.abs(tx - c.x) < 1) return sign
+    let x = sign.x, y = sign.y
+    for (let i = 0; i < 4; i++) {
+      const p = toHolder(x, y, SIGN_FRONT_Z), px = toHolder(x + 1, y, SIGN_FRONT_Z), py = toHolder(x, y + 1, SIGN_FRONT_Z)
+      x += (tx - p.x) / Math.max(px.x - p.x, 0.01)
+      y += (c.y - p.y) / Math.max(py.y - p.y, 0.01)
+    }
+    return { x, y, z: SIGN_FRONT_Z }
+  }
   const bubble = onMat ? SPOTS.find((s) => s.id === onMat) : undefined
   const bubbleAt = toHolder(pos.x, -150, pos.z)
   // 뭉치에 가장 가까운 물건(말풍선이 뜨는 거리 MAT_RADIUS 안) 팻말만 천천히 둥둥(#미니룸이슈 59). 걷는 중에도 따라 바뀌고, 안에 물건이 없으면 아무것도 안 움직인다
@@ -533,11 +569,14 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
                 )
               })}
               {/* 가구 팻말: 걷지 않아도 누르면 바로 간다(SPOTS.sign, #1093). 흔들림은 안쪽 글자 판에만(바깥 transform은 자리) */}
-              {!editing && SPOTS.filter((s) => s.go).map((s) => (
-                <button key={s.id} type="button" className={`st-f st-room-tag st-tag-${s.id}${nearSign === s.id ? ' is-near' : ''}`} style={{ transform: signTransform(s.sign), '--st-sign-px': signPx(s.sign) } as CSSProperties} onClick={s.go}>
-                  <span className="st-room-sign">{s.label}</span>
-                </button>
-              ))}
+              {!editing && SPOTS.filter((s) => s.go).map((s) => {
+                const at = placeSign(s.id, s.sign)
+                return (
+                  <button key={s.id} type="button" data-sign={s.id} className={`st-f st-room-tag st-tag-${s.id}${nearSign === s.id ? ' is-near' : ''}`} style={{ transform: signTransform(at), '--st-sign-px': signPx(at) } as CSSProperties} onClick={s.go}>
+                    <span className="st-room-sign">{s.label}</span>
+                  </button>
+                )
+              })}
               <div className={`st-f st-room-shadow${moving ? ' is-moving' : ''}`} aria-hidden="true"
                 style={{ transform: `translate3d(${pos.x}px,-2px,${pos.z}px) rotateX(90deg) scale(${jumping ? 0.6 : 1})`, opacity: jumping ? 0.5 : 1 }} />
               <div className={`st-f st-room-char${moving || dragging ? ' is-moving' : ''}`} aria-hidden="true"
