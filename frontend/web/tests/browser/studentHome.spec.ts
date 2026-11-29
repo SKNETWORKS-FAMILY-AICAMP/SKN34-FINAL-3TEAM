@@ -52,7 +52,8 @@ async function week(page: Page, plan: { weekday: number; days: string; pick?: 'c
 
 const chips = (page: Page) => page.getByRole('list', { name: '이번 주 진행' })
 const chip = (page: Page, day: string) => chips(page).getByRole('listitem', { name: new RegExp(`^${day}요일 `) })
-const chipButtons = (page: Page) => chips(page).getByRole('button')
+// 요일 칸 중 문제를 여는 단추(#1110: 단서가 열린 칸은 '단서 보기' 단추라 뺀다)
+const chipButtons = (page: Page) => chips(page).getByRole('button', { name: /문제/ })
 const missedCard = (page: Page) => page.getByRole('button', { name: /^아직 안 푼 문제/ })
 const NO_PAYMENT = /결제|구매|이용권|프리미엄/
 
@@ -77,7 +78,7 @@ test('#882 일반 목록에서 내려간 미션을 주간 홈·주말 다시 풀
   })
   await expect(page.getByRole('heading',{name:'게시 주간의 지도'})).toBeVisible()
   // 테마 문제는 오늘 장면을 거친다(#807). 게시본 요일에 대화가 없어 장면 없이 바로 답 쓰기
-  await page.getByRole('button',{name:/오늘 문제 풀기/}).click()
+  await page.getByRole('button',{name:/오늘 단서 찾기/}).click()
   await page.waitForURL('**/student/attempts/**')
   await expect(page.locator('.sw-question')).toContainText('MON 게시했던 질문')
   const key = await page.evaluate(async (id:string)=>{
@@ -105,12 +106,12 @@ test('#882 일반 목록에서 내려간 미션을 주간 홈·주말 다시 풀
 test('오늘 문제(목요일): 큰 버튼은 오늘 문제, 지난 날은 모두 풀어 카드가 없고 오늘 칩만 누를 수 있다', async ({ page }) => {
   await student(page)
   await homeState(page, 'today')
-  await expect(page.getByRole('button', { name: '오늘 문제 풀기', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '오늘 단서 찾기', exact: true })).toBeVisible()
   await expect(page.getByText('오늘 안에 풀면 +5 포인트')).toBeVisible()
   await expect(missedCard(page)).toHaveCount(0)
   await expect(chip(page, '수')).toHaveAccessibleName('수요일 그날 풀었어요')
   await expect(chip(page, '금')).toHaveAccessibleName('금요일 아직 안 열렸어요')
-  await expect(chipButtons(page)).toHaveText(['목오늘'])
+  await expect(chipButtons(page)).toHaveText(['?오늘'])
   await chips(page).getByRole('button', { name: '목요일 문제 풀기' }).click()
   await throughTodayScene(page)
 })

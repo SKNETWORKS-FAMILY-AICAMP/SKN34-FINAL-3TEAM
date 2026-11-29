@@ -507,8 +507,8 @@
 #class-journal .cj-app-student .st-preview-head i { padding: 4px 10px; border-radius: 999px; font-style: normal; font-weight: 700; font-size: var(--st-fs-xs, 14px); }
 #class-journal .cj-app-student .st-preview-head em { background: var(--st-preview-frame, var(--sk-frame)); color: var(--sk-ink); }
 #class-journal .cj-app-student .st-preview-head i { border: 1.5px solid var(--sk-ink); }
-#class-journal .cj-app-student .st-preview-scene { position: relative; aspect-ratio: 3 / 2; border: 2px solid var(--sk-line); border-radius: 18px; overflow: hidden; }
-#class-journal .cj-app-student .st-preview-art { position: absolute; left: 0; right: 0; top: 50%; aspect-ratio: 10 / 8; transform: translateY(-50%); }
+#class-journal .cj-app-student .st-preview-scene { position: relative; aspect-ratio: 5 / 4; border: 2px solid var(--sk-line); border-radius: 18px; overflow: hidden; }
+#class-journal .cj-app-student .st-preview-art { position: absolute; inset: 0; }
 #class-journal .cj-app-student .st-preview-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 #class-journal .cj-app-student .st-preview-buddy { position: absolute; }
 #class-journal .cj-app-student .st-preview-buddy .st-companion { width: 100%; height: auto; }

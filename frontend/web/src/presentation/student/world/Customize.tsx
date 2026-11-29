@@ -373,7 +373,7 @@ function Preview({ shop, picks, tab }: { shop: LookShop; picks: Picks; tab: Cust
         <div className="st-custom-preview-box st-preview-home" style={frame}>
           <div className="st-preview-paper">
             <p className="st-preview-head"><b>{th.sub}</b><span><em>홈</em><i>내 방</i></span></p>
-            {/* 홈 장면과 같은 틀(3:2)·그림(10:8)·자리·비율(homeScene.ts): 캐릭터가 테마마다 발판 가운데에 선다 */}
+            {/* 홈 장면과 같은 틀·그림 비율 5:4(#1110 v3)·자리·비율(homeScene.ts): 캐릭터가 테마마다 발판 가운데에 선다 */}
             <div className="st-preview-scene">
               <div className="st-preview-art">
                 <img src={`/student-assets/home/${th.id}.jpg`} alt="" />

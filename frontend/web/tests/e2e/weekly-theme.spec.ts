@@ -18,16 +18,16 @@ test('주간 테마 시작 이야기 → 월요일 문제·되묻기 → 마무�
   try {
     // #648·#487 새 홈: 옛 "이번 주 테마" 카드·요일별 문제 목록 대신 왼쪽 테마 제목·오늘 문제 버튼, 오른쪽 요일 칩(FN-RET-07, user-flow 3.2)
     await expect(page.getByRole('heading', { level: 1, name: theme.title, exact: true })).toBeVisible()
-    await expect(page.getByText(`안녕, ${nickname}! · 이번 주 테마`)).toBeVisible()
+    await expect(page.getByText("이번 주 사건", { exact: true })).toBeVisible()
     const chips = page.getByRole('list', { name: '이번 주 진행' })
     const mondayChip = chips.getByRole('listitem', { name: /^월요일 / })
     // 안 푼 문제를 풀 수 있는 마지막 날: 평일은 토요일, 토요일(프리미엄 일요일)은 오늘(#487 45행)
     const until = kstWeekday() === 6 ? '오늘까지' : '토요일까지'
     await expect(mondayChip).toHaveAccessibleName(monday ? '월요일 오늘 문제' : `월요일 아직 안 풀었어요, ${until} 풀 수 있어요`)
-    // 월요일 문제를 여는 버튼: 월요일에는 "오늘 문제 풀기", 화~토에는 "아직 안 푼 문제 N개 · 월…요일"(가장 앞 요일인 월요일부터 엶,
+    // 월요일 문제를 여는 버튼: 월요일에는 "오늘 단서 찾기", 화~토에는 "아직 안 푼 문제 N개 · 월…요일"(가장 앞 요일인 월요일부터 엶,
     // 다른 요일은 요일 칩으로 고름 #487 42행)
     const openMonday = monday
-      ? page.getByRole('button', { name: '오늘 문제 풀기', exact: true })
+      ? page.getByRole('button', { name: '오늘 단서 찾기', exact: true })
       : page.getByRole('button', { name: /^아직 안 푼 문제 \d개 · 월/ })
     await openMonday.click()
 

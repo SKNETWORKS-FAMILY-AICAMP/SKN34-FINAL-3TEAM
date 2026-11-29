@@ -1,4 +1,5 @@
-/* 학생 홈(#589·#648): 왼쪽 테마 정보 + 오른쪽 우리 집 장면. 1440×900에서 스크롤 없이 보이게 장면 크기를 창 높이에 맞춘다 */
+/* 학생 홈(#589·#648, #1110 v3 게임 홈 "이번 주 사건"): 왼쪽 글 칸(사건 → 제목 → 질문 → 시작 이야기 → 모은 단서 → 주 단추) + 오른쪽 섬.
+   1440×900에서 스크롤 없이 보이게 섬 크기와 시작 이야기 카드 높이를 창 높이에 맞춘다 */
 #class-journal .st-world .sh-home {
   display: flex;
   flex-direction: column;
@@ -14,130 +15,206 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 #class-journal .st-world .sh-hello {
   margin: 0;
-  font-family: var(--st-body);
-  font-weight: 700;
-  font-size: 20px;
-  color: var(--sk-sub);
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
+  font-size: 15px;
+  color: var(--st-sub);
 }
 #class-journal .st-world .sh-title {
-  margin: 0;
+  margin: -6px 0 0;
   font-family: var(--st-display);
   font-weight: 400;
-  font-size: clamp(40px, 3.8vw, 58px);
-  line-height: 1.08;
+  font-size: 40px;
+  line-height: 1.15;
   color: var(--sk-ink);
 }
 #class-journal .st-world .sh-question {
-  margin: 0;
+  margin: -4px 0 0;
   font-family: var(--st-body);
-  font-weight: 700;
-  font-size: 24px;
+  font-weight: 400;
+  font-size: 18px;
   line-height: 1.45;
 }
+/* 시작 이야기 카드: 누르는 카드(옅은 선·아랫단), 그림 위 왼쪽 가운데에 보조 단추 모양 글자 */
+#class-journal .st-world .sh-intro {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: clamp(96px, calc(100dvh - 740px), 200px);
+  margin: 2px 0 5px;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid var(--st-line);
+  border-radius: 20px;
+  background: var(--st-sky);
+  box-shadow: 0 5px 0 var(--st-line);
+  cursor: pointer;
+}
+#class-journal .st-world .sh-intro img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#class-journal .st-world .sh-intro-go {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px 0 8px;
+  box-sizing: border-box;
+  border: 2px solid var(--st-line);
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 4px 0 var(--st-line);
+  color: var(--st-ink);
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
+  font-size: 16px;
+}
+#class-journal .st-world .sh-intro-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--st-ink);
+  color: #ffffff;
+  font-size: 11px;
+}
+#class-journal .st-world .sh-intro:hover .sh-intro-go { background: var(--st-sky); }
+#class-journal .st-world .sh-intro:active { transform: translateY(5px); box-shadow: none; }
+/* 모은 단서 칸(요일 칩을 합침): 열린 칸 = 크림 + 돋보기, "?" 칸 = 지금 풀 수 있으면 흰 누르는 칸, 아니면 못 여는 칸 */
+#class-journal .st-world .sh-clues { display: flex; flex-direction: column; gap: 8px; }
+#class-journal .st-world .sh-clues-head {
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
+  font-size: 15px;
+}
+#class-journal .st-world .sh-clues-head span { font-weight: 700; color: var(--st-sub); }
+#class-journal .st-world .sh-clue-row {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 5px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+#class-journal .st-world .sh-clue-row li { display: flex; min-width: 0; }
+#class-journal .st-world .sh-clue {
+  flex: 1;
+  min-width: 0;
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-sizing: border-box;
+  padding: 6px 2px;
+  border: 2px solid var(--st-line);
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 5px 0 var(--st-line);
+  color: var(--st-ink);
+  font: inherit;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
+}
+#class-journal .st-world .sh-clue small { font-size: 14px; font-weight: var(--st-ui-weight); white-space: nowrap; }
+#class-journal .st-world .sh-clue-q { font-size: 22px; line-height: 1; }
+#class-journal .st-world .sh-clue[data-got] { border-color: var(--st-line-cream); background: #fffdf6; box-shadow: 0 5px 0 var(--st-line-cream); }
+#class-journal .st-world .sh-clue[data-lock] { border-color: var(--st-lock-line); background: var(--st-lock-bg); box-shadow: 0 5px 0 var(--st-lock-line); color: var(--st-lock-ink); }
+#class-journal .st-world .sh-clue[data-doing] { border-color: var(--st-yellow-lip); background: var(--st-cream); box-shadow: 0 5px 0 var(--st-yellow-lip); }
+#class-journal .st-world button.sh-clue { cursor: pointer; }
+#class-journal .st-world button.sh-clue:hover { background: var(--st-sky); }
+#class-journal .st-world button.sh-clue[data-got]:hover { background: var(--st-cream); }
+#class-journal .st-world button.sh-clue:active { transform: translateY(5px); box-shadow: none; }
+#class-journal .st-world .sh-clue-latest {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 15px;
+  color: var(--st-ink);
+}
+#class-journal .st-world .sh-clue-bonus { margin: -4px 0 0; font-size: 15px; color: var(--st-sub); }
+#class-journal .st-world .sh-clue-bonus b { color: var(--st-ink); font-weight: 800; }
 #class-journal .st-world .sh-cta-row {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 6px;
 }
 #class-journal .st-world .sh-cta {
   display: inline-flex;
   align-items: center;
-  gap: 14px;
-  min-height: 64px;
-  padding: 0 14px 0 28px;
-  border: 2px solid var(--sk-line);
-  border-radius: 999px;
-  background: var(--sk-accent);
-  color: var(--sk-ink);
+  justify-content: center;
+  gap: 12px;
+  min-height: 68px;
+  padding: 0 24px;
+  box-sizing: border-box;
   font-family: var(--st-ui); font-weight: var(--st-ui-weight);
-  font-size: clamp(23px, calc(1.8vw + 1px), 27px);
-  box-shadow: var(--sk-shadow);
+  font-size: 24px;
   cursor: pointer;
 }
-#class-journal .st-world .sh-cta:hover { background: var(--sk-ink); color: var(--sk-yellow); }
-#class-journal .st-world .sh-cta-plain { padding: 0 28px; background: var(--sk-paper); }
-#class-journal .st-world .sh-cta-play {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--sk-ink);
-  color: #ffffff;
-  font-size: 16px;
-}
+#class-journal .st-world .sh-cta-play { font-size: 18px; }
 #class-journal .st-world .sh-cta-note {
   margin: 0;
   display: flex;
   flex-direction: column;
-  font-size: 18px;
+  font-size: 15px;
   line-height: 1.5;
+  color: var(--st-sub);
 }
-/* 안 푼 지난 문제(시안 Home behind). 1440×900에서 이 칸이 있어도 한 화면에 들도록 위아래 여백을 줄임(전 10px, 학생 틀 903px → 900px 이하) */
+#class-journal .st-world .sh-cta-row .sh-cta-note { align-items: center; text-align: center; }
+#class-journal .st-world .sh-cta-note b { color: var(--st-ink); font-weight: 800; }
+/* 안 푼 지난 문제(시안 Home behind): 보조 단추 모양 */
 #class-journal .st-world .sh-missed {
-  align-self: flex-start;
+  align-self: stretch;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 0;
   padding: 6px 16px;
   line-height: 1.4;
-  border: 0;
-  border-radius: 18px;
-  background: var(--st-cream);
+  border: 2px solid var(--st-line);
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 5px 0 var(--st-line);
   color: var(--sk-ink);
   font: inherit; font-family: var(--st-ui); font-weight: var(--st-ui-weight);
-  font-size: 18px;
+  font-size: 16px;
   text-align: left;
   cursor: pointer;
 }
-#class-journal .st-world .sh-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-#class-journal .st-world .sh-stat {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-  gap: 4px;
-  min-width: 140px;
-  min-height: 74px;
-  padding: 8px 16px;
-  box-sizing: border-box;
-  border: 2px solid var(--sk-line);
-  border-radius: 18px;
-  color: var(--sk-ink);
-  font: inherit; font-family: var(--st-ui); font-weight: var(--st-ui-weight);
-  text-align: left;
-  box-shadow: var(--sk-shadow);
-}
-#class-journal .st-world .sh-stat small { font-size: 15px; font-weight: var(--st-ui-weight); }
-#class-journal .st-world .sh-stat b { font-family: var(--st-display); font-weight: 400; font-size: 30px; line-height: 1; }
-#class-journal .st-world .sh-stat-clue { background: var(--st-sky); }
-#class-journal .st-world .sh-stat-point { background: var(--st-sky); cursor: pointer; }
-#class-journal .st-world .sh-links { display: flex; flex-wrap: wrap; gap: 16px; }
+#class-journal .st-world .sh-missed span { font-size: 15px; font-weight: 700; color: var(--st-sub); }
+#class-journal .st-world .sh-missed:active { transform: translateY(5px); box-shadow: none; }
+#class-journal .st-world .sh-links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 #class-journal .st-world .sh-links button {
   min-height: 44px;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--sk-ink);
+  color: var(--st-sub);
   font: inherit; font-family: var(--st-ui);
   font-weight: var(--st-ui-weight);
-  font-size: 18px;
+  font-size: 15px;
   text-decoration: underline;
   cursor: pointer;
 }
 
-/* 우리 집 장면: 폭 = min(너비 52%, (창 높이 - 위쪽 여백·메뉴·칩) × 1.5), 틀 비율 3:2. 그림(10:8)은 안쪽 sh-scene-art에 두어 캐릭터·집 위치가 그림 기준 그대로 */
+/* 우리 집 장면(#1110 v3): 틀 = 그림 비율 5:4(그림을 자르지 않음). 폭 = min(너비 52%, (창 높이 − 위쪽 여백·메뉴) × 1.25). 위치 값(homeScene.ts)은 그림 기준 그대로 */
 #class-journal .st-world .sh-scene-col {
   flex: none;
   display: flex;
@@ -147,22 +224,20 @@
 }
 #class-journal .st-world .sh-scene {
   position: relative;
-  width: min(52vw, calc((100dvh - 352px) * 1.5));
+  width: min(52vw, calc((100dvh - 300px) * 1.25));
   max-width: 100%;
-  aspect-ratio: 3 / 2;
-  border: 2px solid var(--sk-line);
+  aspect-ratio: 5 / 4;
+  margin-bottom: 8px;
+  border: 3px solid var(--st-line);
   border-radius: 28px;
+  box-shadow: 0 8px 0 var(--st-line);
   overflow: hidden;
-  background: var(--sk-frame);
+  background: var(--st-sky);
   container-type: inline-size; /* 안의 말풍선·이름표 글자를 장면 폭(cqw)에 맞춤 */
 }
 #class-journal .st-world .sh-scene-art {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  aspect-ratio: 10 / 8;
-  transform: translateY(-50%);
+  inset: 0;
 }
 #class-journal .st-world .sh-scene-bg {
   position: absolute;
@@ -171,14 +246,16 @@
   height: 100%;
   object-fit: cover;
 }
+/* 섬 위 요소(표지·팻말·포인트 칩): 흰 바탕 + 옅은 하늘 선 + 아랫단 4px. 표지는 오른쪽 위, 포인트는 왼쪽 위(#1110 v3) */
 #class-journal .st-world .sh-scene-tag {
   position: absolute;
-  left: 2.4cqw;
+  right: 2.2cqw;
   top: 2.2cqw;
   padding: 0.9cqw 2cqw;
-  border: 2px solid var(--sk-line);
+  border: 2px solid var(--st-line);
   border-radius: 999px;
   background: #ffffff;
+  box-shadow: 0 4px 0 var(--st-line);
   font-family: var(--st-ui);
   font-weight: var(--st-ui-weight);
   font-size: clamp(14px, 2.2cqw, 15px);
@@ -204,7 +281,7 @@
   bottom: -4px;
   transform: translateX(-50%);
   padding: 0.8cqw 2cqw;
-  border: 2px solid var(--sk-line);
+  border: 2px solid var(--st-line);
   border-radius: 999px;
   background: #ffffff;
   color: var(--sk-ink);
@@ -212,8 +289,43 @@
   font-weight: var(--st-ui-weight);
   font-size: clamp(14px, 2.2cqw, 15px);
   white-space: nowrap;
-  box-shadow: var(--sk-shadow);
+  box-shadow: 0 4px 0 var(--st-line);
 }
+#class-journal .st-world .sh-scene-points {
+  position: absolute;
+  left: 2.2cqw;
+  top: 2.2cqw;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px 0 8px;
+  box-sizing: border-box;
+  border: 2px solid var(--st-line-cream);
+  border-radius: 999px;
+  background: var(--st-cream);
+  box-shadow: 0 4px 0 var(--st-line-cream);
+  color: var(--st-ink);
+  cursor: pointer;
+}
+#class-journal .st-world .sh-scene-points i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--st-ink);
+  border-radius: 50%;
+  background: var(--st-yellow);
+  font-style: normal;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
+  font-size: 12px;
+}
+#class-journal .st-world .sh-scene-points b { font-family: var(--st-display); font-weight: 400; font-size: 20px; line-height: 1; }
+#class-journal .st-world .sh-scene-points:hover { background: #fffdf6; }
+#class-journal .st-world .sh-scene-points:active { transform: translateY(4px); box-shadow: none; }
 /* 캐릭터 크기는 장면 폭에 비례(장면 폭의 18%). 고정 px이면 창이 작을 때 캐릭터만 커 보임(사용자 의견 2026-11-15) */
 #class-journal .st-world .sh-buddy {
   position: absolute;
@@ -273,89 +385,17 @@
   animation: sh-pop 0.3s ease-out both;
 }
 
-/* 요일 칩: ✓ 풀었음 · ✗ 안 풀었음 · 오늘 · 아직 안 열림 */
-#class-journal .st-world .sh-chips {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-}
-#class-journal .st-world .sh-chips li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 16px;
-  box-sizing: border-box;
-  border: 2px solid var(--sk-line);
-  border-radius: 999px;
-  background: #ffffff;
-  font-family: var(--st-ui);
-  font-weight: var(--st-ui-weight);
-  font-size: 17px;
-}
-#class-journal .st-world .sh-chips li[data-state='done'] { background: var(--sk-ink); color: #ffffff; }
-#class-journal .st-world .sh-chips li[data-state='late'] { background: var(--sk-paper); border: 2px solid var(--sk-ink); }
-#class-journal .st-world .sh-chips li[data-state='missed'] { background: var(--st-cream); border: 0; }
-#class-journal .st-world .sh-chips li[data-state='today'],
-#class-journal .st-world .sh-chips li[data-state='doing'] { background: var(--sk-yellow); border: 2px solid var(--st-ink); }
-#class-journal .st-world .sh-chips li[data-state='later'] { border: 2px dashed #7a8c88; }
-#class-journal .st-world .sh-chips li[data-state='closed'] { background: #eef1f0; border: 2px dashed #7a8c88; color: #4c5f5a; }
-/* 지금 풀 수 있는 날(공개된 안 푼 문제·푸는 중)은 칩을 눌러 그날 문제를 연다(#487 42행). 누를 수 있는 칩만 그림자·떠오름 */
-#class-journal .st-world .sh-chips li[data-can] { padding: 0; box-shadow: var(--sk-shadow); transition: transform 0.2s; }
-#class-journal .st-world .sh-chips li[data-can][data-state='today'],
-#class-journal .st-world .sh-chips li[data-can][data-state='doing'] { box-shadow: var(--sk-shadow); }
-#class-journal .st-world .sh-chips li[data-can]:hover { transform: translateY(-2px); }
-#class-journal .st-world .sh-chip-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  color: inherit;
-  font: inherit; font-family: var(--st-ui); font-weight: var(--st-ui-weight);
-  cursor: pointer;
-}
-#class-journal .st-world .sh-chip-btn:focus-visible { outline: 4px solid var(--st-ink); outline-offset: 3px; }
-#class-journal .st-world .sh-chip-tag {
-  display: inline-flex;
-  align-items: center;
-  margin-left: 2px;
-  padding: 2px 8px;
-  border: 1.5px solid var(--sk-line);
-  border-radius: 999px;
-  background: var(--sk-paper);
-  font-family: var(--st-ui);
-  font-weight: var(--st-ui-weight);
-  font-size: var(--st-fs-xs, 14px);
-  line-height: 1.2;
-}
-#class-journal .st-world .sh-chip-note { margin: 0; text-align: center; font-family: var(--st-body); font-weight: 700; font-size: 15px; }
-
 @media (prefers-reduced-motion: reduce) {
   #class-journal .st-world .sh-bob,
   #class-journal .st-world .sh-bubble { animation: none; }
-  #class-journal .st-world .sh-chips li[data-can] { transition: none; }
-  #class-journal .st-world .sh-chips li[data-can]:hover { transform: none; }
+  #class-journal .st-world :is(.sh-clue, .sh-intro, .sh-missed, .sh-scene-points):active { transform: none; }
 }
 @media (max-width: 900px) {
   #class-journal .st-world .sh-hero { flex-direction: column; align-items: stretch; }
   #class-journal .st-world .sh-scene { width: 100%; }
+  #class-journal .st-world .sh-intro { height: 160px; }
 }
-/* 요일 칩 다섯 개를 한 줄로 고정(두 줄로 접히지 않게, 사용자 의견 2026-11-16 "모바일 화면에서는 두 줄 말고 한 줄로") */
 @media (max-width: 640px) {
-  #class-journal .st-world .sh-chips { flex-wrap: nowrap; gap: 4px; width: 100%; box-sizing: border-box; }
-  #class-journal .st-world .sh-chips li { flex: 1 1 0; min-width: 0; justify-content: center; gap: 2px; padding: 0 4px; font-size: 16px; }
-  #class-journal .st-world .sh-chips li[data-can] { padding: 0; }
-  /* "오늘"·"푸는 중" 표시가 붙은 칩은 두 칸 폭(똑같이 나누면 표시가 잘림) */
-  #class-journal .st-world .sh-chips li:has(.sh-chip-tag) { flex-grow: 2; }
-  #class-journal .st-world .sh-chip-btn { width: 100%; justify-content: center; gap: 2px; padding: 0 4px; }
-  #class-journal .st-world .sh-chips li, #class-journal .st-world .sh-chip-tag { white-space: nowrap; }
-  #class-journal .st-world .sh-chip-tag { margin-left: 0; padding: 1px 4px; }
+  #class-journal .st-world .sh-clue-row { gap: 6px; }
+  #class-journal .st-world .sh-title { font-size: 34px; }
 }

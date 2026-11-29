@@ -50,10 +50,10 @@ async function mockTheme(page: Page, change: string, arg?: unknown) {
     await queryClient.invalidateQueries()
   }, { change, arg })
 }
-/** 홈 '오늘 문제 풀기'로 시작 이야기를 연다(홈 미션 목록을 받기 전에 누르면 아무 일도 없어 다시 누름) */
+/** 홈 '오늘 단서 찾기'로 시작 이야기를 연다(홈 미션 목록을 받기 전에 누르면 아무 일도 없어 다시 누름) */
 async function openTodayIntro(page: Page) {
   await expect(async () => {
-    if (!page.url().includes('/student/theme/intro')) await page.getByRole('button', { name: /오늘 문제 풀기/ }).click({ timeout: 3_000 })
+    if (!page.url().includes('/student/theme/intro')) await page.getByRole('button', { name: /오늘 단서 찾기/ }).click({ timeout: 3_000 })
     await expect(page).toHaveURL(/\/student\/theme\/intro/, { timeout: 3_000 })
   }).toPass({ timeout: 20_000 })
 }
