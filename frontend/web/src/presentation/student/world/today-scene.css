@@ -226,3 +226,11 @@
   #class-journal .st-world .ts-rise { animation: none; }
   #class-journal .st-world .ts-intro { display: none; }
 }
+/* 대사 칸 왼쪽 뭉치 자리(#1110): 칸 전체를 오른쪽으로 비키고 그 자리에 56px 뭉치(뭉치가 말할 때만 그림).
+   이름표·말꼬리 자리는 대사 칸 기준 계산이라 그대로 맞는다 */
+#class-journal .st-world .ts-talk[data-face] { left: calc(4% + 68px); }
+#class-journal .st-world .ts-face { position: absolute; left: -68px; bottom: 0; display: flex; justify-content: center; width: 60px; }
+#class-journal .st-world .ts-face .st-companion { width: 56px; height: auto; }
+@media (max-aspect-ratio: 5/4) {
+  #class-journal .st-world .ts-talk[data-face] { left: auto; margin-left: 72px; }
+}

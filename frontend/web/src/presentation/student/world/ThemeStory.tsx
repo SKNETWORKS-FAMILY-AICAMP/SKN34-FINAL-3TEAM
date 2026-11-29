@@ -106,14 +106,14 @@ export function ThemeStory({ child, kind, onHome, onAlbum, onCommunity, continui
           {canPlay && <button type="button" className="tw-go tw-go-plain tw-go-small" onClick={() => setStage('video')}>{m.video ? '시작 영상 다시 보기' : '시작 장면 다시 보기'}</button>}
         </header>
         <div className="tw-story-body">
-          <section aria-label="시작 이야기" className="tw-story-main">
-            {(m.image || (!canPlay && m.video)) && (
+          {/* 그림만 왼쪽(#1110: 설명 문단이 그림 아래·오른쪽 두 번 나왔음 → 오른쪽 하나로 합침) */}
+          {(m.image || (!canPlay && m.video)) && (
+            <div className="tw-story-main">
               <div className="tw-story-art">
                 <StoryArt m={m} label={label} still={canPlay} onImageError={() => fail(m.image)} onVideoError={() => fail(m.video)} />
               </div>
-            )}
-            <p className="tw-story-text">{m.text}</p>
-          </section>
+            </div>
+          )}
           <aside className="tw-story-side" aria-label="이번 주 수수께끼">
             {theme.bigQuestion && (
               <div className="tw-answer-card">
@@ -126,7 +126,13 @@ export function ThemeStory({ child, kind, onHome, onAlbum, onCommunity, continui
                 )}
               </div>
             )}
-            <p className="tw-story-how">월요일부터 금요일까지 하루에 한 문제씩 열려요. 문제를 마칠 때마다 단서가 하나씩 생기고, 금요일에 정답을 골라요.</p>
+            {/* 시작 이야기 글(테마 데이터)과 한 주 안내를 한 문단으로 */}
+            <section aria-label="시작 이야기" className="tw-story-intro">
+              <p className="tw-story-how">
+                <span className="tw-story-text">{m.text}</span>{' '}
+                월요일부터 금요일까지 하루에 한 문제씩 열려요. 문제를 마칠 때마다 단서가 하나씩 생기고, 금요일에 정답을 골라요.
+              </p>
+            </section>
             {/* 무료 일요일(테마 닫힘)에는 다시 보기만: 서버가 INTRO 기록을 받지 않고(409 THEME_STORY_NOT_ALLOWED) 시작할 문제도 없어 홈으로만(#487 45행) */}
             <button type="button" className="tw-go tw-go-big" disabled={record.isPending}
               onClick={() => {

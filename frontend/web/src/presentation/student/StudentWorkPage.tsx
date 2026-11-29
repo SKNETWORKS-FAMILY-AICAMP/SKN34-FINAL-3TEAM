@@ -913,7 +913,7 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
           <MissionHead mission={a.mission} />
           <h2 className="st-visually-hidden">마무리 · {a.revealKind === 'ANSWER' ? '정답과 비교해 보세요' : '예시 답과 비교해 보세요'}</h2>
           <div className="sw-reveal">
-            <ClampCard className="sw-card" label="내 답" expanded={expandedBy === '내 답'} onMore={() => setExpandedBy('내 답')} onLess={() => { setExpandedBy(null); window.scrollTo({ top: 0 }) }} head={<strong>내 답</strong>} foot={report} after={<PrevAnswer attempt={a} />}>
+            <ClampCard className="sw-card" label="내 답" expanded={expandedBy === '내 답'} onMore={() => setExpandedBy('내 답')} onLess={() => { setExpandedBy(null); window.scrollTo({ top: 0 }) }} head={<strong>내 답</strong>} after={<PrevAnswer attempt={a} />}>
               {answerVersions(true)}
               {f?.judgment?.m2Notices?.map((notice) => (
                 <p key={notice}>{notice}</p>
@@ -929,6 +929,8 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
                 : <p className="sw-reveal-none">{a.revealKind === 'ANSWER' ? '이 문제는 정답 글이 따로 없어요.' : '이 문제는 예시 답이 따로 없어요.'}</p>}
             </ClampCard>
           </div>
+          {/* 결과 신고는 내 답 칸 밖 아래 오른쪽 작은 글 링크(#1110) */}
+          {report && <div className="sw-finish-report">{report}</div>}
 
           {a.status === 'COMPLETED' && (
             <section className="sw-ideas sw-howwas sw-howwas-done" aria-label="돌아보기 완료">

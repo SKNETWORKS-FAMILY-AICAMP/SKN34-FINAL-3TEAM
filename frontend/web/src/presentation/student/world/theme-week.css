@@ -581,3 +581,8 @@
 @media (prefers-reduced-motion: reduce) {
   #class-journal .st-world .tw-review-card:active { transform: none; }
 }
+/* 이번 주 시작(#1110): 시작 이야기 글과 한 주 안내를 오른쪽 한 문단으로, 주 단추는 넓은 화면에서도 한 줄 */
+#class-journal .st-world .tw-intro .tw-story-intro { margin: 0; }
+#class-journal .st-world .tw-intro .tw-story-how { font-size: 18px; line-height: 1.7; }
+#class-journal .st-world .tw-intro .tw-story-how .tw-story-text { max-width: none; font: inherit; }
+#class-journal .st-world .tw-intro .tw-go-big { white-space: nowrap; padding-inline: 24px; font-size: clamp(19px, 1.35vw, 25px); }

@@ -2002,3 +2002,13 @@
 #class-journal .st-world .sw-body-feedback .sw-answers > .sw-toolbar:empty { display: none; }
 /* 쓰기 말풍선 안 서술형 칸 높이: 옛 첫 칸 190px 규칙(.ux-answer-fields > .cj-field:first-child textarea[placeholder])보다 앞서게 */
 #class-journal .st-world .sw-work .sw-mine[data-type='NARRATIVE'] .ux-answer-fields > .cj-field:first-child textarea[placeholder] { min-height: 96px; height: 112px; }
+/* 쓰기 링크 줄: "낱말 물어보기"만 옛 세로 단추 규칙(.sw-word-trigger)으로 떠 있었음 → 세 링크 높이·기준선 맞춤 */
+#class-journal .st-world .sw-talk-links .sw-word-trigger { flex-direction: row; min-width: 0; padding: 0; border-radius: 0; }
+/* 정답처럼 한 줄짜리 뭉치 묶음은 위아래 여백과 뭉치를 줄여 빈 공간을 덜(#1110) */
+#class-journal .st-world .sw-body-feedback .sw-feedback:not([data-waiting]):not(:has(.sw-ask)) { grid-template-columns: 88px minmax(0, 1fr); padding-block: 10px; }
+#class-journal .st-world .sw-body-feedback .sw-feedback:not([data-waiting]):not(:has(.sw-ask)) .sw-fb-face .st-companion { width: 88px; }
+/* 마무리: 내 답·정답 글은 문제 글과 같은 크기(18px)·굵기, 결과 신고는 칸 밖 아래 오른쪽 작은 글 링크 */
+#class-journal .st-world .sw-finish .sw-card .cj-quote,
+#class-journal .st-world .sw-finish .sw-card .sw-version .cj-quote { font-size: 18px; font-weight: 400; line-height: 1.5; }
+#class-journal .st-world .sw-finish-report { display: flex; justify-content: flex-end; margin-top: -8px; }
+#class-journal .st-world .sw-finish-report .sw-report a { color: var(--st-sub); font-size: 15px; text-decoration: underline; }
