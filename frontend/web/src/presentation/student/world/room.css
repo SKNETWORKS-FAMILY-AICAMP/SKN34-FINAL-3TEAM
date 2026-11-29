@@ -54,8 +54,8 @@
 }
 #class-journal .cj-app-student .st-world .st-album-go:hover { background: var(--sk-ink); color: var(--sk-yellow); }
 #class-journal .cj-app-student .st-album-shelf { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
-#class-journal .cj-app-student .st-world .st-album-shelf h2 { margin: 0; line-height: 1; font-family: var(--st-display); font-weight: 400; font-size: clamp(34px, 3vw, 46px); }
-#class-journal .cj-app-student .st-album-shelf h2 span { font-family: var(--st-body); font-size: 0.86em; }
+/* 칸 제목: BHS 한 가지(바탕체 섞어 쓰기 없앰, #1110 v2), 쪽 제목(40px)보다 작게 */
+#class-journal .cj-app-student .st-world .st-album-shelf h2 { margin: 0; line-height: 1.15; font-family: var(--st-display); font-weight: 400; font-size: 28px; }
 #class-journal .cj-app-student .st-album-grid {
   list-style: none;
   margin: 0;
@@ -131,7 +131,7 @@
 /* 낮은 창(1280×720 등): 제목·안내를 줄여 액자 한 줄이 보이게 */
 @media (min-width: 901px) and (max-height: 820px) {
   #class-journal .cj-app-student .st-album-page { gap: 8px; }
-  #class-journal .cj-app-student .st-world .st-album-shelf h2 { font-size: 30px; }
+  #class-journal .cj-app-student .st-world .st-album-shelf h2 { font-size: 24px; }
   #class-journal .cj-app-student .st-album-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); padding-top: 14px; }
   #class-journal .cj-app-student .st-album-card strong { font-size: 20px; }
 }

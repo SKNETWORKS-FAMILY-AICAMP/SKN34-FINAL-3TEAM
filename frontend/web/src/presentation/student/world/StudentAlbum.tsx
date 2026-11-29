@@ -82,7 +82,7 @@ export function StudentAlbum({ child, onOpen, onRoom }: {
       )}
       {data && (
         <section className="st-album-shelf" aria-labelledby="album-frames-h">
-          <h2 id="album-frames-h"><span>받은 </span>기념 액자</h2>
+          <h2 id="album-frames-h">받은 기념 액자</h2>
           <ul className="st-album-grid" aria-label="보유한 기념 액자">
             {data.items.map((item, n) => {
               const isNew = freshKeys.has(episodeKey(item)) || !item.seen
