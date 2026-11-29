@@ -571,9 +571,13 @@
 }
 #class-journal .st-world .tw-review-next { align-self: center; gap: 10px; min-height: 64px; padding: 0 40px; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 22px; }
 #class-journal .st-world .tw-review-note { color: var(--st-sub); }
+@media (min-width: 901px) {
+  #class-journal .st-world .tw-review-next.is-top { display: none; }
+}
 @media (max-width: 900px) {
   #class-journal .st-world .tw-review .tw-head { flex-wrap: wrap; }
   #class-journal .st-world .tw-review-next { align-self: stretch; }
+  #class-journal .st-world .tw-review-next.is-bottom { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   #class-journal .st-world .tw-review-card:active { transform: none; }

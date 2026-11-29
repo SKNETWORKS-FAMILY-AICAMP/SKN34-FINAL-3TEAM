@@ -59,6 +59,14 @@ export function ThemeReview({ child, onJournal, onEnding, onHome, onStartTheme }
         <button type="button" className="tw-go tw-go-plain" onClick={onHome}>홈으로</button>
       </main>
     )
+  // 주 단추 하나: 이어서 풀 것 → 가장 앞의 안 푼 날 → 다 했으면 없음. 넓은 화면은 카드 아래, 좁은 화면(900 이하)은 안내 문장 바로 아래(#1110 v2 8).
+  // CSS order로 옮기면 초점 순서와 보이는 순서가 어긋나서, 두 자리에 두고 폭마다 하나만 보인다(display: none이라 읽기·초점에서도 빠짐)
+  const nextButton = (at: 'is-top' | 'is-bottom') => next && (
+    <button type="button" className={`tw-go tw-review-next ${at}`} onClick={() => open(next.missionId, 'THEME_DAY')}>
+      {dayName(next.day)} 문제 {next.attemptStatus === 'IN_PROGRESS' ? '이어서 풀기' : '풀기'}
+      <span aria-hidden="true"> ▶</span>
+    </button>
+  )
   return (
     <main className="st-paper st-sheet tw-page tw-review">
       <header className="tw-head">
@@ -79,6 +87,7 @@ export function ThemeReview({ child, onJournal, onEnding, onHome, onStartTheme }
 
       {reviewOpen ? (
         <>
+          {nextButton('is-top')}
           {/* 카드 전체를 누른다(#1110 v3 A4). 그림이 없으면 빈 네모 대신 하늘 바탕 돋보기 칸 */}
           <section aria-label="이번 주 문제" className="tw-review-days">
             {theme.days.map((d) => {
@@ -103,13 +112,7 @@ export function ThemeReview({ child, onJournal, onEnding, onHome, onStartTheme }
               )
             })}
           </section>
-          {/* 주 단추 하나: 이어서 풀 것 → 가장 앞의 안 푼 날 → 다 했으면 없음 */}
-          {next && (
-            <button type="button" className="tw-go tw-review-next" onClick={() => open(next.missionId, 'THEME_DAY')}>
-              {dayName(next.day)} 문제 {next.attemptStatus === 'IN_PROGRESS' ? '이어서 풀기' : '풀기'}
-              <span aria-hidden="true"> ▶</span>
-            </button>
-          )}
+          {nextButton('is-bottom')}
           {/* "마무리한 문제는 다시…"는 위 안내와 같은 말이라 뺌. 금요일 정답을 틀렸을 때 안내만 그 조건에서 */}
           {theme.answerPick && !theme.answerPick.correct && theme.ending !== 'ENDED' && (
             <p className="tw-review-note">금요일 정답 고르기를 틀렸다면, 그 문제를 다시 풀어 마무리하면 맞든 틀리든 이야기의 끝을 볼 수 있어요.</p>
