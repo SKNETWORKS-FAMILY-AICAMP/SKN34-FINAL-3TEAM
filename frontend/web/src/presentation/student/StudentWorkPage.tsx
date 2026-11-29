@@ -568,9 +568,6 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
       {!(compact && a.answers.length === 1) && <small>{v.version === 1 ? '처음 남긴 답' : `덧붙인 답 ${v.version - 1}`}</small>}
       <p className="cj-quote">{highlight(v.text, (compact ? marks
         : thoughtful ? foundMarks(v.feedback.judgment?.elements ?? [], [v.text]) : []).filter((m) => m.id === lit))}</p>
-      {!compact && v.feedback.judgment && (
-        <FeedbackEvidence feedback={v.feedback} text={v.text} inputType={a.mission.inputType} lit={lit} onLit={onLit} />
-      )}
       {/* 마지막 답의 되묻기는 오른쪽 피드백 상자가 보여 주므로 이전 답의 되묻기만(같은 질문 두 번 방지). 마무리 칸(compact)은 글만(시안 Finish) */}
       {!compact && v.feedback.followup && i < a.answers.length - 1 && (
         <div className="ux-timeline-question sw-asked">
@@ -734,6 +731,13 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
                     찾았다!
                   </span>
                 )}
+                {/* 뭉치 묶음(#1110 v3): 찾는 중 표정의 뭉치 + 칭찬 한 줄(작게) → 질문(크게) → 칩. 대기 중에는 대기 그림이 뭉치를 대신한다 */}
+                {!waiting && (
+                  <span className="sw-fb-face" aria-hidden="true">
+                    <Companion kind={companion} size={120} worn={worn} decorative mood="search" />
+                  </span>
+                )}
+                <div className="sw-fb-body">
                 <div className="sw-feedback-head">
                   {/* 대기 중에는 대기 제목("피드백 다시 받기"를 누른 직후 아직 FAILED여도 실패 제목 대신) */}
                   <h2>{waiting ? WAITING_HEADLINE : feedbackHeadline(f)}</h2>
@@ -759,9 +763,6 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
                 )}
                 {f.followup && (
                   <div className="sw-ask">
-                    <span className="sw-ask-face" aria-hidden="true">
-                      <Companion kind={companion} size={60} worn={worn} decorative />
-                    </span>
                     <div>
                       <span className="sw-chip">{followupLabel(f.followup.type)}</span>
                       <p className="sw-ask-text">{f.followup.question}</p>
@@ -776,6 +777,10 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
                     </div>
                   </div>
                 )}
+                {!waiting && lastAnswer?.feedback.judgment && (
+                  <FeedbackEvidence feedback={lastAnswer.feedback} text={lastAnswer.text} inputType={a.mission.inputType} lit={lit} onLit={onLit} />
+                )}
+                </div>
               </div>
             )}
             {/* 대기 화면 움직임 줄이기(화면설계서 SC-02-010 미션 장면처럼 그림 아래 오른쪽 작게). 읽기 영역(상자) 밖에 둬서
@@ -818,25 +823,28 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
                   다시 확인하기
                 </button>
               )}
-              {canFinish(a) && (
-                <button
-                  type="button"
-                  className="mg-read"
-                  disabled={pending}
-                  onClick={() => {
-                    void finish()
-                  }}
-                >
-                  {a.answers.length < 3 ? '마무리 보기' : '마무리하기'}
-                </button>
-              )}
               {canAddAnswer(a) && a.answers.length > 0 && (
-                <button type="button" className="mg-start sw-go" onClick={() => setMore(true)}>
-                  질문에 답하기
+                <button type="button" className="mg-start sw-go sw-answer-go" onClick={() => setMore(true)}>
+                  질문에 답하기 <span aria-hidden="true">→</span>
                 </button>
               )}
+              {/* 마무리·결과 신고는 주 단추 아래 오른쪽 작은 글자 링크(#1110 v3 A4). 더 답할 수 없으면 마무리가 주 단추 */}
+              <div className="sw-fb-links">
+                {canFinish(a) && (
+                  <button
+                    type="button"
+                    className={canAddAnswer(a) && a.answers.length > 0 ? 'sw-link' : 'mg-start sw-go sw-answer-go'}
+                    disabled={pending}
+                    onClick={() => {
+                      void finish()
+                    }}
+                  >
+                    {a.answers.length < 3 ? '마무리 보기' : '마무리하기'}
+                  </button>
+                )}
+                {report}
+              </div>
             </div>
-            {report}
             {alerts}
           </section>
         </div>
@@ -1398,7 +1406,7 @@ function Stickers({ items, texts, label, title, lit, onLit, fresh }: { items: im
               <li key={e.elementId} data-checked data-n={k + 1} data-lit={lit === e.elementId || undefined} data-evidence-verified="true">
                 <button type="button" aria-pressed={lit === e.elementId} onClick={() => onLit(e.elementId)}
                   aria-label={`${e.label} — 내 답에서 찾은 곳: ${e.quote}`}>
-                  <span className="sw-stick-n" aria-hidden="true">{k + 1}</span>{e.label}
+                  <span className="sw-stick-n" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 14l5 5 11-11" /></svg></span>{e.label}
                   {fresh?.has(e.elementId) && <span className="sw-new">새로!</span>}
                 </button>
               </li>
@@ -1411,7 +1419,7 @@ function Stickers({ items, texts, label, title, lit, onLit, fresh }: { items: im
           {/* 보여 주기만 하는 목록(누르는 것 아님): 알약 모양 없이 흐린 글자(#1093) */}
           <b>아직 못 찾았어</b>
           <ul className="sw-stick-plain">
-            {no.map((e) => <li key={e.elementId} data-evidence-verified="false">{e.label}</li>)}
+            {no.map((e) => <li key={e.elementId} data-evidence-verified="false"><span className="sw-stick-todo" aria-hidden="true" />{e.label}</li>)}
           </ul>
         </div>
       )}

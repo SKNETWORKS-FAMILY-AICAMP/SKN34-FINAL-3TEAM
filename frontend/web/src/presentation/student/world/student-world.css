@@ -250,18 +250,18 @@
   transform: translateY(7px);
   box-shadow: none;
 }
-#class-journal .cj-app-student :is(.st-button:not(.st-primary), .sh-cta-plain, .tw-go-plain, .cj-secondary) {
+#class-journal .cj-app-student :is(.st-button:not(.st-primary), .sh-cta-plain, .tw-go-plain, .cj-secondary, .mg-read, .mg-back) {
   border: 2px solid var(--st-line);
   border-radius: 16px;
   background: #ffffff;
   box-shadow: 0 5px 0 var(--st-line);
   color: var(--st-ink);
 }
-#class-journal .cj-app-student :is(.st-button:not(.st-primary), .sh-cta-plain, .tw-go-plain, .cj-secondary):hover:not(:disabled) {
+#class-journal .cj-app-student :is(.st-button:not(.st-primary), .sh-cta-plain, .tw-go-plain, .cj-secondary, .mg-read, .mg-back):hover:not(:disabled) {
   background: var(--st-sky);
   color: var(--st-ink);
 }
-#class-journal .cj-app-student :is(.st-button:not(.st-primary), .sh-cta-plain, .tw-go-plain, .cj-secondary):active:not(:disabled) {
+#class-journal .cj-app-student :is(.st-button:not(.st-primary), .sh-cta-plain, .tw-go-plain, .cj-secondary, .mg-read, .mg-back):active:not(:disabled) {
   transform: translateY(5px);
   box-shadow: none;
 }
