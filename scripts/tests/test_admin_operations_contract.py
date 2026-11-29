@@ -256,11 +256,6 @@ class AdminOperationsContracts(unittest.TestCase):
                     # #614 documents the judgmentId core already forwards from learning Judgment.
                     self.assertEqual(reviewed['properties'].pop('judgmentId')['format'],'uuid')
                     reviewed['required'].remove('judgmentId')
-                # #614 documents the parentSharingEnabled flag core adds to the report detail (always true since #1064).
-                if section=='schemas' and name=='ReportDetail':
-                    detail=reviewed['allOf'][1]
-                    self.assertEqual(detail['properties'].pop('parentSharingEnabled')['type'],'boolean')
-                    detail['required'].remove('parentSharingEnabled')
                 if section=='schemas' and name=='SupportCorrection':
                     original,added=reviewed['properties']['impact']['description'].split(' conversation·report는 AFFECTED')
                     self.assertIn('신고자 응답은 null',added)

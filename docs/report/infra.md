@@ -2659,6 +2659,19 @@ kubectl -n app get job $job
 - #730: 9.35.5 절차로 `tox-retrain-manual-1127` 실행, `last_read` → `label_count` → `skip reason=not_enough_labels count=0`, exit 0·Job Complete(65초). 9.35.6 한계(공개 데이터 묶음 없음, 라벨 200건 미만)는 그대로
 - 시연 계정: GUARDIAN 1.2 시행으로 기존 학부모는 자녀별 재동의 전까지 학생 로그인 403·학부모 화면 경고가 난다. 시연 학부모 1명(자녀 1명)을 웹 공개·동의 화면에서 재동의했다(#897)
 
+## 9.37 `student.parent_sharing_enabled` 삭제 (#1078 V61, 2026-11-29)
+
+9.33에서 남긴 학생 원문 공개 칼럼(V21, #206)을 지웠다. API 변경은 [core-gateway 39절](core-gateway.md#39-학생-원문-공개-호환-경로필드-삭제-1078-2026-11-29).
+
+| 바꾼 것 | 내용 | 근거 |
+|---|---|---|
+| `V61__drop_student_parent_sharing.sql` | `ALTER TABLE student DROP COLUMN parent_sharing_enabled` | `docs/README.md` DB migration·API 변경 규칙(#1076): 칼럼을 안 쓰게 바꾼 릴리스(#1089, digest PR #1090, 9.36)가 prod에 반영된 다음 릴리스에서 지운다. 직전 prod core `main-44887ccdc754`는 이 칼럼을 읽거나 쓰지 않는다 |
+| `scripts/verify_db_schema.py` | `PRIVATE_BY_DEFAULT_COLUMNS`에서 이 칼럼 삭제(`community_enabled`만 남음) | 칼럼 없음 |
+| local GitOps | `environments/local/core-service.yaml`의 `migration.revision` `v60` → `v61` | prod 쪽 migration 판 번호는 digest PR이 갱신 |
+
+- 잠금·데이터: PostgreSQL `DROP COLUMN`은 칼럼을 숨김 처리만 하고 테이블을 다시 쓰지 않는다. ACCESS EXCLUSIVE 잠금은 짧다. 칼럼 값(대부분 false)은 #1061부터 쓰지 않아 잃어도 영향이 없다
+- 되돌리기: core 앱은 Flyway를 시작 때 돌리지 않는다(`spring.flyway.enabled: false`). 직전 이미지가 이 칼럼을 쓰지 않으므로 앱 이미지 revert는 가능하다. 칼럼은 복구되지 않아 DB는 fix-forward로 처리한다. 릴리스 PR 본문에 "되돌릴 수 없음(칼럼 삭제)"을 적고 배포 담당에게 알린다
+
 ## 10. 근거 링크
 
 - [ingress-nginx 지원 버전](https://github.com/kubernetes/ingress-nginx#supported-versions-table), [종료 공지](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/), [kind v0.33.0](https://github.com/kubernetes-sigs/kind/releases/tag/v0.33.0)
