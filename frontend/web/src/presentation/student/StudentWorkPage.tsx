@@ -390,6 +390,8 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
   }, [waiting, f?.status])
   /** 고르기 문제를 맞힌 피드백: 뭉치는 해냈어 얼굴, "찾았다!"·"?"는 쓰지 않는다(찾는 중일 때만) */
   const solved = f?.status === 'DONE' && f.judgment?.result === 'CORRECT'
+  /** 되묻기 없이 정답으로 끝난 피드백: 큰 "정답이야!" + 칭찬 한 줄(#1110 fix_fbok) */
+  const okOnly = solved && !f?.followup
   const pending =
     actions.submit.isPending ||
     actions.feedback.isPending ||
@@ -736,7 +738,7 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
             <div className="sw-feedback-group" data-waiting={waiting || undefined}>
             {f && (
               // 화면 읽기 영역은 이 상자 하나: 대기 표시도 안에 넣어 결과가 오면 같은 영역의 내용이 바뀌며 읽힌다(#847)
-              <div ref={result} tabIndex={-1} className="ux-feedback sw-feedback" role="status" data-waiting={waiting || undefined}>
+              <div ref={result} tabIndex={-1} className="ux-feedback sw-feedback" role="status" data-waiting={waiting || undefined} data-ok={okOnly || undefined}>
                 {/* 결과 전구만(#1110 v2): "찾았다!" 글자 꼬리표는 칭찬 한 줄과 같은 말이라 뺌. 뭉치 머리 쪽에서 "?"가 전구로 켜진다 */}
                 {found && !solved && (
                   <span className="sw-found" aria-hidden="true" data-reduce={reduceMotion || undefined}>
@@ -754,11 +756,13 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
                 <div className="sw-feedback-head">
                   {/* 대기 중에는 대기 제목("피드백 다시 받기"를 누른 직후 아직 FAILED여도 실패 제목 대신) */}
                   {/* 기다리는 동안 제목은 화면 읽기용으로만(#1110 add2, 눈에는 뭉치 말풍선이 같은 말을 함) */}
-                  <h2 className={waiting ? 'st-visually-hidden' : undefined}>{waiting ? WAITING_HEADLINE : feedbackHeadline(f)}</h2>
+                  <h2 className={waiting ? 'st-visually-hidden' : undefined}>{waiting ? WAITING_HEADLINE : okOnly ? '정답이야!' : feedbackHeadline(f)}</h2>
                   {!waiting && f.judgment?.trial && (
                     <small className="sw-trial">AI 채점(시범){isDemo ? ' · 실제 모델 호출 없음' : ''}</small>
                   )}
                 </div>
+                {/* 되묻기 없는 정답(#1110 fix_fbok): 칭찬 한 줄은 있는 데이터(답 개수)로만 */}
+                {okOnly && <p className="sw-fb-praise">{a.answers.length > 1 ? '한 번 더 생각해서 찾아냈어!' : '처음부터 잘 찾았어!'}</p>}
                 {waiting && (
                   <FeedbackWaiting
                     key={`${lastAnswer?.answerId}:${waitStartedAt ?? 'resume'}`}
@@ -897,6 +901,7 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
                     }}
                   >
                     {a.answers.length < 3 ? '마무리 보기' : '마무리하기'}
+                    {!(canAddAnswer(a) && a.answers.length > 0) && <span aria-hidden="true"> →</span>}
                   </button>
                 )}
                 {report}

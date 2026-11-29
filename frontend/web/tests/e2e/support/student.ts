@@ -102,7 +102,8 @@ async function writeAnswer(page: Page, text: string) {
  * llm-stub이 모든 요소를 답변 원문 인용으로 돌려주므로 정답 판정, 되묻기 질문은 llm-stub GeneratedQuestion 고정 문장이다.
  */
 export async function solveNarrative(page: Page, answer: string, { followup }: { followup?: string } = {}) {
-  const checked = page.getByText('정답을 확인했어요.')
+  // #1110: 되묻기 없이 정답으로 끝나면 큰 제목 "정답이야!"(되묻기가 있으면 칭찬 한 줄 "정답을 확인했어요.")
+  const checked = page.getByText(/^(정답을 확인했어요\.|정답이야!)$/)
   await writeAnswer(page, answer)
   await page.getByRole('button', { name: '다 썼어요' }).click()
   await expect(checked).toBeVisible({ timeout: 60_000 })

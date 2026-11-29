@@ -2012,3 +2012,21 @@
 #class-journal .st-world .sw-finish .sw-card .sw-version .cj-quote { font-size: 18px; font-weight: 400; line-height: 1.5; }
 #class-journal .st-world .sw-finish-report { display: flex; justify-content: flex-end; margin-top: -8px; }
 #class-journal .st-world .sw-finish-report .sw-report a { color: var(--st-sub); font-size: 15px; text-decoration: underline; }
+/* 되묻기 없는 정답(#1110 fix_fbok): 테두리 상자 대신 연하늘 바탕 묶음, 기쁜 뭉치 크게, "정답이야!" 큰 제목 + 칭찬 한 줄 */
+#class-journal .st-world .sw-body-feedback .sw-feedback[data-ok]:not([data-waiting]) {
+  grid-template-columns: 150px minmax(0, 1fr);
+  column-gap: 28px;
+  padding: 22px 32px;
+  border: 0;
+  border-radius: 28px;
+  background: var(--st-sky);
+  box-shadow: none;
+}
+#class-journal .st-world .sw-body-feedback .sw-feedback[data-ok]:not([data-waiting]):not(:has(.sw-ask)) .sw-fb-face .st-companion { width: 150px; }
+#class-journal .st-world .sw-body-feedback .sw-feedback[data-ok] .sw-feedback-head h2 { font-family: var(--st-display); font-weight: 400; font-size: 44px; line-height: 1.1; color: var(--st-ink); }
+#class-journal .st-world .sw-fb-praise { margin: 0; color: var(--st-sub); font-size: 19px; line-height: 1.5; }
+@media (max-width: 640px) {
+  #class-journal .st-world .sw-body-feedback .sw-feedback[data-ok]:not([data-waiting]) { grid-template-columns: 96px minmax(0, 1fr); padding: 16px; }
+  #class-journal .st-world .sw-body-feedback .sw-feedback[data-ok]:not([data-waiting]):not(:has(.sw-ask)) .sw-fb-face .st-companion { width: 96px; }
+  #class-journal .st-world .sw-body-feedback .sw-feedback[data-ok] .sw-feedback-head h2 { font-size: 34px; }
+}
