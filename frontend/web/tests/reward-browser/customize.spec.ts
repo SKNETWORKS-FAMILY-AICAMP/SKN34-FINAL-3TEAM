@@ -128,9 +128,16 @@ test('해금 확인→잔액 갱신→테마·아이템 저장과 판매 중단 
   await expect(page).toHaveURL(/\/student\/room/)
   await openPoints(page) // 내 포인트는 설정의 "내 포인트 보기"(#583·#648)
   await expect(page.getByText('지금 160포인트', { exact: false })).toBeVisible()
-  await page.getByRole('button', { name: '다음 내역', exact: true }).click()
-  await expect(page.getByText('2 / 2쪽', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: '다음 내역', exact: true })).toBeDisabled()
+  // 내역은 최근 것만 보이고 "지난 내역 더 보기"로 더(받아 둔 줄이 모자라면 서버 다음 쪽, #1110 fix2_points)
+  await expect(page.locator('.st-ledger li')).toHaveCount(7)
+  const more = page.getByRole('button', { name: '지난 내역 더 보기', exact: true })
+  for (let i = 0; i < 10 && await more.isVisible(); i++) {
+    const before = await page.locator('.st-ledger li').count()
+    await more.click()
+    await expect.poll(() => page.locator('.st-ledger li').count()).toBeGreaterThan(before)
+  }
+  await expect(more).toHaveCount(0)
+  expect(await page.locator('.st-ledger li').count(), '둘째 쪽까지 받음').toBeGreaterThan(20)
   const out = '.taste-skill/reward-after'
   await mkdir(out, { recursive: true })
   await page.getByRole('button', { name: '꾸미기 해금하러 가기' }).click()

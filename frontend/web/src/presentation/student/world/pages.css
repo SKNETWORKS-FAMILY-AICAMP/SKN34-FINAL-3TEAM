@@ -1355,3 +1355,74 @@
 #class-journal .cj-app-student .st-world .st-points-page .st-balance { border: 0; box-shadow: none; background: var(--st-cream); }
 #class-journal .cj-app-student .st-world .st-points-page .st-rules li,
 #class-journal .cj-app-student .st-world .st-points-page .st-ledger li { border: 0; box-shadow: none; background: var(--st-sky); }
+/* ── 내 포인트 리허설 다듬기(#1110 fix2_points) ──
+   왼쪽: 돌아가기 + 제목 한 줄, 잔액 + 개근 문구 + 꾸미기 해금을 크림 묶음 하나로, 쌓는 법은 작은 칩 묶음(바탕색만).
+   오른쪽: 내역을 날짜별로 묶고(머리 "11월 7일 (토)"), 줄은 이름 · +N만, 줄 사이는 옅은 선. 최근 것만 보이고 "지난 내역 더 보기" */
+#class-journal .cj-app-student .st-world .st-points-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; }
+#class-journal .cj-app-student .st-world .st-points-head h1 { margin: 0; }
+#class-journal .cj-app-student .st-world .st-points-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 26px 28px 28px;
+  border-radius: 28px;
+  background: var(--st-cream);
+}
+#class-journal .cj-app-student .st-world .st-points-page .st-points-card .st-balance {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  align-self: stretch;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
+  font-size: 20px;
+}
+#class-journal .cj-app-student .st-world .st-points-page .st-points-card .st-balance strong { font-family: var(--st-display); font-weight: 400; font-size: 80px; margin: 0 8px; }
+#class-journal .cj-app-student .st-world .st-points-page .st-points-card .st-week-progress { color: var(--st-sub); }
+#class-journal .cj-app-student .st-world .st-points-page .st-points-card .st-week-progress b { color: var(--st-ink); }
+#class-journal .cj-app-student .st-world .st-points-page .st-points-card .st-button.st-primary { align-self: stretch; justify-content: center; min-height: 60px; font-size: 20px; }
+#class-journal .cj-app-student .st-world .st-points-page h2 { margin: 4px 0 0; font-size: 20px; }
+#class-journal .cj-app-student .st-world .st-points-page .st-rules { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+#class-journal .cj-app-student .st-world .st-points-page .st-rules li { gap: 10px; padding: 7px 14px; border-radius: 999px; font-size: 15px; }
+#class-journal .cj-app-student .st-world .st-points-page .st-rules li > b { width: auto; font-size: 15px; }
+#class-journal .cj-app-student .st-world .st-points-page .st-rules li > span { display: inline; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 15px; }
+#class-journal .cj-app-student .st-world .st-points-right { padding-top: 0; gap: 10px; }
+#class-journal .cj-app-student .st-world .st-points-right > h2 { display: flex; align-items: center; min-height: 52px; margin: 0; font-size: 22px; }
+#class-journal .cj-app-student .st-world .st-ledger { display: flex; flex-direction: column; gap: 14px; }
+#class-journal .cj-app-student .st-world .st-ledger-day h3 { margin: 0 0 2px; color: var(--st-sub); font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 15px; }
+#class-journal .cj-app-student .st-world .st-ledger-day ul { margin: 0; padding: 0; list-style: none; }
+#class-journal .cj-app-student .st-world .st-points-page .st-ledger li {
+  padding: 10px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--st-line);
+  border-radius: 0;
+  background: none;
+}
+#class-journal .cj-app-student .st-world .st-points-page .st-ledger li > span { display: inline; font-size: 17px; }
+#class-journal .cj-app-student .st-world .st-points-page .st-ledger strong { font-size: 19px; }
+#class-journal .cj-app-student .st-world .st-ledger-more {
+  align-self: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--st-ink);
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
+  font-size: 16px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+#class-journal .cj-app-student .st-world .st-ledger-more:hover { color: var(--st-sub); }
+#class-journal .cj-app-student .st-world .st-ledger-more:focus-visible { outline: 3px solid var(--st-ink); outline-offset: 2px; border-radius: 8px; }
+#class-journal .cj-app-student .st-world .st-ledger-more:disabled { opacity: 0.6; cursor: wait; }
+@media (max-width: 640px) {
+  #class-journal .cj-app-student .st-world .st-points-page .st-points-card .st-balance strong { font-size: 60px; }
+  #class-journal .cj-app-student .st-world .st-points-card { padding: 20px; }
+}
