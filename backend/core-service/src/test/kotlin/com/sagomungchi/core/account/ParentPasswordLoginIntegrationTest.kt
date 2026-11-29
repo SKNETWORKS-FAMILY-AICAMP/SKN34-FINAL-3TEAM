@@ -6,6 +6,7 @@ import com.sagomungchi.core._common.exception.BusinessException
 import com.sagomungchi.core.account.controller.AuthCookies
 import com.sagomungchi.core.account.domain.GoogleProfile
 import com.sagomungchi.core.account.domain.ReauthPurpose
+import com.sagomungchi.core.account.repository.LoginRateLimiter
 import com.sagomungchi.core.account.service.AccountWithdrawalService
 import com.sagomungchi.core.account.service.AuthService
 import com.sagomungchi.core.account.service.ReauthenticationService
@@ -22,8 +23,11 @@ import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
+import java.time.Duration
 import java.time.OffsetDateTime
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import kotlin.test.*
 
 /** #415 parent ID/password signup, login and password re-confirmation (parent_credential). */
@@ -38,6 +42,7 @@ class ParentPasswordLoginIntegrationTest : IntegrationTestSupport() {
     @Autowired lateinit var mvc: MockMvc
     @Autowired lateinit var json: ObjectMapper
     @Autowired lateinit var hasher: PinHasher
+    @Autowired lateinit var loginLimiter: LoginRateLimiter
 
     private fun newId() = "p" + UUID.randomUUID().toString().replace("-", "").take(20)
     private fun newIp() = "10.${(1..250).random()}.${(1..250).random()}.${(1..250).random()}"
@@ -138,6 +143,21 @@ class ParentPasswordLoginIntegrationTest : IntegrationTestSupport() {
         assertEquals(2, failedCount(user))
         login(id).andExpect { status { isOk() } }
         assertEquals(0, failedCount(user))
+    }
+
+    @Test fun `concurrent reservations never exceed the limit the caller passes`() {
+        val ip = newIp()
+        val pool = Executors.newFixedThreadPool(16)
+        try {
+            val start = CountDownLatch(1)
+            val results = (1..32).map { n -> pool.submit<Boolean?> { start.await(); loginLimiter.reserve(ip, "attempt-$n", 3, Duration.ofMinutes(1)) } }
+            start.countDown()
+            assertEquals(3, results.count { it.get() == true })
+        } finally {
+            pool.shutdownNow()
+        }
+        assertEquals(false, loginLimiter.reserve(ip, "late", 3, Duration.ofMinutes(1)))
+        assertEquals(true, loginLimiter.reserve(ip, "wider", 4, Duration.ofMinutes(1)))
     }
 
     @Test fun `Google parents and admins cannot use parent password login`() {
