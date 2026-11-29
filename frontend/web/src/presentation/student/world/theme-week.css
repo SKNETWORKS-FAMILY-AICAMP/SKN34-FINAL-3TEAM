@@ -184,7 +184,6 @@
 @media (min-width: 901px) and (min-height: 700px) {
   #class-journal .st-world .tw-clues,
   #class-journal .st-world .tw-story { gap: 10px; }
-  #class-journal .st-world .tw-clues .tw-head .st-title-mix { font-size: clamp(40px, 3.6vw, 56px); }
   #class-journal .st-world .tw-clues .tw-kicker,
   #class-journal .st-world .tw-clues .tw-question { font-size: var(--st-fs-base, 18px); }
   #class-journal .st-world .tw-clues .tw-cands > li { min-height: 0; padding: 10px 14px; gap: 4px; }
@@ -403,8 +402,6 @@
 #class-journal .st-world .tw-story-title { margin: 0; font-family: var(--st-display); font-weight: 400; font-size: clamp(44px, 4.4vw, 72px); line-height: 1.05; }
 #class-journal .st-world .tw-story-title:focus,
 #class-journal .st-world .tw-ending-title:focus { outline: none; }
-#class-journal .st-world .tw-ending-title { font-size: clamp(60px, 5.6vw, 84px); }
-#class-journal .st-world .tw-ending-title span { font-size: 0.76em; margin-right: 0.15em; }
 #class-journal .st-world .tw-story-body { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
 #class-journal .st-world .tw-story-main { flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
 #class-journal .st-world .tw-story-side { flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }

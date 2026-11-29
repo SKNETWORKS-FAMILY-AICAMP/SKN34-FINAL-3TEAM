@@ -13,19 +13,20 @@
   background: transparent;
   box-shadow: none;
 }
+/* 학생 화면 큰 제목(#1110 v2): 홈 제목(.sh-title)처럼 BHS 한 가지·40px(폰 34px). 예전 "굵은 글꼴 + 바탕체 0.8배" 섞어 쓰기는 없앰 —
+   마크업의 span은 그대로 두고 같은 글꼴·크기로 보이게만 한다. 화면마다 따로 주던 제목 크기(꾸미기 72·미니룸 54·로그인 84 등)도 지움 */
 #class-journal .cj-app-student .st-world .st-title-mix {
   margin: 0;
   font-family: var(--st-display);
   font-weight: 400;
-  font-size: clamp(44px, 4.2vw, 68px);
-  line-height: 1;
-  letter-spacing: -1px;
+  font-size: 40px;
+  line-height: 1.15;
+  letter-spacing: 0;
   color: var(--sk-ink);
 }
-#class-journal .cj-app-student .st-title-mix span {
-  font-family: var(--st-body);
-  font-weight: 400;
-  font-size: 0.8em;
+#class-journal .cj-app-student .st-world .st-title-mix span { font: inherit; letter-spacing: inherit; }
+@media (max-width: 640px) {
+  #class-journal .cj-app-student .st-world .st-title-mix { font-size: 34px; }
 }
 #class-journal .cj-app-student .st-page-head {
   display: flex;
@@ -486,8 +487,6 @@
 #class-journal .cj-app-student .st-custom-right { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 #class-journal .cj-app-student .st-custom-right { gap: 12px; }
 #class-journal .cj-app-student .st-custom-page .st-meta { margin: 0; font-size: 15px; color: var(--sk-ink); }
-#class-journal .cj-app-student .st-world .st-custom-page .st-title-mix { font-size: 72px; }
-#class-journal .cj-app-student .st-custom-page .st-title-mix span { font-size: 0.64em; }
 /* 미리 보기 상자: 고르는 중인 테마 색으로 칠한다 */
 #class-journal .cj-app-student .st-custom-preview-box {
   position: relative;
@@ -745,7 +744,6 @@
 /* 1024 같은 중간 폭: 왼쪽을 좁히고 탭·버튼 줄을 줄여 고르기 칸이 보이게 */
 @media (min-width: 901px) and (max-width: 1200px) {
   #class-journal .cj-app-student .st-custom-page { grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 22px; }
-  #class-journal .cj-app-student .st-world .st-custom-page .st-title-mix { font-size: 56px; }
   #class-journal .cj-app-student .st-world .st-custom-tabs button { min-height: 44px; padding: 0 14px; font-size: 17px; }
   #class-journal .cj-app-student .st-custom-question { margin-bottom: 10px; font-size: 24px; }
   #class-journal .cj-app-student .st-custom-action { flex-wrap: nowrap; padding: 10px 14px; }
@@ -919,8 +917,7 @@
   font-weight: 700;
   font-size: 15px;
 }
-#class-journal .cj-app-student .st-world .st-jd-page .st-title-mix { font-size: clamp(40px, 4.2vw, 60px); overflow-wrap: anywhere; }
-#class-journal .cj-app-student .st-jd-page .st-title-mix span { font-size: 0.84em; }
+#class-journal .cj-app-student .st-world .st-jd-page .st-title-mix { overflow-wrap: anywhere; }
 #class-journal .cj-app-student .st-jd-page .st-title-mix:focus { outline: none; }
 #class-journal .cj-app-student .st-jd-page .st-title-mix:focus-visible { outline: 3px solid var(--st-ink); outline-offset: 4px; }
 #class-journal .cj-app-student .st-jd-question { margin: 0; font-family: var(--st-body); font-weight: 700; font-size: 19px; line-height: 1.6; white-space: pre-line; }
@@ -1121,7 +1118,6 @@
   #class-journal .cj-app-student .st-friend-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #class-journal .cj-app-student .st-friend-card strong { font-size: 18px; }
   #class-journal .cj-app-student .st-segment button { padding: 0 12px; }
-  #class-journal .cj-app-student .st-world .st-title-mix,
   #class-journal .cj-app-student .st-world .st-friends-title { font-size: 44px; }
   #class-journal .cj-app-student .st-custom-page .st-pick-themes,
   #class-journal .cj-app-student .st-custom-page .st-pick-friends { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -1240,10 +1236,9 @@
 }
 #class-journal .cj-app-student .st-world .st-preview-turn button[aria-pressed='true'] { background: var(--sk-ink); color: #ffffff; }
 
-/* 설정: 낮은 PC 창(화면 배율 125% 등으로 웹 기준 높이 860 이하)에서도 한 화면에 — 제목·카드 여백·선택 칸 높이를 줄임(사용자 의견 2026-11-16 "설정 창도 화면에 안 맞는데") */
+/* 설정: 낮은 PC 창(화면 배율 125% 등으로 웹 기준 높이 860 이하)에서도 한 화면에 — 카드 여백·선택 칸 높이를 줄임(제목은 공통 40px)(사용자 의견 2026-11-16 "설정 창도 화면에 안 맞는데") */
 @media (min-width: 901px) and (max-height: 860px) {
   #class-journal .cj-app-student .st-settings-page { gap: 8px; }
-  #class-journal .cj-app-student .st-world .st-settings-page .st-page-head h1 { font-size: 48px; line-height: 1.05; }
   #class-journal .cj-app-student .st-settings-page .st-page-head p { margin-top: 2px; font-size: 15px; }
   #class-journal .cj-app-student .st-settings-page .st-set-grid { gap: 10px; }
   #class-journal .cj-app-student .st-settings-page .st-set-card { gap: 6px; padding: 12px 16px; border-radius: 22px; }
@@ -1260,7 +1255,6 @@
   /* 바깥 여백도 설정 화면에서만 줄임(파란 틀 44 → 16, 흰 종이 아래 48 → 16) */
   #class-journal .cj-app-student .st-world:has(.st-settings-page) { padding-block: 16px; }
   #class-journal .cj-app-student .st-world:has(.st-settings-page) .st-stage { padding-bottom: 16px; }
-  #class-journal .cj-app-student .st-world .st-settings-page .st-page-head h1 { font-size: 40px; }
 }
 
 /* 꾸미기 "새로 나왔어요"(#705, 등록 7일 안) */

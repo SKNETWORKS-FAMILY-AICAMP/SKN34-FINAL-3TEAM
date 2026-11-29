@@ -1,6 +1,6 @@
 /* 학생 기기 로그인·PIN 키패드 (#59). 저학년 터치 기준: 버튼 56px 이상(PC 68px), 숫자 글자 24px 이상.
    새 디자인(#648, 설계 캔버스 Login·LoginSingle = SC-02-001~003): 밝은 하늘 틀 + 흰 종이, 크림 카드(#FFF1D6)·남청 선 3px·
-   아래로 떨어지는 옅은 그림자, 주황 주 버튼(위 글자는 진한 색). 제목은 학생 화면 공통 .st-title-mix(굵은 글꼴 + 바탕체 0.8배).
+   아래로 떨어지는 옅은 그림자, 주황 주 버튼(위 글자는 진한 색). 제목은 학생 화면 공통 .st-title-mix(BHS 40px, #1110 v2).
    화면 안 스크롤 없이 1440×900·768×1024·390×844 한 화면에 들어가게 한다(사용자 의견 2026-11-16).
    로고·서비스 문구는 두지 않는다(SC-02-001 Check Point). */
 
@@ -156,7 +156,6 @@
   width: 100%;
   text-align: center;
 }
-#class-journal .cj-app-student .st-world .device-login .st-title-mix { font-size: 60px; line-height: 1.05; }
 #class-journal .sl-register-form {
   width: min(420px, 100%);
   display: flex;
@@ -207,7 +206,6 @@
   width: 100%;
   text-align: center;
 }
-#class-journal .cj-app-student .st-world .device-login .sl-choose .st-title-mix { font-size: 84px; letter-spacing: -2px; }
 #class-journal .sl-profiles {
   list-style: none;
   margin: 0;
@@ -280,7 +278,6 @@
   min-width: 0;
   text-align: center;
 }
-#class-journal .cj-app-student .st-world .device-login .sl-hello .st-title-mix { font-size: 56px; }
 #class-journal .sl-buddy {
   width: 300px;
   height: 300px;
@@ -407,9 +404,6 @@
   #class-journal .device-login { min-height: calc(100dvh - 20px); padding: 18px 20px 22px; border-radius: 26px; }
   #class-journal .sl-typing { gap: 24px 32px; }
   #class-journal .sl-buddy { width: 220px; height: 220px; }
-  #class-journal .cj-app-student .st-world .device-login .sl-hello .st-title-mix { font-size: 44px; }
-  #class-journal .cj-app-student .st-world .device-login .st-title-mix { font-size: 48px; }
-  #class-journal .cj-app-student .st-world .device-login .sl-choose .st-title-mix { font-size: 64px; }
   #class-journal .sl-profiles { gap: 20px; }
   #class-journal .device-login .sl-profile { width: 200px; }
 }
@@ -420,13 +414,11 @@
   #class-journal .sl-demo { padding: 4px 8px; gap: 4px 10px; font-size: 13px; }
   #class-journal .sl-demo-button, #class-journal .sl-demo-state select { min-height: 32px; padding: 0 10px; }
   #class-journal .sl-lead { font-size: 16px; line-height: 1.5; }
-  #class-journal .cj-app-student .st-world .device-login .st-title-mix { font-size: 34px; }
   #class-journal .sl-register { gap: 12px; }
   #class-journal .sl-register-form { padding: 16px; gap: 10px; }
   #class-journal .device-login .sl-go { min-height: 54px; font-size: 21px; }
 
   #class-journal .sl-choose { gap: 18px; }
-  #class-journal .cj-app-student .st-world .device-login .sl-choose .st-title-mix { font-size: 44px; letter-spacing: -1px; }
   #class-journal .sl-profiles { flex-direction: column; flex-wrap: nowrap; gap: 12px; width: 100%; }
   #class-journal .device-login .sl-profile {
     width: 100%;
@@ -456,7 +448,6 @@
   }
   #class-journal .sl-typing .sl-buddy { grid-row: span 3; width: 76px; height: 76px; border-width: 2px; }
   #class-journal .sl-buddy .st-companion { animation: none; }
-  #class-journal .cj-app-student .st-world .device-login .sl-hello .st-title-mix { font-size: 30px; }
   #class-journal .sl-typing .sl-note { font-size: 14px; }
   #class-journal .sl-typing .sl-pill { min-height: 40px; padding: 0 14px; font-size: 15px; }
   #class-journal .sl-pin { width: 100%; padding: 14px 16px; gap: 10px; border-radius: 24px; }
