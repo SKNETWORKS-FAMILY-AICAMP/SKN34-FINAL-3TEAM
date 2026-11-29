@@ -368,16 +368,6 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
   // 기본은 OS 설정을 따르고, 체크하면 멈춘 그림 + 문구만. MissionScene처럼 OS가 줄이기면 체크를 풀 수 없다.
   // 이 화면에 머무는 동안은 다음 답의 대기에도 그대로 둔다
   const [reduceMotion, setReduceMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  // 기다리는 동안 내 답 글 위로 형광 띠가 한 줄씩 지나간다(#1110 add2 11'): 글 줄 수를 재서 CSS(--lines)에 넘긴다
-  const feedbackBody = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const q = feedbackBody.current?.querySelector<HTMLElement>('.sw-version[data-reading] .cj-quote')
-    if (!q) return
-    const cs = getComputedStyle(q)
-    const lh = parseFloat(cs.lineHeight) || 1
-    const h = q.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)
-    q.style.setProperty('--lines', String(Math.max(1, Math.round(h / lh))))
-  }, [waiting, lastAnswer?.answerId])
   useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)')
     const changed = () => setReduceMotion(media.matches)
@@ -580,8 +570,12 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
     <section className="ux-answer-version sw-version" key={v.answerId} aria-label={v.version === 1 ? '처음 남긴 답' : `덧붙인 답 ${v.version - 1}`}
       data-reading={(!compact && waiting && i === a.answers.length - 1) || undefined}>
       {!(compact && a.answers.length === 1) && <small>{v.version === 1 ? '처음 남긴 답' : `덧붙인 답 ${v.version - 1}`}</small>}
-      <p className="cj-quote">{highlight(v.text, (compact ? marks
-        : thoughtful ? foundMarks(v.feedback.judgment?.elements ?? [], [v.text]) : []).filter((m) => m.id === lit))}</p>
+      <p className="cj-quote">{(() => {
+        const body = highlight(v.text, (compact ? marks
+          : thoughtful ? foundMarks(v.feedback.judgment?.elements ?? [], [v.text]) : []).filter((m) => m.id === lit))
+        // 기다리는 동안 읽는 답: 글자 줄을 따라 형광 띠(인라인 배경을 줄마다 나눠 그림, #1110 add2 11')
+        return !compact && waiting && i === a.answers.length - 1 ? <span className="sw-read-text">{body}</span> : body
+      })()}</p>
       {/* 마지막 답의 되묻기는 오른쪽 피드백 상자가 보여 주므로 이전 답의 되묻기만(같은 질문 두 번 방지). 마무리 칸(compact)은 글만(시안 Finish) */}
       {!compact && v.feedback.followup && i < a.answers.length - 1 && (
         <div className="ux-timeline-question sw-asked">
@@ -726,7 +720,7 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
       ) : !a.finishedAt ? (
         // 피드백(시안 Feedback): 왼쪽 내가 쓴 답, 오른쪽 피드백 상자와 되묻기
         // 기다리는 동안(#1110 add2 11'): 문제는 흐린 작은 말풍선, 내 답은 크림 말풍선(형광 띠가 한 줄씩), 아래 돋보기 뭉치 + 뭉치 말풍선
-        <div ref={feedbackBody} className="sw-body sw-body-feedback" data-waiting={waiting || undefined} data-reduce={reduceMotion || undefined}>
+        <div className="sw-body sw-body-feedback" data-waiting={waiting || undefined} data-reduce={reduceMotion || undefined}>
           {/* 오늘의 문제 머리(#1110 v3 add1 A): 그림 + 과목·생각 종류 + 문제 문장, 이 화면에서는 여기 한 곳에만 */}
           <MissionHead mission={a.mission} />
           <section className="sw-answers" aria-label="내가 쓴 답">
@@ -759,7 +753,8 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
                 <div className="sw-fb-body">
                 <div className="sw-feedback-head">
                   {/* 대기 중에는 대기 제목("피드백 다시 받기"를 누른 직후 아직 FAILED여도 실패 제목 대신) */}
-                  <h2>{waiting ? WAITING_HEADLINE : feedbackHeadline(f)}</h2>
+                  {/* 기다리는 동안 제목은 화면 읽기용으로만(#1110 add2, 눈에는 뭉치 말풍선이 같은 말을 함) */}
+                  <h2 className={waiting ? 'st-visually-hidden' : undefined}>{waiting ? WAITING_HEADLINE : feedbackHeadline(f)}</h2>
                   {!waiting && f.judgment?.trial && (
                     <small className="sw-trial">AI 채점(시범){isDemo ? ' · 실제 모델 호출 없음' : ''}</small>
                   )}
