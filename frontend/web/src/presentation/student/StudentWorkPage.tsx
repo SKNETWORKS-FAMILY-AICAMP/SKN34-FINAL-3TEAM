@@ -918,7 +918,14 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
           <MissionHead mission={a.mission} />
           <h2 className="st-visually-hidden">마무리 · {a.revealKind === 'ANSWER' ? '정답과 비교해 보세요' : '예시 답과 비교해 보세요'}</h2>
           <div className="sw-reveal">
-            <ClampCard className="sw-card" label="내 답" expanded={expandedBy === '내 답'} onMore={() => setExpandedBy('내 답')} onLess={() => { setExpandedBy(null); window.scrollTo({ top: 0 }) }} head={<strong>내 답</strong>} after={<PrevAnswer attempt={a} />}>
+            <ClampCard className="sw-card" label="내 답" expanded={expandedBy === '내 답'} onMore={() => setExpandedBy('내 답')} onLess={() => { setExpandedBy(null); window.scrollTo({ top: 0 }) }} head={<strong>내 답</strong>} after={<>
+              <PrevAnswer attempt={a} />
+              {/* 달라진 생각 한 줄(선택): 기능 그대로 내 답 칸 안 아래로(#1110 fix_finish) */}
+              {a.status !== 'COMPLETED' && (
+                <input className="sw-howwas-input" aria-label="달라진 점 (선택)" value={reflection} onChange={(e) => setReflection(e.target.value)} maxLength={1200}
+                  placeholder="달라진 생각 한 줄 (안 써도 돼요)" />
+              )}
+            </>}>
               {answerVersions(true)}
               {f?.judgment?.m2Notices?.map((notice) => (
                 <p key={notice}>{notice}</p>
@@ -934,8 +941,6 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
                 : <p className="sw-reveal-none">{a.revealKind === 'ANSWER' ? '이 문제는 정답 글이 따로 없어요.' : '이 문제는 예시 답이 따로 없어요.'}</p>}
             </ClampCard>
           </div>
-          {/* 결과 신고는 내 답 칸 밖 아래 오른쪽 작은 글 링크(#1110) */}
-          {report && <div className="sw-finish-report">{report}</div>}
 
           {a.status === 'COMPLETED' && (
             <section className="sw-ideas sw-howwas sw-howwas-done" aria-label="돌아보기 완료">
@@ -961,7 +966,7 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
           )}
           {a.status !== 'COMPLETED' && (
             <section className="sw-ideas sw-howwas" aria-labelledby="sw-howwas-title">
-              {/* #1110 v3: 어땠나요 → 기분 세 칸(누르는 카드) → 달라진 생각 한 줄 → 아래 주 단추 순서 */}
+              {/* #1110 v3: 어땠나요 → 기분 세 칸(누르는 카드) → 아래 주 단추. 달라진 생각 한 줄은 내 답 칸 안 아래(fix_finish) */}
               <div className="sw-reflect">
                 <h3 id="sw-howwas-title">이번 활동은 어땠나요? <small>하나 골라 주세요</small></h3>
                 <div className="cj-difficulties" role="group" aria-label="난이도">
@@ -970,8 +975,6 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
                       onClick={() => { setDifficulty(d); setNotice('') }}><MoodFace level={d} />{difficultyLabel(d)}</button>
                   ))}
                 </div>
-                <input className="sw-howwas-input" aria-label="달라진 점 (선택)" value={reflection} onChange={(e) => setReflection(e.target.value)} maxLength={1200}
-                  placeholder="달라진 생각 한 줄 (안 써도 돼요)" />
                 {/* 칸 높이가 고정된 세 칸 배치에서도 안내가 보이게 그 칸 안에서 스크롤 */}
                 {notice && <p role="alert" ref={howwasAlert}>{notice}</p>}
               </div>
@@ -985,6 +988,8 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
               </button>
             </div>
           )}
+          {/* 결과 신고는 주 단추 아래 오른쪽 작은 글 링크 한 곳만(#1110 fix_finish) */}
+          {report && <div className="sw-finish-report">{report}</div>}
           {alerts}
         </div>
       )}

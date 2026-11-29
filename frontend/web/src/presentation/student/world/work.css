@@ -2030,3 +2030,21 @@
   #class-journal .st-world .sw-body-feedback .sw-feedback[data-ok]:not([data-waiting]):not(:has(.sw-ask)) .sw-fb-face .st-companion { width: 96px; }
   #class-journal .st-world .sw-body-feedback .sw-feedback[data-ok] .sw-feedback-head h2 { font-size: 34px; }
 }
+/* 마무리(#1110 fix_finish): 내 답·정답 글은 같은 크기·굵기(굵은 UI 20px), 달라진 생각 한 줄은 내 답 칸 안 아래 */
+#class-journal .st-world .sw-finish .sw-card .cj-quote,
+#class-journal .st-world .sw-finish .sw-card .sw-version .cj-quote { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 20px; line-height: 1.45; }
+#class-journal .st-world .sw-finish .sw-card .sw-howwas-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 12px;
+  padding: 0 16px;
+  border: 2px solid var(--st-line-cream);
+  border-radius: 14px;
+  background: #ffffff;
+  color: var(--st-ink);
+  font-family: var(--st-body);
+  font-size: 16px;
+}
+#class-journal .st-world .sw-finish .sw-card .sw-howwas-input:focus-visible { outline: 3px solid var(--st-ink); outline-offset: 2px; }
+#class-journal .st-world .sw-finish-report { margin-top: 0; }
