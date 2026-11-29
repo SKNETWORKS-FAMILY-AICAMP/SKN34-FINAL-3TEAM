@@ -13,7 +13,13 @@ NUMBER = re.compile(r"[-+]?\d[\d,]*(?:\.\d+)?")
 KOREAN_COUNT = re.compile(
     r"(?<![가-힣])(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|스무)\s*(?:번|회|개|건|문장|글자)"
 )
-UNSUPPORTED_CLAIM = re.compile(r"레벨|등급|순위|점수|사고력.{0,12}향상|상위\s*\d")
+# "사고력" is refused as a word: "사고력이 늘었다" slipped past the old "사고력…향상" rule (#1103).
+UNSUPPORTED_CLAIM = re.compile(r"레벨|등급|순위|점수|사고력|상위\s*\d")
+# Narrative only (FN-RPT-05): counted changes are not a claim that thinking got deeper.
+# "깊이 생각했어요" describes an activity and stays allowed.
+DEPTH_CLAIM = re.compile(
+    r"생각(?:이|의\s*깊이가?|하는\s*힘이?)\s*(?:[가-힣]+\s+)?(?:깊어|늘었|늘어|자랐|자라|커졌|성장|향상)"
+)
 QUOTED = re.compile(r'[“「『"]([^”」』"]+)[”」』"]')
 
 
@@ -90,4 +96,5 @@ class ReportVerifier:
         ) and not KOREAN_COUNT.search(text)
         numbers = numbers and not re.search(r"\d[eE][+-]?\d", text)
         numbers = numbers and not any(c.isnumeric() and c not in "0123456789" for c in text)
-        return Verification(bool(numbers), quoted, not bool(UNSUPPORTED_CLAIM.search(text)))
+        allowed = not (UNSUPPORTED_CLAIM.search(text) or DEPTH_CLAIM.search(text))
+        return Verification(bool(numbers), quoted, allowed)
