@@ -1,5 +1,5 @@
 /* 학생 홈(#589·#648, #1110 v3 게임 홈 "이번 주 사건"): 왼쪽 글 칸(사건 → 제목 → 질문 → 시작 이야기 → 모은 단서 → 주 단추) + 오른쪽 섬.
-   1440×900에서 스크롤 없이 보이게 섬 크기와 시작 이야기 카드 높이를 창 높이에 맞춘다 */
+   1440×900에서 스크롤 없이 보이게 섬 크기와 시작 이야기 카드 높이를 창 높이에 맞춘다(카드는 왼쪽 열에 남는 자리를 채움) */
 #class-journal .st-world .sh-home {
   display: flex;
   flex-direction: column;
@@ -44,7 +44,9 @@
   position: relative;
   display: block;
   width: 100%;
-  height: clamp(80px, calc(100dvh - 760px), 200px);
+  flex: 1 1 0;
+  min-height: 80px;
+  max-height: 200px;
   margin: 2px 0 5px;
   padding: 0;
   overflow: hidden;
@@ -54,9 +56,11 @@
   box-shadow: 0 5px 0 var(--st-line);
   cursor: pointer;
 }
-/* 안 푼 지난 문제 단추가 더 붙는 날은 카드를 더 낮게(1440×900 한 화면, studentHome.spec.ts 홈 상태마다) */
-#class-journal .st-world .sh-left:has(.sh-missed) .sh-intro { height: clamp(72px, calc(100dvh - 820px), 160px); }
-#class-journal .st-world .sh-intro img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* 카드 높이 = 왼쪽 열에 남는 자리(80~200px). 왼쪽 열을 창 높이에서 머리·메뉴·여백(227px, 1440×900에서 잰 값)을 뺀 높이로 두고
+   카드만 늘어나 채운다. 글이 더 많은 날(지난 문제 단추·토요일 등)은 카드가 낮아지고, 그래도 넘치면 열이 글만큼 커진다(min-content).
+   1440×900 한 화면은 studentHome.spec.ts 홈 상태마다 시험이 지킨다 */
+#class-journal .st-world .sh-left:has(.sh-intro) { height: calc(100dvh - 227px); min-height: min-content; }
+#class-journal .st-world .sh-intro img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; }
 #class-journal .st-world .sh-intro-go {
   position: absolute;
   left: 14px;
@@ -115,7 +119,7 @@
 #class-journal .st-world .sh-clue {
   flex: 1;
   min-width: 0;
-  min-height: 76px;
+  min-height: 64px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -395,7 +399,8 @@
 @media (max-width: 900px) {
   #class-journal .st-world .sh-hero { flex-direction: column; align-items: stretch; }
   #class-journal .st-world .sh-scene { width: 100%; }
-  #class-journal .st-world .sh-intro { height: 160px; }
+  #class-journal .st-world .sh-left:has(.sh-intro) { height: auto; }
+  #class-journal .st-world .sh-intro { flex: none; height: 160px; max-height: none; }
 }
 @media (max-width: 640px) {
   #class-journal .st-world .sh-clue-row { gap: 6px; }

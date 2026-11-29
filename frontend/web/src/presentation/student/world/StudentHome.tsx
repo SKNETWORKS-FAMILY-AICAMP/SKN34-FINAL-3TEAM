@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { needsOnboarding, useOnboarding } from '../../../data/onboarding/queries.ts'
 import { useMyPoints, useWeeklyTheme } from '../../../data/retention/queries.ts'
 import type { Child } from '../../../domain/classroom.ts'
-import { DAY_LABELS, clueCount, dayAction, pickStage, remainingCandidates, storyToShow, themeClosed, todayThemeDay } from '../../../domain/retention.ts'
+import { DAY_LABELS, POINT_RULES, clueCount, dayAction, onTimeCount, pickStage, remainingCandidates, storyToShow, themeClosed, todayThemeDay } from '../../../domain/retention.ts'
 import type { AttemptContext, StoryKind, WeeklyTheme, WeeklyThemeDay } from '../../../domain/retention.ts'
 import { ErrorNotice } from '../../shared/ClassroomParts.tsx'
 import { QueryStateNotice } from '../../common/QueryStateNotice.tsx'
@@ -15,6 +15,8 @@ import './home.css'
 
 /** 이 탭에서 이미 자동으로 띄운 이야기(열람 기록이 실패해도 같은 세션에서 다시 띄우지 않음) */
 const autoShown = new Set<string>()
+/** 개근 보상(월~금 모두 그날 끝내면). 단서 수는 늦게 푼 날도 세서 개근 수와 다를 수 있다 */
+const STREAK_BONUS = POINT_RULES.find((r) => r.type === 'THEME_COMPLETED')?.amount
 
 type ChipState = 'done' | 'late' | 'missed' | 'closed' | 'today' | 'doing' | 'later'
 
@@ -236,7 +238,11 @@ export function StudentHome({
                   })}
                 </ol>
                 {latestClue && <p className="sh-clue-latest">{latestClue}</p>}
-                <p className="sh-clue-bonus">5일 다 모으면 <b>+30</b></p>
+                <p className="sh-clue-bonus">
+                  {theme.completed
+                    ? <>이번 주 개근했어요! <b>{theme.days.length}일</b> 모두 그날 끝냈어요.</>
+                    : <>이번 주 개근 <b>{onTimeCount(theme)}/{theme.days.length}일</b>{STREAK_BONUS ? <> · {theme.days.length}일 다 채우면 <b>+{STREAK_BONUS}</b></> : null}</>}
+                </p>
               </section>
               {ready && today && today.attemptStatus !== 'COMPLETED' ? (
                 <div className="sh-cta-row">
@@ -370,7 +376,7 @@ export function StudentHome({
                 <span>테마가 열리면 여기에서 오늘 문제를 풀 수 있어요.</span>
                 <span>그동안 내 공책에서 지난 기록을 볼 수 있어요.</span>
               </p>
-              <button type="button" className="sh-cta sh-cta-plain" onClick={onJournal}>
+              <button type="button" className="sh-cta" onClick={onJournal}>
                 내 공책 보기
               </button>
               {/* 테마가 없는 학년도 미션 고르기로 갈 수 있게(실서버 E2E 2026-11-16 발견: 버튼이 테마 있을 때만 있었음) */}
