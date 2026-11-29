@@ -32,13 +32,11 @@ const media = (theme: WeeklyTheme, kind: StoryKind) =>
  * 움직임 줄이기면 화면 가득 재생 없이 바로 이야기(정지 그림), 그림·영상을 못 불러오면 그것만 빼고 글로(#440 "이미지 로딩 실패 대체 표시",
  * 그림 없는 수동 테마와 같은 모양).
  */
-export function ThemeStory({ child, kind, onHome, onAlbum, onCommunity, continuing = false }: {
+export function ThemeStory({ child, kind, onHome, onAlbum, onCommunity }: {
   child: Child
   kind: StoryKind
   /** 닫기(시작 이야기를 '오늘 문제 풀기'에서 열었으면 부모가 그 문제 안내로 이어감) */
   onHome: () => void
-  /** 시작 이야기 뒤 문제로 이어가는지(버튼 문구) */
-  continuing?: boolean
   onAlbum: () => void
   onCommunity: () => void
 }) {
@@ -120,26 +118,29 @@ export function ThemeStory({ child, kind, onHome, onAlbum, onCommunity, continui
                 <span>이번 주 수수께끼</span>
                 <strong className="tw-story-q">{theme.bigQuestion}</strong>
                 {theme.candidates.length > 0 && (
-                  <ul className="tw-chip-list" aria-label="후보">
-                    {theme.candidates.map((c) => <li key={c}>{c}</li>)}
-                  </ul>
+                  <>
+                    <span className="tw-suspects-label" aria-hidden="true">범인 후보</span>
+                    <ul className="tw-chip-list tw-suspects" aria-label="후보">
+                      {theme.candidates.map((c) => <li key={c}>{c}</li>)}
+                    </ul>
+                  </>
                 )}
               </div>
             )}
-            {/* 시작 이야기 글(테마 데이터)과 한 주 안내를 한 문단으로 */}
-            <section aria-label="시작 이야기" className="tw-story-intro">
-              <p className="tw-story-how">
-                <span className="tw-story-text">{m.text}</span>{' '}
-                월요일부터 금요일까지 하루에 한 문제씩 열려요. 문제를 마칠 때마다 단서가 하나씩 생기고, 금요일에 정답을 골라요.
-              </p>
-            </section>
+            {/* 한 주 안내(#1110 fix2_story): 긴 문단 대신 번호 세 줄. 시작 이야기 글(테마 데이터)은 그림이 없을 때만 보여 준다 */}
+            {!(m.image || (!canPlay && m.video)) && m.text && <p className="tw-story-text tw-story-alone">{m.text}</p>}
+            <ol className="tw-steps" aria-label="이번 주 하는 법">
+              <li>월~금, 하루에 한 문제</li>
+              <li>풀 때마다 단서 1개</li>
+              <li>금요일에 범인 고르기</li>
+            </ol>
             {/* 무료 일요일(테마 닫힘)에는 다시 보기만: 서버가 INTRO 기록을 받지 않고(409 THEME_STORY_NOT_ALLOWED) 시작할 문제도 없어 홈으로만(#487 45행) */}
             <button type="button" className="tw-go tw-go-big" disabled={record.isPending}
               onClick={() => {
                 if (theme.introSeen || themeClosed(theme)) return onHome()
                 record.mutate('INTRO', { onSettled: onHome })
               }}>
-              {themeClosed(theme) ? '홈으로' : continuing ? '이번 주 시작하기 · 오늘 문제로 →' : '이번 주 시작하기 →'}
+              {themeClosed(theme) ? '홈으로' : '이번 주 시작하기 →'}
             </button>
           </aside>
         </div>

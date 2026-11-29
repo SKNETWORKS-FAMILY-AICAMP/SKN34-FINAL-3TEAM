@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { newParent, useGoogleIdentity } from './support/google.ts'
 import { onboardParent } from './support/onboarding.ts'
 import { expectJournalDone, loginStudent, solveNarrative, studentMenu, throughTodayScene } from './support/student.ts'
-import { ensureWeeklyTheme, kstWeekday, MONDAY_MISSION, THEME_INTRO } from './support/theme.ts'
+import { ensureWeeklyTheme, kstWeekday, MONDAY_MISSION } from './support/theme.ts'
 
 // 서버 날짜를 고정할 수 없어(learning ClockConfig = 시스템 KST) 무료 일요일 THEME_DAY_CLOSED(FN-RET-07)인 날은 건너뛴다.
 // 월요일 문제는 월~토 열려 있으므로 나머지 요일에는 같은 흐름이 된다.
@@ -36,8 +36,9 @@ test('주간 테마 시작 이야기 → 월요일 문제·되묻기 → 마무�
     // 그 주 처음 문제를 열면 시작 이야기부터(/student/theme/intro, #440 사용자 결정 2026-11-13·14). 옛 홈 카드의 시작 이야기 글은 여기로 옮겨 왔다
     await page.waitForURL('**/student/theme/intro')
     await expect(page.getByRole('heading', { level: 1, name: theme.title, exact: true })).toBeVisible()
-    await expect(page.getByRole('region', { name: '시작 이야기' }).getByText(THEME_INTRO)).toBeVisible()
-    await page.getByRole('button', { name: /이번 주 시작하기 · 오늘 문제로/ }).click()
+    // 그림이 있으면 긴 시작 이야기 글 대신 한 주 안내 세 줄, 그림이 없으면 시작 이야기 글(#1110 fix2_story)
+    await expect(page.getByRole('list', { name: '이번 주 하는 법' })).toBeVisible()
+    await page.getByRole('button', { name: '이번 주 시작하기 →', exact: true }).click()
     // 시작 이야기를 닫으면 누른 그 문제로 이어진다: 오늘 장면(대화가 있으면)을 지나 답변 작성(미션 안내 없음, #807)
     await throughTodayScene(page)
     await expect(page.getByRole('heading', { level: 1, name: MONDAY_MISSION })).toBeVisible()

@@ -429,7 +429,6 @@
 #class-journal .st-world .tw-answer-card p { margin: 0; font-size: var(--st-fs-sm, 16px); line-height: 1.6; }
 #class-journal .st-world .tw-answer { font-family: var(--st-display); font-weight: 400; font-size: var(--st-fs-2xl, 52px); line-height: 1.05; }
 #class-journal .st-world .tw-story-q { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: var(--st-fs-lg, 28px); line-height: 1.3; }
-#class-journal .st-world .tw-story-how { margin: 0; font-size: var(--st-fs-base, 17px); line-height: 1.6; }
 #class-journal .st-world .tw-rewards {
   display: flex;
   flex-direction: column;
@@ -581,8 +580,44 @@
 @media (prefers-reduced-motion: reduce) {
   #class-journal .st-world .tw-review-card:active { transform: none; }
 }
-/* 이번 주 시작(#1110): 시작 이야기 글과 한 주 안내를 오른쪽 한 문단으로, 주 단추는 넓은 화면에서도 한 줄 */
-#class-journal .st-world .tw-intro .tw-story-intro { margin: 0; }
-#class-journal .st-world .tw-intro .tw-story-how { font-size: 18px; line-height: 1.7; }
-#class-journal .st-world .tw-intro .tw-story-how .tw-story-text { max-width: none; font: inherit; }
+/* 이번 주 시작(#1110): 주 단추는 넓은 화면에서도 한 줄 */
 #class-journal .st-world .tw-intro .tw-go-big { white-space: nowrap; padding-inline: 24px; font-size: clamp(19px, 1.35vw, 25px); }
+/* 이번 주 시작(#1110 fix2_story): 수수께끼 묶음은 바탕색만, 질문 27px 굵게, 범인 후보 칩 크게(바탕색만), 한 주 안내는 번호 동그라미 세 줄 */
+#class-journal .st-world .tw-intro .tw-answer-card { gap: 12px; padding: 24px 26px; border: 0; }
+#class-journal .st-world .tw-intro .tw-answer-card > span:first-child { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 15px; color: var(--st-sub); }
+#class-journal .st-world .tw-intro .tw-story-q { font-size: 27px; line-height: 1.4; text-wrap: balance; }
+#class-journal .st-world .tw-suspects-label { margin-top: 4px; color: var(--st-sub); font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 15px; }
+#class-journal .st-world .tw-chip-list.tw-suspects { gap: 10px; }
+#class-journal .st-world .tw-chip-list.tw-suspects li {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  background: #ffffff;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
+  font-size: 17px;
+}
+#class-journal .st-world .tw-steps { display: flex; flex-direction: column; gap: 12px; margin: 4px 0 0; padding: 0; list-style: none; counter-reset: tw-step; }
+#class-journal .st-world .tw-steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
+  font-size: 17px;
+  counter-increment: tw-step;
+}
+#class-journal .st-world .tw-steps li::before {
+  content: counter(tw-step);
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--st-ink);
+  color: #ffffff;
+  font-size: 15px;
+}
+#class-journal .st-world .tw-intro .tw-story-alone { font-size: 18px; font-weight: 400; line-height: 1.7; }
