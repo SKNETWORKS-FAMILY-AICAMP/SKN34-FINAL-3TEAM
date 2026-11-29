@@ -234,3 +234,35 @@
 @media (max-aspect-ratio: 5/4) {
   #class-journal .st-world .ts-talk[data-face] { left: auto; margin-left: 72px; }
 }
+/* ── 리허설 다듬기(#1110 fix2_scene) ──
+   어두운 바탕·흐린 그림·그림 양옆 검은 띠를 빼고, 흰 종이 위에 그림 바탕색과 같은 크림 칸(시연 그림 7장 모서리 #fdf3e3~#fef6eb의 가운데 값)에 그림.
+   뭉치 + 대사 말풍선(흰 바탕·하늘 선) + "문제 시작하기"는 그림 아래쪽 한 줄 그대로 */
+#class-journal .st-world .ts-stage.ts-scene { background: none; color: var(--st-ink); }
+#class-journal .st-world .ts-stage { background: none; color: var(--st-ink); }
+#class-journal .st-world .ts-back { min-height: 48px; }
+#class-journal .st-world .ts-title {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0 0 0 6px;
+  color: var(--st-ink);
+  font-size: 26px;
+}
+#class-journal .st-world .ts-title span { color: var(--st-sub); font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 16px; }
+#class-journal .st-world .ts-frame { border-radius: 24px; box-shadow: none; background: #fdf4e7; }
+#class-journal .st-world .ts-art img { background: #fdf4e7; }
+#class-journal .st-world .ts-box {
+  border: 2px solid var(--st-line);
+  background: #ffffff;
+  box-shadow: 0 4px 0 var(--st-line);
+}
+#class-journal .st-world .ts-tail-fill { fill: #ffffff; }
+#class-journal .st-world .ts-tail-line { stroke: var(--st-line); stroke-width: 2; }
+#class-journal .st-world .ts-pos { color: var(--st-sub); }
+#class-journal .st-world .ts-face .st-companion { filter: drop-shadow(0 2px 0 rgb(15 59 54 / 0.12)); }
+@media (max-aspect-ratio: 5/4) {
+  #class-journal .st-world .ts-title { flex-wrap: wrap; font-size: 22px; }
+}
+@media (max-width: 520px) {
+  #class-journal .st-world .ts-title { padding: 0; border-radius: 0; font-size: 19px; }
+}

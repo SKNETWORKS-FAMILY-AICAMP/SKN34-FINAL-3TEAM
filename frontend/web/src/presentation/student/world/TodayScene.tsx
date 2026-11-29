@@ -177,10 +177,10 @@ export function TodayScene({ child, day, onHome, onProblem }: {
 
   return (
     <main className="ts-stage ts-scene" aria-label="오늘 장면">
-      {image && <img className="ts-bg" src={image} alt="" aria-hidden="true" />}
       <div className="ts-top">
-        <button type="button" className="ts-chip" onClick={onHome}>← 홈</button>
-        <h1 className="ts-chip ts-title"><span>{label}</span>{title}</h1>
+        {/* 리허설 다듬기(#1110 fix2_scene): 어두운 바탕·흐린 그림 대신 흰 종이 위, 돌아가기는 보조 단추, 제목은 이름표 없이 글자만 */}
+        <button type="button" className="ts-back st-pill-back" onClick={onHome}>← 홈</button>
+        <h1 className="ts-title"><span>{label}</span>{title}</h1>
       </div>
       <div className="ts-col">
         <div ref={frame} className="ts-frame">
