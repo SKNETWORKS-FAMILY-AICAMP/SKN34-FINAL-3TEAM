@@ -1490,7 +1490,7 @@ function MissionHead({ mission }: { mission: Attempt['mission'] }) {
       )}
       <div className="sw-mhead-text">
         <p className="sw-mhead-kicker">{mission.subject} · {studentThinkingLabels[mission.thinkingType]}</p>
-        <p className="sw-mhead-q">{mission.question}</p>
+        <p className="sw-mhead-q">{sentenceLines(mission.question)}</p>
       </div>
     </section>
   )

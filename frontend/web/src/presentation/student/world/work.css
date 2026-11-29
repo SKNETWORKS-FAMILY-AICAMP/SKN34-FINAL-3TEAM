@@ -1766,6 +1766,8 @@
 #class-journal .st-world .sw-body.sw-body-write.sw-talk {
   display: flex;
   flex-direction: column;
+  /* 옛 두 칸 배치의 align-items: start가 남아 칸들이 글 길이만큼만 차지했음 → 폭을 다 채우게 */
+  align-items: stretch;
   gap: 16px;
   width: min(100%, 1060px);
   margin: 0 auto;
@@ -1999,3 +2001,6 @@
 @media (max-width: 900px) {
   #class-journal .st-world .sw-body-feedback:not([data-waiting]) .sw-answers { margin-left: 0; }
 }
+
+/* 기다리기 머리 줄에도 "과목 · 생각 종류"(피드백 화면에서 숨기던 규칙보다 앞서게) */
+#class-journal .st-world .sw-work .sw-top[data-talk] .sw-title > span { display: inline; }
