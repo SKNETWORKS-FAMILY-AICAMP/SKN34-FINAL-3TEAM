@@ -1244,7 +1244,7 @@ SKN34-FINAL-3TEAM/
 ---
 
 ## 7. 확인 필요 가정
-- 학습(M2·M1·설명 sLLM)은 클러스터 밖 RunPod GPU에서 AI Hub 데이터만으로 수행하고 결과(가중치)만 S3로 반입 (#473). M2 학습은 RunPod에서 했고 학습 가중치는 Pod와 함께 지웠다(서비스용은 S3 `models/m2-klue-*/`, [ml/m2 README](../../ml/m2/README.md), #1099)
+- 학습(M2·M1·설명 sLLM)은 클러스터 밖 RunPod GPU Pod에서 AI Hub 데이터만으로 수행했고 결과(가중치)만 S3로 반입 (#473). M2 학습은 RunPod에서 했고 학습 가중치는 Pod와 함께 지웠다(서비스용은 S3 `models/m2-klue-*/`, [ml/m2 README](../../ml/m2/README.md), #1099). 설명 sLLM 추론은 서울 리전 AWS 안에서만 하며, 이 모델과 설명 생성에 쓰는 학생 글을 외부 LLM API로 보내지 않음. 설명 sLLM 학습 환경의 잔여 데이터 확인은 #1100
 - 리포트 Gemma 생성(주간 서술·저녁 질문·대표 답변 상세 설명 3종, FN-RPT-09)은 같은 계정·VPC의 SageMaker GPU 실시간 엔드포인트(`ml.g6e.xlarge`, vLLM SageMaker DLC, AWQ 기반 + LoRA 어댑터 IC)에서 수행해 학생 글이 AWS 밖으로 나가지 않음 (#742·#746, 서빙 방식 비교는 [infra 9.13](../report/infra.md#913-리포트-gemma-cpugpu-서빙-비교와-s3-반입-743745-2026-11-18)). 평소 0대이고 배치 전 예약 확장으로 1대를 켠다(4.4). 장애 때 다른 모델로 대체하지 않고(#733), 추억 검색·설명(P27)은 그대로 외부 LLM API 사용
 - 예외: 답변 표현 분류(`tox-`) 재학습은 학생 답변이 학습 데이터에 들어가 RunPod을 쓰지 않고 클러스터 안 CPU CronJob에서 현재 활성 모델을 이어 학습한다. 클러스터 안 GPU는 두지 않는다(설명 sLLM과 같은 이유: GPU 할당량 대기 위험). 첫 모델(#690)은 공개 데이터만이라 기존처럼 클러스터 밖에서 학습할 수 있다 (#725)
 

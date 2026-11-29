@@ -43,8 +43,8 @@ def best_ratio(q: str, essay: str) -> float:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--samples", type=Path, default=Path("/workspace/outputs/eval_samples.jsonl"))
-    p.add_argument("--data", type=Path, default=Path("/workspace/data/jsonl/valid.jsonl"))
+    p.add_argument("--samples", type=Path, default=Path("outputs/eval_samples.jsonl"))
+    p.add_argument("--data", type=Path, default=Path("data/jsonl/valid.jsonl"))
     p.add_argument("--near", type=float, default=0.8)
     args = p.parse_args()
 
