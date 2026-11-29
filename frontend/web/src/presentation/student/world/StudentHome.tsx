@@ -249,7 +249,7 @@ export function StudentHome({
                   </button>
                   <p className="sh-cta-note">
                     <span>
-                      {DAY_LABELS[today.day]}요일 · {todayTitle} · <b>오늘 안에 풀면 +5</b>
+                      {DAY_LABELS[today.day]}요일 · {todayTitle} · <b>오늘 안에 풀면 +5 포인트</b>
                     </span>
                   </p>
                 </div>

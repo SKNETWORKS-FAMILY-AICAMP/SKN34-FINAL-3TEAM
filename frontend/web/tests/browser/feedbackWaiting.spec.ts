@@ -430,8 +430,9 @@ test('대기 모양: 상자 테두리·바탕 없음, 390px 제목 한 줄, 문�
   }
   await page.setViewportSize({ width: 1440, height: 900 })
   const done = await measure(page)
-  expect(done.border).not.toBe('rgba(0, 0, 0, 0)')
-  expect(done.background).not.toBe('rgba(0, 0, 0, 0)')
+  // #1110 v3: 결과의 바탕은 패널이 아니라 안쪽 뭉치 묶음(.ux-feedback, 연한 하늘). 패널은 대기·결과 모두 테두리·바탕 없음
+  const group = await page.locator('.ux-feedback[role=status]').evaluate(e => getComputedStyle(e).backgroundColor)
+  expect(group).not.toBe('rgba(0, 0, 0, 0)')
   report.push(`결과 1440px 높이 ${done.height}px (대기 30초 ${waitingHeight}px, 차이 ${done.height - waitingHeight}px)`)
   await page.locator('.sw-feedback-panel').screenshot({ path: path.join(shots, '847-result-1440.png') })
   test.info().annotations.push({ type: 'measure', description: report.join('\n') })

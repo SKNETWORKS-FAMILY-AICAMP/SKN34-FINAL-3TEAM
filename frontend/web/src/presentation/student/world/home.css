@@ -44,7 +44,7 @@
   position: relative;
   display: block;
   width: 100%;
-  height: clamp(96px, calc(100dvh - 740px), 200px);
+  height: clamp(80px, calc(100dvh - 760px), 200px);
   margin: 2px 0 5px;
   padding: 0;
   overflow: hidden;
@@ -54,6 +54,8 @@
   box-shadow: 0 5px 0 var(--st-line);
   cursor: pointer;
 }
+/* 안 푼 지난 문제 단추가 더 붙는 날은 카드를 더 낮게(1440×900 한 화면, studentHome.spec.ts 홈 상태마다) */
+#class-journal .st-world .sh-left:has(.sh-missed) .sh-intro { height: clamp(72px, calc(100dvh - 820px), 160px); }
 #class-journal .st-world .sh-intro img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 #class-journal .st-world .sh-intro-go {
   position: absolute;

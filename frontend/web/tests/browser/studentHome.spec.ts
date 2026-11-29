@@ -234,7 +234,8 @@ test('일요일(무료): 이번 주 테마가 끝났어요, 풀기·정답 고�
   await expect(chipButtons(page)).toHaveCount(0)
   await expect(page.getByText('토요일에 금요일 문제를 다시 풀면')).toHaveCount(0)
   // 시작 이야기 다시 보기는 되지만 "이번 주 시작하기"(열람 기록)는 없다
-  await page.getByRole('button', { name: '시작 이야기 다시 보기' }).click()
+  // #1110 v3: 시작 이야기 그림이 있으면 글자 링크 대신 카드("시작 이야기 보기")
+  await page.getByRole('button', { name: /^시작 (이야기|영상) (다시 )?보기$/ }).click()
   await page.getByRole('button', { name: '건너뛰기 →' }).click()
   await expect(page.getByRole('button', { name: /이번 주 시작하기/ })).toHaveCount(0)
   await page.getByRole('button', { name: '홈으로', exact: true }).click()

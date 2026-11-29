@@ -1462,8 +1462,8 @@
 #class-journal .st-world .sw-feedback-panel:has(.sw-feedback[data-waiting]) {
   gap: 16px;
   padding: 0;
-  border: 0;
-  background: none;
+  border: 0 solid transparent;
+  background: transparent;
   box-shadow: none;
 }
 #class-journal .st-world .sw-feedback:not([data-waiting]) {
