@@ -18,14 +18,14 @@
 }
 #class-journal .st-world .sh-hello {
   margin: 0;
-  font-family: 'Gowun Batang', serif;
+  font-family: var(--st-body);
   font-weight: 700;
   font-size: 20px;
   color: var(--sk-sub);
 }
 #class-journal .st-world .sh-title {
   margin: 0;
-  font-family: 'Black Han Sans', sans-serif;
+  font-family: var(--st-display);
   font-weight: 400;
   font-size: clamp(40px, 3.8vw, 58px);
   line-height: 1.08;
@@ -33,7 +33,7 @@
 }
 #class-journal .st-world .sh-question {
   margin: 0;
-  font-family: 'Gowun Batang', serif;
+  font-family: var(--st-body);
   font-weight: 700;
   font-size: 24px;
   line-height: 1.45;
@@ -54,8 +54,8 @@
   border-radius: 999px;
   background: var(--sk-accent);
   color: var(--sk-ink);
-  font-family: 'Black Han Sans', sans-serif;
-  font-size: clamp(22px, 1.8vw, 26px);
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
+  font-size: clamp(23px, calc(1.8vw + 1px), 27px);
   box-shadow: var(--sk-shadow);
   cursor: pointer;
 }
@@ -92,7 +92,7 @@
   border-radius: 18px;
   background: #fff1d6;
   color: var(--sk-ink);
-  font: inherit;
+  font: inherit; font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   font-size: 18px;
   text-align: left;
   cursor: pointer;
@@ -115,12 +115,12 @@
   border: 2px solid var(--sk-line);
   border-radius: 18px;
   color: var(--sk-ink);
-  font: inherit;
+  font: inherit; font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   text-align: left;
   box-shadow: var(--sk-shadow);
 }
-#class-journal .st-world .sh-stat small { font-size: 15px; font-weight: 700; }
-#class-journal .st-world .sh-stat b { font-family: 'Black Han Sans', sans-serif; font-weight: 400; font-size: 30px; line-height: 1; }
+#class-journal .st-world .sh-stat small { font-size: 15px; font-weight: var(--st-ui-weight); }
+#class-journal .st-world .sh-stat b { font-family: var(--st-display); font-weight: 400; font-size: 30px; line-height: 1; }
 #class-journal .st-world .sh-stat-clue { background: #e8e0ff; }
 #class-journal .st-world .sh-stat-point { background: #ddf6d2; cursor: pointer; }
 #class-journal .st-world .sh-links { display: flex; flex-wrap: wrap; gap: 16px; }
@@ -130,8 +130,8 @@
   border: 0;
   background: none;
   color: var(--sk-ink);
-  font: inherit;
-  font-weight: 700;
+  font: inherit; font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: 18px;
   text-decoration: underline;
   cursor: pointer;
@@ -179,7 +179,8 @@
   border: 2px solid var(--sk-line);
   border-radius: 999px;
   background: #ffffff;
-  font-weight: 700;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: clamp(14px, 2.2cqw, 15px);
 }
 #class-journal .st-world .sh-house {
@@ -207,7 +208,8 @@
   border-radius: 999px;
   background: #ffffff;
   color: var(--sk-ink);
-  font-weight: 700;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: clamp(14px, 2.2cqw, 15px);
   white-space: nowrap;
   box-shadow: var(--sk-shadow);
@@ -264,7 +266,7 @@
   margin: 0;
   padding: 1.8cqw 2.6cqw;
   /* 바탕·테두리·둥글기·그림자·꼬리는 공통 말풍선(SpeechBubble, bubble.css) */
-  font-family: 'Gowun Batang', serif;
+  font-family: var(--st-body);
   font-weight: 700;
   font-size: clamp(14px, 2.5cqw, 17px);
   line-height: 1.45;
@@ -291,7 +293,8 @@
   border: 2px solid var(--sk-line);
   border-radius: 999px;
   background: #ffffff;
-  font-weight: 700;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: 17px;
 }
 #class-journal .st-world .sh-chips li[data-state='done'] { background: var(--sk-ink); color: #ffffff; }
@@ -316,7 +319,7 @@
   border-radius: 999px;
   background: none;
   color: inherit;
-  font: inherit;
+  font: inherit; font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   cursor: pointer;
 }
 #class-journal .st-world .sh-chip-btn:focus-visible { outline: 4px solid var(--sk-accent); outline-offset: 3px; }
@@ -328,12 +331,12 @@
   border: 1.5px solid var(--sk-line);
   border-radius: 999px;
   background: var(--sk-paper);
-  font-family: 'Gowun Dodum', 'Malgun Gothic', sans-serif;
-  font-weight: 700;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: var(--st-fs-xs, 14px);
   line-height: 1.2;
 }
-#class-journal .st-world .sh-chip-note { margin: 0; text-align: center; font-size: 15px; }
+#class-journal .st-world .sh-chip-note { margin: 0; text-align: center; font-family: var(--st-body); font-weight: 700; font-size: 15px; }
 
 @media (prefers-reduced-motion: reduce) {
   #class-journal .st-world .sh-bob,
