@@ -24,7 +24,8 @@ test('학생 도움말·문의는 학생 틀 안 2단으로 보이고 처리 결
   await page.getByRole('link', { name: '이용 도움말', exact: true }).click()
   await expect(page).toHaveURL(/\/student\/help/)
   const menu = page.getByRole('navigation', { name: '학생 메뉴' })
-  await expect(menu.getByRole('button', { name: '설정', exact: true })).toHaveAttribute('aria-current', 'page')
+  // #1093: 도움말 화면에서는 메뉴 어느 칸도 고른 표시가 없다(설정이 선택된 것처럼 보이지 않게)
+  await expect(menu.locator('[aria-current]')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: '이용 도움말', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: '문의·오류 신고', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '접수하기', exact: true })).toBeVisible()
@@ -32,6 +33,11 @@ test('학생 도움말·문의는 학생 틀 안 2단으로 보이고 처리 결
   await page.getByRole('link', { name: '신고·문의 처리 결과', exact: true }).click()
   await expect(page.getByRole('heading', { name: '내 신고·문의 처리 결과' })).toBeVisible()
   await expect(menu).toBeVisible()
+  await expect(menu.locator('[aria-current]')).toHaveCount(0)
+  // 설정 화면에서는 '설정'이 그대로 고른 칸
+  await menu.getByRole('button', { name: '설정', exact: true }).click()
+  await expect(page).toHaveURL(/\/student\/settings/)
+  await expect(menu.getByRole('button', { name: '설정', exact: true })).toHaveAttribute('aria-current', 'page')
 })
 
 test('없는 시도로 문제 화면을 열면 홈으로 돌아가는 버튼이 있다 @responsive', async ({ page }) => {
