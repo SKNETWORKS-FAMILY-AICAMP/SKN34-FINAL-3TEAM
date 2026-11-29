@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
-import { useMyPoints } from '../../../data/retention/queries.ts'
+import { useMyPoints, useWeeklyTheme } from '../../../data/retention/queries.ts'
 import type { Child } from '../../../domain/classroom.ts'
-import { POINT_EVENT_LABELS, POINT_RULES } from '../../../domain/retention.ts'
+import { onTimeCount, POINT_EVENT_LABELS, POINT_RULES } from '../../../domain/retention.ts'
 import { ErrorNotice } from '../../shared/ClassroomParts.tsx'
 import './retention.css'
 
@@ -21,6 +21,11 @@ export function StudentPoints({ child, onSettings, onCustomize }: { child: Child
   // 설정의 "내 포인트 보기"·옛 주소로 들어오면 제목에 초점(#583 동작 유지)
   useEffect(() => { title.current?.focus() }, [])
   const data = points.error ? undefined : points.data
+  // 이번 주 진행(#미니룸이슈 49): 새 API 없이 주간 테마 응답(GET 이번 주 테마, days[].completedOnDay·completed)에 값이 있을 때만.
+  // 못 읽었거나 이번 주 테마가 없으면 아무것도 안 그린다. 개근 포인트는 POINT_RULES THEME_COMPLETED 값
+  const weekly = useWeeklyTheme(child.id)
+  const week = weekly.error ? undefined : weekly.data
+  const streakBonus = POINT_RULES.find((r) => r.type === 'THEME_COMPLETED')?.amount
   return (
     <main className="st-paper st-sheet st-points-page">
       <section className="st-points-left" aria-labelledby="points-h">
@@ -31,6 +36,13 @@ export function StudentPoints({ child, onSettings, onCustomize }: { child: Child
         {data && (
           <p className="st-balance">
             지금 <strong>{data.balance}</strong>포인트
+          </p>
+        )}
+        {week && week.days.length > 0 && (
+          <p className="st-week-progress">
+            {week.completed
+              ? <>이번 주 개근했어요! <b>{week.days.length}일</b> 모두 그날 끝냈어요.</>
+              : <>이번 주 개근 <b>{onTimeCount(week)}/{week.days.length}일</b>{streakBonus ? <> · {week.days.length}일 다 채우면 <b>+{streakBonus}</b></> : null}</>}
           </p>
         )}
         <button type="button" className="st-button st-primary" onClick={onCustomize}>

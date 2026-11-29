@@ -295,6 +295,37 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
   })
   const bubble = onMat ? SPOTS.find((s) => s.id === onMat) : undefined
   const bubbleAt = toHolder(pos.x, -150, pos.z)
+  // 뭉치에 가장 가까운 물건(말풍선이 뜨는 거리 MAT_RADIUS 안) 팻말만 천천히 둥둥(#미니룸이슈 59). 걷는 중에도 따라 바뀌고, 안에 물건이 없으면 아무것도 안 움직인다
+  const nearSign: MatId | null = editing ? null : near?.id ?? null
+  // 말풍선이 물건 팻말을 덮으면(768에서 추억의 벽 앞, 고칠 것 43) 뭉치 오른쪽으로 옮기고 꼬리를 왼쪽(얼굴 쪽)으로.
+  // 그린 뒤 실제 상자로 판단한다(#1096: 글자 수 어림이 넉넉해 1280에서도 옆으로 갔다). 말풍선 크기는 offsetWidth·Height(튀어나오는
+  // 애니메이션의 scale과 무관), 자리는 기본(위) 자리 그대로 계산해 옆으로 옮긴 뒤에도 판단이 흔들리지 않게 한다. 팻말은 글자 판(.st-room-sign) 상자
+  const compact = fit.w < 640
+  const bubbleLeft = clamp(bubbleAt.x, 110, fit.w - 110), bubbleTop = Math.max(bubbleAt.y, compact ? 96 : 120)
+  const [coversSign, setCoversSign] = useState(false)
+  const bubbleId = bubble?.id
+  useLayoutEffect(() => {
+    const holder = holderRef.current
+    const el = holder?.querySelector<HTMLElement>('.st-room-bubble')
+    let hit = false
+    if (holder && el) {
+      const h = holder.getBoundingClientRect()
+      const w = el.offsetWidth, ht = el.offsetHeight
+      // 기본 자리: CSS translate(-50%, -100% - 22px)
+      const box = { left: bubbleLeft - w / 2, right: bubbleLeft + w / 2, top: bubbleTop - 22 - ht, bottom: bubbleTop - 22 }
+      hit = [...holder.querySelectorAll<HTMLElement>('.st-room-sign')].some((t) => {
+        const q = t.getBoundingClientRect()
+        const left = q.left - h.left - holder.clientLeft, top = q.top - h.top - holder.clientTop
+        return q.width > 0 && left < box.right && left + q.width > box.left && top < box.bottom && top + q.height > box.top
+      })
+    }
+    // 그린 뒤 재야 아는 값이라 측정 → 상태(그리기 전 layout effect라 깜빡임 없음, 값이 같으면 React가 다시 그리지 않음)
+    // eslint-disable-next-line react/set-state-in-effect
+    setCoversSign(hit)
+  }, [bubbleId, bubbleLeft, bubbleTop, holderRef])
+  const bubbleW = compact ? 200 : 240
+  const sideAt = toHolder(pos.x + 58, -105, pos.z)
+  const bubbleSide = !!bubble && coversSign && sideAt.x + bubbleW + 24 < fit.w
 
   // 액자 고르기 창: 열리면 첫 버튼으로, Esc로 닫으면 그 자리 버튼으로 초점을 돌린다
   const pickerRef = useRef<HTMLDivElement>(null)
@@ -503,7 +534,7 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
               })}
               {/* 가구 팻말: 걷지 않아도 누르면 바로 간다(SPOTS.sign, #1093). 흔들림은 안쪽 글자 판에만(바깥 transform은 자리) */}
               {!editing && SPOTS.filter((s) => s.go).map((s) => (
-                <button key={s.id} type="button" className={`st-f st-room-tag st-tag-${s.id}`} style={{ transform: signTransform(s.sign), '--st-sign-px': signPx(s.sign) } as CSSProperties} onClick={s.go}>
+                <button key={s.id} type="button" className={`st-f st-room-tag st-tag-${s.id}${nearSign === s.id ? ' is-near' : ''}`} style={{ transform: signTransform(s.sign), '--st-sign-px': signPx(s.sign) } as CSSProperties} onClick={s.go}>
                   <span className="st-room-sign">{s.label}</span>
                 </button>
               ))}
@@ -519,7 +550,8 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
           </div>
           {/* 발판에 서면 뭉치 말풍선 + 단추 하나(①). 방 그림 크기와 상관없이 읽히게 방 칸 위에 그린다 */}
           {bubble && (
-            <SpeechBubble className="st-room-bubble" style={{ left: clamp(bubbleAt.x, 110, fit.w - 110), top: Math.max(bubbleAt.y, fit.w < 640 ? 96 : 120) }} role="group" aria-label="뭉치 말풍선">
+            <SpeechBubble tail={bubbleSide ? 'left' : 'down'} className={`st-room-bubble${bubbleSide ? ' is-side' : ''}`}
+              style={bubbleSide ? { left: sideAt.x, top: sideAt.y } : { left: bubbleLeft, top: bubbleTop }} role="group" aria-label="뭉치 말풍선">
               <p>{bubble.say}</p>
               {bubble.go && <button type="button" className="st-room-bubble-go" onClick={bubble.go}>{bubble.button}</button>}
               {bubble.more && <button type="button" className="st-room-bubble-go is-second" onClick={bubble.more.go}>{bubble.more.label}</button>}
