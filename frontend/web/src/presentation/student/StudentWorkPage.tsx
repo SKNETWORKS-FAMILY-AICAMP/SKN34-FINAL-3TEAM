@@ -382,6 +382,8 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
       setFound(false)
     }
   }, [waiting, f?.status])
+  /** 고르기 문제를 맞힌 피드백: 뭉치는 해냈어 얼굴, "찾았다!"·"?"는 쓰지 않는다(찾는 중일 때만) */
+  const solved = f?.status === 'DONE' && f.judgment?.result === 'CORRECT'
   const pending =
     actions.submit.isPending ||
     actions.feedback.isPending ||
@@ -721,16 +723,17 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
             {f && (
               // 화면 읽기 영역은 이 상자 하나: 대기 표시도 안에 넣어 결과가 오면 같은 영역의 내용이 바뀌며 읽힌다(#847)
               <div ref={result} tabIndex={-1} className="ux-feedback sw-feedback" role="status" data-waiting={waiting || undefined}>
-                {found && (
+                {found && !solved && (
                   <span className="sw-found" aria-hidden="true" data-reduce={reduceMotion || undefined}>
                     <Bulb />
                     찾았다!
                   </span>
                 )}
-                {/* 뭉치 묶음(#1110 v3): 찾는 중 표정의 뭉치 + 칭찬 한 줄(작게) → 질문(크게) → 칩. 대기 중에는 대기 그림이 뭉치를 대신한다 */}
+                {/* 뭉치 묶음(#1110 v3): 뭉치 + 칭찬 한 줄(작게) → 질문(크게) → 칩. 대기 중에는 대기 그림이 뭉치를 대신한다.
+                    표정은 상태대로: 아직 찾는 중이면 생각하는 얼굴("?"), 정답을 맞혔으면 해냈어 얼굴(#1110 v2 7) */}
                 {!waiting && (
                   <span className="sw-fb-face" aria-hidden="true">
-                    <Companion kind={companion} size={120} worn={worn} decorative mood="search" />
+                    <Companion kind={companion} size={120} worn={worn} decorative mood={solved ? 'happy' : 'search'} />
                   </span>
                 )}
                 <div className="sw-fb-body">
