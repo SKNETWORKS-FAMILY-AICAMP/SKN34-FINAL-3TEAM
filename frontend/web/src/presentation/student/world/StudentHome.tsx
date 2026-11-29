@@ -168,6 +168,26 @@ export function StudentHome({
     onStory(story, true)
   }, [theme, story, child.id, onStory])
 
+  // 작은 글자 링크(시작 이야기 다시 보기·이야기의 끝 다시 보기·더 풀어 보기): 단추 아래 설명 줄 오른쪽에 붙여 한 줄 아낀다(#1110 v2,
+  // 1280에서도 시작 이야기 카드를 크게). 테마가 있을 때만 쓴다
+  const links = theme && (
+    <div className="sh-links">
+      {theme.intro && !introCard && (
+        <button type="button" onClick={() => onStory('INTRO')}>
+          {theme.introVideoUrl ? '시작 영상 다시 보기' : '시작 이야기 다시 보기'}
+        </button>
+      )}
+      {/* 토요일·프리미엄 일요일은 큰 버튼이 되돌아보기라 엔딩 다시 보기를 여기에(평일은 큰 버튼, 무료 일요일은 되돌아보기 닫힘 화면) */}
+      {theme.ending === 'ENDED' && theme.outro && theme.review.open && (
+        <button type="button" onClick={() => onStory('OUTRO')}>
+          이야기의 끝 다시 보기
+        </button>
+      )}
+      <button type="button" onClick={onMissions}>
+        더 풀어 보기(미션 고르기) →
+      </button>
+    </div>
+  )
   return (
     <main className="sh-home" data-tour-home={tourAuto}>
       {(homeQuery.isPending || themeQuery.isPending) && <QueryStateNotice state="PROCESSING" />}
@@ -253,11 +273,14 @@ export function StudentHome({
                       ▶
                     </span>
                   </button>
-                  <p className="sh-cta-note">
-                    <span>
-                      {DAY_LABELS[today.day]}요일 · {todayTitle} · <b>오늘 안에 풀면 +5 포인트</b>
-                    </span>
-                  </p>
+                  <div className="sh-note-row">
+                    <p className="sh-cta-note">
+                      <span>
+                        {DAY_LABELS[today.day]}요일 · {todayTitle} · <b>오늘 안에 풀면 +5 포인트</b>
+                      </span>
+                    </p>
+                    {links}
+                  </div>
                 </div>
               ) : stage === 'READY' ? (
                 // 금요일 문제까지 마쳐 단서를 다 모았으면 정답 고르기(시안 Home pick)
@@ -268,11 +291,14 @@ export function StudentHome({
                       ▶
                     </span>
                   </button>
-                  <p className="sh-cta-note">
-                    {/* 다 모았을 때만 "모두"(한 요일을 건너뛰면 5장 중 4장, #715) */}
-                    <span>단서 {clueCount(theme)}장을 {clueCount(theme) >= theme.days.length ? '모두 ' : ''}모았어요</span>
-                    <b>정답은 한 주에 한 번 골라요</b>
-                  </p>
+                  <div className="sh-note-row">
+                    <p className="sh-cta-note">
+                      {/* 다 모았을 때만 "모두"(한 요일을 건너뛰면 5장 중 4장, #715) */}
+                      <span>단서 {clueCount(theme)}장을 {clueCount(theme) >= theme.days.length ? '모두 ' : ''}모았어요</span>
+                      <b>정답은 한 주에 한 번 골라요</b>
+                    </p>
+                    {links}
+                  </div>
                 </div>
               ) : theme.review.open ? (
                 <div className="sh-cta-row">
@@ -283,7 +309,10 @@ export function StudentHome({
                     </span>
                   </button>
                   {/* 한 줄 작은 글(#1110 v2 6): 안 푼 날은 뭉치 말풍선·요일 칸이 이미 알려 준다 */}
-                  <p className="sh-cta-note">안 푼 문제는 지금 풀고, 푼 문제는 다시 풀 수 있어요</p>
+                  <div className="sh-note-row">
+                    <p className="sh-cta-note">안 푼 문제는 지금 풀고, 푼 문제는 다시 풀 수 있어요</p>
+                    {links}
+                  </div>
                 </div>
               ) : theme.ending === 'ENDED' && theme.outro && !themeClosed(theme) ? (
                 // 시안 Home ended: "이야기의 끝 다시 보기"
@@ -294,10 +323,13 @@ export function StudentHome({
                       ▶
                     </span>
                   </button>
-                  <p className="sh-cta-note">
-                    {theme.answer && <b>정답은 {theme.answer}{wasWord(theme.answer)}요!</b>}
-                    <span>내 공책에서 이번 주 기록을 볼 수 있어요.</span>
-                  </p>
+                  <div className="sh-note-row">
+                    <p className="sh-cta-note">
+                      {theme.answer && <b>정답은 {theme.answer}{wasWord(theme.answer)}요!</b>}
+                      <span>내 공책에서 이번 주 기록을 볼 수 있어요.</span>
+                    </p>
+                    {links}
+                  </div>
                 </div>
               ) : themeClosed(theme) ? (
                 // 시안 Home 일요일 상태: 주황 버튼 "이번 주 기록 보기" → 주말 되돌아보기 닫힘 화면(시안 Review sun, 기록·이야기의 끝 다시 보기)
@@ -308,28 +340,40 @@ export function StudentHome({
                       ▶
                     </span>
                   </button>
-                  <p className="sh-cta-note">
-                    <b>이번 주 테마가 끝났어요.</b>
-                    <span>다음 테마는 월요일에 열려요.</span>
-                  </p>
+                  <div className="sh-note-row">
+                    <p className="sh-cta-note">
+                      <b>이번 주 테마가 끝났어요.</b>
+                      <span>다음 테마는 월요일에 열려요.</span>
+                    </p>
+                    {links}
+                  </div>
                 </div>
               ) : missed.length > 0 ? (
                 // 오늘 문제는 풀었지만 지난 요일이 남음("모두 풀었어요"라고 하지 않게, #487 확인 표에서 찾음)
-                <p className="sh-cta-note">
-                  <b>오늘 문제를 풀었어요.</b>
-                  <span>안 푼 문제는 {until} 풀 수 있어요.</span>
-                </p>
+                <div className="sh-note-row">
+                  <p className="sh-cta-note">
+                    <b>오늘 문제를 풀었어요.</b>
+                    <span>안 푼 문제는 {until} 풀 수 있어요.</span>
+                  </p>
+                  {links}
+                </div>
               ) : today?.day === 'FRI' ? (
                 // 금요일 뒤에는 새 문제가 없다(토요일은 되돌아보기, #487 확인 표에서 찾음)
-                <p className="sh-cta-note">
-                  <b>이번 주 문제를 모두 풀었어요.</b>
-                  <span>토요일에는 푼 문제를 다시 풀어 볼 수 있어요.</span>
-                </p>
+                <div className="sh-note-row">
+                  <p className="sh-cta-note">
+                    <b>이번 주 문제를 모두 풀었어요.</b>
+                    <span>토요일에는 푼 문제를 다시 풀어 볼 수 있어요.</span>
+                  </p>
+                  {links}
+                </div>
               ) : (
-                <p className="sh-cta-note">
-                  <b>오늘 열린 문제를 모두 풀었어요.</b>
-                  <span>다음 요일에 새 문제가 열려요.</span>
-                </p>
+                <div className="sh-note-row">
+                  <p className="sh-cta-note">
+                    <b>오늘 열린 문제를 모두 풀었어요.</b>
+                    <span>다음 요일에 새 문제가 열려요.</span>
+                  </p>
+                  {links}
+                </div>
               )}
               {ready && missed.length > 0 && !theme.review.open && (
                 // 시안 Home behind "아직 안 푼 문제 1개 · 화요일". 둘 이상이면 가장 앞 요일부터 열고, 다른 요일은 아래 요일 칩으로 고른다.
@@ -351,22 +395,6 @@ export function StudentHome({
                   <b>토요일에 금요일 문제를 다시 풀면 이야기의 끝을 볼 수 있어요.</b>
                 </p>
               )}
-              <div className="sh-links">
-                {theme.intro && !introCard && (
-                  <button type="button" onClick={() => onStory('INTRO')}>
-                    {theme.introVideoUrl ? '시작 영상 다시 보기' : '시작 이야기 다시 보기'}
-                  </button>
-                )}
-                {/* 토요일·프리미엄 일요일은 큰 버튼이 되돌아보기라 엔딩 다시 보기를 여기에(평일은 큰 버튼, 무료 일요일은 되돌아보기 닫힘 화면) */}
-                {theme.ending === 'ENDED' && theme.outro && theme.review.open && (
-                  <button type="button" onClick={() => onStory('OUTRO')}>
-                    이야기의 끝 다시 보기
-                  </button>
-                )}
-                <button type="button" onClick={onMissions}>
-                  더 풀어 보기(미션 고르기) →
-                </button>
-              </div>
             </>
           ) : themeQuery.isPending ? null /* 불러오는 동안 "테마 없음"을 잠깐 보이지 않게(점검 2026-11-15) */ : (
             <>
