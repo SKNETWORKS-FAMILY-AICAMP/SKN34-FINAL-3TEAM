@@ -1,5 +1,3 @@
-import { ApiError } from '../data/apiClient.ts'
-
 /**
  * 추억 그림책 (docs/proposals/memory-book.md 7.1).
  * 학부모만 발급(2026-11-23 결정), 원문 공개 자녀만(D2), 유료 구독(features.memoryBook), 회차 1개(D3).
@@ -23,8 +21,26 @@ export type MemoryBookDownload = { url: string; expiresAt: string }
 const STATUSES: MemoryBookStatus[] = ['QUEUED', 'READY', 'FAILED', 'EXPIRED']
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
+/**
+ * 그림책 응답을 읽다가 생긴 오류. 형식 오류(CONTRACT_INVALID)와 받기 주소 만료(DOWNLOAD_EXPIRED).
+ * HTTP 오류(상태·재시도 여부)로 바꾸는 일은 Data(`data/memoryBook/api.ts`)가 한다.
+ */
+export type MemoryBookErrorCode = 'CONTRACT_INVALID' | 'DOWNLOAD_EXPIRED'
+export const MEMORY_BOOK_ERROR_MESSAGE: Record<MemoryBookErrorCode, string> = {
+  CONTRACT_INVALID: '그림책 정보를 확인하지 못했어요.',
+  DOWNLOAD_EXPIRED: '받기 주소가 만료되었습니다. 다시 눌러 주세요.',
+}
+export class MemoryBookError extends Error {
+  readonly code: MemoryBookErrorCode
+  constructor(code: MemoryBookErrorCode) {
+    super(MEMORY_BOOK_ERROR_MESSAGE[code])
+    this.name = 'MemoryBookError'
+    this.code = code
+  }
+}
+
 function contract(): never {
-  throw new ApiError({ status: 502, code: 'CONTRACT_INVALID', title: '그림책 정보를 확인하지 못했어요.', retryable: true })
+  throw new MemoryBookError('CONTRACT_INVALID')
 }
 const record = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : contract())
 const text = (v: unknown): string => (typeof v === 'string' && v.length > 0 ? v : contract())
@@ -71,8 +87,7 @@ export function readMemoryBookDownload(value: unknown, now = Date.now()): Memory
   let protocol = ''
   try { protocol = new URL(url, 'https://base.invalid').protocol } catch { contract() }
   if (!['http:', 'https:'].includes(protocol)) contract()
-  if (Date.parse(expiresAt) <= now)
-    throw new ApiError({ status: 410, code: 'DOWNLOAD_EXPIRED', title: '받기 주소가 만료되었습니다. 다시 눌러 주세요.', retryable: true })
+  if (Date.parse(expiresAt) <= now) throw new MemoryBookError('DOWNLOAD_EXPIRED')
   return { url, expiresAt }
 }
 
@@ -131,10 +146,13 @@ export function memoryBookFailedReason(failureCode: string | null): string {
   }
 }
 
-/** 공개 오류 코드 → 학부모에게 보일 말. 모르는 오류는 null(일반 오류 안내) */
+/**
+ * 공개 오류 코드 → 학부모에게 보일 말. 모르는 오류는 null(일반 오류 안내).
+ * 코드만 본다: 그림책 읽기 오류(`MemoryBookError.code`)든 API 오류 모양(`problem.code`)이든 같다.
+ */
 export function memoryBookFailure(error: unknown): string | null {
-  if (!(error instanceof ApiError)) return null
-  switch (error.problem.code) {
+  const code = error instanceof MemoryBookError ? error.code : (error as { problem?: { code?: unknown } } | null)?.problem?.code
+  switch (code) {
     case 'PREMIUM_REQUIRED': return '추억 그림책은 프리미엄 이용권에서 발급할 수 있습니다.'
     case 'USAGE_LIMIT_REACHED': return '오늘은 그림책을 더 발급할 수 없습니다. 내일 다시 시도해 주세요.'
     case 'THEME_FRAME_NOT_FOUND': return '아이가 아직 받지 않은 액자입니다.'
@@ -142,7 +160,7 @@ export function memoryBookFailure(error: unknown): string | null {
     case 'MEMORY_BOOK_FAILED': return '그림책을 만들지 못했습니다. 다시 발급해 주세요.'
     case 'MEMORY_BOOK_EXPIRED': return '보관 기간이 지난 그림책입니다. 다시 발급할 수 있습니다.'
     case 'MEMORY_BOOK_NOT_FOUND': return '그림책을 찾을 수 없습니다. 목록을 다시 불러와 주세요.'
-    case 'DOWNLOAD_EXPIRED': return error.problem.title
+    case 'DOWNLOAD_EXPIRED': return MEMORY_BOOK_ERROR_MESSAGE.DOWNLOAD_EXPIRED
     default: return null
   }
 }
