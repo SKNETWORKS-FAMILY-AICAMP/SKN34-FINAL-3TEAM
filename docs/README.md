@@ -53,7 +53,7 @@
 |---|---|
 | [planning](report/planning.md) | 10/29 멘토링 결정, 국어(M2) 우선·생각 유형 매핑, 리텐션·일일 리포트 기획 방향(P20~P25), 설명 sLLM 재포함 |
 | [auth-account](report/auth-account.md) | OAuth·토큰, 동의·자녀, 재인증·삭제·탈퇴, 학생 기기·PIN·미사용 만료, 자녀 이관, 보호자 비밀번호, 관리자·학부모 ID 로그인, 학년 자동 진급, Google 이메일 아이디, 첫 사용 안내 완료 기록, 원문 제공 법정대리인 필수 동의(20절) |
-| [core-gateway](report/core-gateway.md) | core 학습 프록시·멱등성, 피드백 SSE, 대시보드, 알림, 분석 대화, Redis 결정, 이벤트 기록·Outbox 격리, 주간 테마 프록시·무료 한도, 포인트·꾸미기, 신고·문의·관리자 운영, 결제·구독, 생활공간·추억 프록시, LLM 단가·미산정 경보, 재학습 자동 등록·표현 검토 중계, 추억 그림책 책장·같이 읽음, 관리자 LLMOps 지표, 원문 공개 차단 제거 |
+| [core-gateway](report/core-gateway.md) | core 학습 프록시·멱등성, 피드백 SSE, 대시보드, 알림, 분석 대화, Redis 결정, 이벤트 기록·Outbox 격리, 주간 테마 프록시·무료 한도, 포인트·꾸미기, 신고·문의·관리자 운영, 결제·구독, 생활공간·추억 프록시, LLM 단가·미산정 경보, 재학습 자동 등록·표현 검토 중계, 추억 그림책 책장·같이 읽음, 관리자 LLMOps 지표, 원문 공개 차단·호환 경로 제거 |
 | [learning](report/learning.md) | 미션·시도·답변·피드백·기록, 판정 규칙·정정, 표현 필터·분류 모델·재학습·표현 검토 대기, 생각 요소 표준 코드, 성취기준 표·미션 초안, 주간 테마(초안·장면 검수·주차 편성·게시), 커뮤니티, 지식 RAG 계약·저장소, 답변 생각·작성 시간, 자동 성취기준 제외·주제 씨앗 장소 목록, 그림책 회차 조립 |
 | [ai](report/ai.md) | 판정·되묻기, 분석 대화 에이전트, 모델 레지스트리·등록·사전 검사·로딩 보고, M2 정렬·교차 확인, 리포트 서술·설명·상세 설명 재생성, 미션 초안, 지식 임베딩, 주간 테마 초안 생성·품질·줄거리 종류·미션과 사건 연결(27절), 응답 시간·원가, 질의 변환, 부분 다시 생성, 리포트 Gemma SageMaker 전환, 낱말 물어보기, AI 품질 신호 지표 |
 | [scoring](report/scoring.md) | 모델 로딩·활성 버전 이벤트, M2 채점 API, M1 비활성 계약·학습 코드, 모델 산출물 SHA-256 업로드, M2 글 정리·b판 경계, 답변 표현 분류 API |
@@ -63,7 +63,7 @@
 | [gemma-explanation-validation](report/gemma-explanation-validation.md) | 기존 LoRA Gemma 리포트 설명 비교·설문·시연(#475), 리포트 모델 고정 결정 |
 | [explanation-output-review](report/explanation-output-review.md) | 리포트 설명 sLLM 출력 사람 검수 50건과 지적별 원인·수정(#883) |
 | [frontend](report/frontend.md) | 웹 공통 기반·MSW 규칙, 학생·학부모·관리자 화면, QR 시연, 학생 화면 새 디자인·주간 테마·오늘 장면·글꼴, 내 방·꾸미기, 모델 등록부·표현 검토 화면, 접근성 점검·수정, 학부모 결제·구독·무료/프리미엄 비교, 관리자 운영 홈·테마 검수, 추억 그림책 책장·같이 읽었어요, 원문 공개 설정 제거 |
-| [infra](report/infra.md) | 로컬 kind 플랫폼·앱 배포, AWS 데모 구성·비밀 정보 스캔 결정, S3·NAT, Karpenter·HPA, CD 승인·롤백, 운영 경보·trace, 부하 시험, 고정비 축소·재가동·PITR, 리포트 Gemma 서빙·SageMaker, prod Argo CD 전환, 빈 클러스터 첫 배포, 시연 도메인, 표현 분류 재학습 CronJob, LLM·설명 누락·AI 품질 지표, 마이그레이션 V58~V60, main 보호 규칙·digest PR 배포. 9장 아래 9.5~9.36은 주제별 추가 절 |
+| [infra](report/infra.md) | 로컬 kind 플랫폼·앱 배포, AWS 데모 구성·비밀 정보 스캔 결정, S3·NAT, Karpenter·HPA, CD 승인·롤백, 운영 경보·trace, 부하 시험, 고정비 축소·재가동·PITR, 리포트 Gemma 서빙·SageMaker, prod Argo CD 전환, 빈 클러스터 첫 배포, 시연 도메인, 표현 분류 재학습 CronJob, LLM·설명 누락·AI 품질 지표, 마이그레이션 V58~V61, main 보호 규칙·digest PR 배포. 9장 아래 9.5~9.37은 주제별 추가 절 |
 | [testing-ci](report/testing-ci.md) | 계약 검사 CI, 실서버 E2E와 외부 스텁, core 계정 HTTP 테스트, GitOps chart CI, develop 종합 점검 원장·아키텍처 원칙 점검 기준, report PDF 설치 재시도, 비밀 정보 스캔 CI, 비기능 요구사항 검증 근거표, 민감정보 점검 |
 | [db-dev-guide](report/db-dev-guide.md) | DB 기술 결정, 마이그레이션 CI, Repository·SQLAlchemy 사용법, 서비스별 DB 계정, `vector` 확장 |
 

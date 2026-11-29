@@ -1691,7 +1691,6 @@ SERVICE_OPS는 실패 message ID에 UUID Idempotency-Key로 재처리를 접수�
 ### 5.15 학생 원문 제공·직전 시도 비교 (#1064·#207)
 
 - 학부모에게 자녀 답변·돌아보기 원문은 연결 + 현재 법정대리인 동의(법정대리인 동의서 1.2)로 제공한다. 학생별 공개 설정·비공개 차단·`403 STUDENT_RECORDS_PRIVATE`·내부 프로필 공개 칸은 없다([auth-account 20절](../report/auth-account.md#20-원문-제공-법정대리인-필수-동의-1064))
-- 전환용 경로(웹 #1062 반영 뒤 삭제): `GET`·`PUT /api/v1/students/me/sharing-preferences`(학생 본인), `GET /api/v1/children/{childId}/sharing-preferences`(연결 학부모). 응답은 항상 `{studentId, parentSharingEnabled: true}`, PUT 본문 `{parentSharingEnabled: boolean}`은 검증만 하고 무시한다(`Cache-Control: no-store`)
 
 - #207 조회 경로: core `GET /api/v1/attempts/{attemptId}/comparison` → learning `GET /internal/attempts/{attemptId}/comparison`. 응답 상태는 `NO_PREVIOUS | COMPARABLE | CRITERIA_CHANGED`, 각 스냅샷에 고정 문항·제출 답변·마지막 판정·기준표를 포함합니다.
 - #207: 같은 학생·미션의 **직전 마무리 시도**를 비교 기준으로 삼는다. 기준은 현재 시도 시작 이전에 마무리한 시도 중 finishedAt 내림차순(동률은 startedAt·ID 순) 첫 건이다. 이전 답변·판정·피드백을 덮어쓰지 않는다. 현재 시도의 마무리 이후에만 비교를 공개한다. 기준표 버전이 다르면 요소 충족 변화는 직접 비교하지 않고 기준 변경을 안내한다. 이전 시도가 없으면 명시적으로 비교 기록 없음이다.

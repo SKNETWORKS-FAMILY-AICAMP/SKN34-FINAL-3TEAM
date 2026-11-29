@@ -178,8 +178,7 @@ class ReportEntitlementIntegrationTest : IntegrationTestSupport() {
         detail = raw.toString()
         read().andExpect {
             status { isOk() }
-            // Kept as a constant until web #1062 stops reading it.
-            jsonPath("$.parentSharingEnabled") { value(true) }
+            jsonPath("$.parentSharingEnabled") { doesNotExist() }
             jsonPath("$.quotes[0].text") { value("합성 원문") }
             jsonPath("$.changes[0].first.text") { value("합성 첫답") }
             jsonPath("$.changes[0].revised.text") { value("합성 새답") }

@@ -99,7 +99,7 @@ class InternalStudentProfileHttpTest(@Autowired private val mvc: MockMvc, @Autow
             jsonPath("$.nickname") { value("합성 별명") }
             jsonPath("$.grade") { value(3) }
         }.andReturn().response
-        assertEquals(setOf("studentId", "nickname", "parentSharingEnabled", "grade"), json.readTree(response.contentAsByteArray).fieldNames().asSequence().toSet())
+        assertEquals(setOf("studentId", "nickname", "grade"), json.readTree(response.contentAsByteArray).fieldNames().asSequence().toSet())
         assertNull(UserContextHolder.currentOrNull())
         mvc.get(path) {
             header("X-Internal-Token", "profile-test-token")
