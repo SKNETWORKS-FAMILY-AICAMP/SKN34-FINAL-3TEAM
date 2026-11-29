@@ -1689,21 +1689,17 @@ SERVICE_OPS는 실패 message ID에 UUID Idempotency-Key로 재처리를 접수�
 
 #163·#47 통합: 검증된 미션 404는 GET/쓰기 모두 고정 문구의 404 NOT_FOUND를 반환한다. 쓰기는 요청 감사와 REJECTED 결과 감사 및 X-Admin-Operation-Id를 보존한다. 불명확한 404·405·501은 503이며 쓰기 결과 감사는 UNKNOWN이다.
 
-### 5.15 2026-11-01 확정 변경: #206·#207
+### 5.15 학생 원문 제공·직전 시도 비교 (#1064·#207)
 
-> **2026-11-26 변경 메모(#1064·#1058)**: 아래 #206 학생 전역 원문 공개 설정과 비공개 차단은 없앴다. 원문은 연결 + 현재 법정대리인 동의(법정대리인 동의서 1.2, 2026-11-27 시행)로 제공하고, 학생에게는 첫 사용 안내에서 알린다. 아래 #206 세 줄(공개 설정 API, 비공개 403, 내부 프로필 칸)은 당시 기록이며 현재 계약이 아니다. 삭제하는 것: 학생·학부모 공개 설정 API, 403 오류 코드, 내부 프로필과 리포트 상세의 공개 칸(자세한 내용은 [auth-account 20절](../report/auth-account.md#20-원문-제공-법정대리인-필수-동의-1064)). #207은 그대로다.
-
-- ~~`GET /api/v1/students/me/sharing-preferences`와 `PUT /api/v1/students/me/sharing-preferences`는 학생 세션의 단일 학생만 대상으로 합니다. PUT 본문은 `{parentSharingEnabled: boolean}`, 응답은 `{studentId, parentSharingEnabled}`이며 누락/null은 400입니다. 기본값은 false입니다. 학부모는 `GET /api/v1/children/{childId}/sharing-preferences`로 연결된 자녀의 상태만 조회할 수 있습니다.~~ (#1064로 없앰)
-- ~~비공개 상태에서 학부모의 답변 목록·상세·분석 대화·근거·기존 다운로드 URL 재발급은 `403 STUDENT_RECORDS_PRIVATE`입니다. 요약·유형 집계와 리포트의 수치는 유지합니다. 리포트 상세의 답변·돌아보기·인용·파생 문구는 제거하며, 기존 원문 포함 파일은 비공개 중 재발급하지 않습니다. 이미 전달된 파일은 회수할 수 없습니다.~~ (#1064로 없앰)
-- ~~내부 학생 프로필에 `parentSharingEnabled`를 추가합니다. report는 생성 시 현재 값을 조회하고 false 또는 누락이면 원문·근거 링크·원문 기반 AI 문구를 생성/파일 렌더링 전에 제거합니다. 기존 리포트의 조회도 core에서 현재 설정을 다시 확인합니다.~~ (#1064로 없앰)
+- 학부모에게 자녀 답변·돌아보기 원문은 연결 + 현재 법정대리인 동의(법정대리인 동의서 1.2)로 제공한다. 학생별 공개 설정·비공개 차단·`403 STUDENT_RECORDS_PRIVATE`·내부 프로필 공개 칸은 없다([auth-account 20절](../report/auth-account.md#20-원문-제공-법정대리인-필수-동의-1064))
+- 전환용 경로(웹 #1062 반영 뒤 삭제): `GET`·`PUT /api/v1/students/me/sharing-preferences`(학생 본인), `GET /api/v1/children/{childId}/sharing-preferences`(연결 학부모). 응답은 항상 `{studentId, parentSharingEnabled: true}`, PUT 본문 `{parentSharingEnabled: boolean}`은 검증만 하고 무시한다(`Cache-Control: no-store`)
 
 - #207 조회 경로: core `GET /api/v1/attempts/{attemptId}/comparison` → learning `GET /internal/attempts/{attemptId}/comparison`. 응답 상태는 `NO_PREVIOUS | COMPARABLE | CRITERIA_CHANGED`, 각 스냅샷에 고정 문항·제출 답변·마지막 판정·기준표를 포함합니다.
 - #207 사용자 확정: 같은 학생·미션의 **직전 마무리 시도**를 비교 기준으로 삼는다. 기준은 현재 시도 시작 이전에 마무리한 시도 중 finishedAt 내림차순(동률은 startedAt·ID 순) 첫 건이다. 이전 답변·판정·피드백을 덮어쓰지 않는다. 현재 시도의 마무리 이후에만 비교를 공개한다. 기준표 버전이 다르면 요소 충족 변화는 직접 비교하지 않고 기준 변경을 안내한다. 이전 시도가 없으면 명시적으로 비교 기록 없음이다.
 
 ### 5.16 #209 학부모 리포트 템플릿 설정 (로컬 구현 계약)
 
-2026-11-02 사용자 전달 승인: 원문 공개는 #206 학생 전역 설정만 사용(학생 본인 변경,
-기본 비공개), 메모 제외. (2026-11-26 변경 메모: 원문은 법정대리인 동의서 1.2로 제공하고 #206 설정은 없앰, #1064) 섹션 숨김은 승인하지 않음. 기존 권한·숫자·인용 대조 유지.
+메모·섹션 숨김은 지원하지 않는다. 기존 권한·숫자·인용 대조 유지.
 설정은 학부모별이며 자녀 전반의 다음 생성에 사용. 기존 리포트 판은 변경하지 않는다.
 
 - `sectionOrder`: `thinkingTypes, changes, reflections, quotes, narrative, eveningQuestion`의
@@ -1732,7 +1728,7 @@ report-worker는 생성 시작 시 한 번 조회하여 command에 고정한다.
 생성 결과 `versions.template`에 `{settings,revision}`을 보존하여 과거 판을 재해석하지 않는다.
 서술 요청에 `tone`을 추가하며 생략 시 DEFAULT. 무료·NO_RECORD AI 생략, 대조 실패 처리 유지.
 
-원문 제공은 연결·법정대리인 동의를 따른다(5.15 변경 메모, #1064).
+원문 제공은 연결·법정대리인 동의를 따른다(5.15).
 
 화면 동작은 [기능명세서](functional-spec.md) 2.6.1.
 

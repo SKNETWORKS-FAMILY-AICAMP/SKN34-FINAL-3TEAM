@@ -425,6 +425,17 @@ backend/core-service/src/main/kotlin/com/sagomungchi/core/
 │  ├─ repository/                # RoomFrameSlotMapper
 │  └─ client/
 │     └─ LearningFrameClient.kt  # learning 액자 보유 확인·제목 조회 (learning-json 서킷)
+├─ memorybook/                   # (FN-RPT-18, #966) 추억 그림책 발급·작업 상태·받기, 같이 읽음 알림
+│  ├─ controller/                # MemoryBookController
+│  ├─ service/                   # MemoryBookService·MemoryBookJobService·MemoryBookReadReminderService
+│  ├─ domain/                    # MemoryBook
+│  ├─ repository/                # MemoryBookRepository
+│  ├─ messaging/                 # MemoryBookGenerateWriter: memorybook.generate Outbox 저장
+│  ├─ consumer/                  # MemoryBookEventsConsumer: memorybook.completed·failed
+│  ├─ scheduler/                 # MemoryBookReadReminderScheduler
+│  └─ client/
+│     ├─ MemoryBookLearningClient.kt  # 회차·액자 보유 확인
+│     └─ MemoryBookReportClient.kt    # 파일 서명 URL
 └─ admin/                        # 운영 현황·재처리·모델 버전 레지스트리·감사 이력·큐/DLQ
    ├─ controller/
    ├─ consumer/                  # 재처리 감사 리스너(BEFORE_COMMIT 내부 이벤트, AMQP 아님), ModelLoadingConsumer(model.loading.reported AMQP 소비, 큐 core.model.loading.reported, #370)
@@ -735,6 +746,11 @@ backend/report-service/
 │  │  ├─ router.py
 │  │  ├─ service.py              # 학생 범위 검사·조회
 │  │  └─ schemas.py
+│  ├─ memory_book/               # (FN-RPT-18, #966) memorybook.generate 소비 → 회차 조립·PDF 저장·memorybook.completed, DB 행 없음
+│  │  ├─ consumer.py
+│  │  ├─ service.py
+│  │  ├─ router.py               # 파일 내려받기 주소 (core 전용)
+│  │  └─ models.py
 │  ├─ deletion/
 │  │  ├─ consumer.py
 │  │  ├─ service.py              # 삭제 조합·생성/조회 허용 검사·발행·처리 기록 보존 정리(prune_event_records, #278)
@@ -1008,7 +1024,7 @@ backend/report-service/
 
 ## 5. 디렉토리 구조
 
-목표 구조다. `(예정)` 표시는 아직 저장소에 없는 항목이며 해당 기능 착수 시 만든다.
+`(예정)` 표시는 아직 저장소에 없는 항목이다.
 
 ```
 SKN34-FINAL-3TEAM/
@@ -1058,7 +1074,7 @@ SKN34-FINAL-3TEAM/
 ├─ ml/                           # 모델 학습 (클러스터 밖 실행, 이미지 빌드·배포 대상 아님. 예외: tox 재학습 이미지)
 │  ├─ m2/
 │  ├─ m1/                        # 수학 풀이 점검 학습·평가 코드(#263, 기준선까지·본 학습 전)
-│  ├─ tox/                       # 답변 표현 분류 학습·평가(#690), 재학습 진입점·CPU 이미지(#729), (예정) CronJob(#730)
+│  ├─ tox/                       # 답변 표현 분류 학습·평가(#690), 재학습 진입점·CPU 이미지(#729), CronJob은 `charts/tox-retrain`(#730)
 │  └─ sllm/                      # 설명 sLLM(리포트 Gemma LoRA) 학습·평가, 서빙 비교·SageMaker 측정 스크립트 (#475·#743·#746)
 ├─ evaluation/                   # 판정 일치도(QWK, #199)·(예정) 되묻기 유출·에이전트 숫자/인용 대조 평가
 │  ├─ datasets/                  # 평가셋별 cases.jsonl·fixtures (자체 작성 예시 답안, AI Hub 원문 미포함)
@@ -1098,6 +1114,13 @@ SKN34-FINAL-3TEAM/
 │  │  │  │  │     ├─ init.sql              # 로컬 init 진입점 (rds-bootstrap.sql 포함)
 │  │  │  │  │     └─ rds-bootstrap*.sql    # DB·서비스별 migrate/app 계정 생성, 로컬 init·운영 RDS 공용 (#230)
 │  │  │  │  └─ values.yaml
+│  │  │  ├─ tox-retrain/         # 답변 표현 분류 재학습 CronJob (#730)
+│  │  │  │  ├─ templates/
+│  │  │  │  │  ├─ cronjob.yaml
+│  │  │  │  │  ├─ networkpolicy.yaml
+│  │  │  │  │  └─ serviceaccount.yaml
+│  │  │  │  ├─ Chart.yaml
+│  │  │  │  └─ values.yaml
 │  │  │  └─ observability/       # local OTel metrics·Prometheus·Grafana (#171), Langfuse는 운영 준비 대기
 │  │  │     ├─ templates/
 │  │  │     └─ values.yaml
@@ -1111,6 +1134,7 @@ SKN34-FINAL-3TEAM/
 │  │  │  │  ├─ report-worker.yaml
 │  │  │  │  ├─ llm-stub.yaml         # 리포트 Gemma SageMaker 엔드포인트 대역(llm-stub, 1대, #747·#835)
 │  │  │  │  ├─ platform-data.yaml
+│  │  │  │  ├─ tox-retrain.yaml      # 로컬 재학습 CronJob values (#730)
 │  │  │  │  └─ observability.yaml     # local metrics 기반, Langfuse 제외
 │  │  │  └─ prod/                # AWS 데모 Helm values·ExternalSecret 참조·NetworkPolicy
 │  │  │     ├─ images/           # 앱별 이미지 digest만(#857, main에서 cd-release digest PR이 갱신)
@@ -1127,7 +1151,8 @@ SKN34-FINAL-3TEAM/
 │  │     │     ├─ keda.yaml
 │  │     │     ├─ metrics-server.yaml
 │  │     │     ├─ observability.yaml
-│  │     │     └─ platform-network.yaml
+│  │     │     ├─ platform-network.yaml
+│  │     │     └─ tox-retrain.yaml
 │  │     └─ prod/                # EKS Argo CD 진입점(#855): project.yaml(AppProject sagomungchi-prod)·root-app.yaml(main), platform/(#856)·apps/(#857)
 │  ├─ kind/
 │  │  ├─ README.md               # 클러스터 기준·설치 절차
@@ -1160,13 +1185,16 @@ SKN34-FINAL-3TEAM/
 │  ├─ README.md                  # 개발 규칙
 │  ├─ design/                    # 아키텍처·기능명세·API 명세 등 설계 문서
 │  ├─ report/                    # 영역별 구현·결정·검증 보고서
+│  ├─ proposals/                 # 기능 제안·결정 (추억 그림책·첫 사용 안내, 코드가 절 번호 참조)
 │  ├─ screen-design/             # 화면 설계서 원본·빌드 스크립트
-│  ├─ outputs/                   # 기획·설계 산출물(PDF·XLSX·HTML)
-│  └─ adr/                       # (예정) NNNN-<제목>.md
+│  ├─ assets/                    # 루트 README 이미지
+│  └─ outputs/                   # 기획·설계 산출물(PDF·XLSX·HTML)
 ├─ compose.yaml                  # 로컬 통합 실행 진입점
 ├─ compose.minio.yaml            # 로컬 MinIO 선택 실행 (기본 파일과 함께 지정)
 ├─ compose.e2e.yaml              # 실서버 E2E: stub·시드 연결 (compose.yaml·compose.minio.yaml과 함께 지정)
 ├─ compose.transfer-local.yaml   # #289 이관 격리 로컬 실행: 포트 재지정 (compose.e2e.yaml 위에 지정, scripts/start_transfer_local.ps1)
+├─ compose.memory-eval.yaml      # #568 추억 검색 평가 오버레이 (compose.e2e.yaml 위에 지정)
+├─ local-demo/                   # 로컬 시연: 리포트 서술·설명 LLM 중계 (compose.local-llm.yaml·llm_proxy.py)
 ├─ scripts/                      # 저장소 계약·스키마 검사(check_db_migrations.py 등)·연동 검증·CD 도구, tests/는 ci-contracts 회귀 테스트
 ├─ .env.example
 └─ README.md

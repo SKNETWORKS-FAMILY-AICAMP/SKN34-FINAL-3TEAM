@@ -1607,6 +1607,79 @@ classDiagram
 - #704 구현(core V50): `RoomDecorService`(MyBatis `RoomDecorMapper`)가 방 소품 놓은 자리를 조회·전체 교체한다. 학생 행 `FOR NO KEY UPDATE` 뒤 보유 개수(`student_room_decor`)를 읽어 넘는 배치를 422로 거절하고, learning을 부르지 않아 트랜잭션 하나로 끝난다. 학생 삭제 확정의 `StudentLookService.clear`가 `RoomDecorService.deleteStudent`도 부른다
 - #560 구현: 앨범 3경로는 `MemoryController`→`MemoryProxyService.album`·`albumDetail`·`albumSeen`→`LearningMemoryClient`. 클라이언트의 앨범 메서드는 검색·설명용 `learning-memory`가 아니라 주입한 일반 `LearningClient`(`learning-json`)로 보낸다. 목록 `displayed`는 `RoomFrameSlotService.displayedFrames`(저장된 슬롯의 회차 키, learning 미호출)로 채운다
 
+### 3.8 추억 그림책 (memorybook, FN-RPT-18, 구현 #966)
+
+흐름은 [시퀀스 3.11](sequence-diagram.md), 테이블은 [ERD 3.5.3](erd.md), 결정은 [memory-book 제안](../proposals/memory-book.md).
+
+```mermaid
+classDiagram
+  direction TB
+  class MemoryBookController {
+    <<controller>>
+    +rounds(childId, page, size) MemoryBookRoundPage
+    +create(childId, request) MemoryBookView
+    +books(childId, page, size) MemoryBookPage
+    +download(childId, bookId) MemoryBookDownload
+    +readTogether(childId, bookId) MemoryBookView
+  }
+  class MemoryBookService {
+    <<service>>
+    +rounds(childId, page, size) MemoryBookRoundPage
+    +create(childId, round) MemoryBookCreated
+    +books(childId, page, size) MemoryBookPage
+    +download(childId, bookId) MemoryBookDownload
+    +readTogether(childId, bookId) MemoryBookView
+  }
+  class MemoryBookJobService {
+    <<service>>
+    +create(job, limit) Pair
+    +complete(event)
+    +recordDownload(job, user, role)
+    +deleteStudent(studentId) int
+  }
+  class MemoryBookReadReminderService {
+    <<service>>
+    +remind(at) MemoryBookReminderRun
+  }
+  class MemoryBookReadReminderScheduler {
+    <<scheduler>>
+    +remind()
+  }
+  class MemoryBookEventsConsumer {
+    <<consumer>>
+    +onEvent(message, channel)
+  }
+  class MemoryBookGenerateWriter {
+    <<messaging>>
+    +append(job)
+  }
+  class MemoryBookRepository {
+    <<repository>>
+  }
+  class MemoryBookLearningClient {
+    <<client>>
+    +owned(studentId, round) boolean
+    +album(studentId, page, size) Pair
+  }
+  class MemoryBookReportClient {
+    <<client>>
+    +fileUrl(studentId, bookId) MemoryBookFileResult
+  }
+
+  MemoryBookController --> MemoryBookService
+  MemoryBookService --> MemoryBookJobService
+  MemoryBookService --> MemoryBookLearningClient : 회차·보유 확인
+  MemoryBookService --> MemoryBookReportClient : 서명 URL
+  MemoryBookJobService --> MemoryBookRepository
+  MemoryBookJobService --> MemoryBookGenerateWriter : memorybook.generate
+  MemoryBookEventsConsumer --> MemoryBookJobService : memorybook.completed
+  MemoryBookReadReminderScheduler --> MemoryBookReadReminderService
+  MemoryBookReadReminderService --> MemoryBookJobService
+```
+
+- 상태 `MemoryBookStatus`: `QUEUED → READY | FAILED`. 같은 회차의 유효한 판은 다시 만들지 않고 재사용(`MemoryBookRepository.reusable`)
+- 학생 삭제 확정 때 `MemoryBookJobService.deleteStudent`로 작업 행 삭제
+
 ---
 
 ## 4. learning-service
@@ -3164,11 +3237,13 @@ classDiagram
 - report-service `GenerationService`(7장)는 `periodType`으로 분기. `DailyReportBuilder`는 ai 서술 호출 없이 템플릿만 구성하고 기존 대조·렌더링을 재사용
 - core(#392 구현): `ConversationService.createForReport`는 `ReportJobRepository.byReport`로 일일·같은 자녀를 확인하고 `ReportQueryService.pinned`(최신 판)로 완료 여부를 본 뒤 기존 `create`와 같은 대화를 만들고 기간을 그날로 고정, `conversation.report_id`·`report_revision` 저장. 메시지마다 `ConversationService.report`가 `ReportQueryService.pinned(reportId, revision)`(열람 기록 없음)으로 그 판을 읽어 ai 요청 `report`에 개수·판정 요약으로 전달. 응답 모양 검사와 칸 선택은 `ReportClient.pinned`가 `PinnedReport`로 하고(#814, 틀리면 502 `REPORT_CONTRACT_INVALID`), `ConversationService`는 그 타입에서 ai로 보낼 항목만 고른다. ai는 `AnalysisRequest.report`(`ReportSummary`)를 답변 프롬프트 `[고정 리포트]`와 숫자 대조 허용값에 넣는다
 - report `ReportRepository`의 revision 잠금·UK 단위는 `(student_id, period_type, period_from)`
+- 테마 소비는 코드(`app/config.py` `report_theme_summary_enabled`)·kind `report-worker` 값 모두 `REPORT_THEME_SUMMARY_ENABLED=true`가 기본이다. 단, Docker Compose(`compose.yaml`)는 `${REPORT_THEME_SUMMARY_ENABLED:-false}`로 꺼 두므로 로컬 Compose에서 주간 테마 요약을 보려면 `.env`에서 켠다(기본값 통일은 별도 정리 이슈). #385/#391 learning을 먼저 배포한다. false는 새 주간 요약만 생략하는 복귀 설정이며 조회 오류를 참여 없음으로 바꾸지 않는다.
+
+### 7.2 추억 그림책 생성 (memory_book, FN-RPT-18, 구현 #966)
+
+`MemoryBookConsumer`가 `memorybook.generate`를 받아 `MemoryBookService.generate(GenerateMemoryBook)`를 부른다: 학생 잠금 → 삭제 상태 확인 → 별명 조회 → learning 회차 조립 → 그림 받기 → PDF 렌더링 → S3 저장 → Outbox `memorybook.completed`(`BookOutcome`, 실패는 `FailureCode`). report DB에 그림책 행은 없다. 파일 주소는 `router.py`의 core 전용 내부 경로가 준다.
 
 ---
-
-
-- 테마 소비는 코드(`app/config.py` `report_theme_summary_enabled`)·kind `report-worker` 값 모두 `REPORT_THEME_SUMMARY_ENABLED=true`가 기본이다. 단, Docker Compose(`compose.yaml`)는 `${REPORT_THEME_SUMMARY_ENABLED:-false}`로 꺼 두므로 로컬 Compose에서 주간 테마 요약을 보려면 `.env`에서 켠다(기본값 통일은 별도 정리 이슈). #385/#391 learning을 먼저 배포한다. false는 새 주간 요약만 생략하는 복귀 설정이며 조회 오류를 참여 없음으로 바꾸지 않는다.
 
 ## 8. 확인 필요 가정
 - 요금제 사용 한도(P13): core가 `product.limits`로 확인 후 `USAGE_LIMIT_REACHED`. 분석 대화는 `ProductEntitlementService.reserve`가 보호자 잠금 안에서 자녀별 `payment_premium_usage` KST 일자 집계로 판정(#225, `AnalysisUsageService`는 Redis 미사용). 학생별 미션 시작 한도는 `ProductEntitlementService.missionStart`·`usage/MissionUsageService`·`mission_daily_usage`(#387, #210 PostgreSQL 결정). 무료 테마 문제는 한도가 없고 무료 `EXTRA`는 403 `PREMIUM_REQUIRED`라(#485), 이 한도는 무료 상품에서 `EXTRA`를 다시 켠 경우에만 쓰인다. 피드백 한도는 미구현. 생각 유형별 미션 고르기(`EXTRA`)는 무료 상품에서 꺼진 동안 프리미엄 사용(`EXTRA_MISSION`) 기록
