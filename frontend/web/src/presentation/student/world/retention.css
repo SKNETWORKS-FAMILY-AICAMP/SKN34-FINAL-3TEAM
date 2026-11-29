@@ -2,8 +2,8 @@
 
 #class-journal .st-community h2,
 #class-journal .st-points-page h2 {
-  font-family: 'Black Han Sans', sans-serif;
-  font-weight: 400;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: var(--st-fs-md, 22px);
   margin: 12px 0 6px;
 }
@@ -86,7 +86,7 @@
   font-size: var(--st-fs-md, 22px);
 }
 #class-journal .st-balance strong {
-  font-family: 'Black Han Sans', sans-serif;
+  font-family: var(--st-display);
   font-size: var(--st-fs-2xl, 40px);
   font-weight: 400;
 }

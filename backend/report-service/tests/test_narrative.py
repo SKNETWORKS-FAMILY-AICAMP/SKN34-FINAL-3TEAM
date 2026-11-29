@@ -82,7 +82,17 @@ def run_generator(
 
 @pytest.mark.parametrize(
     "kind",
-    ["valid", "number", "quote", "version", "hidden-quote", "level", "korean-number", "scientific"],
+    [
+        "valid",
+        "number",
+        "quote",
+        "version",
+        "hidden-quote",
+        "level",
+        "ability-word",
+        "korean-number",
+        "scientific",
+    ],
 )
 def test_verifier_rejects_unsupported_claims(kind):
     _, attempt, result, raw, evidence = fixture()
@@ -101,6 +111,8 @@ def test_verifier_rejects_unsupported_claims(kind):
         raw["eveningQuestion"] = '"만든 적 없는 인용"을 쓴 이유가 뭐니?'
     elif kind == "level":
         raw["narrative"]["text"] = "사고력 향상이 확인되었습니다."
+    elif kind == "ability-word":
+        raw["eveningQuestion"] = "사고력이 늘었다고 느낀 적이 있니?"
     elif kind == "korean-number":
         raw["narrative"]["text"] = "열 번 했습니다."
     elif kind == "scientific":

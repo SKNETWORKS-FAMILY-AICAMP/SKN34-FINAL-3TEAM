@@ -18,8 +18,8 @@
   border-radius: 999px;
   background: var(--sk-paper);
   color: var(--sk-ink);
-  font: inherit;
-  font-weight: 700;
+  font: inherit; font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: 16px;
   cursor: pointer;
 }
@@ -82,13 +82,14 @@
   border-radius: 999px;
   background: #b8551c;
   color: #ffffff;
-  font-weight: 700;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: 15px;
 }
 #class-journal .st-world .mg-title:focus { outline: none; }
 #class-journal .st-world .mg-title {
   margin: 0;
-  font-family: 'Black Han Sans', sans-serif;
+  font-family: var(--st-display);
   font-weight: 400;
   font-size: clamp(34px, 3.2vw, 50px);
   line-height: 1.1;
@@ -101,7 +102,7 @@
   border: 2px solid var(--sk-line);
   border-radius: 18px;
   background: #fff3d6;
-  font-family: 'Gowun Batang', serif;
+  font-family: var(--st-body);
   font-weight: 700;
   font-size: 20px;
   line-height: 1.6;
@@ -135,6 +136,8 @@
 }
 /* 말풍선 모양은 공통(SpeechBubble, bubble.css). 예전 하늘색 대화 칸(#eef7ff)에서 바꿈(#648 38행) */
 #class-journal .st-world .mg-bubble { position: relative; min-width: 0; padding: 10px 16px; }
+/* 말풍선 마지막 줄에 '봐!'만 남지 않게(#1095): 낱말 단위 줄바꿈 + 마지막 줄 한 낱말 피하기 */
+#class-journal .st-world .mg-bubble p { word-break: keep-all; text-wrap: pretty; }
 #class-journal .st-world .mg-helper p {
   margin: 0;
   font-size: 17px;
@@ -147,18 +150,18 @@
   padding: 0 24px;
   border: 3px solid var(--sk-ink);
   border-radius: 999px;
-  font: inherit;
+  font: inherit; font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   cursor: pointer;
 }
-#class-journal .st-world .mg-read { background: var(--sk-paper); color: var(--sk-ink); font-weight: 700; font-size: 17px; }
+#class-journal .st-world .mg-read { background: var(--sk-paper); color: var(--sk-ink); font-weight: var(--st-ui-weight); font-size: 17px; }
 #class-journal .st-world .mg-read[aria-pressed='true'] { background: var(--sk-soft); }
 #class-journal .st-world .mg-start {
   flex: 1;
   min-width: 200px;
   background: var(--sk-accent);
   color: var(--sk-ink);
-  font-family: 'Black Han Sans', sans-serif;
-  font-size: 22px;
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
+  font-size: 23px;
 }
 #class-journal .st-world .mg-start:hover:not(:disabled) { background: var(--sk-ink); color: var(--sk-yellow); }
 #class-journal .st-world .mg-start:disabled { opacity: 0.6; cursor: wait; }

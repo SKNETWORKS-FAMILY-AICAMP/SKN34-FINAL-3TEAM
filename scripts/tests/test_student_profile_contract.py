@@ -39,8 +39,8 @@ class StudentProfileContractTest(unittest.TestCase):
 
     def test_response_has_minimal_profile_and_grade_with_no_store(self):
         schema = self.spec["components"]["schemas"]["InternalStudentProfile"]
-        self.assertEqual(set(schema["properties"]), {"studentId", "nickname", "parentSharingEnabled", "grade"})
-        self.assertEqual(set(schema["required"]), {"studentId", "nickname", "parentSharingEnabled", "grade"})
+        self.assertEqual(set(schema["properties"]), {"studentId", "nickname", "grade"})
+        self.assertEqual(set(schema["required"]), {"studentId", "nickname", "grade"})
         self.assertFalse(schema["additionalProperties"])
         self.assertEqual(self.op["responses"]["200"]["content"]["application/json"]["schema"]["$ref"], "#/components/schemas/InternalStudentProfile")
         self.assertEqual(self.op["responses"]["200"]["headers"]["Cache-Control"]["schema"]["const"], "no-store")

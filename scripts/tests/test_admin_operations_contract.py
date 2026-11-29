@@ -47,6 +47,11 @@ class AdminOperationsContracts(unittest.TestCase):
                     response = operation['responses']['200']['content']['application/json']
                     self.assertEqual(response['schema'], {'$ref': '#/components/schemas/OwnPaymentTransactions'})
                     response['schema'] = {'$ref': '#/components/schemas/PaymentTransactions'}
+                # #1102 documents only the new 409 refusal of the withdrawal operation.
+                if section == 'paths' and name == '/me/consents/{consentId}/withdrawal':
+                    conflict = reviewed['post']['responses']['409']
+                    self.assertTrue(conflict['description'].startswith('CONSENT_NOT_CURRENT'))
+                    conflict['description'] = 'CONSENT_DOCUMENT_CHANGED / CHILD_LIMIT_REACHED'
                 # #479 adds optional explanations; preserve every pre-existing report field.
                 if section=='schemas' and name=='ReportDetail':
                     reviewed['allOf'][1]['properties'].pop('explanations',None)
@@ -251,11 +256,6 @@ class AdminOperationsContracts(unittest.TestCase):
                     # #614 documents the judgmentId core already forwards from learning Judgment.
                     self.assertEqual(reviewed['properties'].pop('judgmentId')['format'],'uuid')
                     reviewed['required'].remove('judgmentId')
-                # #614 documents the parentSharingEnabled flag core adds to the report detail (always true since #1064).
-                if section=='schemas' and name=='ReportDetail':
-                    detail=reviewed['allOf'][1]
-                    self.assertEqual(detail['properties'].pop('parentSharingEnabled')['type'],'boolean')
-                    detail['required'].remove('parentSharingEnabled')
                 if section=='schemas' and name=='SupportCorrection':
                     original,added=reviewed['properties']['impact']['description'].split(' conversation·report는 AFFECTED')
                     self.assertIn('신고자 응답은 null',added)

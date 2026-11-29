@@ -18,7 +18,7 @@
   checkpoints/teacher/<이름>/teacher_preds.csv.gz     answer_id × 9항목 교사 점수 (train.py
   --distill 입력)
 
-실행 (RunPod):
+실행:
   uv run python scripts/train_teacher.py --dataset descriptive --data-dir data/clean
   uv run python scripts/train_teacher.py --dataset descriptive --data-dir data/clean --agree-only
 """

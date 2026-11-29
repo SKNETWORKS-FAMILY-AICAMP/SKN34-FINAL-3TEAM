@@ -23,7 +23,7 @@
   color: var(--sk-ink);
 }
 #class-journal .cj-app-student .st-title-mix span {
-  font-family: var(--st-hand);
+  font-family: var(--st-body);
   font-weight: 400;
   font-size: 0.8em;
 }
@@ -53,8 +53,8 @@
   border-radius: 999px;
   background: var(--sk-paper);
   color: var(--sk-ink);
-  font-family: 'Gowun Dodum', 'Malgun Gothic', sans-serif;
-  font-weight: 700;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: 16px;
   text-decoration: none;
   cursor: pointer;
@@ -75,8 +75,8 @@
   border-radius: 999px;
   background: var(--sk-ink);
   color: #ffffff;
-  font-family: var(--st-display);
-  font-size: 20px;
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
+  font-size: 21px;
   cursor: pointer;
 }
 #class-journal .cj-app-student .st-dark-button:disabled { opacity: 0.7; cursor: default; }
@@ -107,8 +107,8 @@
   border-radius: 999px;
   background: transparent;
   color: var(--sk-ink);
-  font-family: inherit;
-  font-weight: 700;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: 15px;
   cursor: pointer;
 }
@@ -165,7 +165,7 @@
 #class-journal .cj-app-student .st-set-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--sk-ink); }
 /* 공개 설정 카드 안: 예전 공개 설정 화면 규칙(테두리·여백)을 카드에 맞게 줄인다 */
 #class-journal .cj-app-student .st-set-sharing .st-sharing { margin: 0; padding: 0; border: 0; max-width: none; display: flex; flex-direction: column; gap: 10px; }
-#class-journal .cj-app-student .st-set-sharing .st-sharing h3 { margin: 6px 0 0; font-family: var(--st-display); font-weight: 400; font-size: 21px; }
+#class-journal .cj-app-student .st-set-sharing .st-sharing h3 { margin: 6px 0 0; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 21px; }
 #class-journal .cj-app-student .st-set-sharing .st-sharing p { margin: 0; font-size: 15px; line-height: 1.55; }
 #class-journal .cj-app-student .st-set-sharing .st-sharing fieldset {
   margin: 0;
@@ -204,9 +204,9 @@
 }
 #class-journal .cj-app-student .st-points-page .st-balance strong { font-size: 80px; line-height: 1; margin: 0 6px; }
 /* 이번 주 진행(#미니룸이슈 49): 잔액 아래 한 줄 */
-#class-journal .cj-app-student .st-points-page .st-week-progress { margin: 0; font-size: 16px; color: var(--sk-ink); }
+#class-journal .cj-app-student .st-points-page .st-week-progress { margin: 0; font-family: var(--st-body); font-size: 16px; color: var(--sk-ink); }
 #class-journal .cj-app-student .st-points-page .st-button.st-primary { align-self: flex-start; border-radius: 999px; min-height: 52px; font-size: 19px; }
-#class-journal .cj-app-student .st-points-page h2 { margin: 6px 0 0; font-family: var(--st-display); font-weight: 400; font-size: 26px; }
+#class-journal .cj-app-student .st-points-page h2 { margin: 6px 0 0; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 26px; }
 #class-journal .cj-app-student .st-points-page .st-rules li {
   display: flex;
   align-items: center;
@@ -216,7 +216,7 @@
   border-radius: 14px;
   background: var(--sk-paper);
 }
-#class-journal .cj-app-student .st-points-page .st-rules li > b { flex: none; width: 48px; font-family: var(--st-display); font-weight: 400; font-size: 20px; color: #9a4410; }
+#class-journal .cj-app-student .st-points-page .st-rules li > b { flex: none; width: 48px; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 20px; color: #9a4410; }
 #class-journal .cj-app-student .st-points-page .st-rules li span,
 #class-journal .cj-app-student .st-points-page .st-ledger li span { display: flex; flex-direction: column; font-size: 16px; }
 #class-journal .cj-app-student .st-points-page .st-rules small,
@@ -231,7 +231,7 @@
   border-radius: 16px;
   background: var(--sk-paper);
 }
-#class-journal .cj-app-student .st-points-page .st-ledger strong { font-family: var(--st-display); font-weight: 400; font-size: 22px; color: #2f6a00; }
+#class-journal .cj-app-student .st-points-page .st-ledger strong { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 22px; color: #2f6a00; }
 #class-journal .cj-app-student .st-points-page .st-ledger strong[data-minus] { color: #9a3412; }
 #class-journal .cj-app-student .st-points-page .st-points-pages { justify-content: space-between; }
 #class-journal .cj-app-student .st-points-page .st-points-pages .st-button { min-height: 44px; padding: 0 18px; border-radius: 999px; font-size: 15px; }
@@ -254,8 +254,8 @@
   border-radius: 999px;
   background: var(--sk-paper);
   color: var(--sk-ink);
-  font-family: var(--st-display);
-  font-size: 21px;
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
+  font-size: 22px;
   text-decoration: none;
   box-shadow: 0 4px 0 rgb(31 78 107 / 0.18);
 }
@@ -280,7 +280,7 @@
 }
 #class-journal .cj-app-student .st-help-faq details summary {
   min-height: 28px;
-  font-family: var(--st-display);
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   font-size: 21px;
   cursor: pointer;
 }
@@ -294,7 +294,7 @@
   font-size: 16px;
 }
 #class-journal .cj-app-student .st-help-notice a,
-#class-journal .cj-app-student .st-help-link { color: var(--sk-ink); font-weight: 700; }
+#class-journal .cj-app-student .st-help-link { color: var(--sk-ink); font-weight: var(--st-ui-weight); }
 #class-journal .cj-app-student .st-help-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 16px; text-decoration: underline; text-underline-offset: 4px; }
 /* 도움말 끝 "문의하기"·"내 접수 내역 보기": 붙어 보이지 않게 띄우고 누를 수 있는 단추 모양으로(#1093). 학부모 도움말 꼬리는 parent-management.css 그대로 */
 #class-journal .cj-app-student .st-help .service-help-footer { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
@@ -310,7 +310,7 @@
   border-radius: 999px;
   background: var(--sk-paper);
   color: var(--sk-ink);
-  font-weight: 700;
+  font-weight: var(--st-ui-weight);
   font-size: 16px;
   text-decoration: none;
 }
@@ -337,8 +337,8 @@
   border-radius: 999px;
   background: var(--sk-paper);
   color: var(--sk-ink);
-  font-family: inherit;
-  font-weight: 700;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: 15px;
   cursor: pointer;
 }
@@ -374,8 +374,8 @@
   border-radius: 999px;
   background: var(--sk-accent);
   color: var(--sk-ink);
-  font-family: var(--st-display);
-  font-size: 22px;
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
+  font-size: 23px;
 }
 #class-journal .cj-app-student .st-help-support .ws-form .cj-primary:disabled { opacity: 0.6; }
 #class-journal .cj-app-student .st-help-support .ws-card { background: var(--sk-paper); }
@@ -421,7 +421,7 @@
   line-height: 1.05;
   letter-spacing: -1px;
 }
-#class-journal .cj-app-student .st-episode-title > p { margin: 0; font-family: var(--st-hand); font-weight: 700; font-size: 20px; }
+#class-journal .cj-app-student .st-episode-title > p { margin: 0; font-family: var(--st-body); font-weight: 700; font-size: 20px; }
 #class-journal .cj-app-student .st-episode-page .st-episode-ending {
   margin: 4px 0 0;
   padding: 14px 18px;
@@ -433,7 +433,7 @@
 }
 #class-journal .cj-app-student .st-episode-page .st-episode-ending[data-seen] { background: var(--sk-ink); color: #ffffff; }
 #class-journal .cj-app-student .st-episode-page .st-episode-ending[data-seen] .st-meta { color: #ffffff; }
-#class-journal .cj-app-student .st-episode-page .st-episode-ending h2 { margin: 0 0 6px; font-family: var(--st-display); font-weight: 400; font-size: 24px; }
+#class-journal .cj-app-student .st-episode-page .st-episode-ending h2 { margin: 0 0 6px; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 24px; }
 #class-journal .cj-app-student .st-episode-page .st-episode-ending p { margin: 4px 0 0; font-size: 16px; line-height: 1.55; }
 #class-journal .cj-app-student .st-episode-week h2 { margin: 0 0 10px; font-family: var(--st-display); font-weight: 400; font-size: 28px; }
 #class-journal .cj-app-student .st-episode-page .st-episode-missions {
@@ -458,19 +458,19 @@
   border: 2px solid var(--sk-line);
   border-radius: 14px;
   background: color-mix(in srgb, var(--st-hue) 22%, #ffffff);
-  font-family: var(--st-display);
+  font-family: var(--st-display); font-weight: 400;
   font-size: 40px;
   color: var(--sk-ink);
 }
 /* 문제 칸에 그 문제 장면 그림(2026-11-16), 왼쪽 위에 요일 */
 #class-journal .cj-app-student .st-episode-tile.has-art { position: relative; overflow: hidden; background: var(--sk-paper); }
 #class-journal .cj-app-student .st-episode-tile.has-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-#class-journal .cj-app-student .st-episode-tile.has-art b { position: absolute; left: 6px; top: 6px; padding: 0 10px; border: 2px solid var(--sk-line); border-radius: 999px; background: var(--sk-paper); font-weight: 400; font-size: 18px; line-height: 1.5; }
+#class-journal .cj-app-student .st-episode-tile.has-art b { position: absolute; left: 6px; top: 6px; padding: 0 10px; border: 2px solid var(--sk-line); border-radius: 999px; background: var(--sk-paper); font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 18px; line-height: 1.5; } /* 그림 위 요일 칩은 28px 미만이라 --st-ui(#1095) */
 #class-journal .cj-app-student .st-episode-kind { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; }
 #class-journal .cj-app-student .st-episode-kind i { width: 12px; height: 12px; border-radius: 50%; background: var(--st-hue); }
 #class-journal .cj-app-student .st-episode-page .st-episode-kind .st-day { display: inline; width: auto; height: auto; border: 0; background: none; }
 #class-journal .cj-app-student .st-episode-page .st-episode-missions small { display: inline; color: var(--sk-ink); font-size: 14px; }
-#class-journal .cj-app-student .st-episode-page .st-episode-missions strong { font-family: var(--st-display); font-weight: 400; font-size: 20px; line-height: 1.2; }
+#class-journal .cj-app-student .st-episode-page .st-episode-missions strong { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 20px; line-height: 1.2; }
 #class-journal .cj-app-student .st-episode-page .st-episode-missions .st-pill-link { margin-top: auto; align-self: stretch; }
 #class-journal .cj-app-student .st-episode-page .st-episode-missions .st-meta { margin-top: auto; }
 /* PC: 액자와 글을 나란히, 글은 칸 안 스크롤 없이 다 보인다(페이지 전체 스크롤, 사용자 의견 2026-11-16) */
@@ -535,8 +535,8 @@
   border: 0;
   background: none;
   color: var(--sk-ink);
-  font: inherit;
-  font-weight: 700;
+  font: inherit; font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   text-decoration: underline;
   text-decoration-color: var(--sk-accent);
   text-decoration-thickness: 3px;
@@ -553,12 +553,12 @@
   border-radius: 999px;
   background: var(--sk-paper);
   color: var(--sk-ink);
-  font-family: var(--st-display);
-  font-size: 18px;
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
+  font-size: 19px;
   cursor: pointer;
 }
 #class-journal .cj-app-student .st-custom-tabs button[aria-selected='true'] { background: var(--sk-ink); color: #ffffff; }
-#class-journal .cj-app-student .st-custom-question { margin: 0 0 14px; font-family: var(--st-hand); font-weight: 700; font-size: 30px; }
+#class-journal .cj-app-student .st-custom-question { margin: 0 0 14px; font-family: var(--st-body); font-weight: 700; font-size: 30px; }
 #class-journal .cj-app-student .st-custom-panel { min-width: 0; }
 /* 카드: 고른 카드는 주황 4px 테두리, 상태 꼬리표(쓰는 중·가지고 있어요·N포인트) */
 #class-journal .cj-app-student .st-custom-page .st-pick-grid { margin: 0; gap: 16px; }
@@ -612,14 +612,15 @@
   border-radius: 999px;
   background: #ddf6d2;
   color: var(--sk-ink);
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: 12px;
-  font-weight: 800;
   line-height: 1.4;
   white-space: nowrap;
   pointer-events: none;
 }
 /* 다음 꾸미기까지 진행 막대(#미니룸이슈 47): 탭 줄 아래 한 줄 + 굵은 막대(테두리는 화면 선 색) */
-#class-journal .cj-app-student .st-custom-page .st-next-unlock { display: flex; flex-direction: column; gap: 6px; margin: 0; font-size: 15px; color: var(--sk-ink); }
+#class-journal .cj-app-student .st-custom-page .st-next-unlock { display: flex; flex-direction: column; gap: 6px; margin: 0; font-family: var(--st-body); font-size: 15px; color: var(--sk-ink); }
 #class-journal .cj-app-student .st-custom-page .st-next-unlock p { margin: 0; }
 #class-journal .cj-app-student .st-custom-page .st-next-unlock.is-done { font-weight: 700; }
 /* 이 탭에 지금 열 수 있는 것이 있을 때 막대 대신 한 줄(#1096). 굵은 글자가 세로로 갈라지지 않게 flex를 풀었다 */
@@ -630,6 +631,17 @@
 #class-journal .cj-app-student .st-custom-page .st-pick-friend strong { font-size: 18px; }
 #class-journal .cj-app-student .st-custom-page .st-pick-friend .st-pick-pill { align-self: center; padding: 2px 10px; background: var(--sk-paper); font-size: var(--st-fs-xs, 14px); }
 #class-journal .cj-app-student .st-custom-page .st-pick-friend .st-pick-pill[data-kind='using'] { background: var(--sk-ink); color: #ffffff; }
+/* 넓은 PC(1280 이상, #1096이 왼쪽 칸을 넓힌 폭): 캐릭터 카드 가격 꼬리표·이름이 글자 단위로 꺾이지 않게(#1095).
+   "함께 다니는 중"은 띄어쓰기에서 두 줄로 나뉘는 게 원래 모양이라 그대로. 1280~1365는 카드 안쪽이 76~85px이라
+   꼬리표 좌우 여백 10→6px, 이름 자간 -0.04em·글자 18→17px로 줄여 칸 안에 넣는다(격자 칸 수·왼쪽 칸 폭은 그대로) */
+@media (min-width: 1280px) {
+  #class-journal .cj-app-student .st-custom-page .st-pick-friend .st-pick-pill:not([data-kind='using']) { white-space: nowrap; }
+  #class-journal .cj-app-student .st-custom-page .st-pick-friend strong { white-space: nowrap; word-break: keep-all; }
+}
+@media (min-width: 1280px) and (max-width: 1365px) {
+  #class-journal .cj-app-student .st-custom-page .st-pick-friend .st-pick-pill:not([data-kind='using']) { padding-inline: 6px; }
+  #class-journal .cj-app-student .st-custom-page .st-pick-friend strong { letter-spacing: -0.04em; font-size: 17px; }
+}
 /* 옷 입히기·내 방 가구: 칸별 타일(캐릭터에 그 옷만 입힌 작은 그림, 가구는 색 견본) */
 #class-journal .cj-app-student .st-pick-groups { display: flex; flex-direction: column; gap: 16px; }
 /* 칸 고르기(모자·옷·소품 / 벽지·책상·추억의 벽·옷장): 한 번에 한 칸만 보여 페이지가 길어지지 않게(2026-11-16) */
@@ -642,8 +654,8 @@
   border-radius: 999px;
   background: var(--sk-paper);
   color: var(--sk-ink);
-  font: inherit;
-  font-weight: 700;
+  font: inherit; font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: 16px;
   cursor: pointer;
 }
@@ -668,7 +680,7 @@
 }
 #class-journal .cj-app-student .st-world .st-pick-tile:disabled { cursor: default; opacity: 0.6; }
 #class-journal .cj-app-student .st-tile-art { display: flex; align-items: flex-end; justify-content: center; width: 64px; height: 70px; overflow: hidden; }
-#class-journal .cj-app-student .st-tile-swatch { align-items: center; height: 64px; border: 2px solid var(--sk-line); border-radius: 16px; box-sizing: border-box; font-family: var(--st-display); font-size: 20px; }
+#class-journal .cj-app-student .st-tile-swatch { align-items: center; height: 64px; border: 2px solid var(--sk-line); border-radius: 16px; box-sizing: border-box; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 20px; }
 #class-journal .cj-app-student .st-pick-tile strong { font-size: 15px; font-weight: 700; }
 #class-journal .cj-app-student .st-pick-tile small { font-size: var(--st-fs-xs, 14px); }
 #class-journal .cj-app-student .st-custom-page .st-pick-tile .st-pick-pill { align-self: center; padding: 2px 10px; font-size: var(--st-fs-xs, 14px); }
@@ -694,8 +706,8 @@
   border-radius: 999px;
   background: var(--sk-accent);
   color: var(--sk-ink);
-  font-family: var(--st-display);
-  font-size: 19px;
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
+  font-size: 20px;
   cursor: pointer;
   transition: background 0.2s, color 0.2s;
 }
@@ -709,7 +721,7 @@
   background: #fff1d6;
 }
 #class-journal .cj-app-student .st-custom-page .st-unlock-confirm { padding: 12px 16px; }
-#class-journal .cj-app-student .st-custom-page .st-unlock-confirm h3 { margin: 0; font-family: var(--st-display); font-weight: 400; font-size: 20px; }
+#class-journal .cj-app-student .st-custom-page .st-unlock-confirm h3 { margin: 0; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 20px; }
 #class-journal .cj-app-student .st-custom-page .st-unlock-confirm p { margin: 6px 0; }
 #class-journal .cj-app-student .st-custom-page .st-unlock-confirm .st-button { border-radius: 999px; min-height: 44px; }
 #class-journal .cj-app-student .st-custom-page .st-custom-note { font-size: 14px; }
@@ -734,10 +746,10 @@
 @media (min-width: 901px) and (max-width: 1200px) {
   #class-journal .cj-app-student .st-custom-page { grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 22px; }
   #class-journal .cj-app-student .st-world .st-custom-page .st-title-mix { font-size: 56px; }
-  #class-journal .cj-app-student .st-world .st-custom-tabs button { min-height: 44px; padding: 0 14px; font-size: 16px; }
+  #class-journal .cj-app-student .st-world .st-custom-tabs button { min-height: 44px; padding: 0 14px; font-size: 17px; }
   #class-journal .cj-app-student .st-custom-question { margin-bottom: 10px; font-size: 24px; }
   #class-journal .cj-app-student .st-custom-action { flex-wrap: nowrap; padding: 10px 14px; }
-  #class-journal .cj-app-student .st-world .st-custom-go { flex: none; min-height: 48px; padding: 0 18px; font-size: 17px; }
+  #class-journal .cj-app-student .st-world .st-custom-go { flex: none; min-height: 48px; padding: 0 18px; font-size: 18px; }
 }
 @media (min-width: 901px) and (max-width: 1200px) and (min-height: 700px) {
   #class-journal .cj-app-student .st-custom-right { padding-top: 0; }
@@ -762,17 +774,17 @@
   line-height: 0.95;
   letter-spacing: -2px;
 }
-#class-journal .cj-app-student .st-friends-title span + span { font-family: var(--st-hand); font-size: 0.85em; }
+#class-journal .cj-app-student .st-friends-title span + span { font-family: var(--st-body); font-size: 0.85em; }
 #class-journal .cj-app-student .st-friend-stage { position: relative; width: min(300px, 80vw); aspect-ratio: 1; }
 #class-journal .cj-app-student .st-friend-ring { position: absolute; inset: 0; width: 100%; height: 100%; animation: st-spin 24s linear infinite; }
 #class-journal .cj-app-student .st-friend-ring circle { fill: var(--st-friend-tint, #fff1d6); stroke: #3a2a20; stroke-width: 2.5; }
-#class-journal .cj-app-student .st-friend-ring text { font-family: var(--st-display); font-size: 13px; letter-spacing: 2.5px; fill: var(--sk-ink); }
+#class-journal .cj-app-student .st-friend-ring text { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 13px; letter-spacing: 2.5px; fill: var(--sk-ink); }
 #class-journal .cj-app-student .st-friend-big { position: absolute; left: 50%; top: 50%; width: 62%; transform: translate(-50%, -52%); }
 #class-journal .cj-app-student .st-friend-big .st-companion { width: 100%; height: auto; }
 @keyframes st-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { #class-journal .cj-app-student .st-friend-ring { animation: none; } }
 #class-journal .cj-app-student .st-friend-info h2 { margin: 0; font-family: var(--st-display); font-weight: 400; font-size: 40px; }
-#class-journal .cj-app-student .st-friend-info p { margin: 4px 0 0; font-family: var(--st-hand); font-weight: 700; font-size: 20px; }
+#class-journal .cj-app-student .st-friend-info p { margin: 4px 0 0; font-family: var(--st-body); font-weight: 700; font-size: 20px; }
 #class-journal .cj-app-student .st-world .st-friend-action {
   align-self: stretch;
   min-height: 64px;
@@ -780,8 +792,8 @@
   border-radius: 999px;
   background: var(--sk-accent);
   color: var(--sk-ink);
-  font-family: var(--st-display);
-  font-size: 24px;
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
+  font-size: 25px;
   cursor: pointer;
 }
 #class-journal .cj-app-student .st-friend-action:not(:disabled):hover { background: var(--sk-ink); color: var(--sk-yellow); }
@@ -815,7 +827,7 @@
 }
 #class-journal .cj-app-student .st-friend-card:hover { transform: rotate(0deg) translateY(-4px); }
 #class-journal .cj-app-student .st-friend-card[aria-pressed='true'] { border: 4px solid var(--sk-accent); box-shadow: 8px 8px 0 var(--sk-accent); }
-#class-journal .cj-app-student .st-friend-card strong { font-family: var(--st-display); font-weight: 400; font-size: 21px; }
+#class-journal .cj-app-student .st-friend-card strong { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 21px; }
 #class-journal .cj-app-student .st-friend-pill { display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; border-radius: 999px; background: var(--sk-paper); font-weight: 700; font-size: 14px; }
 #class-journal .cj-app-student .st-friend-card[data-kind='using'] .st-friend-pill { background: var(--sk-ink); color: #ffffff; }
 #class-journal .cj-app-student .st-friend-card[data-kind='owned'] .st-friend-pill { background: #ddf6d2; }
@@ -832,8 +844,8 @@
   gap: 24px;
   padding: 2px 4px 6px 2px;
 }
-#class-journal .cj-app-student .st-journal-week h2 { margin: 0 0 10px; font-family: var(--st-display); font-weight: 400; font-size: 26px; }
-#class-journal .cj-app-student .st-journal-week h2 small { font-family: 'Gowun Dodum', sans-serif; font-size: 15px; color: var(--sk-sub); }
+#class-journal .cj-app-student .st-journal-week h2 { margin: 0 0 10px; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 26px; }
+#class-journal .cj-app-student .st-journal-week h2 small { font-family: var(--st-body); font-size: 15px; color: var(--sk-sub); }
 #class-journal .cj-app-student .st-journal-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 #class-journal .cj-app-student .st-journal-row { display: flex; align-items: center; gap: 10px; }
 #class-journal .cj-app-student .st-journal-open {
@@ -857,7 +869,7 @@
 #class-journal .cj-app-student .st-journal-open > i { flex: none; width: 16px; height: 44px; border-radius: 8px; background: var(--st-hue); }
 #class-journal .cj-app-student .st-journal-date { flex: none; width: 104px; font-weight: 700; font-size: 15px; }
 #class-journal .cj-app-student .st-journal-title { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; }
-#class-journal .cj-app-student .st-journal-title strong { font-family: var(--st-display); font-weight: 400; font-size: 21px; }
+#class-journal .cj-app-student .st-journal-title strong { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 21px; }
 #class-journal .cj-app-student .st-journal-title small { font-size: 14px; color: var(--sk-sub); }
 #class-journal .cj-app-student .st-journal-status { flex: none; padding: 4px 14px; border-radius: 999px; background: var(--sk-yellow); font-weight: 700; font-size: 14px; }
 #class-journal .cj-app-student .st-journal-status[data-done] { background: #ddf6d2; }
@@ -872,13 +884,13 @@
   border-radius: 999px;
   background: var(--sk-paper);
   color: var(--sk-ink);
-  font-family: var(--st-display);
-  font-size: 17px;
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
+  font-size: 18px;
   cursor: pointer;
 }
 #class-journal .cj-app-student .st-journal-tabs button[aria-selected='true'] { background: var(--sk-ink); color: #ffffff; }
 #class-journal .cj-app-student .st-journal-tabs button:focus-visible { outline: 4px solid var(--sk-accent); outline-offset: 3px; }
-#class-journal .cj-app-student .st-journal-count { font-family: 'Gowun Dodum', 'Malgun Gothic', sans-serif; font-weight: 700; opacity: 0.75; }
+#class-journal .cj-app-student .st-journal-count { font-family: var(--st-body); font-weight: 700; opacity: 0.75; }
 #class-journal .cj-app-student .st-journal-page .cj-filters select { min-height: 48px; padding: 0 14px; border: 2px solid var(--sk-line); border-radius: 14px; background: var(--sk-paper); font-family: inherit; font-size: 16px; }
 @media (prefers-reduced-motion: reduce) { #class-journal .cj-app-student .st-journal-open { transition: none; } }
 
@@ -910,7 +922,7 @@
 #class-journal .cj-app-student .st-jd-page .st-title-mix span { font-size: 0.84em; }
 #class-journal .cj-app-student .st-jd-page .st-title-mix:focus { outline: none; }
 #class-journal .cj-app-student .st-jd-page .st-title-mix:focus-visible { outline: 3px solid var(--sk-accent); outline-offset: 4px; }
-#class-journal .cj-app-student .st-jd-question { margin: 0; font-family: var(--st-hand); font-weight: 700; font-size: 19px; line-height: 1.6; white-space: pre-line; }
+#class-journal .cj-app-student .st-jd-question { margin: 0; font-family: var(--st-body); font-weight: 700; font-size: 19px; line-height: 1.6; white-space: pre-line; }
 #class-journal .cj-app-student .st-jd-answers,
 #class-journal .cj-app-student .st-jd-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
 #class-journal .cj-app-student .st-jd-answers > :only-child,
@@ -927,13 +939,13 @@
 }
 #class-journal .cj-app-student .st-jd-version[data-last] { border-width: 3px; box-shadow: 8px 8px 0 var(--st-hue); }
 #class-journal .cj-app-student .st-jd-version-name { font-weight: 700; font-size: 14px; color: var(--sk-ink); }
-#class-journal .cj-app-student .st-jd-steps { margin: 0; padding-left: 26px; list-style: decimal; font-family: var(--st-hand); font-weight: 700; font-size: 17px; line-height: 1.7; overflow-wrap: anywhere; }
+#class-journal .cj-app-student .st-jd-steps { margin: 0; padding-left: 26px; list-style: decimal; font-family: var(--st-body); font-weight: 700; font-size: 17px; line-height: 1.7; overflow-wrap: anywhere; }
 #class-journal .cj-app-student .st-jd-steps li[data-empty] { font-weight: 400; color: var(--sk-sub); }
 #class-journal .cj-app-student .st-jd-final { margin: 0; font-size: 16px; }
-#class-journal .cj-app-student .st-jd-text { margin: 0; font-family: var(--st-hand); font-weight: 700; font-size: 17px; line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }
+#class-journal .cj-app-student .st-jd-text { margin: 0; font-family: var(--st-body); font-weight: 700; font-size: 17px; line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }
 #class-journal .cj-app-student .st-jd-essay { margin: 0; display: flex; flex-direction: column; gap: 6px; }
 #class-journal .cj-app-student .st-jd-essay dt { font-weight: 700; font-size: 14px; }
-#class-journal .cj-app-student .st-jd-essay dd { margin: 0; font-family: var(--st-hand); font-weight: 700; font-size: 17px; line-height: 1.6; overflow-wrap: anywhere; }
+#class-journal .cj-app-student .st-jd-essay dd { margin: 0; font-family: var(--st-body); font-weight: 700; font-size: 17px; line-height: 1.6; overflow-wrap: anywhere; }
 #class-journal .cj-app-student .st-jd-asked { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 14px; background: var(--sk-soft); }
 #class-journal .cj-app-student .st-jd-asked small { font-weight: 700; font-size: var(--st-fs-xs, 14px); }
 #class-journal .cj-app-student .st-jd-asked p { margin: 0; font-size: 16px; }
@@ -945,7 +957,7 @@
 #class-journal .cj-app-student .st-jd-retry { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; border-radius: 22px; }
 #class-journal .cj-app-student .st-jd-reflect { border: 2px solid var(--sk-line); background: #fff1d6; }
 #class-journal .cj-app-student .st-jd-retry { gap: 10px; border: 3px dashed #7a8c88; background: var(--sk-paper); }
-#class-journal .cj-app-student .st-jd-foot h2 { margin: 0; font-family: var(--st-display); font-weight: 400; font-size: 22px; }
+#class-journal .cj-app-student .st-jd-foot h2 { margin: 0; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 22px; }
 #class-journal .cj-app-student .st-jd-foot p { margin: 0; font-size: 16px; line-height: 1.55; }
 #class-journal .cj-app-student .st-jd-retry .st-pill-link { min-height: 48px; padding: 0 20px; }
 #class-journal .cj-app-student .st-jd-retry .st-pill-link:disabled { opacity: 0.6; cursor: default; }
@@ -976,11 +988,11 @@
 #class-journal .cj-app-student .st-activity-type:not([data-done]) { border-style: dashed; border-color: color-mix(in srgb, var(--sk-line) 45%, #ffffff); color: color-mix(in srgb, currentColor 55%, #ffffff); }
 #class-journal .cj-app-student .st-activity-type:not([data-done]) strong i { opacity: .55; }
 #class-journal .cj-app-student .st-activity-types-wrap { display: flex; flex-direction: column; gap: 10px; }
-#class-journal .cj-app-student .st-activity-types-wrap h2 { margin: 0; font-family: var(--st-display); font-weight: 400; font-size: 22px; }
+#class-journal .cj-app-student .st-activity-types-wrap h2 { margin: 0; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 22px; }
 /* 칸 기울기(±0.8도)는 뺐다: 실수로 삐뚤어진 것처럼 보여서 줄을 맞춤(#미니룸이슈 45) */
 /* 아직 안 한 칸 글: 흐린 칸 색(55%)을 따르지 않고 흰 바탕에서 읽히는 회색 */
-#class-journal .cj-app-student .st-activity-type .st-activity-todo { color: #56625f; }
-#class-journal .cj-app-student .st-activity-type strong { display: flex; align-items: center; gap: 8px; font-family: var(--st-display); font-weight: 400; font-size: 20px; }
+#class-journal .cj-app-student .st-activity-type .st-activity-todo { font-family: var(--st-body); color: #56625f; }
+#class-journal .cj-app-student .st-activity-type strong { display: flex; align-items: center; gap: 8px; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 20px; }
 #class-journal .cj-app-student .st-activity-type strong i { width: 14px; height: 14px; border: 2px solid var(--sk-line); border-radius: 50%; background: var(--st-hue); }
 #class-journal .cj-app-student .st-activity-list { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 #class-journal .cj-app-student .st-activity-list h2 { margin: 0; font-family: var(--st-display); font-weight: 400; font-size: 28px; }
@@ -1000,10 +1012,11 @@
 }
 #class-journal .cj-app-student .st-activity-bar { flex: none; width: 14px; height: 48px; border-radius: 7px; background: var(--st-hue, #7a8c88); }
 #class-journal .cj-app-student .st-activity-name { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; }
-#class-journal .cj-app-student .st-activity-name h3 { margin: 0; font-family: var(--st-display); font-weight: 400; font-size: 21px; }
+#class-journal .cj-app-student .st-activity-name h3 { margin: 0; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 21px; }
 #class-journal .cj-app-student .st-activity-name small { font-size: 14px; color: var(--sk-sub); }
-#class-journal .cj-app-student .st-activity-reflect { flex: 2 1 340px; margin: 0; font-family: var(--st-hand); font-weight: 700; font-size: 17px; }
-#class-journal .cj-app-student .st-activity-reflect b { font-family: 'Gowun Dodum', sans-serif; margin-right: 8px; padding: 2px 10px; border-radius: 999px; background: var(--sk-soft); font-size: 14px; }
+#class-journal .cj-app-student .st-activity-reflect { flex: 2 1 340px; margin: 0; font-family: var(--st-body); font-weight: 700; font-size: 17px; }
+/* 돌아보기 난이도 칩: 700 글자 안 b가 900(bolder)으로 그려지지 않게 칩 규칙(--st-ui 800)으로(#1095) */
+#class-journal .cj-app-student .st-activity-reflect b { font-family: var(--st-ui); font-weight: var(--st-ui-weight); margin-right: 8px; padding: 2px 10px; border-radius: 999px; background: var(--sk-soft); font-size: 14px; }
 #class-journal .cj-app-student .st-activity-reflect .st-activity-note { display: inline; margin: 0; font-size: inherit; }
 
 /* ── 친구 생각 (시안 Community): 왼쪽 미션 목록, 오른쪽 글 ── */
@@ -1027,13 +1040,13 @@
   text-align: left;
   cursor: pointer;
 }
-#class-journal .cj-app-student .st-community-missions button b { font-family: var(--st-display); font-weight: 400; font-size: 19px; }
+#class-journal .cj-app-student .st-community-missions button b { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 19px; }
 #class-journal .cj-app-student .st-community-missions button small { font-size: 14px; }
 #class-journal .cj-app-student .st-community-missions button[aria-pressed='true'] { background: var(--sk-ink); color: #ffffff; }
 #class-journal .cj-app-student .st-community-missions button[aria-pressed='true'] small { color: #e6f0ee; }
 #class-journal .cj-app-student .st-community-note { margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--sk-soft); font-size: 14px; line-height: 1.5; }
 #class-journal .cj-app-student .st-community-right { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
-#class-journal .cj-app-student .st-community-right h2 { margin: 0; font-family: var(--st-display); font-weight: 400; font-size: 26px; }
+#class-journal .cj-app-student .st-community-right h2 { margin: 0; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 26px; }
 #class-journal .cj-app-student .st-community-right .st-scroll { padding: 4px 6px 8px 4px; }
 #class-journal .cj-app-student .st-community-right .st-posts { gap: 18px; }
 #class-journal .cj-app-student .st-community-right .st-post {
@@ -1047,9 +1060,9 @@
 }
 #class-journal .cj-app-student .st-community-right .st-post:nth-child(odd) { transform: rotate(-0.4deg); }
 #class-journal .cj-app-student .st-community-right .st-post:nth-child(even) { transform: rotate(0.4deg); }
-#class-journal .cj-app-student .st-community-right .st-post-author strong { font-family: var(--st-display); font-weight: 400; font-size: 20px; }
-#class-journal .cj-app-student .st-community-right .st-post-answer { margin: 0; font-family: var(--st-hand); font-weight: 700; font-size: 18px; line-height: 1.65; }
-#class-journal .cj-app-student .st-community-right .st-reaction { min-height: 44px; padding: 0 14px; border: 2px solid var(--sk-line); background: var(--sk-paper); color: var(--sk-ink); font-family: inherit; font-weight: 700; font-size: 14px; }
+#class-journal .cj-app-student .st-community-right .st-post-author strong { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 20px; }
+#class-journal .cj-app-student .st-community-right .st-post-answer { margin: 0; font-family: var(--st-body); font-weight: 700; font-size: 18px; line-height: 1.65; }
+#class-journal .cj-app-student .st-community-right .st-reaction { min-height: 44px; padding: 0 14px; border: 2px solid var(--sk-line); background: var(--sk-paper); color: var(--sk-ink); font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 14px; }
 #class-journal .cj-app-student .st-community-right .st-reaction[aria-pressed='true'] { border-color: var(--sk-line); background: var(--sk-yellow); }
 #class-journal .cj-app-student .st-community-right .st-post-report { display: flex; justify-content: flex-end; }
 #class-journal .cj-app-student .st-community-right .st-post-report .st-link { min-height: 44px; color: var(--sk-sub); font-size: 14px; }
@@ -1068,7 +1081,7 @@
 #class-journal .cj-app-student .st-missions-page .st-card { border: 2px solid var(--sk-line); border-radius: 24px; background: var(--sk-paper); box-shadow: 6px 6px 0 #b8551c; }
 #class-journal .cj-app-student .st-missions-page .st-card .st-photo { margin: 0; padding: 0; border: 2px solid var(--sk-line); border-radius: 14px; overflow: hidden; box-shadow: none; transform: none; aspect-ratio: 16 / 9; }
 #class-journal .cj-app-student .st-missions-page .st-card .st-photo svg { width: 100%; height: 100%; object-fit: cover; }
-#class-journal .cj-app-student .st-missions-page .st-kicker { color: var(--sk-ink); font-family: 'Gowun Dodum', sans-serif; font-weight: 700; }
+#class-journal .cj-app-student .st-missions-page .st-kicker { color: var(--sk-ink); font-family: var(--st-body); font-weight: 700; }
 #class-journal .cj-app-student .st-missions-page .st-card .st-button.st-primary { min-height: 48px; border-radius: 999px; font-size: 17px; }
 @media (min-width: 901px) and (min-height: 700px) {
   #class-journal .cj-app-student .st-missions-page .st-island-activities { margin: 0; }
@@ -1103,7 +1116,7 @@
   #class-journal .cj-app-student .st-journal-row .st-pill-link { align-self: flex-end; }
   #class-journal .cj-app-student .st-journal-date { width: auto; }
   #class-journal .cj-app-student .st-episode-page .st-episode-missions { grid-template-columns: minmax(0, 1fr); }
-  #class-journal .cj-app-student .st-custom-tabs button { padding: 0 14px; font-size: 16px; }
+  #class-journal .cj-app-student .st-custom-tabs button { padding: 0 14px; font-size: 17px; }
   #class-journal .cj-app-student .st-friend-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #class-journal .cj-app-student .st-friend-card strong { font-size: 18px; }
   #class-journal .cj-app-student .st-segment button { padding: 0 12px; }
@@ -1149,7 +1162,7 @@
 }
 /* 처리 결과(학생 틀 안): 제목·본문 간격, 돌아가기를 버튼 모양으로 */
 #class-journal .cj-app-student .st-help-single .ws-card { display: flex; flex-direction: column; gap: 10px; }
-#class-journal .cj-app-student .st-help-single .ws-card h2 { margin: 12px 0 0; font-family: 'Black Han Sans', sans-serif; font-weight: 400; font-size: 22px; }
+#class-journal .cj-app-student .st-help-single .ws-card h2 { margin: 12px 0 0; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 22px; }
 #class-journal .cj-app-student .st-help-single .ws-card p { margin: 0; }
 #class-journal .cj-app-student .st-help-single .ws-card > a:last-child {
   align-self: flex-start;
@@ -1158,7 +1171,7 @@
   border: 2px solid var(--sk-ink);
   border-radius: 999px;
   color: var(--sk-ink);
-  font-weight: 700;
+  font-weight: var(--st-ui-weight);
   text-decoration: none;
 }
 /* 설정: 공개 설정 카드가 좁은 3열 칸에서 넘쳐 안쪽 스크롤이 생기던 것(사용자 확인 2026-11-15).
@@ -1220,7 +1233,7 @@
   border-radius: 999px;
   background: transparent;
   color: var(--sk-ink);
-  font-weight: 700;
+  font-weight: var(--st-ui-weight);
   font-size: 15px;
   cursor: pointer;
 }
@@ -1233,7 +1246,7 @@
   #class-journal .cj-app-student .st-settings-page .st-page-head p { margin-top: 2px; font-size: 15px; }
   #class-journal .cj-app-student .st-settings-page .st-set-grid { gap: 10px; }
   #class-journal .cj-app-student .st-settings-page .st-set-card { gap: 6px; padding: 12px 16px; border-radius: 22px; }
-  #class-journal .cj-app-student .st-settings-page .st-set-card h2 { font-size: 22px; }
+  #class-journal .cj-app-student .st-settings-page .st-set-card h2 { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 22px; } /* 22px로 줄면 28px 미만이라 --st-ui(#1095) */
   #class-journal .cj-app-student .st-settings-page .st-set-card p { font-size: 14px; line-height: 1.45; }
   #class-journal .cj-app-student .st-settings-page .st-set-balance { font-size: 48px; }
   #class-journal .cj-app-student .st-set-sharing .st-sharing { gap: 6px; }

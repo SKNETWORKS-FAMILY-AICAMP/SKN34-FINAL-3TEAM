@@ -235,42 +235,6 @@ paths:
           description: 활성 연결 없음
         '409':
           description: 학생 삭제 진행·비활성(`STUDENT_UNAVAILABLE`)
-  /students/me/sharing-preferences:
-    get:
-      tags: [Students]
-      operationId: getStudentSharingPreference
-      summary: 학생 본인의 전역 학부모 공개 설정 (폐지 예정)
-      deprecated: true
-      description: '#1064부터 항상 true(원문은 법정대리인 동의서 1.2로 제공). 웹 #1062 배포 뒤 후속 이슈에서 삭제'
-      responses:
-        '200':
-          description: 현재 공개 설정 (Cache-Control no-store)
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/StudentSharingPreference'}
-        default: {$ref: '#/components/responses/LearningProblem'}
-    put:
-      tags: [Students]
-      operationId: updateStudentSharingPreference
-      summary: 학생 공개 설정 변경 (폐지 예정, 값은 검사만 하고 저장하지 않음)
-      deprecated: true
-      description: '#1064부터 항상 true(원문은 법정대리인 동의서 1.2로 제공). 웹 #1062 배포 뒤 후속 이슈에서 삭제. 본문 검사(누락·null 400)는 그대로이고 응답은 항상 true'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [parentSharingEnabled]
-              properties:
-                parentSharingEnabled: {type: boolean}
-      responses:
-        '200':
-          description: 저장된 공개 설정 (Cache-Control no-store)
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/StudentSharingPreference'}
-        default: {$ref: '#/components/responses/LearningProblem'}
   /students/me/community-settings:
     get:
       tags: [Community]
@@ -610,22 +574,6 @@ paths:
         '409': {description: 'STUDENT_UNAVAILABLE'}
         '422': {description: 'VALIDATION_FAILED'}
         default: {$ref: '#/components/responses/LearningProblem'}
-  /children/{childId}/sharing-preferences:
-    get:
-      tags: [Children]
-      operationId: getChildSharingPreference
-      summary: 연결된 자녀 공개 상태 조회 (폐지 예정)
-      deprecated: true
-      description: '#1064부터 항상 true(원문은 법정대리인 동의서 1.2로 제공). 웹 #1062 배포 뒤 후속 이슈에서 삭제'
-      parameters:
-      - {name: childId, in: path, required: true, schema: {type: string, format: uuid}}
-      responses:
-        '200':
-          description: 자녀 공개 상태 (Cache-Control no-store)
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/StudentSharingPreference'}
-        default: {$ref: '#/components/responses/LearningProblem'}
   /children/{childId}/points:
     get:
       tags: [Children]
@@ -668,7 +616,7 @@ paths:
         schema: {type: string}
       responses:
         '200':
-          description: 활성 학생의 UUID·별명·학년과 폐지 예정 parentSharingEnabled(항상 true)만 반환
+          description: 활성 학생의 UUID·별명·학년만 반환
           headers:
             Cache-Control:
               schema: {type: string, const: no-store}
@@ -5853,7 +5801,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '409':
-          description: CONSENT_DOCUMENT_CHANGED / CHILD_LIMIT_REACHED
+          description: CONSENT_NOT_CURRENT — 현재 시행 중인 문서의, 같은 대상(계정 또는 자녀)의 가장 최근 기록이 아닌 동의는 철회할 수 없다. 기록과 이용 상태는 바뀌지 않는다. 이미 철회한 기록의 재요청은 200으로 같은 기록을 돌려준다
           content:
             application/problem+json:
               schema:
@@ -9980,13 +9928,6 @@ components:
         - expiresAt
       - required:
         - clarification
-    StudentSharingPreference:
-      type: object
-      additionalProperties: false
-      required: [studentId, parentSharingEnabled]
-      properties:
-        studentId: {type: string, format: uuid}
-        parentSharingEnabled: {type: boolean, const: true, description: '#1064부터 항상 true(원문은 법정대리인 동의서 1.2로 제공). 웹 #1062 배포 뒤 후속 이슈에서 삭제'}
     CommunityReaction: {type: string, enum: [NEW_IDEA, CLEAR_REASON, DIFFERENT_VIEW, WANT_MORE]}
     CommunityPostStatus: {type: string, enum: [VISIBLE, HIDDEN_SETTING, HIDDEN_REPORT, REMOVED]}
     CommunitySettings:
@@ -10905,11 +10846,10 @@ components:
     InternalStudentProfile:
       type: object
       additionalProperties: false
-      required: [studentId, nickname, parentSharingEnabled, grade]
+      required: [studentId, nickname, grade]
       properties:
         studentId: {type: string, format: uuid}
         nickname: {type: string}
-        parentSharingEnabled: {type: boolean, const: true, deprecated: true, description: '#1064부터 항상 true(원문은 법정대리인 동의서 1.2로 제공). 웹 #1062 배포 뒤 후속 이슈에서 삭제. report는 #1060부터 읽지 않음'}
         grade: {type: integer, minimum: 3, maximum: 9, description: '저장 학년. report 설명의 승인 범위 확인용 (#479)'}
     OperationPeriod:
       type: object
@@ -12412,13 +12352,7 @@ components:
         - narrative
         - verification
         - versions
-        - parentSharingEnabled
         properties:
-          parentSharingEnabled:
-            type: boolean
-            const: true
-            deprecated: true
-            description: '#1064부터 항상 true(원문은 법정대리인 동의서 1.2로 제공). 웹 #1062 배포 뒤 후속 이슈에서 삭제(#614에서 추가)'
           explanations:
             description: '#479 검증된 대표 답변 설명. 일일·무료이면 null. 과거 리포트는 누락/null 허용.'
             oneOf:
