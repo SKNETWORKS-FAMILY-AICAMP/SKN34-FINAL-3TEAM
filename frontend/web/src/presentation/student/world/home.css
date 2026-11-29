@@ -88,9 +88,9 @@
   gap: 0;
   padding: 6px 16px;
   line-height: 1.4;
-  border: 2px dashed var(--sk-accent);
+  border: 0;
   border-radius: 18px;
-  background: #fff1d6;
+  background: var(--st-cream);
   color: var(--sk-ink);
   font: inherit; font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   font-size: 18px;
@@ -121,8 +121,8 @@
 }
 #class-journal .st-world .sh-stat small { font-size: 15px; font-weight: var(--st-ui-weight); }
 #class-journal .st-world .sh-stat b { font-family: var(--st-display); font-weight: 400; font-size: 30px; line-height: 1; }
-#class-journal .st-world .sh-stat-clue { background: #e8e0ff; }
-#class-journal .st-world .sh-stat-point { background: #ddf6d2; cursor: pointer; }
+#class-journal .st-world .sh-stat-clue { background: var(--st-sky); }
+#class-journal .st-world .sh-stat-point { background: var(--st-sky); cursor: pointer; }
 #class-journal .st-world .sh-links { display: flex; flex-wrap: wrap; gap: 16px; }
 #class-journal .st-world .sh-links button {
   min-height: 44px;
@@ -299,15 +299,15 @@
 }
 #class-journal .st-world .sh-chips li[data-state='done'] { background: var(--sk-ink); color: #ffffff; }
 #class-journal .st-world .sh-chips li[data-state='late'] { background: var(--sk-paper); border: 2px solid var(--sk-ink); }
-#class-journal .st-world .sh-chips li[data-state='missed'] { background: #fff1d6; border: 2px dashed var(--sk-accent); }
+#class-journal .st-world .sh-chips li[data-state='missed'] { background: var(--st-cream); border: 0; }
 #class-journal .st-world .sh-chips li[data-state='today'],
-#class-journal .st-world .sh-chips li[data-state='doing'] { background: var(--sk-yellow); box-shadow: 0 0 0 4px rgb(255 138 31 / 0.35); }
+#class-journal .st-world .sh-chips li[data-state='doing'] { background: var(--sk-yellow); border: 2px solid var(--st-ink); }
 #class-journal .st-world .sh-chips li[data-state='later'] { border: 2px dashed #7a8c88; }
 #class-journal .st-world .sh-chips li[data-state='closed'] { background: #eef1f0; border: 2px dashed #7a8c88; color: #4c5f5a; }
 /* 지금 풀 수 있는 날(공개된 안 푼 문제·푸는 중)은 칩을 눌러 그날 문제를 연다(#487 42행). 누를 수 있는 칩만 그림자·떠오름 */
 #class-journal .st-world .sh-chips li[data-can] { padding: 0; box-shadow: var(--sk-shadow); transition: transform 0.2s; }
 #class-journal .st-world .sh-chips li[data-can][data-state='today'],
-#class-journal .st-world .sh-chips li[data-can][data-state='doing'] { box-shadow: 0 0 0 4px rgb(255 138 31 / 0.35), var(--sk-shadow); }
+#class-journal .st-world .sh-chips li[data-can][data-state='doing'] { box-shadow: var(--sk-shadow); }
 #class-journal .st-world .sh-chips li[data-can]:hover { transform: translateY(-2px); }
 #class-journal .st-world .sh-chip-btn {
   display: inline-flex;
@@ -322,7 +322,7 @@
   font: inherit; font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   cursor: pointer;
 }
-#class-journal .st-world .sh-chip-btn:focus-visible { outline: 4px solid var(--sk-accent); outline-offset: 3px; }
+#class-journal .st-world .sh-chip-btn:focus-visible { outline: 4px solid var(--st-ink); outline-offset: 3px; }
 #class-journal .st-world .sh-chip-tag {
   display: inline-flex;
   align-items: center;

@@ -162,7 +162,7 @@
   padding: 20px 18px 6px;
   border: 2px solid var(--sk-line);
   border-radius: 16px;
-  background: #fff8e6;
+  background: var(--st-cream);
   color: var(--sk-ink);
 }
 #class-journal .st-world .sw-qtag {
@@ -205,12 +205,12 @@
 #class-journal .st-world .sw-hint {
   border: 2px solid var(--sk-line);
   border-radius: 999px;
-  background: #fff1d6;
+  background: var(--st-cream);
   color: var(--sk-ink);
   font-weight: var(--st-ui-weight);
   cursor: pointer;
 }
-#class-journal .st-world .sw-hint:hover { background: #ffe6b3; }
+#class-journal .st-world .sw-hint:hover { background: var(--st-sky); }
 /* 오른쪽 열: 답 칸 상자 아래에 도우미 말풍선(#807: 왼쪽 아래는 문제 상자 자리, 시작 문장 단추가 답 칸 바로 옆에 오게) */
 #class-journal .st-world .sw-write { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 #class-journal .st-world .sw-helper {
@@ -249,7 +249,7 @@
 #class-journal .st-world .sw-word-trigger:hover span,
 #class-journal .st-world .sw-word-trigger[aria-expanded='true'] span { text-decoration: underline; }
 #class-journal .st-world .sw-word-trigger:focus-visible {
-  outline: 3px solid var(--sk-accent);
+  outline: 3px solid var(--st-ink);
   outline-offset: 3px;
 }
 #class-journal .st-world .sw-helper:has(.sw-word-trigger[aria-expanded='true']) {
@@ -360,7 +360,7 @@
   padding: 6px 14px;
   border: 2px solid var(--sk-line);
   border-radius: 999px;
-  background: #fff1d6;
+  background: var(--st-cream);
   color: var(--sk-ink);
   font-family: var(--st-ui);
   font-weight: var(--st-ui-weight);
@@ -370,7 +370,7 @@
 }
 #class-journal .st-world .sw-starter[data-optional] { border-style: dashed; background: var(--sk-paper); }
 #class-journal .st-world .sw-starter:hover { background: var(--sk-yellow); }
-#class-journal .st-world .sw-starter:focus-visible { outline: 4px solid var(--sk-accent); outline-offset: 3px; }
+#class-journal .st-world .sw-starter:focus-visible { outline: 4px solid var(--st-ink); outline-offset: 3px; }
 #class-journal .st-world .sw-work .ux-answer-unit { gap: 10px; }
 #class-journal .st-world .sw-work .ux-answer-unit input { flex: none; width: 160px; }
 #class-journal .st-world .sw-work .ux-answer-unit > span { font-size: var(--st-fs-base, 18px); }
@@ -419,8 +419,8 @@
   font-size: 15px;
 }
 #class-journal .st-world .sw-work .ux-choices button[aria-pressed='true'] {
-  border: 3px solid var(--sk-accent);
-  background: #fff1d6;
+  border: 2px solid var(--st-yellow-lip);
+  background: var(--st-cream);
 }
 #class-journal .st-world .sw-work .ux-choices button[aria-pressed='true']::before { background: var(--sk-accent); }
 /* 순서 맞추기: 순서대로 누르는 단추 줄 + 고른 순서(시안 Problems 순서 맞추기) */
@@ -442,7 +442,7 @@
   padding: 12px 14px 12px 34px;
   border: 2px solid var(--sk-line);
   border-radius: 14px;
-  background: #fff1d6;
+  background: var(--st-cream);
   font-size: var(--st-fs-base, 18px);
 }
 #class-journal .st-world .sw-work .ux-answer-fields > .cj-secondary,
@@ -511,7 +511,7 @@
   border: 2px solid var(--sk-line);
   border-radius: 22px;
   background: #fff8c9;
-  transform: rotate(0.4deg);
+  transform: none;
 }
 #class-journal .st-world .sw-memo p { margin: 0; font-size: var(--st-fs-sm, 15px); }
 #class-journal .st-world .sw-memo-title {
@@ -586,7 +586,7 @@
   padding: 10px 14px;
   border: 2px dashed var(--sk-line);
   border-radius: 14px;
-  background: #fff8e6;
+  background: var(--st-cream);
   font-size: var(--st-fs-sm, 15px);
 }
 #class-journal .st-world .sw-asked small { font-weight: 700; }
@@ -1113,7 +1113,7 @@
 }
 #class-journal .st-world .sw-card > strong { font-weight: 700; font-size: var(--st-fs-sm, 16px); }
 #class-journal .st-world .sw-card > p { margin: 0; }
-#class-journal .st-world .sw-card-reveal { background: #fff1d6; }
+#class-journal .st-world .sw-card-reveal { background: var(--st-cream); }
 #class-journal .st-world .sw-card .cj-quote,
 #class-journal .st-world .sw-card .sw-version .cj-quote {
   margin: 0;
@@ -1238,7 +1238,7 @@
 #class-journal .st-world .sw-done-card h2 { margin: 0; font-family: var(--st-display); font-weight: 400; font-size: clamp(36px, 4vw, 44px); line-height: 1.1; }
 #class-journal .st-world .sw-done-card h2:focus { outline: none; }
 #class-journal .st-world .sw-done-badge {
-  transform: rotate(-3deg);
+  transform: none;
   padding: 6px 16px;
   border: 2px solid var(--sk-line);
   border-radius: 14px;
@@ -1256,7 +1256,7 @@
   padding: 16px 18px;
   border: 2px solid var(--sk-line);
   border-radius: 20px;
-  background: #e8e0ff;
+  background: var(--st-sky);
 }
 #class-journal .st-world .sw-done-clue strong { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 24px; }
 #class-journal .st-world .sw-done-clue p { margin: 0; font-family: var(--st-body); font-weight: 700; font-size: var(--st-fs-base, 17px); line-height: 1.55; }
@@ -1266,7 +1266,7 @@
   padding: 0 26px;
   border: 3px solid var(--sk-ink);
   border-radius: 999px;
-  background: var(--sk-accent, #ff8a1f);
+  background: var(--st-yellow);
   color: var(--sk-ink);
   font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   font-size: 22px;
@@ -1290,7 +1290,7 @@
 }
 #class-journal .st-world .sw-done-go:focus-visible,
 #class-journal .st-world .sw-done-home:focus-visible,
-#class-journal .st-world .sw-done-sub:focus-visible { outline: 4px solid #ff8a1f; outline-offset: 3px; }
+#class-journal .st-world .sw-done-sub:focus-visible { outline: 4px solid var(--st-ink); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { #class-journal .st-world .sw-done-card { animation: none; } }
 
 /* ── 마무리 D안(#807, 사용자 결정 2026-11-23): 오늘의 문제 → 내 답 | 예시 답·생각 스티커 → 어땠나요 → '미션 완료하기' ──
@@ -1305,7 +1305,7 @@
 /* 카드 안 자르기·'더 보기' */
 #class-journal .st-world .sw-clamp { position: relative; overflow: hidden; }
 #class-journal .st-world .sw-clamp[data-over]::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 16px; background: linear-gradient(transparent, var(--clamp-bg, #fff)); pointer-events: none; }
-#class-journal .st-world .sw-card-reveal { --clamp-bg: #fff1d6; }
+#class-journal .st-world .sw-card-reveal { --clamp-bg: var(--st-cream); }
 #class-journal .st-world .sw-clamp-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 #class-journal .st-world .sw-clamp-foot:empty { display: none; }
 #class-journal .st-world .sw-more,
@@ -1330,7 +1330,7 @@
 #class-journal .st-world .sw-stick-title { flex-basis: 100%; margin: 0; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 18px; color: var(--sk-ink); }
 #class-journal .st-world .sw-stick-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #class-journal .st-world .sw-stick-row > b { flex: none; font-size: 15px; color: var(--sk-ink); }
-/* "아직 못 찾았어" 제목: 바탕 #fff1d6에서 4.5:1 넘게(#6b7a78 4.02:1 → #5a6866 5.21:1, #미니룸이슈 학생 화면 점검) */
+/* "아직 못 찾았어" 제목: 바탕 var(--st-cream)에서 4.5:1 넘게(#6b7a78 4.02:1 → #5a6866 5.21:1, #미니룸이슈 학생 화면 점검) */
 #class-journal .st-world .sw-stick-row-no > b { color: #5a6866; }
 /* 아직 못 찾은 생각: 누르는 것이 아니라 알약 없이 흐린 글자 목록(#1093: 점선 알약은 눌러도 아무 일 없는 단추처럼 보였다). 글자색 대비 4.5:1 넘게 */
 #class-journal .st-world .sw-stick-plain { display: flex; flex-wrap: wrap; gap: 2px 0; margin: 0; padding: 0; list-style: none; color: #56625f; font-size: 15px; }
@@ -1345,7 +1345,7 @@
 #class-journal .st-world .sw-stickers li[data-checked] > button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 3px 12px; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; font-family: var(--st-ui); font-weight: var(--st-ui-weight); cursor: pointer; }
 #class-journal .st-world .sw-stickers li[data-lit] { outline: 3px solid var(--sk-line); outline-offset: 2px; }
 #class-journal .st-world .sw-stick-n { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--sk-line); color: #fff; font-size: 12px; }
-#class-journal .st-world .sw-new { margin-left: 2px; padding: 0 7px; border-radius: 999px; background: #ff8a1f; color: #fff; font-size: 12px; font-weight: 700; transform: rotate(-4deg); }
+#class-journal .st-world .sw-new { margin-left: 2px; padding: 0 7px; border-radius: 999px; background: var(--st-yellow); color: var(--st-ink); font-size: 14px; font-weight: 800; }
 
 /* 어땠나요(난이도 필수, 달라진 생각 한 줄은 선택). 난이도 단추는 반듯하게(옆 입력칸·단추와 줄이 맞게, 사용자 결정 2026-11-23) */
 #class-journal .st-world .sw-howwas { padding: 12px 18px 14px; }
@@ -1359,9 +1359,9 @@
 #class-journal .st-world .sw-howwas-input { box-sizing: border-box; width: 100%; min-height: 52px; padding: 8px 14px; border: 2px solid var(--sk-line); border-radius: 14px; background: var(--sk-paper); font: inherit; font-size: 16px; }
 #class-journal .st-world .sw-howwas .cj-difficulties { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
 #class-journal .st-world .sw-howwas .cj-difficulties button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 52px; padding: 8px; border: 2px solid var(--sk-line); border-radius: 14px; background: var(--sk-paper); box-shadow: none; color: var(--sk-ink); font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 20px; cursor: pointer; }
-#class-journal .st-world .sw-howwas .cj-difficulties button[aria-pressed='true'] { border: 4px solid var(--sk-accent); }
-#class-journal .st-world .sw-howwas .cj-difficulties button[aria-pressed='true'][data-level='쉬웠어'] { background: #ddf6d2; }
-#class-journal .st-world .sw-howwas .cj-difficulties button[aria-pressed='true'][data-level='보통'] { background: #fff1d6; }
+#class-journal .st-world .sw-howwas .cj-difficulties button[aria-pressed='true'] { border: 2px solid var(--st-yellow-lip); }
+#class-journal .st-world .sw-howwas .cj-difficulties button[aria-pressed='true'][data-level='쉬웠어'] { background: var(--st-sky); }
+#class-journal .st-world .sw-howwas .cj-difficulties button[aria-pressed='true'][data-level='보통'] { background: var(--st-cream); }
 #class-journal .st-world .sw-howwas .cj-difficulties button[aria-pressed='true'][data-level='어려웠어'] { background: #fbd3df; }
 #class-journal .st-world .sw-face { font-size: 1.25em; line-height: 1; }
 #class-journal .st-world .sw-howwas .sw-reflect p[role='alert'] { grid-column: 1 / -1; margin: 0; color: #a3360e; font-weight: 700; }

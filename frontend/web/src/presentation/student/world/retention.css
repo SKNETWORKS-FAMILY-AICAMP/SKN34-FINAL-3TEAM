@@ -56,8 +56,8 @@
   background: #fff;
 }
 #class-journal .st-reaction[aria-pressed='true'] {
-  border-color: var(--st-accent);
-  background: #fff3df;
+  border-color: var(--st-yellow-lip);
+  background: var(--st-cream);
 }
 #class-journal .st-link {
   border: 0;

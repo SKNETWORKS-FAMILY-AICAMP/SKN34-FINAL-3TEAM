@@ -91,7 +91,7 @@
   box-shadow: 6px 8px 0 rgba(58, 42, 32, 0.35);
 }
 #class-journal .cj-app-student .st-world .st-album-card:focus-visible { outline: none; }
-#class-journal .cj-app-student .st-world .st-album-card:focus-visible .st-album-frame { outline: 4px solid var(--sk-accent); outline-offset: 3px; }
+#class-journal .cj-app-student .st-world .st-album-card:focus-visible .st-album-frame { outline: 4px solid var(--st-ink); outline-offset: 3px; }
 #class-journal .cj-app-student .st-album-card strong { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 24px; line-height: 1.2; }
 #class-journal .cj-app-student .st-album-card small { font-size: 15px; color: var(--sk-ink); }
 #class-journal .cj-app-student .st-album-stamp {
@@ -106,7 +106,7 @@
   font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   font-size: 18px;
   box-shadow: 0 0 0 4px #ffffff, 0 0 0 7px var(--sk-line);
-  transform: rotate(8deg);
+  transform: none;
   pointer-events: none;
 }
 #class-journal .cj-app-student .st-album-next {
@@ -181,7 +181,7 @@
 #class-journal .st-episode-ending {
   margin-top: 16px;
   padding: 10px 12px;
-  border-left: 5px solid #c2601a;
+  border-left: 5px solid var(--st-yellow-lip);
   background: #fffdf7;
 }
 
@@ -305,7 +305,7 @@
 #class-journal .cj-app-student .st-room-pan.is-right { right: 6px; }
 #class-journal .cj-app-student .st-room-pan svg { width: 22px; height: 22px; }
 #class-journal .cj-app-student .st-world .st-room-stage:focus-visible { outline: none; }
-#class-journal .cj-app-student .st-mini-room:has(.st-room-stage:focus-visible) { box-shadow: inset 0 0 0 4px #f2a65a; }
+#class-journal .cj-app-student .st-mini-room:has(.st-room-stage:focus-visible) { box-shadow: inset 0 0 0 4px var(--st-ink); }
 #class-journal .cj-app-student .st-room-world {
   position: absolute;
   left: 50%;
@@ -360,7 +360,7 @@
 }
 #class-journal .cj-app-student .st-world .st-room-slot.is-framing { border: 3px dashed var(--sk-ink); background: rgba(255, 253, 246, 0.92); pointer-events: auto; cursor: pointer; }
 #class-journal .cj-app-student .st-world .st-room-slot.is-filled { border: 8px solid var(--st-frame-wood, #8a5a33); background: #ffffff; box-shadow: 4px 5px 0 rgba(58, 42, 32, 0.35); }
-#class-journal .cj-app-student .st-world .st-room-slot[aria-pressed='true'] { outline: 6px solid var(--sk-accent); outline-offset: 2px; }
+#class-journal .cj-app-student .st-world .st-room-slot[aria-pressed='true'] { outline: 6px solid var(--st-ink); outline-offset: 2px; }
 #class-journal .cj-app-student .st-room-slot img,
 #class-journal .cj-app-student .st-room-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 #class-journal .cj-app-student .st-room-scene {
@@ -409,9 +409,9 @@
 #class-journal .cj-app-student .st-world .st-tag-desk { --st-sign-bg: var(--sk-yellow); }
 #class-journal .cj-app-student .st-world .st-tag-wardrobe { --st-sign-bg: #f7aec4; }
 #class-journal .cj-app-student .st-world .st-tag-window { --st-sign-bg: #cfe6fa; }
-#class-journal .cj-app-student .st-world .st-tag-door { --st-sign-bg: #ddf6d2; }
-#class-journal .cj-app-student .st-world .st-tag-shelf { --st-sign-bg: #e8e0ff; }
-#class-journal .cj-app-student .st-world .st-tag-board { --st-sign-bg: #fff1d6; }
+#class-journal .cj-app-student .st-world .st-tag-door { --st-sign-bg: var(--st-sky); }
+#class-journal .cj-app-student .st-world .st-tag-shelf { --st-sign-bg: var(--st-sky); }
+#class-journal .cj-app-student .st-world .st-tag-board { --st-sign-bg: var(--st-cream); }
 #class-journal .cj-app-student .st-world .st-room-sign::before,
 #class-journal .cj-app-student .st-world .st-room-sign::after {
   content: '';
@@ -608,7 +608,7 @@
   text-align: left;
   cursor: pointer;
 }
-#class-journal .cj-app-student .st-world .st-room-owned[aria-pressed='true'] { border: 4px solid var(--sk-accent); padding: 6px; }
+#class-journal .cj-app-student .st-world .st-room-owned[aria-pressed='true'] { border: 2px solid var(--st-yellow-lip); padding: 6px; }
 #class-journal .cj-app-student .st-room-owned .st-room-thumb { width: 78px; height: 58px; }
 #class-journal .cj-app-student .st-room-owned > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 #class-journal .cj-app-student .st-room-owned b { font-size: 16px; }
@@ -640,7 +640,7 @@
   padding: 14px 18px 16px;
   border: 2px solid var(--sk-line);
   border-radius: 24px;
-  background: #fff1d6;
+  background: var(--st-cream);
 }
 #class-journal .cj-app-student .st-room-drawer-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #class-journal .cj-app-student .st-world .st-room-drawer-head button {
@@ -691,7 +691,7 @@
   transition: transform 0.15s ease;
 }
 #class-journal .cj-app-student .st-world .st-room-choice:not(:disabled):hover { transform: translateY(-3px); }
-#class-journal .cj-app-student .st-world .st-room-choice[aria-pressed='true'] { border: 4px solid var(--sk-accent); padding: 6px 12px 6px 6px; }
+#class-journal .cj-app-student .st-world .st-room-choice[aria-pressed='true'] { border: 2px solid var(--st-yellow-lip); padding: 6px 12px 6px 6px; }
 #class-journal .cj-app-student .st-world .st-room-choice:disabled { cursor: default; opacity: 0.7; }
 #class-journal .cj-app-student .st-room-swatch { flex: none; display: flex; width: 72px; height: 56px; }
 #class-journal .cj-app-student .st-room-choice > span:last-child { display: flex; flex-direction: column; }
@@ -727,11 +727,11 @@
   box-shadow: var(--sk-shadow);
 }
 #class-journal .cj-app-student .st-room-chip b { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 20px; }
-#class-journal .cj-app-student .st-room-chip.is-purple { background: #e8e0ff; }
+#class-journal .cj-app-student .st-room-chip.is-purple { background: var(--st-sky); }
 #class-journal .cj-app-student .st-world .st-room-chip.is-yellow { background: var(--sk-yellow); }
-#class-journal .cj-app-student .st-world .st-room-chip.is-green { background: #ddf6d2; }
+#class-journal .cj-app-student .st-world .st-room-chip.is-green { background: var(--st-sky); }
 #class-journal .cj-app-student .st-world button.st-room-chip { cursor: pointer; }
-#class-journal .cj-app-student .st-world button.st-room-chip:focus-visible { outline: 4px solid var(--sk-accent); outline-offset: 3px; }
+#class-journal .cj-app-student .st-world button.st-room-chip:focus-visible { outline: 4px solid var(--st-ink); outline-offset: 3px; }
 @media (min-width: 901px) and (min-height: 520px) {
   #class-journal .cj-app-student .st-world .st-room-records { display: none; }
 }
@@ -749,9 +749,9 @@
   border: 2px solid var(--sk-line);
   border-radius: 24px;
 }
-#class-journal .cj-app-student .st-room-record.is-purple { background: #e8e0ff; }
+#class-journal .cj-app-student .st-room-record.is-purple { background: var(--st-sky); }
 #class-journal .cj-app-student .st-room-record.is-yellow { background: var(--sk-yellow); }
-#class-journal .cj-app-student .st-room-record.is-green { background: #ddf6d2; }
+#class-journal .cj-app-student .st-room-record.is-green { background: var(--st-sky); }
 #class-journal .cj-app-student .st-room-record > span:first-child { font-family: var(--st-body); font-weight: 700; font-size: 18px; }
 #class-journal .cj-app-student .st-room-record strong { font-family: var(--st-display); font-weight: 400; font-size: 56px; line-height: 1; }
 #class-journal .cj-app-student .st-room-record strong small { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 26px; } /* 숫자 옆 "/ 5"·"개"는 28px 미만이라 --st-ui(#1095) */
@@ -953,7 +953,7 @@
 /* ── 친구 방 놀러 가기(#709): 내 방 그림 그대로. 액자를 누르면 방 칸 위에 크게, 친구 이름표 ── */
 #class-journal .cj-app-student .st-world .st-room-slot.st-friend-frame { pointer-events: auto; cursor: zoom-in; }
 #class-journal .cj-app-student .st-world .st-room-slot.st-friend-frame:hover { outline: 6px solid var(--sk-yellow); outline-offset: 2px; }
-#class-journal .cj-app-student .st-world .st-room-slot.st-friend-frame:focus-visible { outline: 6px solid var(--sk-accent); outline-offset: 2px; }
+#class-journal .cj-app-student .st-world .st-room-slot.st-friend-frame:focus-visible { outline: 6px solid var(--st-ink); outline-offset: 2px; }
 #class-journal .cj-app-student .st-friend-frame-backdrop {
   position: absolute;
   left: 0;
@@ -1030,8 +1030,8 @@
 #class-journal .cj-app-student .st-world .st-decor-cell { padding: 0; pointer-events: auto; cursor: pointer; background: rgba(60, 200, 120, 0.28); border: 2px solid rgba(20, 120, 70, 0.55); border-radius: 6px; }
 #class-journal .cj-app-student .st-world .st-decor-cell:hover { background: rgba(60, 200, 120, 0.55); }
 #class-journal .cj-app-student .st-world .st-decor-hit { padding: 0; pointer-events: auto; cursor: pointer; background: transparent; border: 3px dashed transparent; border-radius: 8px; }
-#class-journal .cj-app-student .st-world .st-decor-hit:hover { border-color: rgba(240, 138, 36, 0.6); }
-#class-journal .cj-app-student .st-world .st-decor-hit.is-picked { border: 6px dashed #f08a24; background: rgba(255, 170, 40, 0.4); }
+#class-journal .cj-app-student .st-world .st-decor-hit:hover { border-color: rgba(217, 169, 58, 0.6); }
+#class-journal .cj-app-student .st-world .st-decor-hit.is-picked { border: 6px dashed var(--st-yellow-lip); background: rgba(255, 218, 118, 0.4); }
 /* 방 소품 카드(고르는 모드): 한 줄에 나란히, 좁은 화면은 옆으로 밀기 */
 /* 15가지라 여러 줄이면 서랍이 길어져 방이 작아짐 → 모든 화면에서 한 줄, 옆으로 밀기 */
 #class-journal .cj-app-student .st-decor-cards { display: flex; flex-wrap: nowrap; gap: 10px; overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x proximity; }
@@ -1052,7 +1052,7 @@
 #class-journal .cj-app-student .st-decor-card .st-decor-thumb { grid-row: 1 / span 2; }
 #class-journal .cj-app-student .st-decor-card b { font-size: 16px; }
 #class-journal .cj-app-student .st-decor-card small { color: var(--sk-sub); font-size: 13px; }
-#class-journal .cj-app-student .st-decor-card .st-decor-stale { grid-column: 2; color: #b4532a; font-weight: 700; }
+#class-journal .cj-app-student .st-decor-card .st-decor-stale { grid-column: 2; color: var(--st-ink); font-weight: 700; }
 #class-journal .cj-app-student .st-decor-thumb { display: block; width: 58px; height: 46px; border: 2px solid var(--sk-line); border-radius: 12px; overflow: hidden; background: #fff; }
 #class-journal .cj-app-student .st-decor-buttons { grid-column: 1 / -1; display: flex; gap: 6px; margin-top: 6px; }
 #class-journal .cj-app-student .st-decor-buttons .st-room-btn { flex: 1 1 0; min-height: 44px; padding: 0 10px; font-size: 15px; white-space: nowrap; }
@@ -1068,9 +1068,9 @@
   gap: 10px 14px;
   align-items: center;
   padding: 10px 14px;
-  border: 2px dashed #f08a24;
+  border: 2px dashed var(--st-yellow-lip);
   border-radius: 18px;
-  background: #fff7ea;
+  background: var(--st-cream);
 }
 #class-journal .cj-app-student .st-decor-move-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
 #class-journal .cj-app-student .st-decor-move-head span:last-child { display: flex; flex-direction: column; min-width: 0; }
@@ -1094,8 +1094,8 @@
 /* 방 소품 색 고르기(#705, 놓은 것마다 색): 44px 동그라미 */
 #class-journal .cj-app-student .st-decor-colors { grid-column: 1; display: flex; flex-wrap: wrap; gap: 8px; }
 #class-journal .cj-app-student .st-decor-colors button { width: 44px; height: 44px; border: 3px solid var(--sk-line); border-radius: 50%; cursor: pointer; }
-/* 고른 색은 짙은 주황 고리(그림자, #b85c00: 옮기기 판 바탕 #fff7ea와 4.32:1, WCAG 1.4.11 3:1 이상, 사용자 결정 2026-11-23), 키보드 초점은 그 바깥 파란 외곽선(3.43:1). 예전에는 고른 색도 외곽선이라 고른 색에 초점이 가면 초점이 보이지 않았다(#885 실서버 점검, #805에서 고침) */
-#class-journal .cj-app-student .st-decor-colors button[aria-pressed='true'] { box-shadow: 0 0 0 2px #fffdf6, 0 0 0 6px #b85c00; }
+/* 고른 색은 짙은 주황 고리(그림자, var(--st-ink): 옮기기 판 바탕 var(--st-cream)와 4.32:1, WCAG 1.4.11 3:1 이상, 사용자 결정 2026-11-23), 키보드 초점은 그 바깥 파란 외곽선(3.43:1). 예전에는 고른 색도 외곽선이라 고른 색에 초점이 가면 초점이 보이지 않았다(#885 실서버 점검, #805에서 고침) */
+#class-journal .cj-app-student .st-decor-colors button[aria-pressed='true'] { box-shadow: 0 0 0 2px #fffdf6, 0 0 0 6px var(--st-ink); }
 #class-journal .cj-app-student .st-decor-colors button:focus-visible { outline: 3px solid #3e8bcb; outline-offset: 5px; }
 #class-journal .cj-app-student .st-dthumb { background-color: #FFFDF6; }
 @media (max-width: 640px) {

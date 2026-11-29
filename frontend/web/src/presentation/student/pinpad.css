@@ -83,16 +83,16 @@
   box-sizing: border-box;
   border: 3px solid var(--sk-line);
   border-radius: 26px;
-  background: #fff1d6;
+  background: var(--st-cream);
   box-shadow: 0 6px 0 rgb(31 78 107 / 0.18);
 }
 /* 틀린 PIN·잠금·미설정·코드 형식 안내. 글로 상태를 알리고 진한 주황 테두리로 한 번 더 */
 #class-journal .sl-alert {
   margin: 0;
   padding: 8px 14px;
-  border: 2px solid #c2410c;
+  border: 2px solid var(--st-yellow-lip);
   border-radius: 12px;
-  background: #ffe3d3;
+  background: var(--st-cream);
   color: var(--sk-ink);
   font-weight: 700;
   font-size: 16px;
@@ -194,7 +194,7 @@
 }
 #class-journal .sl-register-form .device-code::placeholder { letter-spacing: 1px; font-size: 20px; }
 /* 기기 이름(필수, #683): 코드 아래에서도 눈에 띄게 주황 외곽선·연한 바탕, 비우고 보내면 빨간 테두리(develop #683 스타일을 새 디자인 폼에 옮김) */
-#class-journal .sl-register-form .device-name { border-color: #e07a3a; background: #fffaf5; }
+#class-journal .sl-register-form .device-name { border-color: var(--st-field); background: var(--st-cream); }
 #class-journal .sl-register-form .device-name::placeholder { color: #8a6a55; }
 #class-journal .sl-register-form .device-name[aria-invalid='true'] { border-color: #b3261e; background: #fff4f2; }
 
@@ -222,7 +222,7 @@
   padding: 26px 18px 20px;
   border: 3px solid var(--sk-line);
   border-radius: 28px;
-  background: #fff1d6;
+  background: var(--st-cream);
   box-shadow: 0 6px 0 rgb(31 78 107 / 0.18);
   color: var(--sk-ink);
   display: flex;
@@ -384,7 +384,7 @@
   min-height: 64px;
   border: 3px solid var(--sk-ink, #0f3b36);
   border-radius: 999px;
-  background: var(--sk-accent, #ff8a1f);
+  background: var(--st-yellow);
   color: var(--sk-ink, #0f3b36); /* 주황 위 글자는 진한 색(대비 5.2:1). 흰 글자는 2.36:1로 미달(#648) */
   font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   font-size: 26px;

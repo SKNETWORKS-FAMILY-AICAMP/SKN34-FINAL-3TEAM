@@ -52,8 +52,8 @@
   border: 2px solid var(--sk-line);
   border-radius: 28px;
   background: var(--sk-paper);
-  box-shadow: 10px 10px 0 #b8551c;
-  transform: rotate(-1.2deg);
+  box-shadow: none;
+  transform: none;
 }
 #class-journal .st-world .mg-art-img {
   display: block;
@@ -80,8 +80,8 @@
   align-self: flex-start;
   padding: 6px 14px;
   border-radius: 999px;
-  background: #b8551c;
-  color: #ffffff;
+  background: var(--st-sky);
+  color: var(--st-ink);
   font-family: var(--st-ui);
   font-weight: var(--st-ui-weight);
   font-size: 15px;
@@ -101,7 +101,7 @@
   padding: 16px 20px;
   border: 2px solid var(--sk-line);
   border-radius: 18px;
-  background: #fff3d6;
+  background: var(--st-cream);
   font-family: var(--st-body);
   font-weight: 700;
   font-size: 20px;
@@ -167,7 +167,7 @@
 #class-journal .st-world .mg-start:disabled { opacity: 0.6; cursor: wait; }
 @media (max-width: 900px) {
   #class-journal .st-world .mg-body { grid-template-columns: 1fr; }
-  #class-journal .st-world .mg-art { transform: none; box-shadow: 6px 6px 0 #b8551c; }
+  #class-journal .st-world .mg-art { transform: none; box-shadow: none; }
   #class-journal .st-world .mg-art-img { max-height: none; }
   /* 미션 그림이 없을 때 나오는 기본 장면 그림은 한 줄로 쌓이면 화면 위를 거의 다 차지해 질문이 밀려서 낮은 띠로 줄인다(#1093) */
   #class-journal .st-world .mg-art-img.mg-art-svg { aspect-ratio: auto; height: 140px; justify-content: center; overflow: hidden; }
