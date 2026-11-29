@@ -399,7 +399,6 @@
 }
 #class-journal .st-world .tw-story { position: relative; animation: tw-fade 0.45s ease-out both; }
 @keyframes tw-fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-#class-journal .st-world .tw-story-title { margin: 0; font-family: var(--st-display); font-weight: 400; font-size: clamp(44px, 4.4vw, 72px); line-height: 1.05; }
 #class-journal .st-world .tw-story-title:focus,
 #class-journal .st-world .tw-ending-title:focus { outline: none; }
 #class-journal .st-world .tw-story-body { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }

@@ -59,13 +59,8 @@
   max-width: 640px;
   text-align: center;
 }
-#class-journal .device-login .sl-plain-title {
-  margin: 0;
-  font-family: var(--st-display);
-  font-weight: 400;
-  font-size: clamp(30px, 3.4vw, 44px);
-  line-height: 1.15;
-}
+/* 글꼴·크기는 공통 큰 제목(.st-title-mix, BHS 40px, #1110 v2) */
+#class-journal .device-login .sl-plain-title { margin: 0; }
 #class-journal .sl-lead {
   margin: 0;
   max-width: 560px;

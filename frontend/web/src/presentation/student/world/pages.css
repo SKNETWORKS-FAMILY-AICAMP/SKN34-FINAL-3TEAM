@@ -263,12 +263,17 @@
 #class-journal .cj-app-student .st-help-tour:hover { background: var(--sk-soft); }
 #class-journal .cj-app-student .st-help-faq { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 #class-journal .cj-app-student .st-help h1,
+/* 도움말 안 제목: 학부모와 함께 쓰는 부품(.ws-card) 안 h1도 학생 화면에서는 공통 큰 제목처럼 BHS 40px(폰 34px, #1110 v2) */
 #class-journal .cj-app-student .st-help-single h1 {
   margin: 0;
   font-family: var(--st-display);
   font-weight: 400;
-  font-size: clamp(44px, 4vw, 62px);
-  line-height: 1;
+  font-size: 40px;
+  line-height: 1.15;
+}
+@media (max-width: 640px) {
+  #class-journal .cj-app-student .st-help-single h1,
+  #class-journal .cj-app-student .st-help-single .ws-card h1 { font-size: 34px; }
 }
 #class-journal .cj-app-student .st-help .ws-card,
 #class-journal .cj-app-student .st-help-single .ws-card {
@@ -381,7 +386,7 @@
 #class-journal .cj-app-student .st-help-support .ws-form .cj-primary:disabled { opacity: 0.6; }
 #class-journal .cj-app-student .st-help-support .ws-card { background: var(--sk-paper); }
 #class-journal .cj-app-student .st-help-single { display: flex; flex-direction: column; gap: 16px; max-width: 1100px; }
-#class-journal .cj-app-student .st-help-single .ws-card h1 { font-size: clamp(36px, 3.4vw, 52px); }
+#class-journal .cj-app-student .st-help-single .ws-card h1 { font-size: 40px; }
 
 /* 내 방(시안 MyPage 디오라마)은 room.css */
 
@@ -413,14 +418,6 @@
   background: var(--sk-yellow);
   font-weight: 700;
   font-size: 15px;
-}
-#class-journal .cj-app-student .st-episode-title h1 {
-  margin: 0;
-  font-family: var(--st-display);
-  font-weight: 400;
-  font-size: clamp(38px, 3.8vw, 60px);
-  line-height: 1.05;
-  letter-spacing: -1px;
 }
 #class-journal .cj-app-student .st-episode-title > p { margin: 0; font-family: var(--st-body); font-weight: 700; font-size: 20px; }
 #class-journal .cj-app-student .st-episode-page .st-episode-ending {
@@ -763,16 +760,7 @@
 /* ── 뭉치 친구들 (시안 Friends): 큰 캐릭터 + 12장 카드 ── */
 #class-journal .cj-app-student .st-friends-page { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 32px; align-items: start; }
 #class-journal .cj-app-student .st-friends-left { display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 0; text-align: center; }
-#class-journal .cj-app-student .st-world .st-friends-title {
-  align-self: flex-start;
-  margin: 0;
-  font-family: var(--st-display);
-  font-weight: 400;
-  font-size: clamp(48px, 4.6vw, 76px);
-  line-height: 0.95;
-  letter-spacing: -2px;
-}
-#class-journal .cj-app-student .st-friends-title span + span { font-family: var(--st-body); font-size: 0.85em; }
+#class-journal .cj-app-student .st-world .st-friends-title { align-self: flex-start; }
 #class-journal .cj-app-student .st-friend-stage { position: relative; width: min(300px, 80vw); aspect-ratio: 1; }
 #class-journal .cj-app-student .st-friend-ring { position: absolute; inset: 0; width: 100%; height: 100%; animation: st-spin 24s linear infinite; }
 #class-journal .cj-app-student .st-friend-ring circle { fill: var(--st-friend-tint, var(--st-cream)); stroke: #3a2a20; stroke-width: 2.5; }
@@ -1118,7 +1106,6 @@
   #class-journal .cj-app-student .st-friend-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #class-journal .cj-app-student .st-friend-card strong { font-size: 18px; }
   #class-journal .cj-app-student .st-segment button { padding: 0 12px; }
-  #class-journal .cj-app-student .st-world .st-friends-title { font-size: 44px; }
   #class-journal .cj-app-student .st-custom-page .st-pick-themes,
   #class-journal .cj-app-student .st-custom-page .st-pick-friends { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   #class-journal .cj-app-student .st-custom-preview-box.st-preview-home { max-width: 300px; align-self: center; width: 100%; }

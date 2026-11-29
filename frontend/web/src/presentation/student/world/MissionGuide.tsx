@@ -125,7 +125,7 @@ export function MissionGuide({
             <span className="mg-tag">
               {studentThinkingLabels[m.thinkingType]} · {m.subject} · 초{m.grade}
             </span>
-            <h1 id="mg-title" className="mg-title" ref={title} tabIndex={-1}>
+            <h1 id="mg-title" className="st-title-mix mg-title" ref={title} tabIndex={-1}>
               {m.title}
             </h1>
             <p className="mg-question">{m.question}</p>
