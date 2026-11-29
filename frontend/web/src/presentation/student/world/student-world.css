@@ -926,3 +926,25 @@
   color: var(--sk-ink, #0f3b36);
 }
 #class-journal .st-premium-note p { margin: 0; }
+/* 빈 화면 안내(#1110 fix_comm·fix_journal, EmptyMungchi, 옛 빈 문단 .st-empty와 다른 이름): 가운데 연하늘 묶음 — 뭉치 + 제목 + 설명 + 주 단추 */
+#class-journal .cj-app-student .st-world .st-empty-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 420px;
+  padding: 40px 24px;
+  border-radius: 28px;
+  background: var(--st-sky);
+  text-align: center;
+}
+#class-journal .cj-app-student .st-world .st-empty-face .st-companion { width: 150px; height: auto; }
+#class-journal .cj-app-student .st-world .st-empty-title { margin-top: 6px; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 26px; line-height: 1.3; color: var(--st-ink); }
+#class-journal .cj-app-student .st-world .st-empty-line { margin: 0; color: var(--st-sub); font-size: 18px; line-height: 1.5; }
+#class-journal .cj-app-student .st-world .st-empty-go { min-width: 240px; min-height: 60px; margin-top: 14px; padding: 0 32px; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 21px; }
+@media (max-width: 640px) {
+  #class-journal .cj-app-student .st-world .st-empty-box { min-height: 320px; padding: 28px 16px; }
+  #class-journal .cj-app-student .st-world .st-empty-face .st-companion { width: 110px; }
+  #class-journal .cj-app-student .st-world .st-empty-title { font-size: 22px; }
+}

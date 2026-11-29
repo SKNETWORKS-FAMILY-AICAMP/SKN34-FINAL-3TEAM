@@ -15,6 +15,7 @@ import { StartError } from '../startBlock.tsx'
 import { startBlockedMessage } from '../../../domain/studentStart.ts'
 import { difficultyLabel, feedbackHeadline, followupLabel } from './missionSteps.ts'
 import { useRetryPlan } from './useRetryPlan.ts'
+import { EmptyMungchi } from './EmptyMungchi.tsx'
 
 const { recentPeriod, previousWeek, thisWeek } = displayPeriods
 const DAYS = ['일', '월', '화', '수', '목', '금', '토']
@@ -105,13 +106,10 @@ export function StudentJournal({ child, onDetail, onContinue, onMissions }: {
         {records.isSuccess && all.length > 0 && rows.length === 0 && (
           <QueryStateNotice state="NO_RECORD">{periodName(period)} 동안 {TABS.find((t) => t.id === tab)!.empty}</QueryStateNotice>
         )}
+        {/* 빈 공책: 가운데 연하늘 묶음(#1110 fix_journal) */}
         {records.isSuccess && all.length === 0 && (
-          <QueryStateNotice state="NO_RECORD">
-            {periodName(period)} 동안 쓴 답이 없어요.
-            <button type="button" className="cj-primary" onClick={onMissions}>
-              미션 고르기
-            </button>
-          </QueryStateNotice>
+          <EmptyMungchi title={`${periodName(period)} 동안 쓴 답이 없어요`} line="미션을 풀면 내 답이 여기 차곡차곡 모여."
+            action="미션 고르기" onAction={onMissions} />
         )}
         {weeks.map((w) => (
           <section key={w.monday} className="st-journal-week" aria-labelledby={`journal-${w.monday}`}>
