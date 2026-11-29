@@ -1905,3 +1905,77 @@
   #class-journal .st-world .sw-mc-bubble .sw-question { font-size: 20px; }
 }
 
+/* ── 기다리기 "뭉치와 주고받기"(#1110 add2 11') ──
+   문제는 흐린 작은 말풍선(그림 84×63·17px), 내 답은 크림 말풍선(오른쪽 붙음, 글 21px, 형광 띠가 한 줄씩 지나감),
+   아래 돋보기 뭉치(모양·움직임 그대로) + 뭉치 말풍선(흰 바탕, 왼쪽 아래만 뾰족, 단계 문구 + 점 세 개 + 찾는 것 칩) */
+#class-journal .st-world .sw-body-feedback[data-waiting] .sw-mhead {
+  gap: 16px;
+  padding: 14px 20px;
+  border: 2px solid var(--st-lock-line);
+  border-radius: 28px 28px 28px 8px;
+  background: var(--st-lock-bg);
+}
+#class-journal .st-world .sw-body-feedback[data-waiting] .sw-mhead-art { width: 84px; height: 63px; border-radius: 12px; }
+#class-journal .st-world .sw-body-feedback[data-waiting] .sw-mhead-kicker { display: none; }
+#class-journal .st-world .sw-body-feedback[data-waiting] .sw-mhead-q { color: var(--st-sub); font-size: 17px; }
+#class-journal .st-world .sw-body-feedback[data-waiting] .sw-answers {
+  margin-left: clamp(0px, 14vw, 180px);
+  padding: 18px 24px;
+  border: 2px solid var(--st-line-cream);
+  border-radius: 28px 28px 8px 28px;
+  background: var(--st-cream);
+  box-shadow: 0 5px 0 var(--st-line-cream);
+}
+#class-journal .st-world .sw-body-feedback[data-waiting] .sw-version .cj-quote {
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 21px;
+  line-height: 1.6;
+}
+/* 형광 띠: 한 줄을 왼쪽에서 오른쪽으로 훑고 다음 줄로(줄 수 --lines는 화면이 잰다) */
+#class-journal .st-world .sw-body-feedback[data-waiting] .sw-version[data-reading] .cj-quote::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -30%;
+  width: 30%;
+  height: 1lh;
+  border-radius: 6px;
+  background: rgb(255 218 118 / 0.55);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  animation: sw-read-x 1.4s linear infinite, sw-read-y calc(1.4s * var(--lines, 1)) steps(var(--lines, 1), end) infinite;
+}
+@keyframes sw-read-x { from { left: -30%; } to { left: 100%; } }
+@keyframes sw-read-y { from { top: 0; } to { top: calc(var(--lines, 1) * 1lh); } }
+#class-journal .st-world .sw-body-feedback[data-waiting][data-reduce] .sw-version[data-reading] .cj-quote::after { content: none; animation: none; }
+/* 뭉치 말풍선: 공통 말풍선(.st-bubble.st-bubble)보다 한 단계 높여 꼬리 대신 왼쪽 아래만 뾰족하게 */
+#class-journal .cj-app-student .st-world .sw-body-feedback[data-waiting] .st-bubble.sw-wait-bubble {
+  max-width: 30em;
+  padding: 18px 24px;
+  border-radius: 28px 28px 28px 8px;
+  filter: none;
+  box-shadow: 0 5px 0 var(--st-line);
+}
+#class-journal .cj-app-student .st-world .sw-body-feedback[data-waiting] .st-bubble.sw-wait-bubble::before,
+#class-journal .cj-app-student .st-world .sw-body-feedback[data-waiting] .st-bubble.sw-wait-bubble::after { content: none; }
+#class-journal .st-world .sw-body-feedback[data-waiting] .sw-wait-bubble p { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: clamp(16px, 4.6cqi, 24px); }
+#class-journal .st-world .sw-wait-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+#class-journal .st-world .sw-wait-dots { display: inline-flex; gap: 6px; }
+#class-journal .st-world .sw-wait-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--st-ink); opacity: 0.25; animation: sw-dot 1.2s ease-in-out infinite; }
+#class-journal .st-world .sw-wait-dots i:nth-child(2) { animation-delay: 0.2s; }
+#class-journal .st-world .sw-wait-dots i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes sw-dot { 0%, 100% { opacity: 0.25; } 40% { opacity: 0.9; } }
+#class-journal .st-world .sw-wait[data-reduce] .sw-wait-dots i { animation: none; opacity: 0.5; }
+#class-journal .st-world .sw-wait-seek { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 10px; color: var(--st-sub); font-size: 14px; }
+#class-journal .st-world .sw-wait-chip { padding: 2px 12px; border: 2px dashed var(--st-line); border-radius: 999px; color: var(--st-ink); font-family: var(--st-ui); font-weight: var(--st-ui-weight); }
+@media (prefers-reduced-motion: reduce) {
+  #class-journal .st-world .sw-body-feedback[data-waiting] .sw-version[data-reading] .cj-quote::after { content: none; animation: none; }
+  #class-journal .st-world .sw-wait-dots i { animation: none; opacity: 0.5; }
+}
+@media (max-width: 900px) {
+  #class-journal .st-world .sw-body-feedback[data-waiting] .sw-answers { margin-left: 0; }
+}
