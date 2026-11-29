@@ -1,4 +1,5 @@
 import type { LearningMission } from '../../domain/learning.ts'
+import { Volume2 } from 'lucide-react'
 import { comparisonAnswerText } from '../../domain/learning.ts'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -25,7 +26,6 @@ import { MissionScene } from './MissionScene.tsx'
 import { Companion } from './world/Companion.tsx'
 import { MissionDone } from './world/MissionDone.tsx'
 import { useRetryPlan } from './world/useRetryPlan.ts'
-import { SpeechBubble } from './world/SpeechBubble.tsx'
 import { Bulb, FeedbackWaiting } from './world/FeedbackWaiting.tsx'
 import { WordHelpPanel } from './WordHelpPanel.tsx'
 import { useLook } from './world/lookContext.ts'
@@ -582,59 +582,108 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
   ))
   return (
     <section className="st-work sw-work" aria-label="미션 작성기">
-      <header className="mg-top sw-top">
+      <header className="mg-top sw-top" data-talk={writing || undefined}>
         <div className="sw-head">
           <button type="button" className="mg-back" onClick={back}>
             <span aria-hidden="true">← </span>공책으로
           </button>
+          {/* 쓰기(#1110 add2 10'): 머리 줄은 "과목 · 생각 종류"만 작게, 미션 이름은 화면 읽기용으로만(초점 자리는 그대로) */}
           <div className="sw-title">
-            <h1 ref={title} tabIndex={-1}>{a.mission.title}</h1>
+            <h1 ref={title} tabIndex={-1} className={writing ? 'st-visually-hidden' : undefined}>{a.mission.title}</h1>
             <span>
-              {studentThinkingLabels[a.mission.thinkingType]} · {a.mission.subject} · 초{a.mission.grade}
+              {writing
+                ? `${a.mission.subject} · ${studentThinkingLabels[a.mission.thinkingType]}`
+                : `${studentThinkingLabels[a.mission.thinkingType]} · ${a.mission.subject} · 초${a.mission.grade}`}
               {isDemo ? ' · 화면 시연' : ''}
             </span>
           </div>
         </div>
+        {writing && memoToggle}
       </header>
       {writing && draft ? (
-        // 답 쓰기(시안 MissionWrite → #807 설계 캔버스 MissionWriteTalk): 왼쪽 그림·'오늘의 문제' 상자, 오른쪽 답 칸·도우미 말풍선
-        <div className="sw-body sw-body-write">
-          <section className="sw-side" aria-label="질문">
-            <MissionScene mission={a.mission} />
-            <div className="sw-qbox">
-              <span className="sw-qtag" aria-hidden="true">{a.themeScene ? '오늘의 문제' : '문제'}</span>
-              {/* 테마 문제는 그날 대화 마지막 줄(뭉치가 오늘 문제로 잇는 말)을 함께: 문제 글은 대화에 나온 사건 맥락을 빼고 만들어진다(#807) */}
-              {hook && <p className="sw-hook">{hook.speaker} · {hook.text}</p>}
-              <h2 className="sw-question">
-                <span className="st-visually-hidden">{companionLabel(companion)}의 질문</span>
-                {a.mission.question}
-              </h2>
-              <button type="button" className="sw-read" onClick={() => read()}>
-                질문 읽어 주기
-              </button>
-            </div>
-          </section>
-          <div className="sw-write">
-          <section className="sw-panel" aria-labelledby="sw-panel-title">
-            <div className="sw-panel-head">
-              <h2 id="sw-panel-title">{more ? '더 말해 보기' : panelTitle[a.mission.inputType]}</h2>
-              <div className="sw-toolbar" role="group" aria-label="작성 도구">
-                {saveLine}
-                {memoToggle}
-              </div>
-            </div>
-            {more && f?.followup && (
-              <div className="sw-ask">
-                <span className="sw-ask-face" aria-hidden="true">
-                  <Companion kind={companion} size={60} worn={worn} decorative />
-                </span>
-                <div>
-                  <span className="sw-chip">{followupLabel(f.followup.type)}</span>
-                  <p className="sw-ask-text">{f.followup.question}</p>
-                  {report}
+        // 쓰기(#1110 add2 10' 뭉치와 주고받기): 왼쪽 뭉치 + 뭉치 말풍선(문제 그림·문제·읽어 주기·생각 열기·낱말 물어보기),
+        // 그 아래 오른쪽에 시작 문장 줄, 내 말풍선(크림: 답 칸·저장 상태·보호자 표시·글자 수·보내기). 큰 장면 칸은 말풍선 안 작은 그림으로
+        <div className="sw-body sw-body-write sw-talk">
+          <div className="sw-talk-row">
+            <span className="sw-talk-face" aria-hidden="true">
+              <Companion kind={companion} size={104} worn={worn} decorative />
+            </span>
+            <section className="sw-side sw-mc-bubble" aria-label="질문">
+              {/* 장면 그림(움직임 효과·움직임 줄이기 칸은 #440 그대로, 크기만 작게) */}
+              <MissionScene mission={a.mission} />
+              <div className="sw-qbox">
+                <span className="sw-qtag st-visually-hidden" aria-hidden="true">{a.themeScene ? '오늘의 문제' : '문제'}</span>
+                {/* 테마 문제는 그날 대화 마지막 줄(뭉치가 오늘 문제로 잇는 말)을 함께(#807) */}
+                {hook && <p className="sw-hook">{hook.speaker} · {hook.text}</p>}
+                <h2 className="sw-question">
+                  <span className="st-visually-hidden">{companionLabel(companion)}의 질문</span>
+                  {sentenceLines(a.mission.question)}
+                </h2>
+                <div className="sw-talk-links">
+                  <button type="button" className="sw-read" aria-label="질문 읽어 주기" onClick={() => read()}>
+                    <Volume2 aria-hidden="true" />읽어 주기
+                  </button>
+                  <button
+                    type="button"
+                    className="sw-hint"
+                    onClick={() => {
+                      void actions.hint.mutateAsync(a.attemptId).then(setHint).catch(setError)
+                    }}
+                  >
+                    생각 열기
+                  </button>
+                  <button
+                    type="button"
+                    className="sw-word-trigger"
+                    aria-expanded={words}
+                    aria-controls={words ? 'student-word-help' : undefined}
+                    onClick={() => setWords(open => !open)}
+                  >
+                    낱말 물어보기
+                  </button>
                 </div>
+                {hint && (
+                  <p className="sw-hint-text" role="status">
+                    <span className="sw-chip">생각 열기</span> {hint}
+                  </p>
+                )}
+                {more && f?.followup && (
+                  <div className="sw-ask">
+                    <div>
+                      <span className="sw-chip">{followupLabel(f.followup.type)}</span>
+                      <p className="sw-ask-text">{f.followup.question}</p>
+                      {report}
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
+            </section>
+          </div>
+          {words && <WordHelpPanel attemptId={a.attemptId} companion={companion} />}
+          {/* 시작 문장 줄(오른쪽 작게): 지금 쓰는 글에 맞춘 안내 한 줄 + 시작 문장 칩(누르면 칸에 넣기) */}
+          {guide && (
+            <div className="sw-talk-starters">
+              <p className="sw-talk-line" role="status">{guide.line}{guide.starters.length > 0 && <span aria-hidden="true"> →</span>}</p>
+              {guide.starters.length > 0 && (
+                <div className="sw-starters" role="group" aria-label="이렇게 시작해 봐">
+                  {guide.starters.map((s) => (
+                    <button type="button" key={s.text} className="sw-starter" data-optional={s.optional || undefined}
+                      onClick={() => change(s.apply(draft.answer))}>
+                      {s.text}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          <section className="sw-panel sw-mine" data-type={a.mission.inputType} aria-labelledby="sw-panel-title">
+            <div className="sw-panel-head">
+              {/* 서술형은 답 칸 이름("내 생각과 이유")이 말풍선 제목이라 이 제목은 화면 읽기용으로만 */}
+              <h2 id="sw-panel-title" className={a.mission.inputType === 'NARRATIVE' ? 'st-visually-hidden' : undefined}>
+                {more ? '더 말해 보기' : panelTitle[a.mission.inputType]}
+              </h2>
+              {saveLine}
+            </div>
             <AnswerFields answer={draft.answer} mission={a.mission} onChange={change} guide
               showEmpty={error instanceof ApiError && error.problem?.code === 'ANSWER_INCOMPLETE'} />
             <div className="sw-submit-row">
@@ -660,54 +709,6 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
             {alerts}
             {memoPanel}
           </section>
-            <div className="sw-helper">
-              <button
-                type="button"
-                className="sw-helper-face sw-word-trigger"
-                aria-expanded={words}
-                aria-controls={words ? 'student-word-help' : undefined}
-                onClick={() => setWords(open => !open)}
-              >
-                <Companion kind={companion} size={72} worn={worn} decorative />
-                <span>낱말 물어보기</span>
-              </button>
-              <SpeechBubble tail="left" className="sw-bubble" role="status">
-                {hint ? (
-                  <>
-                    <span className="sw-chip">생각 열기</span>
-                    <p>{hint}</p>
-                  </>
-                ) : guide ? (
-                  <p>{guide.line}</p>
-                ) : (
-                  <p>막히면 ‘생각 열기’를 눌러 봐!</p>
-                )}
-                {/* 시작 문장과 생각 열기를 한 줄에(말풍선이 길어져 1440×900 한 화면을 넘지 않게) */}
-                <div className="sw-bubble-row">
-                  {!hint && guide && guide.starters.length > 0 && (
-                    <div className="sw-starters" role="group" aria-label="이렇게 시작해 봐">
-                      {guide.starters.map((s) => (
-                        <button type="button" key={s.text} className="sw-starter" data-optional={s.optional || undefined}
-                          onClick={() => change(s.apply(draft.answer))}>
-                          {s.text}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    className="sw-hint"
-                    onClick={() => {
-                      void actions.hint.mutateAsync(a.attemptId).then(setHint).catch(setError)
-                    }}
-                  >
-                    생각 열기
-                  </button>
-                </div>
-              </SpeechBubble>
-            </div>
-            {words && <WordHelpPanel attemptId={a.attemptId} companion={companion} />}
-          </div>
         </div>
       ) : !a.finishedAt ? (
         // 피드백(시안 Feedback): 왼쪽 내가 쓴 답, 오른쪽 피드백 상자와 되묻기
@@ -1068,6 +1069,13 @@ const doneLabel: Record<AnswerContent['inputType'], string> = {
 }
 const plain = (s: string) => s.replace(/\s/g, '').length
 const append = (prev: string, add: string) => (prev.trim() ? prev.replace(/\s*$/, ' ') : '') + add
+/** 문제 문장을 문장 끝(? . !)마다 줄바꿈(#1110 add2). 문제 글 안 원래 줄바꿈은 CSS pre-line으로 그대로 */
+function sentenceLines(text: string) {
+  const parts = text.split(/(?<=[?.!])[ \t]+/)
+  // 줄바꿈 앞 띄어쓰기는 남겨 화면 읽기에서 문장이 붙지 않게
+  return parts.map((p, i) => (i < parts.length - 1 ? <span key={i}>{p} <br /></span> : <span key={i}>{p}</span>))
+}
+
 function writingGuide(v: AnswerContent, more: boolean, choices = 0): { line: string; starters: Starter[] } | null {
   // 고르기·순서·분류: 시작 문장 없이 할 일만(사용자 의견 2026-11-19 "고르기 문제면 처음에 시작할 때 어려울 것 같아", #807)
   if (v.inputType === 'CHOICE')
@@ -1146,7 +1154,7 @@ export function AnswerFields({
   return (
     <div className="ux-answer-fields">
       {v.inputType === 'NARRATIVE' &&
-        field('내 생각과 이유', v.text, (text) => onChange({ ...v, text }), '뭉치가 알려 준 문장으로 시작하거나 자유롭게 써 봐요', true)}
+        field('내 생각과 이유', v.text, (text) => onChange({ ...v, text }), '여기에 내 생각과 그렇게 생각한 까닭을 써 봐.', true)}
       {v.inputType === 'NARRATIVE' && guide && (
         <small className="sw-count" aria-live="polite">{v.text.replace(/\s/g, '').length ? `공백 빼고 ${v.text.replace(/\s/g, '').length}자` : '한두 문장이면 충분해요'}</small>
       )}

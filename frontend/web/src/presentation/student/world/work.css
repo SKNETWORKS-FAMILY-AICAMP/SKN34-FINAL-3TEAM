@@ -211,27 +211,6 @@
   cursor: pointer;
 }
 #class-journal .st-world .sw-hint:hover { background: var(--st-sky); }
-/* 오른쪽 열: 답 칸 상자 아래에 도우미 말풍선(#807: 왼쪽 아래는 문제 상자 자리, 시작 문장 단추가 답 칸 바로 옆에 오게) */
-#class-journal .st-world .sw-write { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
-#class-journal .st-world .sw-helper {
-  padding: 0 0 6px 4px;
-  display: flex;
-  align-items: flex-end;
-  gap: 22px;
-}
-#class-journal .st-world .sw-bubble-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-#class-journal .st-world .sw-bubble .sw-hint {
-  margin-left: auto;
-  min-height: 44px;
-  padding: 0 16px;
-  font-size: var(--st-fs-sm, 15px);
-}
-#class-journal .st-world .sw-helper-face {
-  flex: none;
-  width: 80px;
-  display: flex;
-  justify-content: center;
-}
 #class-journal .st-world .sw-word-trigger {
   flex-direction: column;
   align-items: center;
@@ -251,10 +230,6 @@
 #class-journal .st-world .sw-word-trigger:focus-visible {
   outline: 3px solid var(--st-ink);
   outline-offset: 3px;
-}
-#class-journal .st-world .sw-helper:has(.sw-word-trigger[aria-expanded='true']) {
-  position: static;
-  margin-top: 0;
 }
 #class-journal .st-world .sw-bubble {
   position: relative;
@@ -642,19 +617,6 @@
   display: flex;
   align-items: flex-start;
   gap: 14px;
-}
-#class-journal .st-world .sw-ask-face {
-  flex: none;
-  width: 72px;
-  height: 72px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid var(--sk-line);
-  border-radius: 50%;
-  background: var(--sk-paper);
-  box-shadow: 0 0 0 4px #ffffff, 0 0 0 7px var(--sk-line);
-  overflow: hidden;
 }
 #class-journal .st-world .sw-ask > div {
   display: flex;
@@ -1164,10 +1126,7 @@
   #class-journal .st-world .sw-body-feedback { grid-template-columns: minmax(0, 1fr); }
   #class-journal .st-world .sw-panel { padding: 16px; }
   #class-journal .st-world .sw-feedback-panel { padding: 16px; }
-  #class-journal .st-world .sw-helper-face { width: 64px; }
   #class-journal .st-world .sw-submit-row .sw-submit { flex: 1; }
-  #class-journal .st-world .sw-ask-face { width: 56px; height: 56px; }
-  #class-journal .st-world .sw-helper { position: static; }
 }
 @media (max-width: 520px) {
   #class-journal .st-world .sw-wait { padding-top: 28px; }
@@ -1798,3 +1757,151 @@
 @media (max-width: 640px) {
   #class-journal .st-world .sw-body-feedback .sw-found { top: 8px; left: 70px; }
 }
+
+/* ── 쓰기 "뭉치와 주고받기"(#1110 add2 10') ──
+   뭉치 말풍선(왼쪽, 흰 바탕·하늘 선·왼쪽 아래만 뾰족) = 문제, 내 말풍선(오른쪽, 크림·오른쪽 아래만 뾰족) = 답 칸.
+   큰 장면 칸은 말풍선 안 132×99 그림으로(움직임 효과·움직임 줄이기 칸은 그대로, #440) */
+#class-journal .st-world .sw-top[data-talk] { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#class-journal .st-world .sw-top[data-talk] .sw-title > span { color: var(--st-sub); font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 16px; }
+#class-journal .st-world .sw-body.sw-body-write.sw-talk {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(100%, 1060px);
+  margin: 0 auto;
+}
+#class-journal .st-world .sw-talk-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 24px; align-items: start; }
+#class-journal .st-world .sw-talk-face { display: flex; justify-content: center; padding-top: 8px; }
+#class-journal .st-world .sw-talk-face .st-companion { width: 104px; height: auto; }
+#class-journal .st-world .sw-side.sw-mc-bubble {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px 22px;
+  padding: 20px 24px;
+  border: 2px solid var(--st-line);
+  border-radius: 28px 28px 28px 8px;
+  background: #ffffff;
+  box-shadow: 0 5px 0 var(--st-line);
+}
+#class-journal .st-world .sw-mc-bubble .ux-scene { width: 132px; }
+#class-journal .st-world .sw-mc-bubble .ux-scene img,
+#class-journal .st-world .sw-mc-bubble .ux-scene svg {
+  width: 132px;
+  height: 99px;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 14px;
+  object-fit: cover;
+}
+#class-journal .st-world .sw-mc-bubble .ux-scene-art .tm-effects { inset: 0; border-radius: 14px; }
+#class-journal .st-world .sw-mc-bubble .ux-scene-missing { display: flex; align-items: center; justify-content: center; width: 132px; height: 99px; aspect-ratio: auto; border-radius: 14px; font-size: 13px; text-align: center; }
+/* 장면 종류 글("정적 장면" 등)은 읽기용으로만 두고, 움직임 줄이기 칸만 작게 */
+#class-journal .st-world .sw-mc-bubble .ux-scene figcaption { display: flex; justify-content: flex-start; margin-top: 4px; font-size: 0; }
+#class-journal .st-world .sw-mc-bubble .ux-scene figcaption label { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; font-size: 13px; color: var(--st-sub); }
+#class-journal .st-world .sw-mc-bubble .sw-qbox { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; gap: 8px; }
+#class-journal .st-world .sw-mc-bubble .sw-question { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 24px; line-height: 1.45; }
+#class-journal .st-world .sw-talk-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; }
+#class-journal .st-world .sw-talk-links button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--st-sub);
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+#class-journal .st-world .sw-talk-links button:hover { color: var(--st-ink); background: none; }
+#class-journal .st-world .sw-talk-links button[aria-expanded='true'] { color: var(--st-ink); }
+#class-journal .st-world .sw-talk-links svg { width: 18px; height: 18px; }
+#class-journal .st-world .sw-hint-text { margin: 0; color: var(--st-ink); font-size: 17px; line-height: 1.5; }
+#class-journal .st-world .sw-talk-starters { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 10px; }
+#class-journal .st-world .sw-talk-line { margin: 0; color: var(--st-sub); font-size: 15px; }
+#class-journal .st-world .sw-talk-starters .sw-starters { display: flex; flex-wrap: wrap; gap: 8px; }
+#class-journal .st-world .sw-talk-starters .sw-starter {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 2px solid var(--st-line-cream);
+  border-radius: 999px;
+  background: var(--st-cream);
+  color: var(--st-ink);
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
+  font-size: 16px;
+  cursor: pointer;
+}
+#class-journal .st-world .sw-talk-starters .sw-starter:hover { background: #ffefc9; }
+/* 내 말풍선: 크림, 오른쪽 아래만 뾰족, 뭉치 말풍선과 같은 왼쪽 선에서 시작 */
+#class-journal .st-world .sw-panel.sw-mine {
+  margin-left: 128px;
+  padding: 20px 24px;
+  border: 2px solid var(--st-line-cream);
+  border-radius: 28px 28px 8px 28px;
+  background: var(--st-cream);
+  box-shadow: 0 5px 0 var(--st-line-cream);
+}
+#class-journal .st-world .sw-panel.sw-mine:focus-within { border-color: var(--st-ink); }
+#class-journal .st-world .sw-mine .sw-panel-head { margin-bottom: -8px; }
+#class-journal .st-world .sw-mine .sw-panel-head:has(> h2.st-visually-hidden) { justify-content: flex-end; }
+#class-journal .st-world .sw-mine .sw-save { color: var(--st-sub); font-size: 14px; }
+/* 서술형: 칸 이름 → 테두리 없는 넓은 칸 → 점선 → 보호자 표시 · 글자 수 · 보내기 */
+#class-journal .st-world .sw-mine[data-type='NARRATIVE'] { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; column-gap: 16px; }
+#class-journal .st-world .sw-mine[data-type='NARRATIVE'] > :not(.ux-answer-fields):not(.sw-submit-row) { grid-column: 1 / -1; }
+#class-journal .st-world .sw-mine[data-type='NARRATIVE'] .ux-answer-fields { display: contents; }
+#class-journal .st-world .sw-mine[data-type='NARRATIVE'] .cj-field {
+  grid-column: 1 / -1;
+  padding-bottom: 12px;
+  border-bottom: 2px dashed var(--st-line-cream);
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
+  font-size: 16px;
+}
+#class-journal .st-world .sw-mine[data-type='NARRATIVE'] .cj-field textarea {
+  min-height: 120px;
+  height: 140px;
+  margin-top: 6px;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--st-ink);
+  font-family: var(--st-body);
+  font-weight: 400;
+  font-size: 20px;
+  line-height: 1.55;
+  resize: vertical;
+}
+#class-journal .st-world .sw-mine[data-type='NARRATIVE'] .cj-field textarea:focus,
+#class-journal .st-world .sw-mine[data-type='NARRATIVE'] .cj-field textarea:focus-visible { outline: none; box-shadow: none; }
+#class-journal .st-world .sw-mine[data-type='NARRATIVE'] .cj-field textarea::placeholder { color: #b39a6a; }
+#class-journal .st-world .sw-mine[data-type='NARRATIVE'] .ux-guardian { grid-column: 1; grid-row: 4; margin: 0; }
+#class-journal .st-world .sw-mine[data-type='NARRATIVE'] .sw-count { grid-column: 2; grid-row: 4; color: var(--st-sub); font-size: 14px; }
+#class-journal .st-world .sw-mine[data-type='NARRATIVE'] .sw-field-empty { grid-column: 1 / -1; }
+#class-journal .st-world .sw-mine[data-type='NARRATIVE'] .sw-submit-row { grid-column: 4; grid-row: 4; padding-top: 12px; }
+#class-journal .st-world .sw-mine .sw-submit { min-width: 240px; justify-content: center; }
+@media (max-width: 900px) {
+  #class-journal .st-world .sw-talk-row { grid-template-columns: 64px minmax(0, 1fr); gap: 12px; }
+  #class-journal .st-world .sw-talk-face .st-companion { width: 64px; }
+  #class-journal .st-world .sw-panel.sw-mine { margin-left: 0; }
+  #class-journal .st-world .sw-talk-starters { justify-content: flex-start; }
+  #class-journal .st-world .sw-mine[data-type='NARRATIVE'] { grid-template-columns: auto minmax(0, 1fr); }
+  #class-journal .st-world .sw-mine[data-type='NARRATIVE'] .ux-guardian { grid-column: 1; grid-row: 4; }
+  #class-journal .st-world .sw-mine[data-type='NARRATIVE'] .sw-count { grid-column: 2; grid-row: 4; justify-self: end; }
+  #class-journal .st-world .sw-mine[data-type='NARRATIVE'] .sw-submit-row { grid-column: 1 / -1; grid-row: 5; }
+  #class-journal .st-world .sw-mine .sw-submit { width: 100%; min-width: 0; }
+}
+@media (max-width: 640px) {
+  #class-journal .st-world .sw-side.sw-mc-bubble { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  #class-journal .st-world .sw-mc-bubble .sw-question { font-size: 20px; }
+}
+
