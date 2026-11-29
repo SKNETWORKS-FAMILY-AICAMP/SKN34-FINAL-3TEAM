@@ -26,6 +26,7 @@ import com.sagomungchi.learning.theme.domain.ThemeGrade
 import com.sagomungchi.learning.theme.domain.ThemeMissionInput
 import com.sagomungchi.learning.theme.domain.ThemeTopicSeeds
 import com.sagomungchi.learning.theme.domain.ThemeWarning
+import com.sagomungchi.learning.theme.repository.ThemePlacesConfig
 
 /**
  * 테마 초안 테스트 샘플 (#438): 게시 규칙을 통과하는 유형별 미션 5개, 정답 구조(후보 4개·정답 강아지·월 수 힌트 단서·금요일에 마지막 후보),
@@ -33,7 +34,7 @@ import com.sagomungchi.learning.theme.domain.ThemeWarning
  */
 object ThemeDraftFixtures {
     /** 장소 목록에서 나올 수 있는 모든 주제 글(장소 × 사건 × 갈래 × 어울리는 역할, #782) */
-    fun seedTopics(): Set<String> = ThemeTopicSeeds.PLACES.let { data ->
+    fun seedTopics(): Set<String> = ThemePlacesConfig.load().let { data ->
         data.places.flatMap { place ->
             place.events.flatMap { event ->
                 data.branchesOf(place.type, event).flatMap { branch ->

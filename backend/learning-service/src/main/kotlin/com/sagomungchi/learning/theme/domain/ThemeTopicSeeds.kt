@@ -1,8 +1,5 @@
 package com.sagomungchi.learning.theme.domain
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
-import com.fasterxml.jackson.module.kotlin.readValue
 import java.time.LocalDate
 import java.time.Month
 import kotlin.random.Random
@@ -94,9 +91,9 @@ data class ThemeRole(
 
 /**
  * 주제 씨앗 장소 목록과 역할 표(#782 기준안 — 확인 전): resources/knowledge/theme_places.json 하나를 learning과 측정 도구가 같이 읽음
- * (사용자 결정 2026-11-19). 읽을 때 형식을 검사하고 어기면 예외 — 시험이 같은 검사를 돌려 잘못된 파일은 빌드에서 걸림
+ * (사용자 결정 2026-11-19). 파일 읽기·역직렬화는 Infrastructure(`ThemePlacesConfig`)가 맡고, 읽을 때 이 형식 검사(`validate`)를 돌려
+ * 어기면 예외 — 시험이 같은 검사를 돌려 잘못된 파일은 빌드에서 걸림
  */
-@JsonIgnoreProperties("_note")
 data class ThemePlaces(val traits: List<String>, val roles: List<ThemeRole>, val places: List<ThemePlace>) {
     /** 고를 수 있는 사건 하나(장소·사건·갈래)에 어울리는 역할 */
     fun rolesFor(place: ThemePlace, branch: String?): List<ThemeRole> = roles.filter { it.fits(place.type, place.traits, branch) }
@@ -132,17 +129,6 @@ data class ThemePlaces(val traits: List<String>, val roles: List<ThemeRole>, val
             }
         }
         return this
-    }
-
-    companion object {
-        const val RESOURCE = "knowledge/theme_places.json"
-
-        fun parse(json: String): ThemePlaces = jacksonObjectMapper().readValue<ThemePlaces>(json).validate()
-
-        fun load(): ThemePlaces = parse(
-            requireNotNull(ThemePlaces::class.java.classLoader.getResourceAsStream(RESOURCE)) { "$RESOURCE 없음" }
-                .use { it.readBytes().toString(Charsets.UTF_8) },
-        )
     }
 }
 
@@ -180,51 +166,13 @@ data class ParsedTopic(
  * 고른다(바닷가는 바다 구조대, 숲·산은 숲 순찰대, 동물 이야기는 동물 구조대 등). 역할 16가지는 기준안.
  * 차림의 옷은 소매 없는 조끼로만(사용자 결정 2026-11-19, #779: 제복·방화복·실험 가운처럼 몸을 감싸는 옷을 입히자 뭉치 몸 옆이 소매로
  * 그려져 팔이 넷처럼 보였음 → 경찰 배지 조끼·반사띠 조끼·하얀 가운 조끼), 비밀 요원은 검은 모자(선글라스가 뭉치 점 눈을 가림)
+ *
+ * 장소 목록(`places`)은 밖에서 받는다(#1105: 파일 읽기는 Infrastructure `ThemePlacesConfig`가 빈으로 만들어 넘김, 선택 규칙 시험은 파일 없이
+ * 목록을 직접 만들어 씀). 주제 글 만들기·읽기(`topic`·`parse`)는 목록과 상관없어 companion에 둠
  */
-object ThemeTopicSeeds {
-    val PLACES: ThemePlaces = ThemePlaces.load()
-
+class ThemeTopicSeeds(val places: ThemePlaces) {
     /** 같은 학년에서 쓴 장소·사건을 다시 쓰지 않는 기간(주) = 사건 개수. 목록을 늘리면 반복 주기도 늘어남 */
-    val RECENT_WEEKS: Long get() = PLACES.places.sumOf { it.events.size }.toLong()
-
-    /** 같은 학년에서 쓴 역할을 다시 쓰지 않는 기간(주, 기준안 #634: 탐정 쏠림 #437 실측 19건 중 13건) */
-    const val ROLE_WEEKS: Long = 4
-
-    // 끝 칸 갈래·성격은 선택(#782 기준안, 확인 전): "… / 대상 칸: 대상 / 갈래: 값 / 성격: 값·값". ai families.parse_topic과 같은 꼴
-    private val NEW = Regex(
-        """^줄거리: (.+?) / 뭉치 역할: (.+?) / 장소: (.+?) / (찾는 대상|밝힐 것|손에 든 것): (.+?)(?: / 갈래: (.+?))?(?: / 성격: (.+?))?$""",
-    )
-    private val OLD = Regex("""^뭉치 역할: (.+?) / 장소: (.+?) / 찾는 대상: (.+)$""")
-
-    /** 주제 글: "줄거리: 종류 / 뭉치 역할: 이름(차림) / 장소: 장소 / 대상 칸: 대상[ / 갈래: 값][ / 성격: 값·값]" */
-    fun topic(place: ThemePlace, event: ThemeEvent, role: ThemeRole, branch: String?): String = buildString {
-        append("줄거리: ${place.type.label} / 뭉치 역할: ${role.label} / 장소: ${place.place} / ${place.type.targetLabel}: ${event.target}")
-        branch?.let { append(" / 갈래: $it") }
-        if (place.traits.isNotEmpty()) append(" / 성격: ${place.traits.joinToString("·")}")
-    }
-
-    /**
-     * `topic`을 읽는다. 새 형식은 종류까지, 종류 없는 옛 형식은 잃어버린 것 찾기로 본다. 그 밖(관리자가 쓴 자유 글·모르는 종류 이름)은 null —
-     * 돌려 쓰기 셈에서 빠진다. 예외를 던지지 않는다(던지면 그 학년 주간 자동 초안이 조용히 빠짐)
-     */
-    fun parse(topic: String?): ParsedTopic? {
-        val text = topic?.trim() ?: return null
-        NEW.matchEntire(text)?.let { m ->
-            val (label, role, place, targetLabel, target, branch, traits) = m.destructured
-            val type = StoryType.ofLabel(label) ?: return null
-            if (type.targetLabel != targetLabel) return null
-            return ParsedTopic(
-                type, role, place, target,
-                branch.ifBlank { null },
-                traits.split('·').map { it.trim() }.filter { it.isNotEmpty() },
-            )
-        }
-        OLD.matchEntire(text)?.let { m ->
-            val (role, place, target) = m.destructured
-            return ParsedTopic(StoryType.LOST, role, place, target)
-        }
-        return null
-    }
+    val recentWeeks: Long get() = places.places.sumOf { it.events.size }.toLong()
 
     /**
      * 종류 → 장소 → 사건 → 역할 순으로 고른다(#634, #782 기준안 — 확인 전). 장소·사건·역할은 모두 "같은 학년에서 최근에 쓴 것을 빼고 그 안에서
@@ -232,7 +180,7 @@ object ThemeTopicSeeds {
      *
      * 1. 종류: 그 주 계절에 쓸 사건이 있는 종류 중 같은 학년 직전 주 초안(`lastWeekTopics`, 그 주 초안 모두) 종류를 뺀 것에서 무작위.
      *    모두 빠지면(켠 종류가 하나뿐 등) 빼지 않는다
-     * 2. 장소: 그 종류·계절 장소 중 같은 학년 최근 씨앗(`recentTopics`, 오래된 것부터, RECENT_WEEKS주)의 (종류, 장소)를 뺌
+     * 2. 장소: 그 종류·계절 장소 중 같은 학년 최근 씨앗(`recentTopics`, 오래된 것부터, recentWeeks주)의 (종류, 장소)를 뺌
      * 3. 사건: 그 장소·계절 사건 중 같은 학년 최근 사건을 뺌. 같은 주 다른 초안 사건(`sameWeekTopics`, 학년 무관)은 끝까지 빼고,
      *    장소도 같은 주에 남은 사건이 있는 곳에서 고름(모두 막히면 풂)
      * 4. 갈래: 사건에 정해 둔 갈래, 소리 탐정은 동물·물건 무작위(사용자 결정 2026-11-19, 동물이면 동물 구조대도 역할 후보가 되게 learning이 굴림)
@@ -247,7 +195,7 @@ object ThemeTopicSeeds {
         roleTopics: List<String> = emptyList(),
     ): String {
         val season = Season.of(weekStart)
-        val inSeason = PLACES.places.filter { it.eventsIn(season).isNotEmpty() }
+        val inSeason = places.places.filter { it.eventsIn(season).isNotEmpty() }
         val types = inSeason.map { it.type }.distinct()
         val lastWeekTypes = lastWeekTopics.mapNotNull { parse(it)?.type }.toSet()
         val type = types.filterNot { it in lastWeekTypes }.ifEmpty { types }.random(random)
@@ -257,19 +205,60 @@ object ThemeTopicSeeds {
         fun ThemePlace.open() = eventsIn(season).filter { Triple(type, place, it.target) !in sameWeek }
 
         val placeUse = recent.withIndex().associate { (index, p) -> (p.type to p.place) to index }
-        val places = inSeason.filter { it.type == type }
-        val place = fresh(places.filter { it.open().isNotEmpty() }.ifEmpty { places }, random) { placeUse[it.type to it.place] }
+        val candidates = inSeason.filter { it.type == type }
+        val place = fresh(candidates.filter { it.open().isNotEmpty() }.ifEmpty { candidates }, random) { placeUse[it.type to it.place] }
 
         val eventUse = recent.withIndex().associate { (index, p) -> p.key to index }
         val event = fresh(place.open().ifEmpty { place.eventsIn(season) }, random) { eventUse[Triple(type, place.place, it.target)] }
-        val branch = PLACES.branchesOf(type, event).random(random)
+        val branch = places.branchesOf(type, event).random(random)
 
         val roleUse = roleTopics.withIndex().mapNotNull { (index, topic) -> parse(topic)?.roleName?.let { it to index } }.toMap()
-        val role = fresh(PLACES.rolesFor(place, branch), random) { roleUse[it.name] }
+        val role = fresh(places.rolesFor(place, branch), random) { roleUse[it.name] }
         return topic(place, event, role, branch)
     }
 
     /** 쓴 적 없는 것(`lastUse`가 null) 중 무작위, 모두 썼으면 가장 오래전에 쓴 것 */
     private fun <T> fresh(items: List<T>, random: Random, lastUse: (T) -> Int?): T =
         items.filter { lastUse(it) == null }.randomOrNull(random) ?: items.minBy { lastUse(it)!! }
+
+    companion object {
+        /** 같은 학년에서 쓴 역할을 다시 쓰지 않는 기간(주, 기준안 #634: 탐정 쏠림 #437 실측 19건 중 13건) */
+        const val ROLE_WEEKS: Long = 4
+
+        // 끝 칸 갈래·성격은 선택(#782 기준안, 확인 전): "… / 대상 칸: 대상 / 갈래: 값 / 성격: 값·값". ai families.parse_topic과 같은 꼴
+        private val NEW = Regex(
+            """^줄거리: (.+?) / 뭉치 역할: (.+?) / 장소: (.+?) / (찾는 대상|밝힐 것|손에 든 것): (.+?)(?: / 갈래: (.+?))?(?: / 성격: (.+?))?$""",
+        )
+        private val OLD = Regex("""^뭉치 역할: (.+?) / 장소: (.+?) / 찾는 대상: (.+)$""")
+
+        /** 주제 글: "줄거리: 종류 / 뭉치 역할: 이름(차림) / 장소: 장소 / 대상 칸: 대상[ / 갈래: 값][ / 성격: 값·값]" */
+        fun topic(place: ThemePlace, event: ThemeEvent, role: ThemeRole, branch: String?): String = buildString {
+            append("줄거리: ${place.type.label} / 뭉치 역할: ${role.label} / 장소: ${place.place} / ${place.type.targetLabel}: ${event.target}")
+            branch?.let { append(" / 갈래: $it") }
+            if (place.traits.isNotEmpty()) append(" / 성격: ${place.traits.joinToString("·")}")
+        }
+
+        /**
+         * `topic`을 읽는다. 새 형식은 종류까지, 종류 없는 옛 형식은 잃어버린 것 찾기로 본다. 그 밖(관리자가 쓴 자유 글·모르는 종류 이름)은 null —
+         * 돌려 쓰기 셈에서 빠진다. 예외를 던지지 않는다(던지면 그 학년 주간 자동 초안이 조용히 빠짐)
+         */
+        fun parse(topic: String?): ParsedTopic? {
+            val text = topic?.trim() ?: return null
+            NEW.matchEntire(text)?.let { m ->
+                val (label, role, place, targetLabel, target, branch, traits) = m.destructured
+                val type = StoryType.ofLabel(label) ?: return null
+                if (type.targetLabel != targetLabel) return null
+                return ParsedTopic(
+                    type, role, place, target,
+                    branch.ifBlank { null },
+                    traits.split('·').map { it.trim() }.filter { it.isNotEmpty() },
+                )
+            }
+            OLD.matchEntire(text)?.let { m ->
+                val (role, place, target) = m.destructured
+                return ParsedTopic(StoryType.LOST, role, place, target)
+            }
+            return null
+        }
+    }
 }

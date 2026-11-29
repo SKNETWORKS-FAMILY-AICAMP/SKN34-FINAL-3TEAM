@@ -1,6 +1,5 @@
 package com.sagomungchi.learning.theme.domain
 
-import com.sagomungchi.learning.theme.ThemeDraftFixtures
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.time.LocalDate
@@ -11,12 +10,16 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+/**
+ * 주제 씨앗 형식 검사·주제 글 읽기·고르기 규칙(#1105: 파일 없이 목록을 코드로 만들어 씀). 실제 목록 파일 내용 시험은
+ * `theme/repository/ThemePlacesConfigTest`
+ */
 class ThemeTopicSeedsTest {
     private val autumn = LocalDate.of(2026, 11, 16)
-    private val data = ThemeTopicSeeds.PLACES
+    private val data = SAMPLE.validate()
+    private val seeds = ThemeTopicSeeds(data)
 
     private fun place(type: StoryType, name: String) = data.places.single { it.type == type && it.place == name }
-    private fun role(name: String) = data.roles.single { it.name == name }
     private fun roleNames(type: StoryType, name: String, branch: String?) = data.rolesFor(place(type, name), branch).map { it.name }
     private fun parsed(topic: String) = ThemeTopicSeeds.parse(topic)!!
 
@@ -40,38 +43,31 @@ class ThemeTopicSeedsTest {
         lastWeek: List<String> = emptyList(),
         roles: List<String> = emptyList(),
         date: LocalDate = autumn,
-    ) = ThemeTopicSeeds.choose(date, recent, sameWeek, Random(seed), lastWeekTopics = lastWeek, roleTopics = roles)
+    ) = seeds.choose(date, recent, sameWeek, Random(seed), lastWeekTopics = lastWeek, roleTopics = roles)
 
     @Test
-    fun `장소 목록은 파일 하나 - 장소 64·사건 155·역할 16, 형식 검사 통과, 다시 쓰지 않는 기간은 사건 개수`() {
-        assertEquals(listOf(64, 155, 16), listOf(data.places.size, data.places.sumOf { it.events.size }, data.roles.size))
-        assertEquals(listOf("마을", "실내", "길", "학교", "공원", "밭", "숲", "산", "물가", "바다", "눈", "섬"), data.traits)
-        assertEquals(155L, ThemeTopicSeeds.RECENT_WEEKS)
-        assertEquals(
-            listOf(
-                "탐정", "마을 지킴이", "경찰관", "과학 수사대", "동물 구조대", "비밀 요원", "교통 경찰", "소방관",
-                "숲 순찰대", "바다 구조대", "산악 구조대", "눈 순찰대", "시간 탐정", "소리 탐정", "맛 탐정", "보물 탐험대",
-            ),
-            data.roles.map { it.name },
-        )
-        assertEquals("비밀 요원(검은 모자·검은 조끼)", role("비밀 요원").label) // 선글라스는 뭉치 점 눈을 가림(#779)
-        assertEquals(data, data.validate())
+    fun `형식 검사 - 맞는 목록은 그대로, 역할 2개 미만·정해진 갈래 어김·모르는 성격 태그·역할 이름 겹침은 예외, 다시 쓰지 않는 기간은 사건 개수`() {
+        assertEquals(SAMPLE, SAMPLE.validate())
+        assertEquals(data.places.sumOf { it.events.size }.toLong(), seeds.recentWeeks)
+        val gift = ThemePlace(StoryType.GIFT, "교실", listOf("마을"), events = listOf(ThemeEvent("상자")))
+        val roles = listOf(ThemeRole("탐정", "모자", setOf(StoryType.GIFT)), ThemeRole("요원", "조끼", setOf(StoryType.GIFT)))
+        ThemePlaces(listOf("마을"), roles, listOf(gift)).validate()
+        assertThrows<IllegalArgumentException> { ThemePlaces(listOf("마을"), roles.take(1), listOf(gift)).validate() }
+        assertThrows<IllegalArgumentException> {
+            ThemePlaces(listOf("마을"), roles, listOf(gift.copy(events = listOf(ThemeEvent("상자", "물건"))))).validate()
+        }
+        assertThrows<IllegalArgumentException> { ThemePlaces(listOf("마을"), roles, listOf(gift.copy(traits = listOf("달")))).validate() }
+        assertThrows<IllegalArgumentException> { ThemePlaces(listOf("마을"), roles + roles.first(), listOf(gift)).validate() }
+        // 잃어버린 것 찾기는 사건마다 갈래를 정해 둬야 함, 장소 계절 밖 사건은 안 됨
+        val lost = ThemePlace(StoryType.LOST, "공원", listOf("마을"), events = listOf(ThemeEvent("모자")))
+        val lostRoles = roles.map { it.copy(types = setOf(StoryType.LOST)) }
+        assertThrows<IllegalArgumentException> { ThemePlaces(listOf("마을"), lostRoles, listOf(lost)).validate() }
+        val summerOnly = lost.copy(seasons = setOf(Season.SUMMER), events = listOf(ThemeEvent("모자", "물건", setOf(Season.WINTER))))
+        assertThrows<IllegalArgumentException> { ThemePlaces(listOf("마을"), lostRoles, listOf(summerOnly)).validate() }
     }
 
     @Test
-    fun `형식을 어긴 장소 목록은 읽을 때 예외`() {
-        val good = """{"traits":["마을"],"roles":[RS],"places":[{"type":"GIFT","place":"교실","traits":["마을"],"events":[{"target":"상자"}]}]}"""
-        val roles = """{"name":"탐정","outfit":"모자","types":["GIFT"]},{"name":"요원","outfit":"조끼","types":["GIFT"]}"""
-        ThemePlaces.parse(good.replace("RS", roles))
-        assertThrows<IllegalArgumentException> { ThemePlaces.parse(good.replace("RS", roles.substringBefore(",{"))) } // 역할 1개
-        assertThrows<IllegalArgumentException> { ThemePlaces.parse(good.replace("RS", roles).replace("\"target\":\"상자\"", "\"target\":\"상자\",\"branch\":\"물건\"")) }
-        assertThrows<IllegalArgumentException> { ThemePlaces.parse(good.replace("RS", roles).replace("\"traits\":[\"마을\"],\"events\"", "\"traits\":[\"달\"],\"events\"")) }
-    }
-
-    @Test
-    fun `나올 수 있는 모든 주제 글은 ai 형식이고 읽으면 같은 칸, 값에 칸 구분자가 없음(씨앗 글은 관리자 주제 100자 상한에서 뺌)`() {
-        val topics = ThemeDraftFixtures.seedTopics()
-        assertTrue(topics.size > 155, "${topics.size}")
+    fun `나올 수 있는 모든 주제 글은 ai 형식이고 읽으면 같은 칸`() {
         data.places.forEach { p ->
             p.events.forEach { event ->
                 data.branchesOf(p.type, event).forEach { branch ->
@@ -86,74 +82,37 @@ class ThemeTopicSeedsTest {
     }
 
     @Test
-    fun `대상 글 규칙 - 동물 주인공은 '동물'로 끝나고 이름 없음, 시간은 시각 없음, 탈것·소리는 후보 이름 없음, 종류마다 넷째 칸 이름`() {
-        fun events(vararg types: StoryType) = data.places.filter { it.type in types }.flatMap { p -> p.events.map { p to it } }
-        events(StoryType.PRANK, StoryType.FOOTPRINT).forEach { (_, e) -> assertTrue(e.target.endsWith("동물"), e.target) }
-        events(StoryType.WHEN).forEach { (p, e) ->
-            assertTrue(e.target.endsWith("때"), e.target)
-            assertFalse(Regex("""\d|정오|자정""").containsMatchIn(p.place + e.target), e.target)
-        }
-        val vehicles = listOf("자전거", "킥보드", "버스", "기차", "여객선")
-        events(StoryType.VEHICLE).forEach { (p, e) ->
-            assertTrue(e.target.endsWith("탈것"), e.target)
-            assertTrue(vehicles.none { it in p.place + e.target }, e.target)
-        }
-        assertTrue(data.roles.none { r -> vehicles.any { it in r.label } })
-        // ⑤ 소리 탐정(ai.md 17.8.18): 후보 이름·소리 난 곳 값(ai 소리 사실표)이 장소·대상 글에 없음
-        val sound = listOf(
-            "부엉이", "고양이", "생쥐", "너구리", "강아지", "바람개비", "그네", "양동이", "깡통", "현수막", "산토끼", "개구리", "갈매기", "해먹", "종", "페트병",
-            "나무 위", "지붕", "천장", "쓰레기통", "개집", "화단", "놀이터", "수돗가", "골목", "담장", "풀숲", "개울", "방파제", "랜턴", "개수대",
-        )
-        events(StoryType.SOUND).forEach { (p, e) ->
-            assertTrue(e.target.endsWith("소리"), e.target)
-            assertTrue(sound.none { it in p.place + e.target }, e.target)
-        }
-        assertEquals(
-            mapOf("찾는 대상" to setOf(StoryType.LOST, StoryType.TREASURE),
-                "밝힐 것" to setOf(StoryType.PRANK, StoryType.FOOTPRINT, StoryType.WHEN, StoryType.VEHICLE, StoryType.SOUND),
-                "손에 든 것" to setOf(StoryType.ORIGIN, StoryType.GIFT, StoryType.SECRET_INGREDIENT, StoryType.ROUTE)),
-            StoryType.entries.groupBy { it.targetLabel }.mapValues { it.value.toSet() },
-        )
-    }
-
-    @Test
-    fun `계절은 적용 주 월요일의 달, 어느 계절이든 종류마다 사건 3개 이상, 계절 장소·사건은 그 계절에만`() {
+    fun `계절은 적용 주 월요일의 달, 장소 계절이 비면 아무 때나, 사건 계절이 있으면 그 계절에만`() {
         assertEquals(listOf(Season.WINTER, Season.SPRING, Season.SUMMER, Season.AUTUMN, Season.WINTER),
             listOf(2, 3, 8, 9, 12).map { Season.of(LocalDate.of(2026, it, 1)) })
-        Season.entries.forEach { season ->
-            StoryType.entries.forEach { type ->
-                assertTrue(data.places.filter { it.type == type }.sumOf { it.eventsIn(season).size } >= 3, "$season $type")
-            }
-        }
-        assertEquals(listOf(Season.WINTER), Season.entries.filter { place(StoryType.LOST, "눈썰매장").eventsIn(it).isNotEmpty() })
         assertEquals(listOf(Season.SUMMER), Season.entries.filter { place(StoryType.LOST, "바닷가 모래사장").eventsIn(it).isNotEmpty() })
-        assertTrue(place(StoryType.SOUND, "숲속 캠핑장").eventsIn(Season.WINTER).isEmpty()) // 개구리 소리가 겨울에 없음
-        val pond = place(StoryType.LOST, "숲속 생태 연못")
+        val park = place(StoryType.LOST, "동네 공원")
         assertEquals(listOf(Season.SUMMER, Season.AUTUMN),
-            Season.entries.filter { s -> pond.eventsIn(s).any { it.target == "아이가 기르던 장수풍뎅이" } })
+            Season.entries.filter { s -> park.eventsIn(s).any { it.target == "아이가 기르던 장수풍뎅이" } })
+        assertEquals(2, park.eventsIn(Season.WINTER).size)
+        // 여름 장소는 가을 주에 고르지 않음
+        repeat(20) { assertNotEquals("바닷가 모래사장", parsed(choose(seed = it, lastWeek = onlyType(StoryType.LOST))).place) }
     }
 
     @Test
-    fun `역할 어울림 - 종류·장소 성격·동물 이야기(사용자 결정 2026-11-19), 모든 사건에 역할 2개 이상`() {
-        data.places.forEach { p ->
-            p.events.forEach { e -> data.branchesOf(p.type, e).forEach { b -> assertTrue(data.rolesFor(p, b).size >= 2, "${p.place} ${e.target} $b") } }
-        }
-        // 마을 지킴이는 공원·밭에도, 바다 구조대는 바다만(강은 상관없음)
-        assertTrue("마을 지킴이" in roleNames(StoryType.LOST, "동네 공원", "물건"))
-        assertTrue("마을 지킴이" in roleNames(StoryType.PRANK, "사과 과수원", "정리"))
-        assertTrue("바다 구조대" in roleNames(StoryType.LOST, "갯벌 체험장", "물건"))
-        assertFalse("바다 구조대" in roleNames(StoryType.FOOTPRINT, "강가 갈대밭", null))
-        // 길 찾기는 장소와 상관없이 교통 경찰도, 탈것은 길·마을 장소에서만
+    fun `역할 어울림 - 종류·장소 성격·동물 이야기, 장소와 상관없는 종류`() {
+        assertTrue("경찰관" in roleNames(StoryType.PRANK, "마을 떡집", "정리"))
+        assertFalse("경찰관" in roleNames(StoryType.TREASURE, "학교 도서관", null))
+        assertTrue("바다 구조대" in roleNames(StoryType.VEHICLE, "섬마을 분교", null))
+        assertFalse("바다 구조대" in roleNames(StoryType.LOST, "동네 공원", "물건"))
+        // 길 찾기는 장소와 상관없이 교통 경찰도, 탈것은 마을 장소에서만
         assertTrue("교통 경찰" in roleNames(StoryType.ROUTE, "강가 캠핑장", null))
         assertTrue("교통 경찰" in roleNames(StoryType.VEHICLE, "아파트 단지", null))
         assertFalse("교통 경찰" in roleNames(StoryType.VEHICLE, "섬마을 분교", null))
         // 동물 구조대는 동물 이야기에만: 잃어버린 동물·장난·발자국·출처 동물·동물 소리
         assertTrue("동물 구조대" in roleNames(StoryType.LOST, "동네 공원", "작은 동물"))
         assertFalse("동물 구조대" in roleNames(StoryType.LOST, "동네 공원", "물건"))
+        assertTrue("동물 구조대" in roleNames(StoryType.ORIGIN, "아이의 방", "동물"))
+        assertFalse("동물 구조대" in roleNames(StoryType.ORIGIN, "아이의 방", "물건"))
         assertTrue("동물 구조대" in roleNames(StoryType.SOUND, "시골 학교", "동물"))
         assertFalse("동물 구조대" in roleNames(StoryType.SOUND, "시골 학교", "물건"))
         assertTrue("동물 구조대" in roleNames(StoryType.PRANK, "마을 떡집", "정리"))
-        assertEquals(listOf("바다", "학교", "섬"), place(StoryType.VEHICLE, "섬마을 분교").traits) // 섬이면 ai가 기차를 뺌
+        assertTrue("동물 구조대" in roleNames(StoryType.FOOTPRINT, "강가 갈대밭", null))
     }
 
     @Test
@@ -259,24 +218,57 @@ class ThemeTopicSeedsTest {
         assertTrue(vehicle.traits.isNotEmpty())
     }
 
-    @Test
-    fun `한 학년 2년 104주를 이어 고르면 모두 목록 안 글이고 종류·역할이 연달아 같지 않으며 탐정이 쏠리지 않음`() {
-        val all = ThemeDraftFixtures.seedTopics()
-        val history = mutableListOf<String>()
-        var week = LocalDate.of(2026, 11, 16)
-        val random = Random(7)
-        repeat(104) {
-            val topic = ThemeTopicSeeds.choose(week, history.takeLast(155), emptySet(), random, history.takeLast(1), history.takeLast(4))
-            assertTrue(topic in all, topic)
-            history += topic
-            week = week.plusWeeks(1)
-        }
-        val chosen = history.map(::parsed)
-        chosen.zipWithNext().forEach { (a, b) ->
-            assertNotEquals(a.type, b.type)
-            assertNotEquals(a.roleName, b.roleName)
-            assertFalse(a.key == b.key)
-        }
-        assertTrue(chosen.count { it.roleName == "탐정" } <= 104 / 4, chosen.groupingBy { it.roleName }.eachCount().toString())
+    companion object {
+        private val ALL = StoryType.entries.toSet()
+
+        private fun samplePlace(type: StoryType, name: String, traits: List<String>, vararg events: ThemeEvent, seasons: Set<Season> = emptySet()) =
+            ThemePlace(type, name, traits, seasons, events.toList())
+
+        private fun event(target: String, branch: String? = null, seasons: Set<Season> = emptySet()) = ThemeEvent(target, branch, seasons)
+
+        /** 시험용 장소 목록: 종류마다 장소 하나 이상, 사건마다 역할 2개 이상(형식 검사 통과) */
+        val SAMPLE = ThemePlaces(
+            traits = listOf("마을", "마을 실내", "실내", "공원", "바다"),
+            roles = listOf(
+                ThemeRole("탐정", "탐정 모자·돋보기 목걸이", ALL),
+                ThemeRole("비밀 요원", "검은 모자·검은 조끼", ALL),
+                ThemeRole("경찰관", "경찰 모자·경찰 배지 조끼", ALL, traits = setOf("마을")),
+                ThemeRole(
+                    "동물 구조대", "구조 조끼·발바닥 배지",
+                    setOf(StoryType.LOST, StoryType.PRANK, StoryType.FOOTPRINT, StoryType.ORIGIN, StoryType.SOUND), animalOnly = true,
+                ),
+                ThemeRole("바다 구조대", "구조 조끼·호루라기", ALL, traits = setOf("바다")),
+                ThemeRole(
+                    "교통 경찰", "교통 모자·반사띠 조끼", setOf(StoryType.ROUTE, StoryType.VEHICLE),
+                    traits = setOf("마을"), anyPlaceTypes = setOf(StoryType.ROUTE),
+                ),
+            ),
+            places = listOf(
+                samplePlace(
+                    StoryType.LOST, "동네 공원", listOf("공원"),
+                    event("아이의 반려 강아지", "작은 동물"), event("아이가 잃어버린 모자", "물건"),
+                    event("아이가 기르던 장수풍뎅이", "작은 생물", setOf(Season.SUMMER, Season.AUTUMN)),
+                ),
+                samplePlace(StoryType.LOST, "바닷가 모래사장", listOf("바다"), event("아이의 모래 삽", "물건"), seasons = setOf(Season.SUMMER)),
+                samplePlace(StoryType.TREASURE, "학교 도서관", listOf("실내"), event("책장 사이 보물 쪽지"), event("창가 보물 쪽지")),
+                samplePlace(StoryType.TREASURE, "동네 공원", listOf("공원"), event("벤치 아래 보물 쪽지")),
+                samplePlace(StoryType.TREASURE, "바닷가 등대", listOf("바다"), event("등대 계단 보물 쪽지")),
+                samplePlace(StoryType.PRANK, "마을 떡집", listOf("마을", "마을 실내"), event("떡을 몰래 먹은 동물", "정리"), event("떡판을 숨긴 동물", "되찾음")),
+                samplePlace(StoryType.FOOTPRINT, "강가 갈대밭", listOf("공원"), event("진흙에 발자국을 남긴 동물")),
+                samplePlace(StoryType.ORIGIN, "아이의 방", listOf("실내"), event("생일에 받은 리본 상자", "물건"), event("창가에서 만난 새끼 새", "동물")),
+                samplePlace(StoryType.GIFT, "아이의 생일 파티", listOf("실내"), event("빨간 리본 상자"), event("파란 리본 상자"), event("별무늬 상자")),
+                samplePlace(StoryType.GIFT, "교실", listOf("실내"), event("교실 문 앞 상자")),
+                samplePlace(StoryType.GIFT, "동네 공원", listOf("공원"), event("벤치 위 상자")),
+                samplePlace(StoryType.SECRET_INGREDIENT, "마을 떡집", listOf("마을", "마을 실내"), event("꿀떡의 비밀 재료")),
+                samplePlace(StoryType.SECRET_INGREDIENT, "동네 빵집", listOf("마을", "마을 실내"), event("식빵의 비밀 재료")),
+                samplePlace(StoryType.SECRET_INGREDIENT, "어린이 요리 교실", listOf("실내"), event("주먹밥의 비밀 재료")),
+                samplePlace(StoryType.SECRET_INGREDIENT, "체험 농장", listOf("마을"), event("잼의 비밀 재료")),
+                samplePlace(StoryType.WHEN, "학교 화단", listOf("마을"), event("화단에 물을 준 때")),
+                samplePlace(StoryType.ROUTE, "강가 캠핑장", listOf("공원"), event("삼촌이 가져온 지도")),
+                samplePlace(StoryType.VEHICLE, "아파트 단지", listOf("마을"), event("삼촌이 타고 온 탈것")),
+                samplePlace(StoryType.VEHICLE, "섬마을 분교", listOf("바다"), event("선생님이 타고 온 탈것")),
+                samplePlace(StoryType.SOUND, "시골 학교", listOf("마을"), event("밤에 들린 소리")),
+            ),
+        )
     }
 }
