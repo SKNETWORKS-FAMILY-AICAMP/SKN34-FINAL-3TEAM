@@ -539,6 +539,7 @@ backend/ai-service/
 │  ├─ config.py
 │  ├─ errors.py                 # Problem Details 예외 핸들러
 │  ├─ security.py               # 내부 토큰·사용자 컨텍스트·학생 범위 검사
+│  ├─ dependencies.py           # 라우터 의존성: app.state의 LLM·임베딩 클라이언트 꺼내기(get_llm 등, llm/은 FastAPI를 모름 #1107)
 │  ├─ judgment/
 │  │  ├─ router.py
 │  │  ├─ service.py

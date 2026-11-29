@@ -1,8 +1,8 @@
 from fastapi.testclient import TestClient
 
 from app.bootstrap import create_app
+from app.dependencies import get_report_llm
 from app.llm.base import LlmError
-from app.llm.report import get_report_llm
 from app.report_narrative.prompts import CitedQuote, GeneratedNarrative
 from tests.fakes import FakeLlm
 from tests.report_narrative.test_service import BODY

@@ -3,7 +3,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 
 from app.config import get_settings
-from app.llm.providers import get_theme_llms, theme_llm_problem
+from app.dependencies import get_theme_llms
+from app.llm.providers import theme_llm_problem
 from app.theme_draft.models import ThemeDraftRequest, ThemeDraftResponse
 from app.theme_draft.service import (
     NotReadyRunner,
