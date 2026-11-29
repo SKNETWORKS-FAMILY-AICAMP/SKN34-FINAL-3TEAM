@@ -618,7 +618,7 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
             </span>
             <section className="sw-side sw-mc-bubble" aria-label="질문">
               {/* 장면 그림(움직임 효과·움직임 줄이기 칸은 #440 그대로, 크기만 작게) */}
-              <MissionScene mission={a.mission} />
+              <MissionScene mission={a.mission} pause />
               <div className="sw-qbox">
                 <span className="sw-qtag st-visually-hidden" aria-hidden="true">{a.themeScene ? '오늘의 문제' : '문제'}</span>
                 {/* 테마 문제는 그날 대화 마지막 줄(뭉치가 오늘 문제로 잇는 말)을 함께(#807) */}

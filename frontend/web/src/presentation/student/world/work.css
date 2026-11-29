@@ -2048,3 +2048,64 @@
 }
 #class-journal .st-world .sw-finish .sw-card .sw-howwas-input:focus-visible { outline: 3px solid var(--st-ink); outline-offset: 2px; }
 #class-journal .st-world .sw-finish-report { margin-top: 0; }
+
+/* ── 쓰기 리허설 다듬기(#1110 fix2_write) ──
+   뭉치를 말풍선 왼쪽 꼬리 끝에 붙여(세로 가운데) 떠 보이지 않게, 말풍선은 네 모서리 둥글게 + 왼쪽 꼬리.
+   "움직임 줄이기" 체크박스 → 그림 오른쪽 아래 작은 원형 멈춤 단추(MissionScene pause, 이름 "움직임 멈추기", aria-pressed).
+   1920 같은 넓은 화면은 쓰기 칸 최대 폭을 1060 → 1280으로 */
+#class-journal .st-world .sw-talk-row { grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: center; }
+#class-journal .st-world .sw-talk-face { padding-top: 0; }
+#class-journal .st-world .sw-talk-face .st-companion { width: 96px; }
+#class-journal .st-world .sw-side.sw-mc-bubble { position: relative; border-radius: 28px; }
+#class-journal .st-world .sw-side.sw-mc-bubble::before,
+#class-journal .st-world .sw-side.sw-mc-bubble::after {
+  content: '';
+  position: absolute;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-color: transparent;
+}
+/* 꼬리: 하늘 선 삼각형 위에 흰 삼각형을 겹쳐 2px 선처럼(공통 말풍선과 같은 방식) */
+#class-journal .st-world .sw-side.sw-mc-bubble::before {
+  left: -17px;
+  top: calc(50% - 12px);
+  border-width: 12px 17px 12px 0;
+  border-right-color: var(--st-line);
+}
+#class-journal .st-world .sw-side.sw-mc-bubble::after {
+  left: -12px;
+  top: calc(50% - 9px);
+  border-width: 9px 14px 9px 0;
+  border-right-color: #ffffff;
+}
+#class-journal .st-world .sw-panel.sw-mine { margin-left: 112px; }
+#class-journal .st-world .sw-mc-bubble .ux-scene { position: relative; }
+#class-journal .st-world .sw-mc-bubble .ux-scene figcaption { position: absolute; right: 6px; bottom: 6px; margin: 0; }
+#class-journal .st-world .ux-scene-pause {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgb(15 59 54 / 0.25);
+  color: var(--st-ink);
+  cursor: pointer;
+}
+#class-journal .st-world .ux-scene-pause svg { width: 15px; height: 15px; fill: currentColor; }
+#class-journal .st-world .ux-scene-pause[aria-pressed='true'] { background: var(--st-cream); }
+#class-journal .st-world .ux-scene-pause:hover { background: var(--st-sky); }
+#class-journal .st-world .ux-scene-pause:focus-visible { outline: 3px solid var(--st-ink); outline-offset: 2px; }
+@media (min-width: 1600px) {
+  #class-journal .st-world .sw-body.sw-body-write.sw-talk { width: min(100%, 1280px); }
+  #class-journal .st-world .sw-mine[data-type='NARRATIVE'] .cj-field textarea { height: 180px; }
+}
+@media (max-width: 900px) {
+  #class-journal .st-world .sw-talk-row { grid-template-columns: 64px minmax(0, 1fr); gap: 14px; }
+  #class-journal .st-world .sw-talk-face .st-companion { width: 64px; }
+  #class-journal .st-world .sw-panel.sw-mine { margin-left: 0; }
+}

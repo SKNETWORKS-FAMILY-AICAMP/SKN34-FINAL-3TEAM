@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Pause, Play } from 'lucide-react'
 import type { Mission } from '../../domain/classroom.ts'
 import { readThemeMotion } from '../../domain/themeMotion.ts'
 import { MotionEffects } from '../common/MotionEffects.tsx'
@@ -8,8 +9,10 @@ import { MotionEffects } from '../common/MotionEffects.tsx'
  * (ai OpenAPI ThemeMotion "웹 재생: 문제 화면은 effects만", #440). 카메라·화자·문구는 문제 화면에서 쓰지 않고, 살펴보기 지점(spots)은
  * 학생 화면에 넣지 않는다(사용자 결정 2026-11-13). 값이 없거나 형식이 틀리면 그림만, 움직임 줄이기면 재생하지 않는다.
  * 그림을 못 불러오면 같은 자리에 "그림을 불러오지 못했어요" 칸(레이아웃 그대로).
+ * 멈춤 조작: 기본은 "움직임 줄이기" 체크박스(관리자 미리보기 등). 학생 쓰기 화면은 `pause`로 그림 오른쪽 아래 작은 원형 단추
+ * "움직임 멈추기"(눌림 상태 aria-pressed, #1110 fix2_write). 어느 쪽이든 OS가 움직임 줄이기면 처음부터 멈춤이고 풀 수 없다.
  */
-export function MissionScene({ mission }: { mission: Mission }) {
+export function MissionScene({ mission, pause = false }: { mission: Mission; pause?: boolean }) {
   const [reduce, setReduce] = useState(
     () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   )
@@ -22,6 +25,12 @@ export function MissionScene({ mission }: { mission: Mission }) {
   const uri = reduce ? mission.staticSceneUri : mission.sceneUri || mission.staticSceneUri
   const [broken, setBroken] = useState<string | null>(null)
   const effects = readThemeMotion(mission.sceneMotion)?.effects ?? []
+  const toggle = (on: boolean) => setReduce(on || window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const pauseButton = (
+    <button type="button" className="ux-scene-pause" aria-label="움직임 멈추기" aria-pressed={reduce} onClick={() => toggle(!reduce)}>
+      {reduce ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
+    </button>
+  )
   if (uri && /^(https?:\/\/|\/[^/])/.test(uri))
     return (
       <figure className="ux-scene" data-motion={reduce ? 'static' : 'animated'}>
@@ -34,19 +43,17 @@ export function MissionScene({ mission }: { mission: Mission }) {
           </span>
         )}
         <figcaption>
-          {reduce ? '정적 장면' : effects.length > 0 && broken !== uri ? '움직이는 장면' : '미션 장면'}
-          <label>
-            <input
-              type="checkbox"
-              checked={reduce}
-              onChange={(e) =>
-                setReduce(
-                  e.target.checked || window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-                )
-              }
-            />
-            움직임 줄이기
-          </label>
+          {pause ? (
+            <span className="st-visually-hidden">{reduce ? '정적 장면' : effects.length > 0 && broken !== uri ? '움직이는 장면' : '미션 장면'}</span>
+          ) : (
+            reduce ? '정적 장면' : effects.length > 0 && broken !== uri ? '움직이는 장면' : '미션 장면'
+          )}
+          {pause ? pauseButton : (
+            <label>
+              <input type="checkbox" checked={reduce} onChange={(e) => toggle(e.target.checked)} />
+              움직임 줄이기
+            </label>
+          )}
         </figcaption>
       </figure>
     )
@@ -57,21 +64,15 @@ export function MissionScene({ mission }: { mission: Mission }) {
     >
       <SceneArt mission={mission} />
       <figcaption>
-        <span>
+        <span className={pause ? 'st-visually-hidden' : undefined}>
           {reduce ? '정적 장면' : '움직이는 장면'}
         </span>
-        <label>
-          <input
-            type="checkbox"
-            checked={reduce}
-            onChange={(e) =>
-              setReduce(
-                e.target.checked || window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-              )
-            }
-          />
-          움직임 줄이기
-        </label>
+        {pause ? pauseButton : (
+          <label>
+            <input type="checkbox" checked={reduce} onChange={(e) => toggle(e.target.checked)} />
+            움직임 줄이기
+          </label>
+        )}
       </figcaption>
     </figure>
   )
