@@ -360,6 +360,9 @@ const measure = (page: Page) => page.evaluate(() => {
   const content = [q('.sw-wait-friend'), q('.sw-wait-bubble'), q('.sw-wait-motion')].filter(Boolean).map(e => e!.getBoundingClientRect().bottom)
   return {
     title: lines(q('.sw-feedback-head h2')), bubble: lines(q('.sw-wait-bubble p')),
+    // #1110 add2: 대기 제목은 눈에서 숨기고 화면 읽기용으로만(뭉치 말풍선이 같은 말을 함)
+    titleHidden: !!q('.sw-feedback-head h2')?.classList.contains('st-visually-hidden'),
+    titleText: q('.sw-feedback-head h2')?.textContent ?? '',
     below: Math.round(panel.getBoundingClientRect().bottom - Math.max(...content)),
     border: ps.borderTopColor, background: ps.backgroundColor, shadow: ps.boxShadow, height: Math.round(panel.getBoundingClientRect().height),
     decorHitsBubble: (() => {
@@ -374,7 +377,7 @@ const measure = (page: Page) => page.evaluate(() => {
   }
 })
 
-test('대기 모양: 상자 테두리·바탕 없음, 390px 제목 한 줄, 문구마다 말풍선 2줄 이하, 아래 빈 공간, 결과가 오면 같은 상자', async ({ page }) => {
+test('대기 모양: 상자 테두리·바탕 없음, 제목은 화면 읽기용, 문구마다 말풍선 2줄 이하, 아래 빈 공간, 결과가 오면 같은 상자', async ({ page }) => {
   test.skip(test.info().project.name !== 'laptop', '창 크기를 시험 안에서 바꾸므로 한 프로젝트에서만')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.clock.install()
@@ -395,7 +398,8 @@ test('대기 모양: 상자 테두리·바탕 없음, 390px 제목 한 줄, 문�
       report.push(`${step}s ${width}px 제목 ${m.title}줄 말풍선 ${m.bubble}줄 아래 ${m.below}px 높이 ${m.height}px`)
       expect(m.bubble, `${step}s ${width}px 말풍선 줄 수`).toBeLessThanOrEqual(2)
       expect(m.decorHitsBubble, `${step}s ${width}px 구름·풀 덩이가 말풍선과 겹침`).toBe(false)
-      if (width === 390) expect(m.title, '390px 제목 한 줄').toBe(1)
+      expect(m.titleHidden, '대기 제목은 화면 읽기용으로만').toBe(true)
+      expect(m.titleText).toBe('피드백을 만드는 중이에요')
       expect(m.border, '대기 중 테두리 없음').toBe('rgba(0, 0, 0, 0)')
       expect(m.background, '대기 중 바탕 없음').toBe('rgba(0, 0, 0, 0)')
       expect(m.shadow).toBe('none')
