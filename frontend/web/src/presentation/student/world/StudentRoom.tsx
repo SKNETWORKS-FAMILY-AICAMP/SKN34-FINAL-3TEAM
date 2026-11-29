@@ -245,6 +245,9 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
   }, onMat).concat(decorFaces(shownDecor, faceCamera))
   const framing = editing && tab === 'frames'
   const showNew = !editing && !newSeen && unseen.length > 0
+  // 새 액자 팝업이 뜨면 팝업으로 초점(Esc로 닫을 수 있게, #1110)
+  const newRef = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (showNew) newRef.current?.focus() }, [showNew])
   const firstEmpty = Array.from({ length: FRAME_SLOT_COUNT }, (_, i) => i + 1).find((n) => !placed.some((p) => p.slotNo === n)) ?? null
   const pickingFrame = picking !== null ? frames.find((d) => d.slotNo === picking) : undefined
   const thumb = placed[0] ?? owned[0]
@@ -330,7 +333,8 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
     return { x, y, z: SIGN_FRONT_Z }
   }
   const bubble = onMat ? SPOTS.find((s) => s.id === onMat) : undefined
-  const bubbleAt = toHolder(pos.x, -150, pos.z)
+  // 말풍선 밑(꼬리 끝)은 머리 위로 띄운다(#1110: 머리에 붙거나 덮었음). 뭉치 칸 높이 140보다 35 위
+  const bubbleAt = toHolder(pos.x, -175, pos.z)
   // 뭉치에 가장 가까운 물건(말풍선이 뜨는 거리 MAT_RADIUS 안) 팻말만 천천히 둥둥(#미니룸이슈 59). 걷는 중에도 따라 바뀌고, 안에 물건이 없으면 아무것도 안 움직인다
   const nearSign: MatId | null = editing ? null : near?.id ?? null
   // 말풍선이 물건 팻말을 덮으면(768에서 추억의 벽 앞, 고칠 것 43) 뭉치 오른쪽으로 옮기고 꼬리를 왼쪽(얼굴 쪽)으로.
@@ -361,7 +365,9 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
   }, [bubbleId, bubbleLeft, bubbleTop, holderRef])
   const bubbleW = compact ? 200 : 240
   const sideAt = toHolder(pos.x + 58, -105, pos.z)
-  const bubbleSide = !!bubble && coversSign && sideAt.x + bubbleW + 24 < fit.w
+  // 방 위쪽에 자리가 모자라 말풍선을 머리 쪽으로 끌어내려야 하면(뒤쪽 발판) 머리를 덮는 대신 옆에 띄운다
+  const pulledDown = bubbleTop > bubbleAt.y + 1
+  const bubbleSide = !!bubble && (coversSign || pulledDown) && sideAt.x + bubbleW + 24 < fit.w
 
   // 액자 고르기 창: 열리면 첫 버튼으로, Esc로 닫으면 그 자리 버튼으로 초점을 돌린다
   const pickerRef = useRef<HTMLDivElement>(null)
@@ -611,12 +617,19 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
           )}
         </div>
 
+        {/* 새 액자 알림(#1110 fix_room_popup): 방 위 가운데 팝업. 닫기·Esc·바깥 누르기·"나중에 걸게요"는 예전 띠의 닫기와 같이 확인만 남긴다 */}
         {showNew && (
-          <div className="st-room-new" role="status" data-room-ui>
-            <button type="button" className="st-room-close" aria-label="새 액자 알림 닫기" onClick={dismissNew}><X aria-hidden="true" /></button>
-            <strong>새 액자를 받았어요!</strong>
-            <span>「{unseen[0].title || '이름 없는 테마'}」 다섯 문제를 모두 마쳤어요.{unseen.length > 1 && ` 새 액자가 ${unseen.length}개 있어요.`}</span>
-            <button type="button" className="st-room-go" disabled={!framesReady} onClick={() => { dismissNew(); startEdit(firstEmpty) }}>벽에 걸어 보기</button>
+          <div className="st-room-new-back" data-room-ui onClick={(e) => { if (e.target === e.currentTarget) dismissNew() }}>
+            <div ref={newRef} tabIndex={-1} className="st-room-new" role="dialog" aria-modal="true" aria-labelledby="st-room-new-title"
+              onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); dismissNew() } }}>
+              <button type="button" className="st-room-close" aria-label="새 액자 알림 닫기" onClick={dismissNew}><X aria-hidden="true" /></button>
+              <p className="st-room-new-kicker">다섯 문제를 모두 마쳤어요!</p>
+              <h2 id="st-room-new-title">새 액자를 받았어요!</h2>
+              <div className="st-room-new-art"><FrameArt frame={unseen[0]} /></div>
+              <p className="st-room-new-name">「{unseen[0].title || '이름 없는 테마'}」{unseen.length > 1 && <small> 새 액자가 {unseen.length}개 있어요.</small>}</p>
+              <button type="button" className="st-room-go" disabled={!framesReady} onClick={() => { dismissNew(); startEdit(firstEmpty) }}>벽에 걸어 보기</button>
+              <button type="button" className="st-room-later" onClick={dismissNew}>나중에 걸게요</button>
+            </div>
           </div>
         )}
 

@@ -1118,3 +1118,46 @@
   #class-journal .cj-app-student .st-room-new { left: auto; right: 20px; max-width: min(300px, 42%); }
   #class-journal .cj-app-student .st-mini-room:has(.st-room-new) .st-room-hint { display: none; }
 }
+/* 뭉치 말풍선(#1110 fix_room_bubble): 위에 뜰 때는 말과 단추를 한 줄로(높이를 줄여 머리 위로 띄움), 단추는 흰 보조 단추 */
+#class-journal .cj-app-student .st-world .st-room-bubble:not(.is-side) { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 12px; max-width: 380px; padding: 10px 12px 10px 18px; }
+#class-journal .cj-app-student .st-world .st-room-bubble-go:not(.is-second) { border: 2px solid var(--st-line); background: #ffffff; box-shadow: 0 4px 0 var(--st-line); color: var(--st-ink); }
+#class-journal .cj-app-student .st-world .st-room-bubble-go:not(.is-second):hover { background: var(--st-sky); }
+/* 새 액자 팝업(#1110 fix_room_popup): 화면을 흐리게 덮고 가운데 카드. 작은 안내 → 큰 제목 → 액자 그림 → 액자 이름 → 주 단추 → 글 링크 */
+#class-journal .cj-app-student .st-world .st-room-new-back {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(15 59 54 / 0.35);
+}
+#class-journal .cj-app-student .st-world .st-room-new-back .st-room-new {
+  position: relative;
+  inset: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: min(460px, 100%);
+  max-width: none;
+  margin: 0;
+  padding: 28px 32px 22px;
+  border: 2px solid var(--st-line);
+  border-radius: 28px;
+  background: #ffffff;
+  box-shadow: 0 8px 0 var(--st-line);
+  text-align: center;
+  animation: none;
+}
+#class-journal .cj-app-student .st-world .st-room-new:focus { outline: none; }
+#class-journal .cj-app-student .st-world .st-room-new-kicker { margin: 0; color: var(--st-sub); font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 16px; }
+#class-journal .cj-app-student .st-world .st-room-new h2 { margin: 0 0 4px; font-family: var(--st-display); font-weight: 400; font-size: 34px; line-height: 1.15; color: var(--st-ink); }
+#class-journal .cj-app-student .st-world .st-room-new-art { width: 100%; aspect-ratio: 4 / 3; overflow: hidden; border: 6px solid #8a5a33; border-radius: 10px; background: #f3f3df; transform: rotate(-1.5deg); }
+#class-journal .cj-app-student .st-world .st-room-new-art > img,
+#class-journal .cj-app-student .st-world .st-room-new-art > svg { display: block; width: 100%; height: 100%; object-fit: cover; }
+#class-journal .cj-app-student .st-world .st-room-new-name { margin: 4px 0 2px; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 20px; color: var(--st-ink); }
+#class-journal .cj-app-student .st-world .st-room-new-name small { display: block; color: var(--st-sub); font-size: 14px; }
+#class-journal .cj-app-student .st-world .st-room-new-back .st-room-new .st-room-go { align-self: stretch; min-height: 56px; font-size: 20px; }
+#class-journal .cj-app-student .st-world .st-room-later { min-height: 40px; padding: 0 8px; border: 0; background: none; color: var(--st-sub); font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 15px; text-decoration: underline; cursor: pointer; }
+#class-journal .cj-app-student .st-world .st-room-new-back .st-room-new .st-room-close { position: absolute; top: 14px; right: 14px; margin: 0; }
