@@ -1755,3 +1755,18 @@
 #class-journal .st-world .sw-word-trigger:hover { background: var(--st-sky); }
 #class-journal .st-world .sw-word-trigger:active { transform: translateY(4px); box-shadow: none; }
 @media (prefers-reduced-motion: reduce) { #class-journal .st-world .sw-word-trigger:active { transform: none; } }
+
+/* ── 오늘의 문제 머리(#1110 v3 add1 A): 피드백·마무리 맨 위. 그림 168×126 + "과목 · 생각 종류" + 문제 문장 18px.
+   같은 정보가 머리 줄에도 있어 피드백 제목 옆 작은 줄은 숨긴다(마무리는 이미 숨김). 피드백 칸 폭은 820px ── */
+#class-journal .st-world .sw-mhead { display: flex; align-items: center; gap: 22px; margin: 0; }
+#class-journal .st-world .sw-mhead-art { flex: none; display: block; width: 168px; height: 126px; object-fit: cover; border-radius: 16px; }
+#class-journal .st-world .sw-mhead-none { display: flex; align-items: center; justify-content: center; background: var(--st-sky); color: var(--st-sub); }
+#class-journal .st-world .sw-mhead-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+#class-journal .st-world .sw-mhead-kicker { margin: 0; color: var(--st-sub); font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 15px; }
+#class-journal .st-world .sw-mhead-q { margin: 0; font-size: 18px; line-height: 1.5; white-space: pre-line; }
+#class-journal .st-world .sw-work:has(.sw-body-feedback) .sw-title > span { display: none; }
+#class-journal .st-world .sw-body-feedback { grid-template-columns: minmax(0, 820px); }
+@media (max-width: 640px) {
+  #class-journal .st-world .sw-mhead { gap: 14px; }
+  #class-journal .st-world .sw-mhead-art { width: 112px; height: 84px; }
+}

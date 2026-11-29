@@ -704,8 +704,9 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
       ) : !a.finishedAt ? (
         // 피드백(시안 Feedback): 왼쪽 내가 쓴 답, 오른쪽 피드백 상자와 되묻기
         <div className="sw-body sw-body-feedback">
+          {/* 오늘의 문제 머리(#1110 v3 add1 A): 그림 + 과목·생각 종류 + 문제 문장, 이 화면에서는 여기 한 곳에만 */}
+          <MissionHead mission={a.mission} />
           <section className="sw-answers" aria-label="내가 쓴 답">
-            <p className="sw-qline"><b>오늘의 문제</b>{a.mission.question}</p>
             <div className="sw-toolbar" role="group" aria-label="작성 도구">
               {(memo || saveState !== 'SAVED') && saveLine}
               {memoToggle}
@@ -848,7 +849,7 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
         // 예전의 자기 확인(FN-LRN-13)·이전 답 비교 창·돌아보기 창은 빼고, 이전 답은 '저번엔' 한 줄과 스티커 '새로!'로 보여 준다
         // #1110 v3: 920px 한 칸을 위에서부터 이어 붙인다(예전 한 화면 맞춤·세 칸 배치 useFitHeight는 뺌)
         <div className="sw-finish" ref={finishRef}>
-          <p className="sw-qline"><b>오늘의 문제</b>{a.mission.question}</p>
+          <MissionHead mission={a.mission} />
           <h2 className="st-visually-hidden">마무리 · {a.revealKind === 'ANSWER' ? '정답과 비교해 보세요' : '예시 답과 비교해 보세요'}</h2>
           <div className="sw-reveal">
             <ClampCard className="sw-card" label="내 답" expanded={expandedBy === '내 답'} onMore={() => setExpandedBy('내 답')} onLess={() => { setExpandedBy(null); window.scrollTo({ top: 0 }) }} head={<strong>내 답</strong>} foot={report} after={<PrevAnswer attempt={a} />}>
@@ -1392,5 +1393,33 @@ function Stickers({ items, texts, label, title, lit, onLit, fresh }: { items: im
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * 피드백·마무리 맨 위 오늘의 문제 머리(#1110 v3 add1 A): 미션 그림(staticSceneUri·sceneUri) + "과목 · 생각 종류" + 문제 문장.
+ * 그림 주소가 없거나 주소가 아니면(키 등) 하늘 바탕 돋보기 칸. 문제 문장은 늘 보인다
+ */
+function MissionHead({ mission }: { mission: Attempt['mission'] }) {
+  const uri = mission.staticSceneUri || mission.sceneUri || ''
+  const src = /^(https?:\/\/|\/[^/])/.test(uri) ? uri : null
+  const [broken, setBroken] = useState<string | null>(null)
+  return (
+    <section className="sw-mhead" aria-label="오늘의 문제">
+      {src && broken !== src ? (
+        <img className="sw-mhead-art" src={src} alt="" onError={() => setBroken(src)} />
+      ) : (
+        <span className="sw-mhead-art sw-mhead-none" aria-hidden="true">
+          <svg width="44" height="44" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" focusable="false">
+            <circle cx="13" cy="13" r="8" fill="#ffffff" />
+            <path d="M19 19l8 8" />
+          </svg>
+        </span>
+      )}
+      <div className="sw-mhead-text">
+        <p className="sw-mhead-kicker">{mission.subject} · {studentThinkingLabels[mission.thinkingType]}</p>
+        <p className="sw-mhead-q">{mission.question}</p>
+      </div>
+    </section>
   )
 }
