@@ -1668,3 +1668,85 @@
 @media (prefers-reduced-motion: reduce) {
   #class-journal .st-world :is(.sw-read-reveal, .sw-finish .cj-difficulties button, .sw-memo-toggle):active { transform: none; }
 }
+
+/* ── 미션 완료 팝업 v2(#1110 v3): 흰 팝업 600px, 3px 옅은 선 + 10px 아랫단. 뒤 깔리는 층 하늘색 반투명.
+   열릴 때 한 번: 색종이 퍼짐 · 해냈어 뭉치 통통 · "미션 완료!" 살짝 커졌다 제자리. 움직임 줄이기면 모두 멈춘 화면 ── */
+#class-journal .st-world .sw-done-dim { background: rgba(36, 125, 175, 0.32); }
+#class-journal .st-world .sw-done-card {
+  position: relative;
+  width: min(600px, calc(100vw - 32px));
+  max-width: 600px;
+  box-sizing: border-box;
+  gap: 10px;
+  padding: 26px 36px 30px;
+  border: 3px solid var(--st-line);
+  border-radius: 36px;
+  background: #ffffff;
+  box-shadow: 0 10px 0 var(--st-line);
+  animation: none;
+}
+#class-journal .st-world .sw-done-face { margin-top: -6px; }
+#class-journal .st-world .sw-done-face .st-companion { width: 160px; height: auto; animation: sw-done-bounce 0.8s cubic-bezier(.3, 1.4, .5, 1) both; }
+@keyframes sw-done-bounce {
+  0% { transform: translateY(-28px) scale(0.6); opacity: 0; }
+  55% { transform: translateY(6px) scale(1.04); opacity: 1; }
+  78% { transform: translateY(-5px); }
+  100% { transform: none; }
+}
+#class-journal .st-world .sw-done-card h2 { font-size: 56px; line-height: 1.1; animation: sw-done-title 0.5s 0.25s ease-out both; }
+@keyframes sw-done-title { 0% { transform: scale(0.92); } 55% { transform: scale(1.1); } 100% { transform: none; } }
+#class-journal .st-world .sw-done-mission { margin: 0; color: var(--st-sub); font-size: 18px; }
+#class-journal .st-world .sw-done-note { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 10px; color: var(--st-sub); font-size: 16px; }
+#class-journal .st-world .sw-done-badge { margin: 0; padding: 3px 12px; border: 0; border-radius: 999px; background: var(--st-yellow); box-shadow: none; transform: none; color: var(--st-ink); font-size: 14px; }
+#class-journal .st-world .sw-done-clue {
+  align-self: stretch;
+  gap: 4px;
+  padding: 14px 20px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--st-sky);
+  box-shadow: none;
+  text-align: left;
+}
+#class-journal .st-world .sw-done-clue strong { font-size: 18px; }
+#class-journal .st-world .sw-done-clue p { font-weight: 400; font-size: 16px; }
+#class-journal .st-world .sw-done-go {
+  align-self: flex-start;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--st-ink);
+  font-size: 15px;
+  text-decoration: underline;
+}
+#class-journal .st-world .sw-done-card > .sw-done-home { align-self: stretch; min-height: 64px; margin-top: 6px; font-size: 22px; }
+#class-journal .st-world .sw-done-actions { margin-top: 6px; }
+#class-journal .st-world .sw-done-sub { border: 2px solid var(--st-line); border-radius: 14px; background: #ffffff; box-shadow: 0 4px 0 var(--st-line); }
+#class-journal .st-world .sw-done-sub:active { transform: translateY(4px); box-shadow: none; }
+/* 색종이: 팝업 위쪽 가운데에서 퍼져 1.2초 안에 사라진다 */
+#class-journal .st-world .sw-confetti { position: absolute; left: 50%; top: 70px; width: 0; height: 0; pointer-events: none; }
+#class-journal .st-world .sw-confetti i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--w);
+  height: var(--h);
+  border-radius: var(--br);
+  background: var(--c);
+  opacity: 0;
+  animation: sw-confetti 1.15s cubic-bezier(.2, .7, .3, 1) forwards;
+}
+@keyframes sw-confetti {
+  0% { transform: rotate(var(--a)) translateY(0) rotate(0deg); opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: rotate(var(--a)) translateY(calc(-1 * var(--d))) rotate(var(--r)); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #class-journal .st-world .sw-confetti { display: none; }
+  #class-journal .st-world .sw-done-face .st-companion,
+  #class-journal .st-world .sw-done-card h2 { animation: none; }
+  #class-journal .st-world .sw-done-sub:active { transform: none; }
+}
