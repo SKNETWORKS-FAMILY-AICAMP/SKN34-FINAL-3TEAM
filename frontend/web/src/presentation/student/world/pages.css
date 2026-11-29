@@ -1365,3 +1365,5 @@
 @media (prefers-reduced-motion: reduce) {
   #class-journal#class-journal .cj-app-student :is(.service-help-footer a, .support-kind-tabs button, .st-memory-examples button):active { transform: none; }
 }
+/* 지난 점검 D(#1110): "함께 다니는 중"을 한 줄로. 6칸 격자 카드(약 100px)에 14px 한 줄이 넘쳐 이 칩만 13px·좁은 자간(작은 글 기준보다 1px 작음, 보고서) */
+#class-journal .cj-app-student .st-custom-page .st-pick-friend .st-pick-pill { margin-inline: -4px; padding-inline: 5px; letter-spacing: -0.03em; font-size: 13px; }
