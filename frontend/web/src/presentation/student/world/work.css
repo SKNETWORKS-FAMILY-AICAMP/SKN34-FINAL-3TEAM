@@ -1732,9 +1732,10 @@
   height: 112px;
   min-height: 96px;
   padding: 14px 18px;
-  border: 2px solid var(--st-line);
+  /* 쓰기 화면 내 말풍선과 같은 크림 바탕·크림 선(#1110 add2) */
+  border: 2px solid var(--st-line-cream);
   border-radius: 16px;
-  background: #ffffff;
+  background: var(--st-cream);
   color: var(--st-ink);
   font-family: var(--st-body);
   font-size: 18px;
