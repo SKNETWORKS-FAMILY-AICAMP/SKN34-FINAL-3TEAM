@@ -2,7 +2,6 @@ import type { LearningMission } from '../../domain/learning.ts'
 import { comparisonAnswerText } from '../../domain/learning.ts'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import type React from 'react'
 import { useSession } from '../auth/sessionContext.ts'
 import { useBlocker, useNavigate } from 'react-router'
 import { ReportProblem } from '../service/ReportProblem.tsx'
@@ -340,10 +339,6 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
   useEffect(() => { if (notice) howwasAlert.current?.scrollIntoView({ block: 'nearest' }) }, [notice])
   // '더 보기'는 창 대신 그 칸을 펼침: 펼친 동안은 한 화면 맞춤을 풀어 이어 붙임(칸 안 자름), '접기'로 되돌림(사용자 결정 2026-11-23)
   const [expandedBy, setExpandedBy] = useState<string | null>(null)
-  const fit = useFitHeight(finishRef, !!a?.finishedAt)
-  const fitHeight = expandedBy ? null : fit.height
-  // 세 칸은 펼친 동안에도 유지(높이 제한만 풂)
-  const fitWide = fit.wide && (fit.height != null || !!expandedBy)
   // 판정 신고는 판정 ID로, 판정 전이면 신고하지 않음 (learning #146)
   const reportJudgmentId = latestFeedback(a)?.judgment?.judgmentId
   // retryable:false면 다시 요청해도 같은 실패라 재요청 버튼 대신 안내 (api-spec 3.2)
@@ -851,7 +846,8 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
       ) : (
         // 마무리(D안, 사용자 결정 2026-11-23): 오늘의 문제 → 내 답 | 예시 답(정답)·생각 스티커 → 어땠나요(난이도 필수) → '미션 완료하기'.
         // 예전의 자기 확인(FN-LRN-13)·이전 답 비교 창·돌아보기 창은 빼고, 이전 답은 '저번엔' 한 줄과 스티커 '새로!'로 보여 준다
-        <div className="sw-finish" ref={finishRef} data-fit={fitHeight ? '' : undefined} data-wide={fitWide ? '' : undefined} style={fitHeight ? { height: fitHeight } : undefined}>
+        // #1110 v3: 920px 한 칸을 위에서부터 이어 붙인다(예전 한 화면 맞춤·세 칸 배치 useFitHeight는 뺌)
+        <div className="sw-finish" ref={finishRef}>
           <p className="sw-qline"><b>오늘의 문제</b>{a.mission.question}</p>
           <h2 className="st-visually-hidden">마무리 · {a.revealKind === 'ANSWER' ? '정답과 비교해 보세요' : '예시 답과 비교해 보세요'}</h2>
           <div className="sw-reveal">
@@ -863,16 +859,14 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
             </ClampCard>
             <ClampCard className="sw-card sw-card-reveal" label={a.revealKind === 'ANSWER' ? '정답' : '이렇게 쓸 수도 있어요'}
               expanded={expandedBy === 'reveal'} onMore={() => setExpandedBy('reveal')} onLess={() => { setExpandedBy(null); window.scrollTo({ top: 0 }) }}
-              head={<strong>{a.revealKind === 'ANSWER' ? '정답' : '이렇게 쓸 수도 있어요'}</strong>}
-              after={thoughtful && !fitWide && <ThoughtStickers attempt={a} lit={lit} onLit={onLit} />}
+              head={<><span className="sw-reveal-face" aria-hidden="true"><Companion kind={companion} size={64} worn={worn} decorative /></span><strong>{a.revealKind === 'ANSWER' ? '정답' : '이렇게 쓸 수도 있어요'}</strong></>}
+              after={thoughtful && <ThoughtStickers attempt={a} lit={lit} onLit={onLit} />}
               foot={a.reveal && <button type="button" className="sw-read sw-read-reveal" onClick={() => read(a.reveal)}>읽어 주기</button>}>
               {/* 정답형(고르기·순서·분류·풀이)은 게시 때 예시 답이 필수가 아니라 비어 있을 수 있다(learning Mission 게시 검사) */}
               {a.reveal ? <p className="cj-quote">{revealText(a.reveal)}</p>
                 : <p className="sw-reveal-none">{a.revealKind === 'ANSWER' ? '이 문제는 정답 글이 따로 없어요.' : '이 문제는 예시 답이 따로 없어요.'}</p>}
             </ClampCard>
           </div>
-          {/* 세 칸 배치에서는 스티커를 두 카드 아래 한 줄 띠로(예시 답 칸이 좁아 스티커가 예시 답을 밀어내지 않게) */}
-          {thoughtful && fitWide && <div className="sw-wide-stickers"><ThoughtStickers attempt={a} lit={lit} onLit={onLit} /></div>}
 
           {a.status === 'COMPLETED' && (
             <section className="sw-ideas sw-howwas sw-howwas-done" aria-label="돌아보기 완료">
@@ -898,18 +892,17 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
           )}
           {a.status !== 'COMPLETED' && (
             <section className="sw-ideas sw-howwas" aria-labelledby="sw-howwas-title">
+              {/* #1110 v3: 어땠나요 → 기분 세 칸(누르는 카드) → 달라진 생각 한 줄 → 아래 주 단추 순서 */}
               <div className="sw-reflect">
-                <div className="sw-howwas-l">
-                  <h3 id="sw-howwas-title">이번 활동은 어땠나요? <small>하나 골라 주세요</small></h3>
-                  <input className="sw-howwas-input" aria-label="달라진 점 (선택)" value={reflection} onChange={(e) => setReflection(e.target.value)} maxLength={1200}
-                    placeholder="달라진 생각 한 줄 (안 써도 돼요)" />
-                </div>
+                <h3 id="sw-howwas-title">이번 활동은 어땠나요? <small>하나 골라 주세요</small></h3>
                 <div className="cj-difficulties" role="group" aria-label="난이도">
                   {(['쉬웠어', '보통', '어려웠어'] as const).map((d) => (
                     <button type="button" key={d} data-level={d} aria-pressed={difficulty === d} disabled={pending}
-                      onClick={() => { setDifficulty(d); setNotice('') }}><span className="sw-face" aria-hidden="true">{FACES[d]}</span>{difficultyLabel(d)}</button>
+                      onClick={() => { setDifficulty(d); setNotice('') }}><MoodFace level={d} />{difficultyLabel(d)}</button>
                   ))}
                 </div>
+                <input className="sw-howwas-input" aria-label="달라진 점 (선택)" value={reflection} onChange={(e) => setReflection(e.target.value)} maxLength={1200}
+                  placeholder="달라진 생각 한 줄 (안 써도 돼요)" />
                 {/* 칸 높이가 고정된 세 칸 배치에서도 안내가 보이게 그 칸 안에서 스크롤 */}
                 {notice && <p role="alert" ref={howwasAlert}>{notice}</p>}
               </div>
@@ -1312,46 +1305,21 @@ function PrevAnswer({ attempt }: { attempt: Attempt }) {
   )
 }
 
-/**
- * 마무리 영역을 화면 남은 높이에 맞춘다(PC·태블릿). 카드는 그 안에서 줄어들고 넘치면 '더 보기'.
- * 아래 줄 배치는 너비 760px 초과·높이 800px 이상·남은 높이 400px(카드마다 두세 줄이 보이는 최소) 이상, 세 칸 배치(`wide`)는
- * 너비 960px 이상·높이 800px 미만·남은 높이 480px 이상일 때 맞춘다. 그 밖은 맞추지 않고 아래로 이어 붙인다(휴대폰·아주 낮은 화면).
- */
-function useFitHeight(ref: React.RefObject<HTMLDivElement | null>, enabled: boolean) {
-  const [fit, setFit] = useState<{ height: number | null; wide: boolean }>({ height: null, wide: false })
-  useLayoutEffect(() => {
-    if (!enabled) return
-    const fit = () => {
-      const el = ref.current
-      if (!el) return
-      const top = el.getBoundingClientRect().top + window.scrollY
-      // 마무리 영역 아래에 실제로 붙는 것은 감싼 칸들의 아래 안쪽 여백·테두리뿐(.st-world 최소 높이로 생기는 빈 곳은 세지 않음)
-      let pad = 0
-      // 바깥 파란 틀(.st-world) 아래 여백은 화면 밖으로 내려가도 됨 — 흰 종이 안쪽 여백까지만
-      for (let node = el.parentElement; node && !node.classList.contains('st-world'); node = node.parentElement) {
-        const cs = getComputedStyle(node)
-        pad += parseFloat(cs.paddingBottom) + parseFloat(cs.borderBottomWidth)
-      }
-      const avail = Math.floor(window.innerHeight - top - pad)
-      // 높이 800px 이상은 아래 줄 배치로 맞춤. 낮고 넓은 화면(가로 태블릿·낮은 노트북)은 어땠나요를 오른쪽 칸으로 옮긴 세 칸 배치로 맞춤.
-      // 그 밖(휴대폰·좁고 낮은 화면)은 이어 붙임(사용자 결정 2026-11-23)
-      const w = window.innerWidth, h = window.innerHeight
-      const wide = w >= 960 && h < 800
-      setFit((p) => {
-        const next = { height: (w > 760 && h >= 800 && avail >= 400) || (wide && avail >= 480) ? avail : null, wide }
-        return p.height === next.height && p.wide === next.wide ? p : next
-      })
-    }
-    fit()
-    window.addEventListener('resize', fit)
-    return () => window.removeEventListener('resize', fit)
-  }, [enabled, ref])
-  return enabled ? fit : NO_FIT
-}
-const NO_FIT = { height: null, wide: false }
-
 const CLOSED_TYPES: AnswerContent['inputType'][] = ['CHOICE', 'ORDERING', 'CLASSIFICATION']
-const FACES = { 쉬웠어: '😄', 보통: '🙂', 어려웠어: '😥' } as const
+/**
+ * 기분 얼굴(#1110 v3, 시안 3_finish): 이모지 글꼴 대신 선 그림(학생 화면 글꼴 규칙 #1098). 고른 칸은 CSS가 얼굴을 노랑으로 칠한다
+ */
+const MOOD_MOUTH = { 쉬웠어: 'M13 24c3 5 13 5 16 0', 보통: 'M14 26h14', 어려웠어: 'M13 28c3-4 13-4 16 0' } as const
+function MoodFace({ level }: { level: keyof typeof MOOD_MOUTH }) {
+  return (
+    <svg className="sw-face" width="40" height="40" viewBox="0 0 42 42" aria-hidden="true" focusable="false">
+      <circle cx="21" cy="21" r="18" fill="#ffffff" stroke="currentColor" strokeWidth="3" />
+      <circle cx="15" cy="18" r="2.4" fill="currentColor" />
+      <circle cx="27" cy="18" r="2.4" fill="currentColor" />
+      <path d={MOOD_MOUTH[level]} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  )
+}
 type Mark = { quote: string; n: number; id: string }
 /** 공백을 \s+로 바꿔 찾음(ai verifier.is_verbatim처럼 공백 차이 허용) */
 const loose = (q: string) => new RegExp(q.trim().split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'))

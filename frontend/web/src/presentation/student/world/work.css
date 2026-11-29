@@ -1580,3 +1580,91 @@
 #class-journal .st-world .sw-memo-toggle { border: 2px solid var(--st-line); border-radius: 14px; background: #ffffff; box-shadow: 0 4px 0 var(--st-line); }
 #class-journal .st-world .sw-memo-toggle[aria-pressed='true'] { border-color: var(--st-yellow-lip); background: var(--st-cream); box-shadow: 0 4px 0 var(--st-yellow-lip); }
 #class-journal .st-world .sw-memo-toggle:active:not(:disabled) { transform: translateY(4px); box-shadow: none; }
+
+/* ── 마무리 v2(#1110 v3): 920px 한 칸, 위에서부터, 묶음 사이 16px.
+   오늘의 문제(작은 머리말 + 22px) → 내 답(크림) | 정답(하늘, 뭉치 64px) → 어땠나요 → 기분 세 칸(누르는 카드 76px) → 한 줄 → 주 단추 ── */
+#class-journal .st-world .sw-work .sw-finish {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 16px;
+  width: min(920px, 100%);
+  margin: 0 auto;
+  padding-top: 20px;
+}
+#class-journal .st-world .sw-finish > .sw-qline {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 0;
+  background: none;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
+  font-size: 22px;
+  line-height: 1.4;
+}
+#class-journal .st-world .sw-finish > .sw-qline b { padding: 0; background: none; color: var(--st-sub); font-weight: 700; font-size: 14px; }
+#class-journal .st-world .sw-finish .sw-reveal { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+#class-journal .st-world .sw-finish .sw-card {
+  gap: 6px;
+  padding: 16px 20px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--st-cream);
+  box-shadow: none;
+}
+#class-journal .st-world .sw-finish .sw-card > strong { color: var(--st-sub); font-weight: 700; font-size: 15px; }
+#class-journal .st-world .sw-finish .sw-card .cj-quote,
+#class-journal .st-world .sw-finish .sw-card .sw-version .cj-quote { font-weight: 400; font-size: 20px; line-height: 1.5; }
+#class-journal .st-world .sw-finish .sw-card-reveal {
+  --clamp-bg: var(--st-sky);
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  column-gap: 14px;
+  align-content: start;
+  background: var(--st-sky);
+}
+#class-journal .st-world .sw-finish .sw-card-reveal > * { grid-column: 2; }
+#class-journal .st-world .sw-finish .sw-card-reveal > .sw-reveal-face { grid-column: 1; grid-row: 1 / span 4; align-self: center; }
+#class-journal .st-world .sw-finish .sw-card-reveal .sw-stickers-wrap { border-top: 0; }
+#class-journal .st-world .sw-read-reveal { border: 2px solid var(--st-line); border-radius: 14px; background: #ffffff; box-shadow: 0 4px 0 var(--st-line); }
+#class-journal .st-world .sw-read-reveal:active { transform: translateY(4px); box-shadow: none; }
+#class-journal .st-world .sw-finish .sw-howwas { padding: 0; border: 0; background: none; box-shadow: none; }
+#class-journal .st-world .sw-finish .sw-howwas .sw-reflect { display: flex; flex-direction: column; gap: 12px; }
+#class-journal .st-world .sw-finish .sw-howwas h3 { font-size: 18px; }
+#class-journal .st-world .sw-finish .sw-howwas h3 small { font-weight: 400; color: var(--st-sub); }
+#class-journal .st-world .sw-finish .sw-howwas .cj-difficulties { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding-bottom: 5px; }
+#class-journal .st-world .sw-finish .sw-howwas .cj-difficulties button {
+  flex-direction: row;
+  gap: 10px;
+  min-height: 76px;
+  padding: 8px 14px;
+  border: 2px solid var(--st-line);
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 5px 0 var(--st-line);
+  color: var(--st-ink);
+  font-size: 18px;
+  white-space: nowrap;
+}
+#class-journal .st-world .sw-finish .sw-howwas .cj-difficulties button[aria-pressed='true'][data-level] {
+  border-color: var(--st-yellow-lip);
+  background: var(--st-cream);
+  box-shadow: 0 5px 0 var(--st-yellow-lip);
+}
+#class-journal .st-world .sw-finish .sw-howwas .cj-difficulties button:active:not(:disabled) { transform: translateY(5px); box-shadow: none; }
+#class-journal .st-world .sw-finish .sw-face { flex: none; width: 40px; height: 40px; margin: 0; color: var(--st-ink); }
+#class-journal .st-world .sw-finish .cj-difficulties button[aria-pressed='true'] .sw-face circle:first-child { fill: var(--st-yellow); }
+#class-journal .st-world .sw-finish .sw-howwas-input { min-height: 52px; border: 1.5px solid var(--st-field); border-radius: 14px; font-size: 17px; }
+#class-journal .st-world .sw-finish .sw-howwas .sw-reflect p[role='alert'] { color: var(--st-ink); }
+#class-journal .st-world .sw-work .sw-finish .sw-finish-next .sw-go { width: 100%; min-height: 64px; justify-content: center; font-size: 22px; }
+@media (max-width: 820px) {
+  #class-journal .st-world .sw-finish .sw-reveal { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  #class-journal .st-world .sw-finish .sw-howwas .cj-difficulties { gap: 8px; }
+  #class-journal .st-world .sw-finish .sw-howwas .cj-difficulties button { flex-direction: column; gap: 4px; font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #class-journal .st-world :is(.sw-read-reveal, .sw-finish .cj-difficulties button, .sw-memo-toggle):active { transform: none; }
+}
