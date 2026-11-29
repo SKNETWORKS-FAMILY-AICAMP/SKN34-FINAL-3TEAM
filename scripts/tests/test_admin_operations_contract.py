@@ -47,6 +47,11 @@ class AdminOperationsContracts(unittest.TestCase):
                     response = operation['responses']['200']['content']['application/json']
                     self.assertEqual(response['schema'], {'$ref': '#/components/schemas/OwnPaymentTransactions'})
                     response['schema'] = {'$ref': '#/components/schemas/PaymentTransactions'}
+                # #1102 documents only the new 409 refusal of the withdrawal operation.
+                if section == 'paths' and name == '/me/consents/{consentId}/withdrawal':
+                    conflict = reviewed['post']['responses']['409']
+                    self.assertTrue(conflict['description'].startswith('CONSENT_NOT_CURRENT'))
+                    conflict['description'] = 'CONSENT_DOCUMENT_CHANGED / CHILD_LIMIT_REACHED'
                 # #479 adds optional explanations; preserve every pre-existing report field.
                 if section=='schemas' and name=='ReportDetail':
                     reviewed['allOf'][1]['properties'].pop('explanations',None)
