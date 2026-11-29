@@ -209,7 +209,8 @@ test('토요일: 큰 버튼은 주말 되돌아보기, 안 푼 금요일은 오�
   await student(page)
   await homeState(page, 'sat')
   await expect(page.getByRole('button', { name: /주말 되돌아보기/ })).toBeVisible()
-  await expect(missedCard(page)).toHaveAccessibleName(/^아직 안 푼 문제 1개 · 금요일 오늘까지 풀 수 있어요/)
+  // #1110 v2: 토요일은 안 푼 문제 카드가 뭉치 말풍선과 같은 말이라 빼고 요일 칸으로 연다
+  await expect(missedCard(page)).toHaveCount(0)
   await expect(chip(page, '금')).toHaveAccessibleName('금요일 아직 안 풀었어요, 오늘까지 풀 수 있어요')
   // 다시 풀기는 주말 되돌아보기에서(칩은 지금 새로 시작·이어서 할 수 있는 날만)
   await expect(chipButtons(page)).toHaveCount(1)
@@ -257,7 +258,8 @@ test('일요일(프리미엄): 토요일과 같이 안 푼 문제 풀기·되돌
 
   await week(page, { weekday: 6, days: 'DDDD-' }, true)
   await expect(page.getByRole('button', { name: /주말 되돌아보기/ })).toBeVisible()
-  await expect(missedCard(page)).toHaveAccessibleName(/오늘까지 풀 수 있어요/)
+  await expect(missedCard(page)).toHaveCount(0)
+  await expect(chip(page, '금')).toHaveAccessibleName('금요일 아직 안 풀었어요, 오늘까지 풀 수 있어요')
   await expect(page.getByRole('main')).not.toContainText(NO_PAYMENT)
   await chips(page).getByRole('button', { name: '금요일 문제 풀기' }).click()
   await throughTodayScene(page)

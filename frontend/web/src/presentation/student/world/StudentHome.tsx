@@ -282,10 +282,8 @@ export function StudentHome({
                       ▶
                     </span>
                   </button>
-                  <p className="sh-cta-note">
-                    <span>안 푼 문제는 지금 풀고</span>
-                    <b>푼 문제는 다시 풀 수 있어요</b>
-                  </p>
+                  {/* 한 줄 작은 글(#1110 v2 6): 안 푼 날은 뭉치 말풍선·요일 칸이 이미 알려 준다 */}
+                  <p className="sh-cta-note">안 푼 문제는 지금 풀고, 푼 문제는 다시 풀 수 있어요</p>
                 </div>
               ) : theme.ending === 'ENDED' && theme.outro && !themeClosed(theme) ? (
                 // 시안 Home ended: "이야기의 끝 다시 보기"
@@ -333,8 +331,9 @@ export function StudentHome({
                   <span>다음 요일에 새 문제가 열려요.</span>
                 </p>
               )}
-              {ready && missed.length > 0 && (
-                // 시안 Home behind "아직 안 푼 문제 1개 · 화요일". 둘 이상이면 가장 앞 요일부터 열고, 다른 요일은 아래 요일 칩으로 고른다
+              {ready && missed.length > 0 && !theme.review.open && (
+                // 시안 Home behind "아직 안 푼 문제 1개 · 화요일". 둘 이상이면 가장 앞 요일부터 열고, 다른 요일은 아래 요일 칩으로 고른다.
+                // 되돌아보기가 열린 날(토요일·프리미엄 일요일)은 뭉치 말풍선과 같은 말이라 빼고 요일 칸 "?"로 연다(#1110 v2 6)
                 <button type="button" className="sh-missed" onClick={() => open(missed[0].missionId, 'THEME_DAY')}>
                   <b>
                     아직 안 푼 문제 {missed.length}개 · {dayList(missed)}

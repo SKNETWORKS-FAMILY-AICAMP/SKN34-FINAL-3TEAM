@@ -24,11 +24,13 @@ test('주간 테마 시작 이야기 → 월요일 문제·되묻기 → 마무�
     // 안 푼 문제를 풀 수 있는 마지막 날: 평일은 토요일, 토요일(프리미엄 일요일)은 오늘(#487 45행)
     const until = kstWeekday() === 6 ? '오늘까지' : '토요일까지'
     await expect(mondayChip).toHaveAccessibleName(monday ? '월요일 오늘 문제' : `월요일 아직 안 풀었어요, ${until} 풀 수 있어요`)
-    // 월요일 문제를 여는 버튼: 월요일에는 "오늘 단서 찾기", 화~토에는 "아직 안 푼 문제 N개 · 월…요일"(가장 앞 요일인 월요일부터 엶,
-    // 다른 요일은 요일 칩으로 고름 #487 42행)
+    // 월요일 문제를 여는 버튼: 월요일에는 "오늘 단서 찾기", 화~금에는 "아직 안 푼 문제 N개 · 월…요일"(가장 앞 요일인 월요일부터 엶,
+    // 다른 요일은 요일 칩으로 고름 #487 42행), 토요일은 그 카드가 없어(#1110 v2) 월요일 칸으로 연다
     const openMonday = monday
       ? page.getByRole('button', { name: '오늘 단서 찾기', exact: true })
-      : page.getByRole('button', { name: /^아직 안 푼 문제 \d개 · 월/ })
+      : kstWeekday() === 6
+        ? chips.getByRole('button', { name: '월요일 문제 풀기' })
+        : page.getByRole('button', { name: /^아직 안 푼 문제 \d개 · 월/ })
     await openMonday.click()
 
     // 그 주 처음 문제를 열면 시작 이야기부터(/student/theme/intro, #440 사용자 결정 2026-11-13·14). 옛 홈 카드의 시작 이야기 글은 여기로 옮겨 왔다
