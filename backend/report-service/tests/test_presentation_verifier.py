@@ -101,6 +101,51 @@ def test_numeric_rounding_percentage_change_and_unsupported_unicode(text, matche
     assert checked.payload()["numbersMatched"] is matched
 
 
+LEAKED_RULE = (  # 운영 주간 리포트 요약에 나간 문장 (#1103)
+    "그러나 일부 미션에서는 생각이 깊어지거나 사고력이 늘었다는 표현이 부족한 부분이 있어, "
+    "다음 주에 더 살펴보면 좋겠어요."
+)
+
+
+@pytest.mark.parametrize(
+    "text,allowed",
+    [
+        (LEAKED_RULE, False),
+        ("사고력이 늘었어요.", False),
+        ("사고력을 기르는 활동을 했어요.", False),
+        ("되묻기 뒤에 생각이 깊어졌어요.", False),
+        ("되묻기 뒤에 생각이 한층 깊어진 모습이에요.", False),
+        ("생각의 깊이가 더 깊어졌어요.", False),
+        ("생각하는 힘이 자랐어요.", False),
+        ("아이는 까닭을 깊이 생각해 보고 답을 다시 썼어요.", True),
+        ("되묻기 뒤에 글자 수가 20에서 35로 늘었어요.", True),
+        ("돌아보기에는 까닭을 찾는 게 어려웠다고 남겼어요.", True),
+        ("생각이 자주 바뀌었다고 돌아보기에 남겼어요.", True),
+        ("아이가 자기 생각을 까닭과 함께 적었어요.", True),
+    ],
+)
+def test_ability_and_depth_claims_are_not_allowed(text, allowed):
+    checked = ReportVerifier().verify(response(text), numbers_result(), ())
+    assert checked.content_allowed is allowed
+    assert checked.numbers_matched and checked.quotes_matched
+    assert checked.passed is allowed
+
+
+def test_forbidden_word_inside_a_verified_child_quote_is_allowed():
+    attempt_id, answer_id = uuid4(), uuid4()
+    source = EvidenceRecord(answer_id, attempt_id, 1, "책을 읽으면 사고력이 자란다고 생각해.", True)
+    citation = {
+        "attemptId": str(attempt_id),
+        "answerId": str(answer_id),
+        "answerVersion": 1,
+        "quote": "사고력이 자란다고 생각해",
+    }
+    quoted = response('아이는 "사고력이 자란다고 생각해"라고 썼어요.', [citation])
+    assert ReportVerifier().verify(quoted, numbers_result(), (source,)).passed
+    outside = response('아이는 "사고력이 자란다고 생각해"라고 썼고 사고력이 보여요.', [citation])
+    assert not ReportVerifier().verify(outside, numbers_result(), (source,)).content_allowed
+
+
 @pytest.mark.parametrize(
     "fault", [None, "unavailable", "missing-text", "wrong-attempt", "missing-id"]
 )

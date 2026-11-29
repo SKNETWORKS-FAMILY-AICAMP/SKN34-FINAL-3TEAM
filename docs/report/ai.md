@@ -336,10 +336,10 @@ uv run --frozen python ../../scripts/verify_scoring_m2.py --archive <m2_models.t
 
 ## 5. 리포트 서술·저녁 질문 (#64)
 
-- `POST /internal/report-narratives`(api-spec 4.2.1, `app/report_narrative/`). 서술·저녁 질문만 만들고 숫자 계산·대조·템플릿 전환은 report(class-diagram 5.2, P16). 사용량 `callType = REPORT_NARRATIVE`, 프롬프트 `report@1`(`/internal/versions`의 `reportNarrative`)
+- `POST /internal/report-narratives`(api-spec 4.2.1, `app/report_narrative/`). 서술·저녁 질문만 만들고 숫자 계산·대조·템플릿 전환은 report(class-diagram 5.2, P16). 사용량 `callType = REPORT_NARRATIVE`, 프롬프트 `report@3`(`/internal/versions`의 `reportNarrative`, #64 `@1` → #475 `@2` → #1103 `@3`. core 활성 항목을 이전 버전으로 지정한 환경은 새 이미지에서 503 `AI_PROMPT_VERSION_UNAVAILABLE`)
 - API 변경: 요청 `quotes[]`에 `answerVersion` 추가(report `NarrativeGenerator`가 근거 링크 버전으로 채움). 응답 `citedQuotes[].answerVersion`을 ai가 알 수 없던 문제 해소. 3.4 상세 `quotes`·저장 payload는 그대로
 - 인용: LLM이 `{후보 번호, 원문 구절}`을 고르고, 구절이 그 후보 원문의 부분 문자열이 아니거나 번호가 범위 밖이면 제외. ID·버전은 입력값. 서술 속 따옴표 문구와 `citedQuotes` 불일치는 report 대조에서 템플릿 전환
-- 프롬프트 규칙은 report `ReportVerifier` 통과 범위에 맞춤: 입력 수치·전후 변화 값만 아라비아 숫자로, 한글 수사·미션 제목·답 속 숫자(인용 밖) 금지, 점수·등급·레벨·순위 낱말과 사고력 향상 단정 금지, 기록 없는 유형은 "확인된 기록 없음", 미작성 돌아보기는 "쓰지 않음"
+- 프롬프트 규칙은 report `ReportVerifier` 통과 범위에 맞춤: 입력 수치·전후 변화 값만 아라비아 숫자로, 한글 수사·미션 제목·답 속 숫자(인용 밖) 금지, 점수·등급·레벨·순위·사고력 낱말 금지와 능력·생각 수준 평가 금지(#1103, 금지 문장을 예시로 적지 않고 규칙 문구를 본문에 옮기지 말라는 규칙 추가, `report@3`), 기록 없는 유형은 "확인된 기록 없음", 미작성 돌아보기는 "쓰지 않음"
 - LLM 입력에는 수치·미션 제목·답변·돌아보기 원문만. 학생 이름·ID와 시도·답변 ID는 넣지 않음(인용은 후보 번호로 지칭, NFR-SEC-03). 로그에 원문 미기록
 - P24(#391): 일일 리포트는 템플릿만 써 이 API를 호출하지 않는다(주간 리포트만 서술·저녁 질문)
 
@@ -368,7 +368,7 @@ core #43의 `GET /internal/model-versions/active`와 `model.version.activated.v1
 | `judgment` | `ai/judgment` | `judgment/prompts.py`, `judge@2` |
 | `followup` | `ai/followup` | `followup/prompts.py`, `followup@4` |
 | `analysis` | `ai/analysis` | `analysis_agent/prompts.py`, `analysis@4` (#454) |
-| `reportNarrative` | `ai/report-narrative` | `report_narrative/prompts.py`, `report@1` |
+| `reportNarrative` | `ai/report-narrative` | `report_narrative/prompts.py`, `report@3` (#1103) |
 | `reportTemplate` | `ai/report-template` | `analysis_agent/template_prompts.py`, `analysis-template@1` (#280) |
 | `missionDraft` | `ai/mission-draft` | `mission_draft/prompts.py`, `mission-draft@1` (#354) |
 | `themeDraft` | `ai/theme-draft` | `theme_draft/prompts.py`, `theme-draft@3`(생성·검토 프롬프트 한 묶음, #437·#535, #634 줄거리 종류로 @3) |
