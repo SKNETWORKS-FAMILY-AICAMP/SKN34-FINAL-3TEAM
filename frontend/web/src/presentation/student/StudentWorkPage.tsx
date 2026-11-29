@@ -357,6 +357,12 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
   // 답을 보내는 중(submit)은 아직 답 쓰기 화면이라 버튼 문구만 바꾼다. "다시 확인하기"가 뜬 RUNNING도 대기 표시를 같이 보인다
   const lastAnswer = a.answers.at(-1)
   const waiting = !a.finishedAt && !!f && (f.status === 'PENDING' || f.status === 'RUNNING' || actions.feedback.isPending)
+  // 바로 이어 쓰기(#1110 v2 add1 B): 서술형(테마 서술형 포함)이고 되묻기에 답할 수 있을 때만. 고르기 등은 예전처럼 쓰기 화면
+  const inlineAnswer = !waiting && canAddAnswer(a) && a.answers.length > 0 && a.mission.inputType === 'NARRATIVE' && draft?.answer.inputType === 'NARRATIVE'
+    ? draft.answer : null
+  // 제목: 아직 못 찾은 요소가 있으면 그 이름 + " 쓰기"(예: 까닭 하나 더 쓰기), 없으면 되묻기 종류, 그것도 없으면 기본
+  const inlineTodo = f?.judgment?.elements?.find((e) => !e.satisfied)?.label
+  const inlineTitle = inlineTodo ? `${inlineTodo} 쓰기` : f?.followup ? followupLabel(f.followup.type) : '까닭 하나 더 쓰기'
   const waitStartedAt = waitStart && waitStart.answerId === lastAnswer?.answerId ? waitStart.at : undefined
   // 대기 화면 "움직임 줄이기"(#847, WCAG 2.2.2 "5초 넘게 움직이는 것은 멈출 수 있어야", 이슈 지침 "MissionScene 방식"):
   // 기본은 OS 설정을 따르고, 체크하면 멈춘 그림 + 문구만. MissionScene처럼 OS가 줄이기면 체크를 풀 수 없다.
@@ -723,10 +729,10 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
             {f && (
               // 화면 읽기 영역은 이 상자 하나: 대기 표시도 안에 넣어 결과가 오면 같은 영역의 내용이 바뀌며 읽힌다(#847)
               <div ref={result} tabIndex={-1} className="ux-feedback sw-feedback" role="status" data-waiting={waiting || undefined}>
+                {/* 결과 전구만(#1110 v2): "찾았다!" 글자 꼬리표는 칭찬 한 줄과 같은 말이라 뺌. 뭉치 머리 쪽에서 "?"가 전구로 켜진다 */}
                 {found && !solved && (
                   <span className="sw-found" aria-hidden="true" data-reduce={reduceMotion || undefined}>
                     <Bulb />
-                    찾았다!
                   </span>
                 )}
                 {/* 뭉치 묶음(#1110 v3): 뭉치 + 칭찬 한 줄(작게) → 질문(크게) → 칩. 대기 중에는 대기 그림이 뭉치를 대신한다.
@@ -757,13 +763,16 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
                 {f.judgment?.m2Notices?.map((notice) => (
                   <p key={notice}>{notice}</p>
                 ))}
-                {f.judgment?.result === 'HELD' && (
-                  <p>질문을 다시 읽고 생각을 조금 더 써 볼까요?</p>
+                {/* 뭉치 묶음 글은 칭찬 한 줄(위 제목, 작게) → 질문(크게) → 칩만(#1110 v2). 되묻기 종류 꼬리표("더 말해 보기")는 아래 이어 쓰기 제목으로 옮김.
+                    보류 안내("질문을 다시 읽고…")는 되묻기가 없을 때만 질문 자리에 */}
+                {f.judgment?.result === 'HELD' && !f.followup && (
+                  <div className="sw-ask">
+                    <p className="sw-ask-text">질문을 다시 읽고 생각을 조금 더 써 볼까요?</p>
+                  </div>
                 )}
                 {f.followup && (
                   <div className="sw-ask">
                     <div>
-                      <span className="sw-chip">{followupLabel(f.followup.type)}</span>
                       <p className="sw-ask-text">{f.followup.question}</p>
                       <small className="sw-source">
                         {f.followup.source === 'BANK'
@@ -822,7 +831,51 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
                   다시 확인하기
                 </button>
               )}
-              {canAddAnswer(a) && a.answers.length > 0 && (
+              {inlineAnswer ? (
+                // 바로 이어 쓰기(#1110 v2 add1 B, 서술형만): 다른 화면으로 가지 않고 뭉치 묶음 아래에서 쓰고 보낸다.
+                // 쓰기 화면과 같은 draft·change()(600ms 자동 저장, 같은 초안)·submit()(같은 검사·API·followupId)을 쓴다
+                <div className="sw-inline">
+                  <label className="sw-inline-title" htmlFor="sw-inline-text">{inlineTitle}</label>
+                  <textarea
+                    id="sw-inline-text"
+                    className="sw-inline-text"
+                    value={inlineAnswer.text}
+                    placeholder="여기에 까닭을 한 가지 더 써 봐."
+                    maxLength={2400}
+                    aria-describedby={inlineAnswer.text.trim() ? undefined : 'sw-inline-why'}
+                    onChange={(e) => change({ ...inlineAnswer, text: e.target.value })}
+                    // 답변 칸과 같게 붙여넣기·끌어다 놓기 막기(P28)
+                    onPaste={(e) => e.preventDefault()}
+                    onDrop={(e) => e.preventDefault()}
+                  />
+                  {/* 쓰기 화면 답 칸과 같은 보호자 받아쓰기 표시(같은 draft 값 dictatedByGuardian, 빼면 보낼 길이 없어짐) */}
+                  <label className="ux-guardian">
+                    <input
+                      type="checkbox"
+                      checked={inlineAnswer.dictatedByGuardian}
+                      onChange={(e) => change({ ...inlineAnswer, dictatedByGuardian: e.target.checked })}
+                    />
+                    보호자가 아이의 말을 그대로 적었어요.
+                  </label>
+                  <div className="sw-inline-row">
+                    <small className="sw-inline-count">{inlineAnswer.text.length} / 2400자</small>
+                    <button
+                      type="button"
+                      className="mg-start sw-go sw-inline-send"
+                      disabled={!inlineAnswer.text.trim() || (pending && !actions.save.isPending) || saveState === 'CONFLICT' || submitQueued}
+                      aria-busy={submitQueued}
+                      onClick={() => {
+                        if (saveState === 'SAVING' || actions.save.isPending) setSubmitQueued(true)
+                        else void submit()
+                      }}
+                    >
+                      {submitQueued ? '저장하고 보내는 중이에요' : actions.submit.isPending ? '보내는 중이에요' : '뭉치에게 보내기'}
+                      <span aria-hidden="true"> →</span>
+                    </button>
+                  </div>
+                  {!inlineAnswer.text.trim() && <small id="sw-inline-why" className="sw-inline-why">한 글자라도 쓰면 보낼 수 있어요.</small>}
+                </div>
+              ) : canAddAnswer(a) && a.answers.length > 0 && (
                 <button type="button" className="mg-start sw-go sw-answer-go" onClick={() => setMore(true)}>
                   질문에 답하기 <span aria-hidden="true">→</span>
                 </button>
