@@ -1979,3 +1979,23 @@
 @media (max-width: 900px) {
   #class-journal .st-world .sw-body-feedback[data-waiting] .sw-answers { margin-left: 0; }
 }
+
+/* ── 피드백 화면도 같은 말풍선(#1110 add2 12'): 내 답 묶음(크림) → 내 말풍선, 뭉치 묶음(하늘) → 뭉치 말풍선. 내용·흐름은 그대로 ── */
+#class-journal .st-world .sw-body-feedback:not([data-waiting]) .sw-answers {
+  margin-left: clamp(0px, 14vw, 180px);
+  padding: 18px 24px;
+  border: 2px solid var(--st-line-cream);
+  border-radius: 28px 28px 8px 28px;
+  background: var(--st-cream);
+  box-shadow: 0 5px 0 var(--st-line-cream);
+}
+#class-journal .st-world .sw-body-feedback:not([data-waiting]) .sw-version .cj-quote { padding: 0; border-radius: 0; background: none; }
+#class-journal .st-world .sw-body-feedback .sw-feedback:not([data-waiting]) {
+  border: 2px solid var(--st-line);
+  border-radius: 28px 28px 28px 8px;
+  background: #ffffff;
+  box-shadow: 0 5px 0 var(--st-line);
+}
+@media (max-width: 900px) {
+  #class-journal .st-world .sw-body-feedback:not([data-waiting]) .sw-answers { margin-left: 0; }
+}
