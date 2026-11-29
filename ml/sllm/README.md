@@ -16,7 +16,7 @@
 | 기반 모델 | `cyankiwi/gemma-4-26B-A4B-it-qat-AWQ-INT4` (Apache-2.0, 17.2GB `model.safetensors` 1개) | SageMaker는 S3 `base-awq/`를 쓴다. 이 파일은 HF에서 받은 단일 파일(sha256 `c0b6bbe9…`, HF LFS 값과 같음)을 4조각으로 나눈 것이다(#745). 이전 RunPod 서버리스 서빙 이미지에 들어간 저장소는 빌드 기록이 없어 **미확인** |
 | 기반 revision | `76373001e106330a6815f237ef00838c7fed9356` (2026-10-19 수정) | S3 `base-awq/`의 원본 revision. 이전 RunPod 서빙 이미지에 들어간 revision은 **미확인** |
 | 어댑터 | PEFT LoRA, r=16, alpha=16, dropout 0, `q_proj`·`k_proj`·`v_proj`·`o_proj` | `adapter_config.json` |
-| 학습 기준 모델 | `google/gemma-4-26B-A4B-it-qat-q4_0-unquantized`(QAT 16비트 원본). 학습 환경 경로 `models/gemma-4-26b-qat`(작업 폴더 기준), `train_lora.py` `load_in_4bit=False` | 학습 담당 kim-4480 확인(2026-11-18, #745). revision은 **미확인**. 학습은 16비트 원본으로 했고, 서빙은 AWQ 양자화본에 얹는다(학습 때와 기반이 다름) |
+| 학습 기준 모델 | `google/gemma-4-26B-A4B-it-qat-q4_0-unquantized`(QAT 16비트 원본). 학습 당시 Pod 경로 `/workspace/models/gemma-4-26b-qat`, `train_lora.py` `load_in_4bit=False` | 학습 담당 kim-4480 확인(2026-11-18, #745). revision은 **미확인**. 학습은 16비트 원본으로 했고, 서빙은 AWQ 양자화본에 얹는다(학습 때와 기반이 다름) |
 | merge 버전 | 없음 | AWQ에 합치려면 bf16 원본에 합친 뒤 다시 양자화해야 함 |
 
 ### 어댑터 파일

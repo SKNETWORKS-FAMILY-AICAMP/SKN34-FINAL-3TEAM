@@ -33,3 +33,9 @@ evaluation/results/memory/load-manifest__*.json
 evaluation/results/memory/answer-check__*
 evaluation/results/memory/*.explain-sheet.csv
 evaluation/results/memory/hybrid-rewrites__*
+
+# #1100 ml/sllm 스크립트를 저장소 루트에서 실행할 때 기본 상대 경로(AI Hub 데이터·가중치·생성 원문)
+/data/
+/models/
+/outputs/
+/vllm-env/

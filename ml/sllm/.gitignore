@@ -1,0 +1,8 @@
+# AI Hub 원본·가공본·모델 가중치·생성 원문은 저장소에 넣지 않는다 (NFR-DAT-03). scripts/ 기본 경로
+data/
+models/
+outputs/
+vllm-env/
+*.jsonl
+*.zip
+*.safetensors
