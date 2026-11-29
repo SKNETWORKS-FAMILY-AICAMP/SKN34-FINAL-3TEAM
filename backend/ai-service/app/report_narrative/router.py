@@ -3,8 +3,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 
 from app.config import get_settings
+from app.dependencies import get_report_llm
 from app.llm.base import LlmClient
-from app.llm.report import get_report_llm
 from app.report_narrative.models import NarrativeRequest, NarrativeResponse
 from app.report_narrative.service import NarrativeService
 

@@ -4,7 +4,7 @@
   1. 공통           EmbeddingClient        재시도·사용량 기록 (base.LlmClient와 같은 방식)
   2. OpenAI         OpenAIEmbeddingClient  EMBEDDING_PROVIDER=openai
   3. 가짜·미설정    FakeEmbeddingClient·UnconfiguredEmbeddingClient
-  4. 제공자 선택    create_embedder·get_embedder
+  4. 제공자 선택    create_embedder (라우터 의존성 get_embedder는 app/dependencies.py)
 
 타임아웃·재시도·대기는 LLM 공통 설정(P12)을 그대로 쓴다. 요청 1회 = 사용량 1건
 (callType은 요청 purpose로 정함: KNOWLEDGE → KNOWLEDGE_EMBEDDING, MEMORY → MEMORY_EMBEDDING #565).
@@ -18,7 +18,6 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
 import openai
-from fastapi import Request
 
 from app.config import Settings
 from app.knowledge.contracts import EmbeddingPurpose
@@ -249,8 +248,3 @@ def create_embedder(settings: Settings, recorder: UsageRecorder) -> EmbeddingCli
         timeout=settings.llm_timeout,
         recorder=recorder,
     )
-
-
-def get_embedder(request: Request) -> EmbeddingClient:
-    """라우터 의존성: 기동 시 만든 app.state.embedder. 테스트는 dependency_overrides로 교체."""
-    return request.app.state.embedder

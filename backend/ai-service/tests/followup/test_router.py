@@ -1,9 +1,9 @@
 from fastapi.testclient import TestClient
 
 from app.bootstrap import create_app
+from app.dependencies import get_llm
 from app.followup.prompts import GeneratedQuestion
 from app.llm.base import LlmError
-from app.llm.providers import get_llm
 from tests.fakes import FakeLlm
 
 HEADERS = {"X-Internal-Token": "test-token"}

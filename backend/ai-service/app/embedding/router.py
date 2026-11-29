@@ -2,9 +2,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
+from app.dependencies import get_embedder
 from app.embedding.service import EmbeddingService
 from app.knowledge.contracts import EmbeddingRequest, EmbeddingResponse
-from app.llm.embeddings import EmbeddingClient, get_embedder
+from app.llm.embeddings import EmbeddingClient
 
 router = APIRouter(prefix="/internal/embeddings", tags=["embedding"])
 
