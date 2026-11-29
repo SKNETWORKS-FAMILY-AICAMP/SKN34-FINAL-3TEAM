@@ -491,10 +491,10 @@
 /* 미리 보기 상자: 고르는 중인 테마 색으로 칠한다 */
 #class-journal .cj-app-student .st-custom-preview-box {
   position: relative;
-  border: 3px solid var(--sk-line);
+  border: 0;
   border-radius: 30px;
-  background: var(--st-preview-frame, var(--sk-frame));
-  box-shadow: var(--sk-shadow);
+  background: var(--st-page);
+  box-shadow: none;
   overflow: hidden;
   transition: background-color 0.45s ease;
 }
@@ -505,7 +505,7 @@
 #class-journal .cj-app-student .st-preview-head span { display: flex; flex: none; gap: 4px; white-space: nowrap; }
 #class-journal .cj-app-student .st-preview-head em,
 #class-journal .cj-app-student .st-preview-head i { padding: 4px 10px; border-radius: 999px; font-style: normal; font-weight: 700; font-size: var(--st-fs-xs, 14px); }
-#class-journal .cj-app-student .st-preview-head em { background: var(--st-preview-frame, var(--sk-frame)); color: var(--sk-ink); }
+#class-journal .cj-app-student .st-preview-head em { background: var(--st-sky); color: var(--sk-ink); }
 #class-journal .cj-app-student .st-preview-head i { border: 1.5px solid var(--sk-ink); }
 #class-journal .cj-app-student .st-preview-scene { position: relative; aspect-ratio: 5 / 4; border: 2px solid var(--sk-line); border-radius: 18px; overflow: hidden; }
 #class-journal .cj-app-student .st-preview-art { position: absolute; inset: 0; }
@@ -627,7 +627,7 @@
 #class-journal .cj-app-student .st-custom-page .st-next-unlock.is-ready { display: block; }
 #class-journal .cj-app-student .st-custom-page .st-next-bar { height: 14px; overflow: hidden; border: 2px solid var(--sk-line); border-radius: 999px; background: #ffffff; }
 #class-journal .cj-app-student .st-custom-page .st-next-bar > span { display: block; height: 100%; border-radius: 999px; background: var(--sk-accent); }
-#class-journal .cj-app-student .st-world .st-custom-page .st-pick-friend { gap: 4px; padding: 10px 8px 12px; background: var(--st-friend-tint, var(--sk-paper)); }
+#class-journal .cj-app-student .st-world .st-custom-page .st-pick-friend { gap: 4px; padding: 10px 8px 12px; background: var(--sk-paper); }
 #class-journal .cj-app-student .st-custom-page .st-pick-friend strong { font-size: 18px; }
 #class-journal .cj-app-student .st-custom-page .st-pick-friend .st-pick-pill { align-self: center; padding: 2px 10px; background: var(--sk-paper); font-size: var(--st-fs-xs, 14px); }
 #class-journal .cj-app-student .st-custom-page .st-pick-friend .st-pick-pill[data-kind='using'] { background: var(--sk-ink); color: #ffffff; }
@@ -1335,4 +1335,33 @@
 @media (prefers-reduced-motion: reduce) {
   #class-journal .cj-app-student .st-missions-page .st-card:has(.st-card-open:active),
   #class-journal .cj-app-student .st-chips button:active { transform: none; }
+}
+
+/* ── 꾸미기 질감(#1110 v3) + 지난 점검 D: 친구 색 바탕 대신 흰 카드, 상태 칩은 한 줄, 설명은 한 글자만 넘어가지 않게 ── */
+#class-journal .cj-app-student .st-custom-page .st-pick-pill { white-space: nowrap; }
+#class-journal .cj-app-student .st-custom-page :is(p, small, .st-pick-desc) { text-wrap: pretty; }
+#class-journal .cj-app-student .st-custom-page .st-pick small { text-wrap: balance; }
+#class-journal .cj-app-student .st-points-pill { border: 0; background: var(--st-cream); box-shadow: none; }
+#class-journal .cj-app-student .st-friend-ring circle { fill: var(--st-sky); stroke: none; }
+
+/* ── 도움말·문의·추억 찾기 질감(#1110 v3): 학생 화면 안에서만(.cj-app-student). 링크형 단추·탭·예시 칩은 보조 단추,
+   문의 칸은 읽는 묶음이라 테두리·그림자 없이 바탕색만 ── */
+#class-journal#class-journal .cj-app-student :is(.service-help-footer a, .support-kind-tabs button, .st-memory-examples button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border: 2px solid var(--st-line);
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 4px 0 var(--st-line);
+  color: var(--st-ink);
+  text-decoration: none;
+}
+#class-journal#class-journal .cj-app-student :is(.service-help-footer a, .support-kind-tabs button, .st-memory-examples button):hover { background: var(--st-sky); }
+#class-journal#class-journal .cj-app-student :is(.service-help-footer a, .support-kind-tabs button, .st-memory-examples button):active { transform: translateY(4px); box-shadow: none; }
+#class-journal#class-journal .cj-app-student .support-kind-tabs button[aria-pressed='true'] { border-color: var(--st-ink); background: var(--st-ink); box-shadow: 0 4px 0 #0b2a26; color: #ffffff; }
+#class-journal .cj-app-student .st-help-support { border: 0; box-shadow: none; }
+#class-journal .cj-app-student .st-help-notice { border: 0; }
+@media (prefers-reduced-motion: reduce) {
+  #class-journal#class-journal .cj-app-student :is(.service-help-footer a, .support-kind-tabs button, .st-memory-examples button):active { transform: none; }
 }

@@ -299,7 +299,7 @@ function NextUnlock({ shop, tab }: { shop: LookShop; tab: CustomizeTab }) {
   const left = tabOrder(catalog, tab).filter((i) => !i.unlocked && i.onSale && i.pricePoints > 0)
   if (!left.length) return <p className="st-next-unlock is-done" role="status">이 화면 꾸미기를 모두 열었어요. 멋져요!</p>
   const ready = left.filter((i) => i.pricePoints <= balance).length
-  if (ready) return <p className="st-next-unlock is-ready">지금 열 수 있는 꾸미기 <b>{ready}개</b> · 연두 표시를 눌러 봐</p>
+  if (ready) return <p className="st-next-unlock is-ready">지금 열 수 있는 꾸미기 <b>{ready}개</b> · '열 수 있어요' 표시를 눌러 봐</p>
   // sort는 안정 정렬이라 값이 같으면 목록 차례가 남는다
   const next = [...left].sort((a, b) => a.pricePoints - b.pricePoints)[0]
   const need = next.pricePoints - balance
@@ -384,7 +384,7 @@ function Preview({ shop, picks, tab }: { shop: LookShop; picks: Picks; tab: Cust
             </div>
           </div>
         </div>
-        <p className="st-meta">이 테마를 쓰면 바깥 테두리와 홈 그림이 같이 바뀌어요.</p>
+        <p className="st-meta">이 테마를 쓰면 홈 그림이 바뀌어요.</p>
       </>
     )
 

@@ -407,8 +407,8 @@
 }
 /* 물건마다 예전 이름표 색(#1093 고치기 전 그대로). 연한 하늘색 벽과 구분되게 */
 #class-journal .cj-app-student .st-world .st-tag-desk { --st-sign-bg: var(--sk-yellow); }
-#class-journal .cj-app-student .st-world .st-tag-wardrobe { --st-sign-bg: #f7aec4; }
-#class-journal .cj-app-student .st-world .st-tag-window { --st-sign-bg: #cfe6fa; }
+#class-journal .cj-app-student .st-world .st-tag-wardrobe { --st-sign-bg: var(--st-cream); }
+#class-journal .cj-app-student .st-world .st-tag-window { --st-sign-bg: var(--st-sky); }
 #class-journal .cj-app-student .st-world .st-tag-door { --st-sign-bg: var(--st-sky); }
 #class-journal .cj-app-student .st-world .st-tag-shelf { --st-sign-bg: var(--st-sky); }
 #class-journal .cj-app-student .st-world .st-tag-board { --st-sign-bg: var(--st-cream); }
@@ -1100,4 +1100,24 @@
 #class-journal .cj-app-student .st-dthumb { background-color: #FFFDF6; }
 @media (max-width: 640px) {
   #class-journal .cj-app-student .st-decor-colors { grid-column: 1 / -1; }
+}
+
+/* ── 미니룸 v2(#1110 v3 + 지난 점검 D) ──
+   - 이름표: 옅은 하늘 선 + 같은 색 아랫단(분홍 이름표는 크림으로)
+   - 새 액자 알림은 폭을 줄여 가운데 뭉치·오른쪽 아래 안내 말풍선을 가리지 않게
+   - 방 아래 기록 카드는 읽는 묶음이라 테두리 없이, 노랑 대신 크림 */
+#class-journal .cj-app-student .st-world .st-room-sign { box-shadow: 0 0.15em 0 var(--st-line); }
+#class-journal .cj-app-student .st-world .st-room-tag:focus-visible .st-room-sign { outline-color: var(--st-ink); }
+#class-journal .cj-app-student .st-room-new {
+  max-width: min(470px, 40%);
+  border: 2px solid var(--st-line);
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 4px 0 var(--st-line);
+}
+#class-journal .cj-app-student .st-room-record { border: 0; }
+#class-journal .cj-app-student .st-room-record.is-yellow { background: var(--st-cream); }
+#class-journal .cj-app-student .st-world .st-room-chip.is-yellow { border-color: var(--st-line-cream); background: var(--st-cream); box-shadow: 0 4px 0 var(--st-line-cream); }
+@media (max-width: 640px) {
+  #class-journal .cj-app-student .st-room-new { max-width: none; }
 }

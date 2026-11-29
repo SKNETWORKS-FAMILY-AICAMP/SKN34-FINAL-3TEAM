@@ -1750,3 +1750,8 @@
   #class-journal .st-world .sw-done-card h2 { animation: none; }
   #class-journal .st-world .sw-done-sub:active { transform: none; }
 }
+/* 낱말 물어보기(#1110 v3): 뭉치 얼굴 + 글자를 보조 단추 모양으로 */
+#class-journal .st-world .sw-word-trigger { padding: 6px 8px 6px; border: 2px solid var(--st-line); border-radius: 16px; background: #ffffff; box-shadow: 0 4px 0 var(--st-line); font-family: var(--st-ui); font-weight: var(--st-ui-weight); }
+#class-journal .st-world .sw-word-trigger:hover { background: var(--st-sky); }
+#class-journal .st-world .sw-word-trigger:active { transform: translateY(4px); box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { #class-journal .st-world .sw-word-trigger:active { transform: none; } }

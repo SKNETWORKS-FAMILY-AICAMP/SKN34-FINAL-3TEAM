@@ -498,3 +498,9 @@
   border-radius: 12px;
   background: #fff;
 }
+
+/* ── PIN 화면 질감(#1110 v3): 뭉치는 동그라미 틀 없이, 알약 단추는 보조 단추, 확인은 주 단추(노랑+금색 아랫단) ── */
+#class-journal .st-world .sl-buddy { border: 0; border-radius: 0; background: none; }
+#class-journal .st-world .device-login .sl-pill { border: 2px solid var(--st-line); border-radius: 14px; background: #ffffff; box-shadow: 0 4px 0 var(--st-line); }
+#class-journal .st-world .device-login .sl-pill:hover { background: var(--st-sky); }
+#class-journal .st-world .device-login .pin-keys .pin-ok:not(:disabled) { border: 0; background: var(--st-yellow); box-shadow: 0 7px 0 var(--st-yellow-lip); }

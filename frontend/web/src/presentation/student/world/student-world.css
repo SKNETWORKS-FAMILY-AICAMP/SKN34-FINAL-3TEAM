@@ -234,43 +234,60 @@
 }
 
 /* ── 누르는 것의 질감(#1110 v3 C2): 주 단추 = 노랑 + 금색 아랫단, 보조 단추·누르는 카드 = 흰 바탕 + 옅은 하늘 선·아랫단.
-   누르면 아랫단만큼 내려가고 그림자가 없어진다. 화면별 단추 클래스가 이 묶음에 이름을 더한다 ── */
-#class-journal .cj-app-student :is(.st-button.st-primary, .sh-cta:not(.sh-cta-plain), .tw-go:not(.tw-go-plain), .sw-done-home, .mg-start, .st-album-go) {
+   누르면 아랫단만큼 내려가고 그림자가 없어진다. 화면별 CSS는 화면마다 늦게 불려 순서를 믿을 수 없어,
+   id를 두 번 써서(#class-journal#class-journal) 화면별 규칙(id 하나)보다 늘 앞서게 한다. 크기·여백은 화면별 규칙 그대로 ── */
+#class-journal#class-journal .cj-app-student :is(.st-button.st-primary, .sh-cta:not(.sh-cta-plain), .tw-go:not(.tw-go-plain), .sw-done-home, .mg-start, .st-album-go, .st-room-go, .st-custom-go, .st-memory-go, .cj-primary) {
   border: 0;
   border-radius: 20px;
   background: var(--st-yellow);
   box-shadow: 0 7px 0 var(--st-yellow-lip);
   color: var(--st-ink);
 }
-#class-journal .cj-app-student :is(.st-button.st-primary, .sh-cta:not(.sh-cta-plain), .tw-go:not(.tw-go-plain), .sw-done-home, .mg-start, .st-album-go):hover:not(:disabled) {
+#class-journal#class-journal .cj-app-student :is(.st-button.st-primary, .sh-cta:not(.sh-cta-plain), .tw-go:not(.tw-go-plain), .sw-done-home, .mg-start, .st-album-go, .st-room-go, .st-custom-go, .st-memory-go, .cj-primary):hover:not(:disabled) {
   background: #ffe39a;
   color: var(--st-ink);
 }
-#class-journal .cj-app-student :is(.st-button.st-primary, .sh-cta:not(.sh-cta-plain), .tw-go:not(.tw-go-plain), .sw-done-home, .mg-start, .st-album-go):active:not(:disabled) {
+#class-journal#class-journal .cj-app-student :is(.st-button.st-primary, .sh-cta:not(.sh-cta-plain), .tw-go:not(.tw-go-plain), .sw-done-home, .mg-start, .st-album-go, .st-room-go, .st-custom-go, .st-memory-go, .cj-primary):active:not(:disabled) {
   transform: translateY(7px);
   box-shadow: none;
 }
-#class-journal .cj-app-student :is(.st-button:not(.st-primary), .sh-cta-plain, .tw-go-plain, .cj-secondary, .mg-read, .mg-back) {
+#class-journal#class-journal .cj-app-student :is(.st-button.st-primary, .sh-cta, .tw-go, .sw-done-home, .mg-start, .st-album-go, .st-room-go, .st-custom-go, .st-memory-go, .cj-primary):disabled {
+  box-shadow: 0 7px 0 var(--st-lock-line);
+  background: var(--st-lock-bg);
+  color: var(--st-lock-ink);
+}
+#class-journal#class-journal .cj-app-student :is(.st-button:not(.st-primary), .sh-cta-plain, .tw-go-plain, .cj-secondary, .mg-read, .mg-back, .st-room-btn:not(.st-room-go), .st-room-album, .st-pill-link, .st-dark-button, .st-help-tour, .st-pill-back, .tw-bubble-btn) {
   border: 2px solid var(--st-line);
   border-radius: 16px;
   background: #ffffff;
   box-shadow: 0 5px 0 var(--st-line);
   color: var(--st-ink);
 }
-#class-journal .cj-app-student :is(.st-button:not(.st-primary), .sh-cta-plain, .tw-go-plain, .cj-secondary, .mg-read, .mg-back):hover:not(:disabled) {
+#class-journal#class-journal .cj-app-student :is(.st-button:not(.st-primary), .sh-cta-plain, .tw-go-plain, .cj-secondary, .mg-read, .mg-back, .st-room-btn:not(.st-room-go), .st-room-album, .st-pill-link, .st-dark-button, .st-help-tour, .st-pill-back, .tw-bubble-btn):hover:not(:disabled) {
   background: var(--st-sky);
   color: var(--st-ink);
 }
-#class-journal .cj-app-student :is(.st-button:not(.st-primary), .sh-cta-plain, .tw-go-plain, .cj-secondary, .mg-read, .mg-back):active:not(:disabled) {
+#class-journal#class-journal .cj-app-student :is(.st-button:not(.st-primary), .sh-cta-plain, .tw-go-plain, .cj-secondary, .mg-read, .mg-back, .st-room-btn:not(.st-room-go), .st-room-album, .st-pill-link, .st-dark-button, .st-help-tour, .st-pill-back, .tw-bubble-btn):active:not(:disabled) {
   transform: translateY(5px);
   box-shadow: none;
 }
-#class-journal .cj-app-student :is(.st-button, .sh-cta, .tw-go, .sw-done-home, .mg-start, .st-album-go, .cj-secondary, .st-nav button):focus-visible {
+#class-journal#class-journal .cj-app-student :is(.mg-read, .tw-go-plain, .st-button:not(.st-primary))[aria-pressed='true'] {
+  border-color: var(--st-yellow-lip);
+  background: var(--st-cream);
+  box-shadow: 0 5px 0 var(--st-yellow-lip);
+}
+#class-journal#class-journal .cj-app-student :is(.st-button, .sh-cta, .tw-go, .sw-done-home, .mg-start, .mg-read, .mg-back, .st-album-go, .st-room-go, .st-custom-go, .st-memory-go, .cj-primary, .cj-secondary, .st-room-btn, .st-room-album, .st-pill-link, .st-dark-button, .st-help-tour, .st-pill-back, .tw-bubble-btn, .st-nav button):focus-visible {
   outline: 3px solid var(--st-ink);
   outline-offset: 4px;
 }
+/* 기간 고르기 같은 묶음 단추: 묶음 테두리는 빼고 단추마다 보조 단추, 고른 것은 진청록 */
+#class-journal#class-journal .cj-app-student .st-segment { gap: 8px; padding: 0 0 5px; border: 0; background: none; }
+#class-journal#class-journal .cj-app-student .st-segment button { border: 2px solid var(--st-line); border-radius: 14px; background: #ffffff; box-shadow: 0 4px 0 var(--st-line); color: var(--st-ink); }
+#class-journal#class-journal .cj-app-student .st-segment button[aria-pressed='true'] { border-color: var(--st-ink); background: var(--st-ink); box-shadow: 0 4px 0 #0b2a26; color: #ffffff; }
+/* 보기만 하는 꼬리표: 테두리 없이 바탕색만 */
+#class-journal#class-journal .cj-app-student .st-album-count { border: 0; background: var(--st-sky); box-shadow: none; }
 @media (prefers-reduced-motion: reduce) {
-  #class-journal .cj-app-student :is(.st-button, .sh-cta, .tw-go, .sw-done-home, .mg-start, .st-album-go, .cj-secondary, .st-nav button):active { transform: none; }
+  #class-journal#class-journal .cj-app-student :is(.st-button, .sh-cta, .tw-go, .sw-done-home, .mg-start, .mg-read, .mg-back, .st-album-go, .st-room-go, .st-custom-go, .st-memory-go, .cj-primary, .cj-secondary, .st-room-btn, .st-room-album, .st-pill-link, .st-dark-button, .st-help-tour, .st-pill-back, .tw-bubble-btn, .st-nav button, .st-segment button):active { transform: none; }
 }
 #class-journal .st-stage {
   flex: 1;

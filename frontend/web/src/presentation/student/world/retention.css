@@ -115,7 +115,7 @@
 /* 뭉치 친구들(#648): 친구 색 바탕 */
 #class-journal .st-pick-friend .st-companion {
   border-radius: 50%;
-  background: var(--st-friend-tint, transparent);
+  background: transparent;
 }
 #class-journal .st-lock {
   display: inline-flex;
