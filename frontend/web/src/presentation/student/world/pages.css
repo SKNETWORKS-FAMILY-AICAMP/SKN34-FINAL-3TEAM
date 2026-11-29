@@ -1004,7 +1004,8 @@
 #class-journal .cj-app-student .st-activity-name h3 { margin: 0; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 21px; }
 #class-journal .cj-app-student .st-activity-name small { font-size: 14px; color: var(--sk-sub); }
 #class-journal .cj-app-student .st-activity-reflect { flex: 2 1 340px; margin: 0; font-family: var(--st-body); font-weight: 700; font-size: 17px; }
-#class-journal .cj-app-student .st-activity-reflect b { font-family: var(--st-body); margin-right: 8px; padding: 2px 10px; border-radius: 999px; background: var(--sk-soft); font-size: 14px; }
+/* 돌아보기 난이도 칩: 700 글자 안 b가 900(bolder)으로 그려지지 않게 칩 규칙(--st-ui 800)으로(#1095) */
+#class-journal .cj-app-student .st-activity-reflect b { font-family: var(--st-ui); font-weight: var(--st-ui-weight); margin-right: 8px; padding: 2px 10px; border-radius: 999px; background: var(--sk-soft); font-size: 14px; }
 #class-journal .cj-app-student .st-activity-reflect .st-activity-note { display: inline; margin: 0; font-size: inherit; }
 
 /* ── 친구 생각 (시안 Community): 왼쪽 미션 목록, 오른쪽 글 ── */
