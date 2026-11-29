@@ -774,14 +774,11 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
                   <div className="sw-ask">
                     <div>
                       <p className="sw-ask-text">{f.followup.question}</p>
-                      <small className="sw-source">
-                        {f.followup.source === 'BANK'
-                          ? '질문 은행'
-                          : f.followup.source === 'LLM_RETRY'
-                            ? '재생성된 질문'
-                            : 'AI 질문'}
-                        {isDemo ? ' · 시연 예시' : ''}
-                      </small>
+                      {/* 질문 출처는 학생 화면에서 질문 은행으로 대체했을 때만(FN-JDG-06 "재실패 시 중립 질문 은행 사용·출처 표시",
+                          functional-spec.md:237). "AI 질문"·"재생성된 질문"은 숨김(#1110, 데이터·학부모·관리자 화면은 그대로) */}
+                      {f.followup.source === 'BANK' && (
+                        <small className="sw-source">질문 은행{isDemo ? ' · 시연 예시' : ''}</small>
+                      )}
                     </div>
                   </div>
                 )}
