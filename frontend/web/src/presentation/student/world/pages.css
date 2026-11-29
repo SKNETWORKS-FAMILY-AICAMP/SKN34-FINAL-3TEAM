@@ -204,7 +204,7 @@
 }
 #class-journal .cj-app-student .st-points-page .st-balance strong { font-size: 80px; line-height: 1; margin: 0 6px; }
 /* 이번 주 진행(#미니룸이슈 49): 잔액 아래 한 줄 */
-#class-journal .cj-app-student .st-points-page .st-week-progress { margin: 0; font-size: 16px; color: var(--sk-ink); }
+#class-journal .cj-app-student .st-points-page .st-week-progress { margin: 0; font-family: var(--st-body); font-size: 16px; color: var(--sk-ink); }
 #class-journal .cj-app-student .st-points-page .st-button.st-primary { align-self: flex-start; border-radius: 999px; min-height: 52px; font-size: 19px; }
 #class-journal .cj-app-student .st-points-page h2 { margin: 6px 0 0; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 26px; }
 #class-journal .cj-app-student .st-points-page .st-rules li {
@@ -612,14 +612,15 @@
   border-radius: 999px;
   background: #ddf6d2;
   color: var(--sk-ink);
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: 12px;
-  font-weight: 800;
   line-height: 1.4;
   white-space: nowrap;
   pointer-events: none;
 }
 /* 다음 꾸미기까지 진행 막대(#미니룸이슈 47): 탭 줄 아래 한 줄 + 굵은 막대(테두리는 화면 선 색) */
-#class-journal .cj-app-student .st-custom-page .st-next-unlock { display: flex; flex-direction: column; gap: 6px; margin: 0; font-size: 15px; color: var(--sk-ink); }
+#class-journal .cj-app-student .st-custom-page .st-next-unlock { display: flex; flex-direction: column; gap: 6px; margin: 0; font-family: var(--st-body); font-size: 15px; color: var(--sk-ink); }
 #class-journal .cj-app-student .st-custom-page .st-next-unlock p { margin: 0; }
 #class-journal .cj-app-student .st-custom-page .st-next-unlock.is-done { font-weight: 700; }
 /* 이 탭에 지금 열 수 있는 것이 있을 때 막대 대신 한 줄(#1096). 굵은 글자가 세로로 갈라지지 않게 flex를 풀었다 */
@@ -979,7 +980,7 @@
 #class-journal .cj-app-student .st-activity-types-wrap h2 { margin: 0; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 22px; }
 /* 칸 기울기(±0.8도)는 뺐다: 실수로 삐뚤어진 것처럼 보여서 줄을 맞춤(#미니룸이슈 45) */
 /* 아직 안 한 칸 글: 흐린 칸 색(55%)을 따르지 않고 흰 바탕에서 읽히는 회색 */
-#class-journal .cj-app-student .st-activity-type .st-activity-todo { color: #56625f; }
+#class-journal .cj-app-student .st-activity-type .st-activity-todo { font-family: var(--st-body); color: #56625f; }
 #class-journal .cj-app-student .st-activity-type strong { display: flex; align-items: center; gap: 8px; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 20px; }
 #class-journal .cj-app-student .st-activity-type strong i { width: 14px; height: 14px; border: 2px solid var(--sk-line); border-radius: 50%; background: var(--st-hue); }
 #class-journal .cj-app-student .st-activity-list { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
