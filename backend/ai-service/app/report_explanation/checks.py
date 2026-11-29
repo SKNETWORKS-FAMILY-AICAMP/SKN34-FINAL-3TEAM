@@ -4,6 +4,13 @@
   · 목록 기호·Markdown 머리는 지우고, 반복된 마침표·빈 따옴표 덩어리는 줄임
   · 큰따옴표 인용은 앞뒤 공백을 다듬어 학생 글에 그대로 있으면 큰따옴표로 두고,
     없으면 작은따옴표로 바꿈(지어낸 문장을 원문 인용처럼 보이지 않게)
+  · 오타 인용(#1101): 따옴표(작은·큰) 안의 글이 학생 글에 그대로는 없는데 어떤 구절과 거의
+    같으면(띄어쓰기·문장부호를 빼고 7자 이상, 85% 이상 일치) 원문을 틀리게 옮긴 것으로 봄.
+    글자 수가 같고 처음·끝 글자가 원문과 같아 대응 구절이 하나로 정해지면 그 원문 구절로
+    바꾸고, 낱말이 빠지거나 더해져 구절을 확정할 수 없으면 그 문장만 뺌. 물음표로 끝나는
+    부모용 예시 질문과 원문과 닮지 않은 예시 문장은 대상이 아님.
+    기준 85%는 반복 판정(REPEAT_SIMILAR)과 같은 값. 7자는 한 글자가 틀렸을 때 85%를 넘는
+    가장 짧은 길이(6/7)이고, 13자까지는 한 글자 차이만, 14자부터 두 글자 차이까지 해당
   · 금지어(점수·등급·사고력 등, report 검사와 같은 범위)·인사말, 학생 글에 없는 숫자·횟수
     표현, 숫자 없이 점수를 암시하는 말("낮은 평가를 받았기 때문에" 등)이 든 문장은 그 문장만 뺌
   · 문단 끝이 문장 끝 표시 없이 끝나면 그 조각을 뺌(#747). 모델이 인용 부호를 이스케이프하지
@@ -12,7 +19,7 @@
 - 반복 제거(cleaned, 2026-11-20): 세 칸을 차례로 읽으며 앞에서 이미 나온 문장과 같거나
   거의 같은(띄어쓰기·문장부호를 빼고 85% 이상 일치) 문장을 뺌. 뺀 문장 수도 함께 돌려줘
   서비스가 재생성 여부를 정함
-- 검사(allowed): 정리 뒤에도 남은 금지 요소가 있으면 거절(마지막 안전장치)
+- 검사(allowed): 정리 뒤에도 남은 금지 요소(오타 인용 포함)가 있으면 거절(마지막 안전장치)
 - 조립: "상세 분석 / 보완할 지점 / 개선 방안" 소제목 줄과 본문을 빈 줄로 이어 붙임
 - 인용: 설명과 낱말 앞 두 글자가 가장 많이 겹치는 학생 글 문장(원문 그대로). 2개 미만이면 null
 """
@@ -65,22 +72,69 @@ RUBRIC_LABEL = re.compile(
     re.MULTILINE,
 )
 DOUBLE_QUOTED = re.compile(r'[“"「『]([^”"」』]*)[”"」』]')
+SINGLE_QUOTED = re.compile(r"['‘]([^'’]*)['’]")
+QUOTE_CHAR = re.compile(r"""["'“”‘’「」『』]""")
+# 따옴표 안의 글이 학생 글의 구절과 이만큼 같은데 그대로는 아니면 오타 인용으로 봄(#1101).
+# 값은 반복 판정(REPEAT_SIMILAR)과 같게 둠. 비교는 띄어쓰기·문장부호를 뺀 글자로 함
+QUOTE_SIMILAR = 0.85
+QUOTE_MIN_FUZZY = 7  # 한 글자가 틀렸을 때 85%를 넘는 가장 짧은 길이. 더 짧으면 대조하지 않음
 EMPTY_QUOTES = re.compile(r"(?:['\"“”‘’]\s*){3,}")
 REPEATED_DOTS = re.compile(r"\.(?:\s*\.)+")
 SENTENCE_END = ".!?。"
 QUOTE_PAIRS = {'"': '"', "'": "'", "‘": "’", "“": "”"}
 MIN_QUOTE_OVERLAP = 2
 TITLES = ("상세 분석", "보완할 지점", "개선 방안")
+REPEAT_KEY = re.compile(r"[\s.,!?·'\"“”‘’]")
 
 
 def sentences(text: str) -> list[str]:
     return [part.strip() for part in SENTENCE.findall(text) if part.strip()]
 
 
+def _misquote(inner: str, source: str) -> str | None:
+    """오타 인용이면 바꿔 쓸 원문 구절(확정하지 못하면 빈 문자열), 오타 인용이 아니면 None"""
+    inner = inner.strip()
+    if not inner or inner in source or inner.endswith("?"):
+        return None  # 원문 그대로이거나 부모용 예시 질문
+    key = REPEAT_KEY.sub("", inner)
+    positions = [index for index, char in enumerate(source) if not REPEAT_KEY.match(char)]
+    source_key = "".join(source[index] for index in positions)
+    size = len(key)
+    if size < QUOTE_MIN_FUZZY or len(source_key) < size:
+        return None
+    matcher = SequenceMatcher(None, autojunk=False)
+    matcher.set_seq2(key)
+    best, best_start = 0.0, 0
+    for start in range(len(source_key) - size + 1):
+        matcher.set_seq1(source_key[start : start + size])
+        if matcher.quick_ratio() <= best:
+            continue
+        ratio = matcher.ratio()
+        if ratio > best:
+            best, best_start = ratio, start
+    if best < QUOTE_SIMILAR:
+        return None
+    matcher.set_seq1(source_key[best_start : best_start + size])
+    codes = matcher.get_opcodes()
+    same_shape = all(
+        tag in ("equal", "replace") and i2 - i1 == j2 - j1 for tag, i1, i2, j1, j2 in codes
+    )
+    if not same_shape or codes[0][0] != "equal" or codes[-1][0] != "equal":
+        return ""  # 낱말이 빠지거나 더해졌거나 처음·끝이 달라 구절의 범위를 정할 수 없음
+    original = source[positions[best_start] : positions[best_start + size - 1] + 1]
+    return "" if QUOTE_CHAR.search(original) else original
+
+
+def _fix_single(match: re.Match[str], source: str) -> str:
+    original = _misquote(match.group(1), source)
+    return f"'{original}'" if original else match.group(0)
+
+
 def _requote(match: re.Match[str], source: str) -> str:
     inner = match.group(1).strip()
     if not inner:
         return ""
+    inner = _misquote(inner, source) or inner  # 글자만 틀린 인용은 원문 구절로 바꿈
     return f'"{inner}"' if inner in source else f"'{inner}'"
 
 
@@ -111,9 +165,16 @@ def _keep(sentence: str, source: str) -> bool:
         return False  # 초등학생에게 통계·연구 결과 같은 자료 조사를 요구하는 문장
     if sentence.count('"') % 2 or sentence.count("'") % 2:
         return False  # 짝이 맞지 않는 따옴표(잘린 인용)
+    if _misquoted(sentence, source):
+        return False  # 원문 구절로 바꾸지 못한 오타 인용(#1101)
     if not set(NUMBER.findall(sentence)) <= set(NUMBER.findall(source)):
         return False  # "3"은 원문의 "30" 안에 있어도 허용하지 않음
     return all(match.group(0) in source for match in KOREAN_COUNT.finditer(sentence))
+
+
+def _misquoted(text: str, source: str) -> bool:
+    quotes = (*DOUBLE_QUOTED.findall(text), *SINGLE_QUOTED.findall(text))
+    return any(_misquote(quote, source) is not None for quote in quotes)
 
 
 def _ended(sentence: str) -> bool:
@@ -137,6 +198,7 @@ def clean(text: str | None, source: str) -> str:
         parts = split_prose(flat)
         if parts and not _ended(parts[-1]):
             parts.pop()  # 문장 끝 표시 없이 끝난 조각은 잘린 출력으로 봄(#747)
+        parts = [SINGLE_QUOTED.sub(lambda match: _fix_single(match, source), s) for s in parts]
         kept = [s for s in parts if _keep(s, source)]
         if kept:
             paragraphs.append(" ".join(kept))
@@ -144,7 +206,10 @@ def clean(text: str | None, source: str) -> str:
 
 
 def allowed(text: str, source: str) -> bool:
-    """금지어·인사말·목록 기호가 없고, 숫자는 학생 글에 있는 수만, 큰따옴표 인용은 원문 그대로만"""
+    """금지어·인사말·목록 기호가 없고, 숫자는 학생 글에 있는 수만, 큰따옴표 인용은 원문 그대로만.
+
+    작은따옴표 안의 글도 원문 구절과 글자만 조금 다른 오타 인용이면 거절
+    """
     if not text.strip() or any(word in text for word in FORBIDDEN):
         return False
     if PREFACE.search(text) or LIST_OR_MARKDOWN.search(text) or SCORE_HINT.search(text):
@@ -153,11 +218,12 @@ def allowed(text: str, source: str) -> bool:
         return False
     if any(quote not in source for quote in DOUBLE_QUOTED.findall(text)):
         return False
+    if _misquoted(text, source):
+        return False
     numbers_in_source = set(NUMBER.findall(source))
     return all(number in numbers_in_source for number in NUMBER.findall(text))
 
 
-REPEAT_KEY = re.compile(r"[\s.,!?·'\"“”‘’]")
 REPEAT_SIMILAR = 0.85
 REPEAT_MIN_FUZZY = 10  # 이보다 짧은 문장은 글자까지 같을 때만 반복으로 봄
 
