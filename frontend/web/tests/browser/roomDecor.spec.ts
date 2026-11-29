@@ -16,7 +16,14 @@ async function student(page: Page) {
   await page.getByRole('button', { name: /확인|들어가기/ }).click()
   await waitForStudentHome(page)
 }
-const menu = (page: Page, name: string) => page.getByRole('navigation', { name: '학생 메뉴' }).getByRole('button', { name, exact: true }).click()
+const menu = async (page: Page, name: string) => {
+  await page.getByRole('navigation', { name: '학생 메뉴' }).getByRole('button', { name, exact: true }).click()
+  // #1110: 안 본 기념 액자가 있으면 내 방에 들어갈 때 가운데 팝업(모달)이 방을 덮는다. 이 시험들은 방 꾸미기를 보므로 뜨면 닫는다
+  if (name === '내 방') {
+    const close = page.getByRole('dialog', { name: '새 액자를 받았어요!' }).getByRole('button', { name: '새 액자 알림 닫기' })
+    await close.waitFor({ timeout: 5_000 }).then(() => close.click(), () => {})
+  }
+}
 const drawer = (page: Page) => page.getByRole('region', { name: '방 꾸미기' })
 /** 방 그림 면(놓인 방 소품)의 배경 색들. 입체 소품은 CSS 색(rgb), 그림판·바닥·벽 그림은 data URI 안 색(%23RRGGBB)으로 찾는다 */
 const decorPaint = (scope: Locator) => scope.locator('[data-decor]').evaluateAll((els) => els.map((e) => `${getComputedStyle(e).backgroundColor} ${e.getAttribute('style') ?? ''}`).join(' | '))
