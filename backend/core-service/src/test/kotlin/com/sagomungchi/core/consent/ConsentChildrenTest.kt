@@ -252,6 +252,42 @@ class ConsentChildrenTest : PostgresRepositoryTest() {
         assertTrue(access.hasGuardianConsent(user, child.id))
         assertEquals(5, consent.history(user).size)
     }
+    @Test fun `withdrawing a previous version consent is refused and only the current version withdrawal blocks`() {
+        // #1102: the history lists every version; access is decided by the latest row of the current publication only.
+        val p = login(); val user = p.identity.account.id; agree(user); val child = register(user)
+        val oldPrivacy = consent.history(user).single { it.document.documentId == documents[1] }
+        val oldGuardian = consent.history(user).single { it.studentId == child.id }
+        publish("PRIVACY"); publish("GUARDIAN"); agree(user); consent.save(user, child.id, choices(true))
+        assertEquals(5, consent.history(user).size)
+        listOf(oldPrivacy, oldGuardian).forEach { old ->
+            mvc.post("/api/v1/me/consents/${old.consentId}/withdrawal") { header("Authorization", "Bearer ${p.accessToken}") }.andExpect {
+                status { isConflict() }; jsonPath("$.code") { value("CONSENT_NOT_CURRENT") }
+            }
+        }
+        assertTrue(consent.history(user).all { it.status == "AGREED" && it.withdrawnAt == null })
+        assertTrue(access.hasRequiredConsents(user)); assertTrue(access.hasGuardianConsent(user, child.id))
+        me(p.accessToken, "READY")
+        assertEquals(setOf(child.id), auth.authenticate(p.accessToken).studentScope)
+
+        val guardian = consent.history(user).first { it.studentId == child.id }
+        assertEquals("WITHDRAWN", consent.withdraw(user, guardian.consentId).status)
+        assertFalse(access.hasGuardianConsent(user, child.id)); assertTrue(access.hasRequiredConsents(user))
+        // Re-consent appends a row: the withdrawn row is returned as is, the new row is the only one that can be withdrawn.
+        consent.save(user, child.id, choices(true))
+        assertEquals(guardian.consentId, consent.withdraw(user, guardian.consentId).consentId)
+        assertTrue(access.hasGuardianConsent(user, child.id))
+        val privacy = consent.history(user).first { it.studentId == null && it.document.kind == "PRIVACY" }
+        mvc.post("/api/v1/me/consents/${privacy.consentId}/withdrawal") { header("Authorization", "Bearer ${p.accessToken}") }.andExpect {
+            status { isOk() }; jsonPath("$.status") { value("WITHDRAWN") }
+        }
+        assertFalse(access.hasRequiredConsents(user)); me(p.accessToken, "CONSENT_REQUIRED")
+        // An older AGREED row of the current document (superseded by a later decline) cannot be withdrawn either.
+        jdbc.update("UPDATE consent_document SET required=false WHERE id=?", privacy.document.documentId)
+        jdbc.update("UPDATE consent SET status='AGREED', withdrawn_at=NULL WHERE id=?", privacy.consentId)
+        consent.save(user, null, choices().map { if (it.documentId == privacy.document.documentId) it.copy(agreed = false) else it })
+        assertEquals("CONSENT_NOT_CURRENT", assertFailsWith<BusinessException> { consent.withdraw(user, privacy.consentId) }.code)
+        assertEquals("AGREED", consent.history(user).single { it.consentId == privacy.consentId }.status)
+    }
     @Test fun `optional decline is stored without blocking required consent`() {
         val p = login(); val user = p.identity.account.id
         jdbc.update("UPDATE consent_document SET required=false WHERE kind='PRIVACY'")
