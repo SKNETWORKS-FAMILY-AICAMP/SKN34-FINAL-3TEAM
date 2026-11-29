@@ -169,3 +169,14 @@
 @media (prefers-reduced-motion: reduce) {
   #class-journal .st-world .mg-art { transform: none; }
 }
+/* 미션 그림은 5:4(#1110 E): 칸 비율(448/330)과 높이 상한 때문에 큰 화면에서 위아래가 잘렸음 →
+   실제 그림(img)은 5:4를 지키고, 높이 상한에 맞춰 폭을 줄여 가운데에(기본 장면 아틀라스·그림은 그대로) */
+#class-journal .st-world img.mg-art-img {
+  aspect-ratio: 5 / 4;
+  width: min(100%, calc((100dvh - 330px) * 1.25));
+  max-height: none;
+  margin-inline: auto;
+}
+@media (max-width: 900px) {
+  #class-journal .st-world img.mg-art-img { width: 100%; }
+}
