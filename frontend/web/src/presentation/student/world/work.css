@@ -2004,3 +2004,5 @@
 
 /* 기다리기 머리 줄에도 "과목 · 생각 종류"(피드백 화면에서 숨기던 규칙보다 앞서게) */
 #class-journal .st-world .sw-work .sw-top[data-talk] .sw-title > span { display: inline; }
+#class-journal .st-world .sw-work .sw-top:has(> .sw-memo-toggle) { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#class-journal .st-world .sw-body-feedback .sw-answers > .sw-toolbar:empty { display: none; }

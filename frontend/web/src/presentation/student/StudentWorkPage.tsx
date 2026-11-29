@@ -609,7 +609,8 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
             </span>
           </div>
         </div>
-        {(writing || waiting) && memoToggle}
+        {/* 생각 메모 단추는 쓰기·기다리기·피드백 모두 머리 줄 오른쪽(#1110 add2, 내 답 말풍선 안에 들어가지 않게) */}
+        {!a.finishedAt && memoToggle}
       </header>
       {writing && draft ? (
         // 쓰기(#1110 add2 10' 뭉치와 주고받기): 왼쪽 뭉치 + 뭉치 말풍선(문제 그림·문제·읽어 주기·생각 열기·낱말 물어보기),
@@ -693,7 +694,8 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
               <h2 id="sw-panel-title" className={a.mission.inputType === 'NARRATIVE' ? 'st-visually-hidden' : undefined}>
                 {more ? '더 말해 보기' : panelTitle[a.mission.inputType]}
               </h2>
-              {saveLine}
+              {/* 저장 상태는 예전처럼 "작성 도구" 묶음 안(e2e·화면 읽기가 이 이름으로 찾음) */}
+              <div className="sw-toolbar" role="group" aria-label="작성 도구">{saveLine}</div>
             </div>
             <AnswerFields answer={draft.answer} mission={a.mission} onChange={change} guide
               showEmpty={error instanceof ApiError && error.problem?.code === 'ANSWER_INCOMPLETE'} />
@@ -730,7 +732,6 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
           <section className="sw-answers" aria-label="내가 쓴 답">
             <div className="sw-toolbar" role="group" aria-label="작성 도구">
               {(memo || saveState !== 'SAVED') && saveLine}
-              {!waiting && memoToggle}
             </div>
             {answerVersions()}
             {memoPanel}
