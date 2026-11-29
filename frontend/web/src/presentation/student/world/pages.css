@@ -1348,3 +1348,10 @@
 }
 /* 지난 점검 D(#1110): "함께 다니는 중"을 한 줄로. 6칸 격자 카드(약 100px)에 14px 한 줄이 넘쳐 이 칩만 13px·좁은 자간(작은 글 기준보다 1px 작음, 보고서) */
 #class-journal .cj-app-student .st-custom-page .st-pick-friend .st-pick-pill { margin-inline: -4px; padding-inline: 5px; letter-spacing: -0.03em; font-size: 13px; }
+/* 누를 수 없는 묶음은 테두리·아랫단 없이 바탕색만(#1110 D): 설정 카드(연하늘, 포인트 카드는 크림 — 노랑은 주 단추에만),
+   포인트 화면 숫자 칸(크림)·규칙·내역 줄(연하늘). 도움말 묶음은 이미 바탕색만 */
+#class-journal .cj-app-student .st-world .st-set-card { border: 0; box-shadow: none; background: var(--st-sky); }
+#class-journal .cj-app-student .st-world .st-set-card.st-set-points { background: var(--st-cream); }
+#class-journal .cj-app-student .st-world .st-points-page .st-balance { border: 0; box-shadow: none; background: var(--st-cream); }
+#class-journal .cj-app-student .st-world .st-points-page .st-rules li,
+#class-journal .cj-app-student .st-world .st-points-page .st-ledger li { border: 0; box-shadow: none; background: var(--st-sky); }
