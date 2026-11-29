@@ -310,7 +310,7 @@ sequenceDiagram
   end
 ```
 
-학부모 화면 복귀 (보호자 비밀번호, 2026-11-03)
+학부모 화면 복귀 (보호자 비밀번호)
 
 ```mermaid
 sequenceDiagram
@@ -449,7 +449,7 @@ sequenceDiagram
 
 ### 2.6 꾸미기 해금·착용 (P22, #389)
 
-2026-11-06 결정([기능명세 1.4](functional-spec.md#14-확정-정책) P20~P25), #389. 1장 공통 규칙을 따른다. 잠금 순서는 학생 행 `FOR SHARE`(삭제 확정과 직렬화) → 잔액 행 `FOR UPDATE`.
+[기능명세 1.4](functional-spec.md#14-확정-정책) P20~P25, #389. 1장 공통 규칙을 따른다. 잠금 순서는 학생 행 `FOR SHARE`(삭제 확정과 직렬화) → 잔액 행 `FOR UPDATE`.
 
 ```mermaid
 sequenceDiagram
@@ -693,7 +693,7 @@ sequenceDiagram
 
 ### 3.4 주간 테마 문제 시작 (P23·P13, learning #385·#484, core #387·#485)
 
-2026-11-06 결정([기능명세 1.4](functional-spec.md#14-확정-정책) P20~P25). 포인트 보충(마지막 항목)은 #389 적립 연결. 1장 공통 규칙을 따른다.
+[기능명세 1.4](functional-spec.md#14-확정-정책) P20~P25. 포인트 보충(마지막 항목)은 #389 적립 연결. 1장 공통 규칙을 따른다.
 
 이용 규칙(#483): 누적 공개·무료 테마 하루 한도 없음·프리미엄 일요일·당일 풀이/개근/주간 완주 보충. core 몫(무료 테마 문제 한도 집계 없음·`sundayTheme` 전달·적립 사건)은 #485 V43, learning 몫(누적 공개·`sundayTheme` 읽기·마무리한 문제 409·`days[].completedOnDay`·`finished`·`ending`)은 #484.
 
@@ -742,7 +742,7 @@ sequenceDiagram
 
 ### 3.5 학습 완료 → 포인트 적립·자동 공유 (P20·P21, core #388·#389·learning #386 구현)
 
-2026-11-06 결정([기능명세 1.4](functional-spec.md#14-확정-정책) P20~P25). 공유 요청(core #388), learning 공유 저장(#386), 포인트 적립 연결(#389). 1장 공통 규칙을 따른다.
+[기능명세 1.4](functional-spec.md#14-확정-정책) P20~P25. 공유 요청(core #388), learning 공유 저장(#386), 포인트 적립 연결(#389). 1장 공통 규칙을 따른다.
 
 ```mermaid
 sequenceDiagram
@@ -777,7 +777,7 @@ sequenceDiagram
 
 ### 3.6 되돌아보기 열람·개근·주간 완주 (P21·P23, learning #385·core #389·#485)
 
-2026-11-06 결정([기능명세 1.4](functional-spec.md#14-확정-정책) P20~P25). learning 열람 기록·완주 판정은 #385, core 열람 응답 뒤 적립 연결은 #389. 1장 공통 규칙을 따른다.
+[기능명세 1.4](functional-spec.md#14-확정-정책) P20~P25. learning 열람 기록·완주 판정은 #385, core 열람 응답 뒤 적립 연결은 #389. 1장 공통 규칙을 따른다.
 
 열람은 토요일(프리미엄은 일요일도)만 허용하고 무료 일요일은 `409 THEME_REVIEW_NOT_ALLOWED`(#483). 개근(`THEME_COMPLETED`, 월~금 각 당일 학습 완료)은 열람 응답 `completed`로 적립한다. 주간 완주(`THEME_FINISHED`)는 열람 응답이 아니라 3.4 주간 테마 조회 응답 `finished`로 적립한다(core #485 `ParticipationRewardService`, #506). 일요일이 닫히므로 토요일에 열람하지 않은 학생도 3.4 주간 테마 조회 보충으로 빠지지 않게 한다(core #485).
 
@@ -828,7 +828,7 @@ sequenceDiagram
 
 ### 3.7 커뮤니티 열람·반응·신고 (P20, core #388·learning #386 구현)
 
-2026-11-06 결정([기능명세 1.4](functional-spec.md#14-확정-정책) P20~P25). 반응 포인트 적립·작성자 착용 아이템 표시는 #389. 1장 공통 규칙을 따른다.
+[기능명세 1.4](functional-spec.md#14-확정-정책) P20~P25. 반응 포인트 적립·작성자 착용 아이템 표시는 #389. 1장 공통 규칙을 따른다.
 
 ```mermaid
 sequenceDiagram
@@ -1143,7 +1143,7 @@ sequenceDiagram
 
 ### 5.1 일일 리포트 대화 (P25)
 
-2026-11-06 결정([기능명세 1.4](functional-spec.md#14-확정-정책) P20~P25). core·ai 몫은 #392(report 일일 상세 생성은 #391). 1장 공통 규칙을 따른다.
+[기능명세 1.4](functional-spec.md#14-확정-정책) P20~P25. core·ai 몫은 #392(report 일일 상세 생성은 #391). 1장 공통 규칙을 따른다.
 
 ```mermaid
 sequenceDiagram
