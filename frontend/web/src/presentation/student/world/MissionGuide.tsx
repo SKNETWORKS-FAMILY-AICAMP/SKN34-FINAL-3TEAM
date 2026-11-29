@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Volume2 } from 'lucide-react'
 import { ApiError } from '../../../data/apiClient.ts'
 import { isDemo, useMission } from '../../../data/classroom/useClassroom.ts'
 import type { Child, InputType, Mission } from '../../../domain/classroom.ts'
@@ -106,13 +107,17 @@ export function MissionGuide({
         <button type="button" className="mg-back" onClick={onClose}>
           ← {backLabel}
         </button>
-        <ol className="mg-steps" aria-label="미션 단계">
-          {STEPS.map((s, i) => (
-            <li key={s} aria-current={i === 0 ? 'step' : undefined}>
-              {i + 1} {s}
-            </li>
-          ))}
-        </ol>
+        {/* 단계(#1110 fix2_guide): "1단계 · 질문 읽기" + 다섯 칸 막대(지금 단계만 진하게). 단계 이름은 목록에 화면 읽기용으로 */}
+        <div className="mg-progress">
+          <span className="mg-progress-now" aria-hidden="true">1단계 · {STEPS[0]}</span>
+          <ol className="mg-steps" aria-label="미션 단계">
+            {STEPS.map((s, i) => (
+              <li key={s} aria-current={i === 0 ? 'step' : undefined}>
+                <span className="st-visually-hidden">{i + 1} {s}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
       {query.isPending && <p role="status">미션을 불러오고 있어요.</p>}
       <ErrorNotice error={query.error} retry={() => void query.refetch()} />
@@ -130,8 +135,8 @@ export function MissionGuide({
             </h1>
             <p className="mg-question">{m.question}</p>
             <div className="mg-parts">
-              <strong>이렇게 써요</strong>
-              <ul>
+              <strong id="mg-parts-label">이렇게 써요</strong>
+              <ul aria-labelledby="mg-parts-label">
                 {PARTS[m.inputType].map((p) => (
                   <li key={p.label} data-optional={p.optional || undefined}>
                     {p.label}
@@ -141,13 +146,14 @@ export function MissionGuide({
             </div>
             <div className="mg-helper">
               <span className="mg-helper-face" aria-hidden="true">
-                <Companion kind={companion} size={56} worn={worn} decorative />
+                <Companion kind={companion} size={72} worn={worn} decorative />
               </span>
               <SpeechBubble tail="left" className="mg-bubble"><p>10분이면 충분해요. 막히면 ‘생각 열기’를 눌러 봐!</p></SpeechBubble>
             </div>
             <StartError error={error} />
             <div className="mg-actions">
               <button type="button" className="mg-read" onClick={read} aria-pressed={speaking}>
+                <Volume2 aria-hidden="true" />
                 {speaking ? '읽는 중…' : '질문 읽어 주기'}
               </button>
               {premiumOnly ? (
