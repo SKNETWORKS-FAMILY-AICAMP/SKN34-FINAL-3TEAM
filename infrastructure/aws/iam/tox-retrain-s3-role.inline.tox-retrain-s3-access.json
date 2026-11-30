@@ -5,22 +5,22 @@
       "Sid": "ListModelBucket",
       "Effect": "Allow",
       "Action": "s3:ListBucket",
-      "Resource": "arn:aws:s3:::sagomungchi-demo-347161580747-models"
+      "Resource": "arn:aws:s3:::sagomungchi-demo-453569741021-models"
     },
     {
       "Sid": "ReadToxModelsAndPublicData",
       "Effect": "Allow",
       "Action": "s3:GetObject",
       "Resource": [
-        "arn:aws:s3:::sagomungchi-demo-347161580747-models/models/tox-*",
-        "arn:aws:s3:::sagomungchi-demo-347161580747-models/datasets/tox-retrain/*"
+        "arn:aws:s3:::sagomungchi-demo-453569741021-models/models/tox-*",
+        "arn:aws:s3:::sagomungchi-demo-453569741021-models/datasets/tox-retrain/*"
       ]
     },
     {
       "Sid": "WriteToxModels",
       "Effect": "Allow",
       "Action": "s3:PutObject",
-      "Resource": "arn:aws:s3:::sagomungchi-demo-347161580747-models/models/tox-*"
+      "Resource": "arn:aws:s3:::sagomungchi-demo-453569741021-models/models/tox-*"
     }
   ]
 }

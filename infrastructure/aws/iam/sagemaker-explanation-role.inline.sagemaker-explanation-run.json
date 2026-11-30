@@ -5,13 +5,13 @@
       "Sid": "ReadExplanationModel",
       "Effect": "Allow",
       "Action": "s3:GetObject",
-      "Resource": "arn:aws:s3:::sagomungchi-demo-347161580747-models/explanation/*"
+      "Resource": "arn:aws:s3:::sagomungchi-demo-453569741021-models/explanation/*"
     },
     {
       "Sid": "ListExplanationModel",
       "Effect": "Allow",
       "Action": "s3:ListBucket",
-      "Resource": "arn:aws:s3:::sagomungchi-demo-347161580747-models",
+      "Resource": "arn:aws:s3:::sagomungchi-demo-453569741021-models",
       "Condition": {
         "StringLike": {
           "s3:prefix": "explanation/*"
@@ -28,7 +28,7 @@
       "Sid": "PullModelCheckImage",
       "Effect": "Allow",
       "Action": ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer", "ecr:BatchCheckLayerAvailability"],
-      "Resource": "arn:aws:ecr:ap-northeast-2:347161580747:repository/sagomungchi/sagemaker-explanation"
+      "Resource": "arn:aws:ecr:ap-northeast-2:453569741021:repository/sagomungchi/sagemaker-explanation"
     },
     {
       "Sid": "EcrToken",
@@ -40,7 +40,7 @@
       "Sid": "EndpointLogs",
       "Effect": "Allow",
       "Action": ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"],
-      "Resource": "arn:aws:logs:ap-northeast-2:347161580747:log-group:/aws/sagemaker/*"
+      "Resource": "arn:aws:logs:ap-northeast-2:453569741021:log-group:/aws/sagemaker/*"
     },
     {
       "Sid": "EndpointMetrics",

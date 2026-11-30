@@ -17,7 +17,7 @@ SCRIPT = ROOT / "infrastructure/gitops/environments/prod/redeploy-app.ps1"
 DIGEST = "sha256:" + "c" * 64
 
 FAKE_AWS = """
-if ($args -contains 'get-caller-identity') { '347161580747'; exit 0 }
+if ($args -contains 'get-caller-identity') { '453569741021'; exit 0 }
 if ($args -contains 'describe-cluster') { 'https://fake-eks.example'; exit 0 }
 exit 1
 """

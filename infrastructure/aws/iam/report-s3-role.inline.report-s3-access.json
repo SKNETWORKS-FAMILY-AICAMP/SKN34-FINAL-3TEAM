@@ -5,7 +5,7 @@
       "Sid": "ListReportObjects",
       "Effect": "Allow",
       "Action": "s3:ListBucket",
-      "Resource": "arn:aws:s3:::sagomungchi-demo-347161580747-reports",
+      "Resource": "arn:aws:s3:::sagomungchi-demo-453569741021-reports",
       "Condition": {
         "StringLike": {
           "s3:prefix": "reports/*"
@@ -20,7 +20,7 @@
         "s3:PutObject",
         "s3:DeleteObject"
       ],
-      "Resource": "arn:aws:s3:::sagomungchi-demo-347161580747-reports/reports/*"
+      "Resource": "arn:aws:s3:::sagomungchi-demo-453569741021-reports/reports/*"
     }
   ]
 }

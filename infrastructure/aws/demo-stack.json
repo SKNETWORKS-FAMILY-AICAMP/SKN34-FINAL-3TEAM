@@ -1,5 +1,5 @@
 {
-  "account": "347161580747",
+  "account": "453569741021",
   "region": "ap-northeast-2",
   "prefix": "sagomungchi-demo",
   "tags": {
@@ -47,13 +47,13 @@
     ]
   },
   "buckets": [
-    "sagomungchi-demo-347161580747-web",
-    "sagomungchi-demo-347161580747-missions",
-    "sagomungchi-demo-347161580747-reports",
-    "sagomungchi-demo-347161580747-models"
+    "sagomungchi-demo-453569741021-web",
+    "sagomungchi-demo-453569741021-missions",
+    "sagomungchi-demo-453569741021-reports",
+    "sagomungchi-demo-453569741021-models"
   ],
   "bucketLifecycle": {
-    "sagomungchi-demo-347161580747-reports": {
+    "sagomungchi-demo-453569741021-reports": {
       "Rules": [
         {
           "ID": "memory-book-expire",
