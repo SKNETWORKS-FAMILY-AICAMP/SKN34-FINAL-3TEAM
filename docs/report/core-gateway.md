@@ -1201,3 +1201,11 @@ ROLLBACK;
 
 - 직전 prod core(`main-44887ccdc754`)는 이 칼럼을 읽거나 쓰지 않고, 웹은 두 릴리스 모두 경로를 부르지 않아 앱 이미지 revert는 가능하다. 되돌리면 호환 경로가 다시 생길 뿐이다
 - 칼럼은 복구되지 않으므로 DB는 fix-forward(infra 9.37)
+
+## 40. 결제·탈퇴 이용권 만료 판정 시계 통일 (#1082 CI 후속, 2026-11-28)
+
+- `PaymentIntegrationTest`는 `paymentClock`을 2026-10-28로 고정하지만 탈퇴 가능 여부 SQL은 DB의 `CURRENT_TIMESTAMP`를 사용했다. 합성 이용권의 만료 시각인 2026-11-28 09:00 KST 이후에는 결제 권한은 유효하고 탈퇴만 허용되는 서로 다른 판정으로 `ci-core-service`와 `core-contracts`가 함께 실패했다.
+- `WithdrawalEligibilityService`도 `paymentClock`을 주입받고 현재 시각을 repository·MyBatis에 전달한다. 만료일 09:00 KST 경계, 자동 갱신 중·갱신 실패·미처리 환불·진행 중 결제의 탈퇴 차단 조건은 유지한다. API·DB 스키마 변경은 없다.
+- 실제 PostgreSQL 통합 검사에 만료 1초 전·정확한 만료 시각·1초 후와 만료 뒤 자동 갱신/갱신 실패 차단을 추가했다. 원래 실패한 상품 스냅숏·권한 검사도 그대로 유지한다.
+- 로컬 `PaymentIntegrationTest` 41개와 `AccountHttpTest` 9개, 총 50개 통과(격리된 PostgreSQL 컨테이너). 외부 PG는 합성 대역을 사용했다.
+- 2026-11-29 중단했던 전체 검증 재개: core 787개 통과·기존 별도 실행 조건 3개 제외, 실패·오류 0개. JAR 빌드와 실제 생성 산출물의 core 계약 검사 9종 통과([testing-ci 11.1절](testing-ci.md#111-중단-후-로컬-전체-검증-2026-11-29)).

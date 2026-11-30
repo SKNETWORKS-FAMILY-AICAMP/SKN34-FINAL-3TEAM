@@ -2,7 +2,7 @@ import { waitForStudentHome } from './studentFixture.ts'
 import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
-// #1093 학생 화면 오류 안내: 코드·확인 번호(개발·문의용)는 학생에게 보이지 않고 안내만(학부모는 parentUsability.spec 그대로),
+// #1093 학생 화면 오류 안내: 코드·확인 번호(개발·문의용)는 학생에게 보이지 않고 안내만(학부모 통합은 serviceRoleCopy.spec),
 // 추가 문제가 막히면 이용권·프리미엄 같은 말 없이 아이 말로, 답변 화면 체크박스는 이름으로 읽힌다(MSW 목업만, 실서버·외부 호출 없음)
 test.beforeEach(async ({ page }) => {
   await page.route(/https:\/\/fonts\.(googleapis|gstatic)\.com\//, route => route.abort())

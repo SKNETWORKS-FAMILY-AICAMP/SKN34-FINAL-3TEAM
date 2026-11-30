@@ -559,7 +559,7 @@
 #class-journal .ws-parent .ws-plan { padding-top: 20px; margin-top: 0; }
 #class-journal .ws-parent .ws-header { min-height: 80px; padding: 16px 32px; }
 #class-journal .ws-parent .ws-mobile-notifications { display: none; }
-#class-journal .ws-parent .ws-main { padding: 32px; max-width: 1440px; align-self: center; }
+#class-journal .ws-parent .ws-main { padding: 32px; max-width: none; align-self: stretch; }
 #class-journal .ws-parent .parent-page-head { margin: 0 0 24px; }
 #class-journal .ws-parent .parent-page-head p, #class-journal .ws-parent .payment-page > header p { color: var(--pd-muted); margin: 0; }
 #class-journal .ws-parent .ws-card > :first-child { margin-top: 0; }
@@ -858,4 +858,16 @@
   #class-journal .ws-parent select:not([multiple]) option:checked { background: #277044; color: #fff; font-weight: 600; }
   #class-journal .ws-parent select:not([multiple]) option:disabled { color: #69786e; cursor: default; }
  }
+}
+
+/* 11/26: keep the child picker, notifications and menu on one row at tablet widths. */
+@media (min-width:701px) and (max-width:1100px) {
+ #class-journal .ws-parent .ws-topbar-card .ws-header { grid-template-columns:minmax(120px,1fr) minmax(150px,190px) 44px auto auto; min-height:76px; padding:10px 16px; gap:10px; }
+ #class-journal .ws-parent .ws-header .ws-top-brand { grid-column:1; grid-row:1; }
+ #class-journal .ws-parent .ws-header .ws-top-brand .app-brand { --brand-width:140px; width:140px; }
+ #class-journal .ws-parent .ws-header > .ws-header-actions:has(.parent-header-child-picker) { grid-column:2; grid-row:1; margin:0; width:100%; }
+ #class-journal .ws-parent .ws-header .parent-header-child-picker { width:100%; min-width:0; }
+ #class-journal .ws-parent .ws-header > .notification-bell { grid-column:3; grid-row:1; }
+ #class-journal .ws-parent .ws-header > .ws-logout { grid-column:4; grid-row:1; }
+ #class-journal .ws-parent .ws-header > .ws-menu-toggle { grid-column:5; grid-row:1; }
 }

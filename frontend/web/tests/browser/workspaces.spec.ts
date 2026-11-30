@@ -223,7 +223,7 @@ test('학생 생각 활동 메뉴와 섬 화면의 해 본 생각 (#240) @respon
   await page.screenshot({ path: testInfo.outputPath('student-island-activities.png'), fullPage: true })
 })
 
-test('학부모 분석 대화 예시 질문은 고른 질문을 현재 자녀·기간으로 보낸다 (#240)', async ({ page }, testInfo) => {
+test('학부모 기록에 물어보기 예시 질문은 고른 질문을 현재 자녀·기간으로 보낸다 (#240)', async ({ page }, testInfo) => {
   await login(page)
   await expect(page.getByRole('combobox', { name: '현재 자녀 선택' })).toHaveCount(1)
   await expect(page).toHaveURL(/childId=/)
@@ -273,7 +273,8 @@ test('동석 학습 뒤 보호자 비밀번호로 Google 로그인 없이 학부
   const menuButton = page.getByRole('button', { name: '학부모 메뉴 열기' })
   if (!(await page.getByRole('navigation', { name: '학부모 하단 메뉴' }).isVisible()) && await menuButton.isVisible()) await menuButton.click()
   await page.getByRole('link', { name: '기기·PIN', exact: true }).filter({ visible: true }).click()
-  const card = page.getByRole('region', { name: '보호자 비밀번호' })
+  await page.getByRole('button', { name: '설정하기', exact: true }).click()
+  const card = page.getByRole('dialog', { name: '보호자 비밀번호 설정' })
   await expect(card.getByText('아직 없음')).toBeVisible()
   const popup = page.waitForEvent('popup')
   await card.getByRole('button', { name: '보호자 비밀번호 Google 본인 확인' }).click()
@@ -284,6 +285,7 @@ test('동석 학습 뒤 보호자 비밀번호로 Google 로그인 없이 학부
   await card.getByRole('button', { name: '보호자 비밀번호 정하기' }).click()
   await expect(card.getByRole('status')).toHaveText('보호자 비밀번호를 저장했습니다.')
   await expect(card.getByText('설정됨')).toBeVisible()
+  await page.keyboard.press('Escape')
 
   await page.getByRole('link', { name: '사고뭉치 홈', exact: true }).filter({ visible: true }).click()
   await enterStudentFixture(page)

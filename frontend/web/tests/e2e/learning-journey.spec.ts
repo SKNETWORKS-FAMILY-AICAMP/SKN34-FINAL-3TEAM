@@ -45,7 +45,7 @@ test.describe.serial('학생 미션 → 학부모 대시보드·리포트', () =
     await page.getByRole('dialog').getByRole('button',{name:/닫기$/}).click()
 
     const [from, to] = queueWeeklyReport(nickname).split(' ')
-    await page.getByRole('link', { name: '리포트·AI 챗봇', exact: true }).click()
+    await page.getByRole('link', { name: '리포트·기록에 물어보기', exact: true }).click()
     await page.waitForURL('**/parent/report**')
     await openCompletedReport(page, '주간', `${from} ~ ${to}`)
     // 무료 주간 리포트는 프리미엄 칸 미리보기(#998): 제목만 보이고 링크는 이용권·결제 비교표로 간다(누르지 않음)
@@ -53,7 +53,8 @@ test.describe.serial('학생 미션 → 학부모 대시보드·리포트', () =
     await expect(preview).toBeVisible()
     await expect(preview.getByText('한 주의 기록', { exact: true })).toBeVisible()
     await expect(preview.getByText('이번 주 저녁 질문', { exact: true })).toBeVisible()
-    await expect(preview.getByRole('link')).toHaveCount(3)
+    await expect(preview.getByRole('list').getByRole('link')).toHaveCount(3)
+    await expect(preview.getByRole('link', { name: '무료와 프리미엄 비교 보기', exact: true })).toBeVisible()
     for (const link of await preview.getByRole('link').all()) await expect(link).toHaveAttribute('href', /^\/parent\/billing\?childId=[^&#]+#plan-compare$/)
   })
 })
