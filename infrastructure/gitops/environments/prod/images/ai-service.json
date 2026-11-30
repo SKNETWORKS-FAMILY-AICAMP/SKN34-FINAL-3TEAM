@@ -1,6 +1,6 @@
 {
   "image": {
-    "repository": "347161580747.dkr.ecr.ap-northeast-2.amazonaws.com/sagomungchi/ai-service",
-    "digest": "sha256:9ecd8e6736ea58337cbb8efccc92edfb5406f01ab1b63a051e00abe2bd7419fe"
+    "repository": "453569741021.dkr.ecr.ap-northeast-2.amazonaws.com/sagomungchi/ai-service",
+    "digest": "sha256:d7e32f5e762e012dc85dfa7f33e97af0722c2c5da405624c675e884590a54462"
   }
 }

@@ -1,6 +1,6 @@
 {
   "image": {
-    "repository": "347161580747.dkr.ecr.ap-northeast-2.amazonaws.com/sagomungchi/tox-retrain",
-    "digest": "sha256:4b620b660b80d5dbd958f387abd7411a9dadfd494d2558bd8e0c7c98da8caeff"
+    "repository": "453569741021.dkr.ecr.ap-northeast-2.amazonaws.com/sagomungchi/tox-retrain",
+    "digest": "sha256:aed7c4c63b4833b64e5edb7490b0dc04e0b6c13f3b7d977380ea63908c0eb53b"
   }
 }
