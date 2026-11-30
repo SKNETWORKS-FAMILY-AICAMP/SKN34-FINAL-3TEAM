@@ -5,13 +5,13 @@
       "Sid": "ListModelObjects",
       "Effect": "Allow",
       "Action": "s3:ListBucket",
-      "Resource": "arn:aws:s3:::sagomungchi-demo-347161580747-models"
+      "Resource": "arn:aws:s3:::sagomungchi-demo-453569741021-models"
     },
     {
       "Sid": "ReadModelObjects",
       "Effect": "Allow",
       "Action": "s3:GetObject",
-      "Resource": "arn:aws:s3:::sagomungchi-demo-347161580747-models/*"
+      "Resource": "arn:aws:s3:::sagomungchi-demo-453569741021-models/*"
     }
   ]
 }

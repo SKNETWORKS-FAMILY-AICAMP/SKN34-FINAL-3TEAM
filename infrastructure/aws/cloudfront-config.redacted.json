@@ -97,7 +97,7 @@
       "Quantity": 1,
       "Items": [
         {
-          "FunctionARN": "arn:aws:cloudfront::347161580747:function/__FUNCTION_NAME__",
+          "FunctionARN": "arn:aws:cloudfront::453569741021:function/__FUNCTION_NAME__",
           "EventType": "viewer-request"
         }
       ]

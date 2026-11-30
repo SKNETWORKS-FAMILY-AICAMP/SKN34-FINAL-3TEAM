@@ -135,7 +135,7 @@
     {
       "Sid": "AllowPassingInstanceRole",
       "Effect": "Allow",
-      "Resource": "arn:aws:iam::347161580747:role/sagomungchi-demo-eks-node-role",
+      "Resource": "arn:aws:iam::453569741021:role/sagomungchi-demo-eks-node-role",
       "Action": "iam:PassRole",
       "Condition": {
         "StringEquals": {
@@ -146,7 +146,7 @@
     {
       "Sid": "AllowScopedInstanceProfileCreationActions",
       "Effect": "Allow",
-      "Resource": "arn:aws:iam::347161580747:instance-profile/*",
+      "Resource": "arn:aws:iam::453569741021:instance-profile/*",
       "Action": "iam:CreateInstanceProfile",
       "Condition": {
         "StringEquals": {
@@ -162,7 +162,7 @@
     {
       "Sid": "AllowScopedInstanceProfileTagActions",
       "Effect": "Allow",
-      "Resource": "arn:aws:iam::347161580747:instance-profile/*",
+      "Resource": "arn:aws:iam::453569741021:instance-profile/*",
       "Action": "iam:TagInstanceProfile",
       "Condition": {
         "StringEquals": {
@@ -181,7 +181,7 @@
     {
       "Sid": "AllowScopedInstanceProfileActions",
       "Effect": "Allow",
-      "Resource": "arn:aws:iam::347161580747:instance-profile/*",
+      "Resource": "arn:aws:iam::453569741021:instance-profile/*",
       "Action": [
         "iam:AddRoleToInstanceProfile",
         "iam:RemoveRoleFromInstanceProfile",
@@ -200,7 +200,7 @@
     {
       "Sid": "AllowAPIServerEndpointDiscovery",
       "Effect": "Allow",
-      "Resource": "arn:aws:eks:ap-northeast-2:347161580747:cluster/sagomungchi-demo-eks",
+      "Resource": "arn:aws:eks:ap-northeast-2:453569741021:cluster/sagomungchi-demo-eks",
       "Action": "eks:DescribeCluster"
     },
     {
@@ -247,7 +247,7 @@
     {
       "Sid": "AllowInstanceProfileReadActions",
       "Effect": "Allow",
-      "Resource": "arn:aws:iam::347161580747:instance-profile/*",
+      "Resource": "arn:aws:iam::453569741021:instance-profile/*",
       "Action": "iam:GetInstanceProfile"
     }
   ]
