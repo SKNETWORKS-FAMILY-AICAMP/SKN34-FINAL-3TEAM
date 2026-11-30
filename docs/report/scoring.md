@@ -165,7 +165,7 @@ ai #254(`PromptSync`)와 같은 구조로, 소비자에 있던 세션별 `ModelS
 ```powershell
 $modelDir = (Resolve-Path '<모델 원본 폴더>').Path
 $requestFile = (Resolve-Path '<사전 검사 요청 JSON>').Path
-$modelBucket = 'sagomungchi-demo-347161580747-models'
+$modelBucket = 'sagomungchi-demo-453569741021-models'
 $planFile = Join-Path $env:TEMP ('model-upload-' + [guid]::NewGuid() + '.json')
 
 python scripts/prepare_model_upload.py --request $requestFile --model-dir $modelDir --expected-bucket $modelBucket --output $planFile
@@ -182,7 +182,7 @@ $uploadPlan = Get-Content -LiteralPath $planFile -Raw -Encoding UTF8 | ConvertFr
 ```powershell
 $uploadProfile = '<업로드 담당 AWS 프로필>'
 $modelRegion = 'ap-northeast-2'
-$bucketOwner = '347161580747'
+$bucketOwner = '453569741021'
 $receiptDir = Join-Path $env:TEMP ('model-upload-receipts-' + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $receiptDir | Out-Null
 

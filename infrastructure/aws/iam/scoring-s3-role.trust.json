@@ -13,7 +13,7 @@
       "Condition": {
         "StringEquals": {
           "aws:RequestTag/kubernetes-service-account": "scoring-service",
-          "aws:RequestTag/eks-cluster-arn": "arn:aws:eks:ap-northeast-2:347161580747:cluster/sagomungchi-demo-eks",
+          "aws:RequestTag/eks-cluster-arn": "arn:aws:eks:ap-northeast-2:453569741021:cluster/sagomungchi-demo-eks",
           "aws:RequestTag/kubernetes-namespace": "app"
         }
       }

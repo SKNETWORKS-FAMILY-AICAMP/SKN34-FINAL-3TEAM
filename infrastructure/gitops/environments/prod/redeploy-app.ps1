@@ -50,11 +50,11 @@ if ($Migration) {
 if ($ImageDigest -or $Revision) { $imagesPath = Write-TempValues $images "$Service-images" }
 # 앱 release에는 migration Job·정책을 넣지 않는다(Helm은 PreSync 훅을 모르므로 일반 리소스가 된다). Job은 -Migration으로 먼저 돈다
 $appValues = @('-f', $valuesPath, '-f', $imagesPath, '--set', 'migration.enabled=false')
-if ($image.repository -notlike '347161580747.dkr.ecr.ap-northeast-2.amazonaws.com/*' -or $image.digest -notmatch '^sha256:[a-f0-9]{64}$') {
+if ($image.repository -notlike '453569741021.dkr.ecr.ap-northeast-2.amazonaws.com/*' -or $image.digest -notmatch '^sha256:[a-f0-9]{64}$') {
     throw 'Expected the demo ECR account and a pinned image digest'
 }
 $account = & $Aws sts get-caller-identity --profile $Profile --query Account --output text
-if ($LASTEXITCODE -ne 0 -or "$account".Trim() -ne '347161580747') { throw 'Unexpected AWS account' }
+if ($LASTEXITCODE -ne 0 -or "$account".Trim() -ne '453569741021') { throw 'Unexpected AWS account' }
 $endpoint = & $Aws eks describe-cluster --name sagomungchi-demo-eks --region ap-northeast-2 --profile $Profile --query cluster.endpoint --output text
 if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve expected EKS endpoint' }
 $configured = & $Kubectl --kubeconfig $Kubeconfig config view --minify -o json
