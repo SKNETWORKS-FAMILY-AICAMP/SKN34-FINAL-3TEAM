@@ -1,14 +1,19 @@
 """Jinja2 HTML -> Chromium PDF plus Markdown, with escaped source text and no network."""
 
+import io
+import logging
 from datetime import date
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
 from playwright.sync_api import sync_playwright
+from pypdf import PdfReader
 
 from app.generation.presentation import DIFFICULTY_LABELS
 from app.generation.template_settings import METRICS, settings_for
 from app.rendering.memory_book import memory_book_view, title_font_uri
+
+logger = logging.getLogger(__name__)
 
 THINKING_LABELS = {
     "ANALYZE": "분석하기",
@@ -50,6 +55,29 @@ def theme_status_lines(theme: dict) -> list[str]:
     if ending is not None:
         lines.append("엔딩: " + ("봤어요" if ending == "ENDED" else "아직 못 봤어요"))
     return lines
+
+
+def anchor_pages(pdf: bytes) -> dict[str, int]:
+    """PDF 이름 대상(named destinations) → 1부터 센 쪽 번호.
+
+    Chromium은 문서 안 링크(`href="#id"`)의 대상을 이름 대상으로 적는다(#1131).
+    """
+    reader = PdfReader(io.BytesIO(pdf))
+    pages = {}
+    for name, destination in reader.named_destinations.items():
+        page = reader.get_destination_page_number(destination)
+        if page >= 0:
+            pages[str(name).removeprefix("/")] = page + 1
+    return pages
+
+
+def toc_mismatches(toc: list[dict], actual: dict[str, int]) -> list[tuple[str, int, int | None]]:
+    """목차 번호가 실제 쪽과 다른 칸: (anchor, 목차 번호, 실제 쪽 또는 못 찾음 None)."""
+    return [
+        (item["anchor"], item["page"], actual.get(item["anchor"]))
+        for item in toc
+        if actual.get(item["anchor"]) != item["page"]
+    ]
 
 
 ANSWER_LABELS = {1: "처음 답", 2: "되묻기 뒤 답", 3: "두 번째 되묻기 뒤 답"}
@@ -119,13 +147,31 @@ class ReportRenderer:
         }
 
     def render_memory_book(self, book: dict, display_name: str) -> dict[str, bytes]:
-        """추억 그림책 HTML·PDF (docs/proposals/memory-book.md). 그림은 data URI만 남는다."""
+        """추억 그림책 HTML·PDF (docs/proposals/memory-book.md). 그림은 data URI만 남는다.
+
+        목차 쪽 번호(#1131): 한 번 렌더한 PDF에서 각 쪽의 실제 번호를 읽고, 뷰의 첫 계산과
+        다르면 실제 번호로 한 번 더 렌더한다. 표지가 한 쪽이라 번호를 바꿔도 쪽이 밀리지 않는다.
+        """
         if not display_name.strip():
             raise ValueError("A trusted display name is required for memory book files")
+        view = memory_book_view(book)
+        html, pdf = self._memory_book_pdf(view, display_name)
+        actual = anchor_pages(pdf)
+        if any(page is not None for _, _, page in toc_mismatches(view["toc"], actual)):
+            for item in view["toc"]:
+                item["page"] = actual.get(item["anchor"], item["page"])
+            html, pdf = self._memory_book_pdf(view, display_name)
+            actual = anchor_pages(pdf)
+        if mismatches := toc_mismatches(view["toc"], actual):
+            # 번호와 쪽 이름만 남긴다(학생 정보 없음). 못 찾은 쪽은 실제 쪽 None
+            logger.warning("Memory book TOC pages differ from PDF pages: %s", mismatches)
+        return {"HTML": html.encode("utf-8"), "PDF": pdf}
+
+    def _memory_book_pdf(self, view: dict, display_name: str) -> tuple[str, bytes]:
         html = self._templates.get_template("memory_book.html").render(
-            book=memory_book_view(book), name=display_name, font_uri=title_font_uri()
+            book=view, name=display_name, font_uri=title_font_uri()
         )
-        return {"HTML": html.encode("utf-8"), "PDF": self._pdf(html)}
+        return html, self._pdf(html)
 
     @staticmethod
     def _pdf(html: str) -> bytes:

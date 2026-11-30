@@ -27,7 +27,7 @@ p, h1, h2 { margin:0; }
 .toc { list-style:none; margin:6mm 0 0; padding:4mm 0 0; border-top:2px solid #cfe3d3; text-align:left; }
 .toc li { display:flex; align-items:baseline; gap:2.5mm; margin:0 0 2.2mm; font-size:13px; }
 .toc-label { flex:none; width:12mm; font-size:11px; color:#277044; }
-.toc-title { flex:none; max-width:62mm; font-weight:bold; overflow-wrap:anywhere; }
+.toc-title { flex:none; max-width:62mm; font-weight:bold; overflow-wrap:anywhere; color:inherit; text-decoration:none; }
 .toc-star { color:#277044; margin-right:1mm; }
 .toc-dots { flex:1; border-bottom:1.5px dotted #b5d3bc; transform:translateY(-1mm); }
 .toc-page { flex:none; color:#46594d; }
@@ -47,30 +47,34 @@ p, h1, h2 { margin:0; }
 .left, .side { min-height:182mm; }
 .left { flex:0 0 54%; box-sizing:border-box; position:relative; padding:1mm 7mm 1mm 1mm; display:flex; flex-direction:column; gap:4mm; }
 .frame, .line, .today, .cloud, .family { break-inside:avoid; }
-.wide .left, .solo .left { flex-basis:63%; }
+/* 요일 쪽 왼쪽 폭은 늘 같다(#1131, 넓은 쪽 없앰) */
+.day .left { flex-basis:58%; }
 .solo .left { flex-basis:100%; padding-right:1mm; }
 .left > :not(.deco) { position:relative; z-index:1; }
 .left-body { flex:1; display:flex; flex-direction:column; justify-content:center; gap:4mm; }
-.wide .art, .wide .art--missing { max-height:95mm; }
 .solo .frame { width:60%; }
 .solo .art, .solo .art--missing { max-height:110mm; }
 .head { display:flex; align-items:center; flex-wrap:wrap; gap:1.5mm 2.5mm; padding-right:14mm; }
-.type { font-size:11.5px; color:#46594d; }
+.type { font-size:12.5px; color:#46594d; }
 .title, .closing h2 { font-size:25px; line-height:1.3; color:#0f3b36; }
 .side { flex:1; min-width:0; box-sizing:border-box; position:relative; background:#dcefdc; border-radius:10mm 3mm 3mm 10mm;
   padding:8mm 7mm 7mm 8mm; display:flex; flex-direction:column; justify-content:center; gap:3mm; }
+/* 요일 쪽 오른쪽은 넘치는 날 위가 잘리지 않게 safe center(#1131) */
+.day .side { justify-content:safe center; }
 .side > :not(.deco) { position:relative; z-index:1; }
 .deco { position:absolute; z-index:0; }
 
-/* 왼쪽: 대사 구름·뭉치가 낸 오늘의 질문 */
+/* 왼쪽: 대사 구름(뭉치 대사는 파란 구름, #1131) */
 .line { align-self:flex-start; max-width:88%; background:#fff; border:2px solid #cfe3d3; border-radius:9.5mm 11mm 10mm 3.3mm; padding:2.4mm 5mm; }
-.line-text { font-size:16px; line-height:1.55; color:#4a3a26; }
+.line-text { font-size:15px; line-height:1.55; color:#4a3a26; }
 .line-who { font-size:13px; color:#46594d; text-align:right; }
-.today { background:#fff; border:2px solid #cfe3d3; border-radius:5mm; padding:2.7mm 5mm; display:flex; flex-direction:column; align-items:flex-start; gap:1mm; }
-.today .chip { font-size:12px; }
-.today-q { font-size:17px; line-height:1.55; font-weight:500; }
+.line.mungchi { background:#e1eef9; border-color:#e1eef9; }
+.line.mungchi .line-text, .line.mungchi .line-who { color:#1f4d6b; }
 
-/* 오른쪽: 단계 카드(아이 = 흰 카드, 뭉치 = 파란 구름, 조금 들여 씀)와 돌아보기 */
+/* 오른쪽: 뭉치가 낸 오늘의 질문(뭉치 구름 모양, #1131) → 단계 카드(아이 = 흰 카드, 뭉치 = 파란 구름, 조금 들여 씀)와 돌아보기 */
+.today { background:#e1eef9; border-radius:9.5mm 10.5mm 10mm 3.3mm; padding:2.6mm 5mm 3mm; display:flex; flex-direction:column; align-items:flex-start; gap:1mm; }
+.today .chip { font-size:12px; background:#2f6283; }
+.today-q { font-size:16px; line-height:1.55; font-weight:500; color:#1f4d6b; }
 .grown { align-self:flex-start; display:inline-flex; align-items:center; gap:1.5mm; background:#fff; color:#277044; font-size:13px; font-weight:700;
   padding:1.4mm 3.4mm; border-radius:999px; transform:rotate(-1.5deg); }
 .steps { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:3mm; }
@@ -88,6 +92,8 @@ p, h1, h2 { margin:0; }
 .step.mungchi .step-lead { color:#2f6283; }
 .step.mungchi .step-text { color:#1f4d6b; }
 .reflection { font-size:15px; line-height:1.55; color:#1d5734; padding:0.5mm 1mm 0 9.6mm; }
+/* 카드 1개면 번호 없이 카드만(#1131). 돌아보기도 번호 자리만큼 들이지 않는다 */
+.steps.unnumbered + .reflection { padding-left:1mm; }
 .note { font-size:15px; line-height:1.6; color:#1d5734; }
 
 /* 이야기의 끝 */
@@ -123,7 +129,7 @@ p, h1, h2 { margin:0; }
 <p class="who">{{ name }}의 생각이 자란 한 주</p>
 <p class="when">{{ book.weekLabel }}</p>
 <ol class="toc">
-{% for item in book.toc %}<li><span class="toc-label">{{ item.label }}</span><span class="toc-title">{% if item.highlight %}<span class="toc-star">★</span>{% endif %}{{ item.title }}</span><span class="toc-dots"></span><span class="toc-page">{{ item.page }}</span></li>
+{% for item in book.toc %}<li><span class="toc-label">{{ item.label }}</span><a class="toc-title" href="#{{ item.anchor }}">{% if item.highlight %}<span class="toc-star">★</span>{% endif %}{{ item.title }}</a><span class="toc-dots"></span><span class="toc-page">{{ item.page }}</span></li>
 {% endfor %}</ol>
 {% if not book.ending.seen %}<p class="toc-note">이 주에는 이야기의 끝을 보지 못해서, 끝 이야기와 답은 싣지 않았어요.</p>{% endif %}
 <div class="intro">
@@ -142,26 +148,26 @@ p, h1, h2 { margin:0; }
 </div>
 </section>
 
-{% for day in book.days %}<section class="scene-block spread day{% if day.wide %} wide{% endif %}{% if day.highlight %} highlight{% endif %}" data-day="{{ day.day }}">
+{% for day in book.days %}<section class="scene-block spread day{% if day.highlight %} highlight{% endif %}" data-day="{{ day.day }}" id="day-{{ day.day }}">
 <div class="left">{{ sun() }}{{ cloud_deco() }}
 <p class="head"><span class="chip">{{ day.dayLabel }}</span><span class="type">{{ thinking_labels.get(day.thinkingType, '') }}</span><span class="title round">{{ day.title }}</span></p>
 <div class="left-body">
 {{ art(day.sceneImage) }}
-{% for line in day.dialogue %}<div class="line"><p class="line-text keep">“{{ line.text }}”</p><p class="line-who">— {{ line.speaker }}</p></div>
-{% endfor %}<div class="today"><span class="chip">뭉치가 낸 오늘의 질문</span><p class="today-q keep">{{ day.question }}</p></div>
-</div>
+{% for line in day.dialogue %}<div class="line{% if line.speaker == '뭉치' %} mungchi{% endif %}"><p class="line-text keep">“{{ line.text }}”</p><p class="line-who">— {{ line.speaker }}</p></div>
+{% endfor %}</div>
 </div>
 <div class="side">{{ sparkles() }}
 {% if day.highlight %}<p class="grown">{{ star(15) }} 이번 주 가장 많이 자란 생각</p>
-{% endif %}{% if day.attempt is none %}<p class="note">이 날 문제는 그 뒤에 새 문제로 바뀌어서, 아이가 그때 쓴 답을 함께 싣지 못했어요</p>
-{% else %}<ol class="steps">
-{% for step in day.attempt.steps %}<li class="step {{ step.kind }}"><span class="step-no">{{ step.number }}</span><div class="step-card"><p class="step-lead">{{ step.lead }}</p><p class="step-text keep">{{ step.text }}</p></div></li>
+{% endif %}<div class="today"><span class="chip">뭉치가 낸 오늘의 질문</span><p class="today-q keep">{{ day.question }}</p></div>
+{% if day.attempt is none %}<p class="note">이 날 문제는 그 뒤에 새 문제로 바뀌어서, 아이가 그때 쓴 답을 함께 싣지 못했어요</p>
+{% else %}{% set numbered = day.attempt.steps|length > 1 %}<ol class="steps{% if not numbered %} unnumbered{% endif %}">
+{% for step in day.attempt.steps %}<li class="step {{ step.kind }}">{% if numbered %}<span class="step-no">{{ step.number }}</span>{% endif %}<div class="step-card"><p class="step-lead">{{ step.lead }}</p><p class="step-text keep">{{ step.text }}</p></div></li>
 {% endfor %}</ol>{% if day.attempt.reflection %}<p class="reflection"><b>돌아보기</b> {{ day.attempt.reflection }}</p>{% endif %}
 {% endif %}</div>
 </section>
 {% endfor %}
 
-<section class="scene-block ending{% if book.ending.seen %} spread{% if not book.ending.answer %} solo{% endif %}{% endif %}">
+<section class="scene-block ending{% if book.ending.seen %} spread{% if not book.ending.answer %} solo{% endif %}{% endif %}" id="ending">
 {% if book.ending.seen %}<div class="left">{{ sun() }}
 <p class="head"><span class="chip">이야기의 끝</span></p>
 <div class="left-body">
@@ -176,7 +182,7 @@ p, h1, h2 { margin:0; }
 <p class="locked">아직 이 이야기의 끝을 보지 못했어요</p>{% endif %}
 </section>
 
-<section class="closing{% if book.ending.seen %} own-page{% endif %}">
+<section class="closing{% if book.ending.seen %} own-page{% endif %}" id="closing">
 <div class="spread">
 <div class="left">{{ sun() }}
 <div class="head"><span class="chip">함께</span><h2>{{ book.eveningTitle }}</h2></div>
