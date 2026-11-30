@@ -129,15 +129,28 @@ test('해금 확인→잔액 갱신→테마·아이템 저장과 판매 중단 
   await openPoints(page) // 내 포인트는 설정의 "내 포인트 보기"(#583·#648)
   await expect(page.getByText('지금 160포인트', { exact: false })).toBeVisible()
   // 내역은 최근 것만 보이고 "지난 내역 더 보기"로 더(받아 둔 줄이 모자라면 서버 다음 쪽, #1110 fix2_points)
-  await expect(page.locator('.st-ledger li')).toHaveCount(7)
+  const rows = page.locator('.st-ledger li')
+  await expect(rows).toHaveCount(7)
+  // "지난 내역 더 보기"는 한 번에 다 나오지 않는다(받아 둔 줄이 모자라면 서버 다음 쪽). 사라질 때까지 누르되 최대 횟수로 무한 반복을 막는다
   const more = page.getByRole('button', { name: '지난 내역 더 보기', exact: true })
-  for (let i = 0; i < 10 && await more.isVisible(); i++) {
-    const before = await page.locator('.st-ledger li').count()
+  const MAX_MORE = 10
+  let clicks = 0
+  for (; clicks < MAX_MORE; clicks++) {
+    // 내역을 받는 중(단추 잠김)이 끝난 뒤에 단추가 남았는지 본다
+    await expect(page.locator('.st-ledger-more:disabled')).toHaveCount(0)
+    if (await more.count() === 0) break
+    const before = await rows.count()
     await more.click()
-    await expect.poll(() => page.locator('.st-ledger li').count()).toBeGreaterThan(before)
+    await expect.poll(() => rows.count(), { message: `${clicks + 1}번째 누른 뒤 줄 수가 늘어야 함` }).toBeGreaterThan(before)
   }
+  expect(clicks, `"지난 내역 더 보기"를 ${MAX_MORE}번 안에 다 펼침`).toBeLessThan(MAX_MORE)
   await expect(more).toHaveCount(0)
-  expect(await page.locator('.st-ledger li').count(), '둘째 쪽까지 받음').toBeGreaterThan(20)
+  expect(await rows.count(), '둘째 쪽까지 받음').toBeGreaterThanOrEqual(20)
+  // 같은 내역이 두 번 나오지 않음: 보인 줄이 서버 내역(최근 것부터)과 개수·순서까지 그대로
+  const labels: Record<string, string> = { MISSION_COMPLETED: '미션 학습 완료', UNLOCK: '꾸미기 해금' }
+  const expected = state.ledger.map(e => `${labels[e.eventType]} ${e.amount > 0 ? `+${e.amount}` : e.amount}`)
+  await expect.poll(() => rows.evaluateAll(els => els.map(el => `${el.querySelector('span')?.textContent} ${el.querySelector('strong')?.textContent}`)))
+    .toEqual(expected)
   const out = '.taste-skill/reward-after'
   await mkdir(out, { recursive: true })
   await page.getByRole('button', { name: '꾸미기 해금하러 가기' }).click()
