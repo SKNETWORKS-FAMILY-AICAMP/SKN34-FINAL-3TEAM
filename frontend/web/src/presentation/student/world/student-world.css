@@ -7,25 +7,41 @@
 
 /* 학생 화면 (테마 캔버스). 테마 색은 StudentWorld가 --st-* 변수로 넣는다. */
 #class-journal .cj-app-student {
-  /* 디자인 기준 "맑은 하늘"(#589·#648): 밝은 틀·흰 종이·진한 글자·주황 강조(위 글자는 진한 색, 대비 5.2:1)·남청 선 */
-  --sk-frame: #3eafed;
+  /* 학생 화면 디자인 v2 "보드게임 타일"(#1110 공통 규칙 v3). 아랫단(단단한 아래 그림자)은 누를 수 있는 것에만,
+     읽기만 하는 묶음은 바탕색만. 주황·보라·연두·분홍 바탕은 쓰지 않는다.
+     --st-page는 규칙의 "바탕"(--st-bg는 테마 색 변수로 이미 쓰여 이름을 바꿈, lookContext.ts) */
+  --st-ink: #0f3b36;
+  --st-sub: #47646a;
+  --st-page: #deeffa;
+  --st-sky: #eaf5fd;
+  --st-cream: #fff6e3;
+  --st-yellow: #ffda76;
+  --st-yellow-lip: #d9a93a;
+  --st-done: #2f7a4f;
+  --st-line: #cfe2ee; /* 누르는 칸 테두리·아랫단 */
+  --st-line-cream: #f0d9a6; /* 크림 칸(고른 것·모은 단서) 테두리·아랫단 */
+  --st-field: #6b8793; /* 입력 칸 테두리(흰 바탕 대비 3:1 이상) */
+  --st-lock-bg: #f6fafc;
+  --st-lock-line: #e3edf2;
+  --st-lock-ink: #6b8793; /* 못 여는 칸 글자. 시안 #9fb5bf는 대비 2.2:1이라 4.5:1을 넘는 값으로 */
+  /* 예전 이름(#589·#648)은 새 값으로 잇는다: 강조=노랑, 선=옅은 하늘 선, 그림자=아랫단 */
+  --sk-frame: var(--st-page);
   --sk-paper: #ffffff;
-  --sk-ink: #0f3b36;
-  --sk-sub: #3f5a66;
-  --sk-accent: #ff8a1f;
-  --sk-yellow: #ffd84d;
-  --sk-line: #1f4e6b;
-  --sk-soft: #eef7ff;
-  --sk-shadow: 0 4px 0 rgb(31 78 107 / 0.18);
+  --sk-ink: var(--st-ink);
+  --sk-sub: var(--st-sub);
+  --sk-accent: var(--st-yellow);
+  --sk-yellow: var(--st-yellow);
+  --sk-line: var(--st-line);
+  --sk-soft: var(--st-sky);
+  --sk-shadow: 0 5px 0 var(--st-line);
   --cj-green: #0f3b36;
-  --cj-light: #eef7ff;
+  --cj-light: var(--st-sky);
   --cj-ink: #0f3b36;
-  --cj-muted: #3f5a66;
+  --cj-muted: var(--st-sub);
   --cj-paper: #ffffff;
   --cj-white: #ffffff;
   --st-paper: #ffffff;
-  --st-ink: #0f3b36;
-  --st-accent: #ff8a1f;
+  --st-accent: var(--st-yellow);
   /* 글꼴 역할(#1095). display: 28px 이상 제목과 로고만 / ui: 작은 제목·단추·칩 = SagoRound EB(--st-ui를 쓰는 곳은
      font-weight: var(--st-ui-weight)를 같이 준다) / body: 본문 R(400)·B(700). 메뉴 글자는 --st-body + 700(B) */
   --st-display: 'St Black Han Sans', system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
@@ -93,8 +109,8 @@
   padding: 44px;
   border-radius: 24px;
   overflow: clip;
-  /* 테마별 바탕 무늬(생성 그림, 반복 타일, #648). 틀 색은 우리 집 그림 대표 색, 무늬는 흰 종이 바깥에서만 보인다 */
-  background: var(--sk-frame) var(--sk-pattern, url('/student-assets/pattern/lake.jpg')) repeat center / 160px 160px;
+  /* 바탕은 옅은 하늘 단색(#1110 v3 C1). 테마별 무늬(#648)는 뺐다 */
+  background: var(--st-page);
   color: var(--sk-ink);
   font-family: var(--st-body);
   word-break: keep-all;
@@ -134,7 +150,7 @@
 #class-journal .cj-app-student :where(button, a, summary) :where(strong) { font-weight: inherit; }
 #class-journal .cj-app-student :where(.sh-missed, .sh-chip-note, .sw-qline, .st-album-card small, .st-room-choice) b { font-weight: 800; }
 #class-journal .st-world :focus-visible {
-  outline: 3px solid #f2a65a;
+  outline: 3px solid var(--st-ink);
   outline-offset: 3px;
 }
 .st-visually-hidden {
@@ -147,10 +163,7 @@
 }
 
 /* ── 흰 종이와 위쪽 메뉴 (#648) ── */
-#class-journal .st-world[data-theme='forest'] { --sk-frame: #6dbf5a; --sk-pattern: url('/student-assets/pattern/forest.jpg'); }
-#class-journal .st-world[data-theme='factory'] { --sk-frame: #8fa8cc; --sk-pattern: url('/student-assets/pattern/factory.jpg'); }
-#class-journal .st-world[data-theme='space'] { --sk-frame: #a47bea; --sk-pattern: url('/student-assets/pattern/space.jpg'); }
-#class-journal .st-world[data-theme='sea'] { --sk-frame: #1bbbd4; --sk-pattern: url('/student-assets/pattern/sea.jpg'); }
+/* 테마별 바깥 색·무늬(#648)는 v3 C1(바탕 #deeffa 단색)에 따라 쓰지 않는다. 화면 테마는 홈 섬 그림이 맡는다 */
 #class-journal .st-shell {
   display: flex;
   flex-direction: column;
@@ -187,31 +200,94 @@
   font-size: var(--st-fs-sm, 15px);
   color: var(--sk-sub);
 }
+/* 위쪽 메뉴(#1110 v3): 알약 하나 대신 아이콘+글자 단추 6개, 각각 보조 단추 모양. 지금 화면은 진청록 바탕·흰 글자 */
 #class-journal .st-nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  padding: 4px;
-  border: 2px solid var(--sk-line);
-  border-radius: 999px;
-  background: var(--sk-paper);
+  gap: 8px;
+  padding: 0 0 5px;
 }
 #class-journal .st-nav button {
-  min-height: 44px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  color: var(--sk-ink);
-  font-family: var(--st-body);
-  font-weight: 700;
-  font-size: var(--st-fs-sm, 15px);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 2px solid var(--st-line);
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 4px 0 var(--st-line);
+  color: var(--st-ink);
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
+  font-size: var(--st-fs-sm, 16px);
   cursor: pointer;
 }
-#class-journal .st-nav button:hover { background: var(--sk-soft); }
+#class-journal .st-nav button svg { flex: none; width: 18px; height: 18px; }
+#class-journal .st-nav button:hover { background: var(--st-sky); }
+#class-journal .st-nav button:active { transform: translateY(4px); box-shadow: none; }
 #class-journal .st-nav button[aria-current='page'] {
-  background: var(--sk-ink);
+  border-color: var(--st-ink);
+  background: var(--st-ink);
+  box-shadow: 0 4px 0 #0b2a26;
   color: #ffffff;
+}
+
+/* ── 누르는 것의 질감(#1110 v3 C2): 주 단추 = 노랑 + 금색 아랫단, 보조 단추·누르는 카드 = 흰 바탕 + 옅은 하늘 선·아랫단.
+   누르면 아랫단만큼 내려가고 그림자가 없어진다. 화면별 CSS는 화면마다 늦게 불려 순서를 믿을 수 없어,
+   id를 두 번 써서(#class-journal#class-journal) 화면별 규칙(id 하나)보다 늘 앞서게 한다. 크기·여백은 화면별 규칙 그대로 ── */
+#class-journal#class-journal .cj-app-student :is(.st-button.st-primary, .sh-cta:not(.sh-cta-plain), .tw-go:not(.tw-go-plain), .sw-done-home, .mg-start, .st-album-go, .st-room-go, .st-custom-go, .st-memory-go, .cj-primary) {
+  border: 0;
+  border-radius: 20px;
+  background: var(--st-yellow);
+  box-shadow: 0 7px 0 var(--st-yellow-lip);
+  color: var(--st-ink);
+}
+#class-journal#class-journal .cj-app-student :is(.st-button.st-primary, .sh-cta:not(.sh-cta-plain), .tw-go:not(.tw-go-plain), .sw-done-home, .mg-start, .st-album-go, .st-room-go, .st-custom-go, .st-memory-go, .cj-primary):hover:not(:disabled) {
+  background: #ffe39a;
+  color: var(--st-ink);
+}
+#class-journal#class-journal .cj-app-student :is(.st-button.st-primary, .sh-cta:not(.sh-cta-plain), .tw-go:not(.tw-go-plain), .sw-done-home, .mg-start, .st-album-go, .st-room-go, .st-custom-go, .st-memory-go, .cj-primary):active:not(:disabled) {
+  transform: translateY(7px);
+  box-shadow: none;
+}
+#class-journal#class-journal .cj-app-student :is(.st-button.st-primary, .sh-cta, .tw-go, .sw-done-home, .mg-start, .st-album-go, .st-room-go, .st-custom-go, .st-memory-go, .cj-primary):disabled {
+  box-shadow: 0 7px 0 var(--st-lock-line);
+  background: var(--st-lock-bg);
+  color: var(--st-lock-ink);
+}
+#class-journal#class-journal .cj-app-student :is(.st-button:not(.st-primary), .sh-cta-plain, .tw-go-plain, .cj-secondary, .mg-read, .mg-back, .st-room-btn:not(.st-room-go), .st-room-album, .st-pill-link, .st-dark-button, .st-help-tour, .st-pill-back, .tw-bubble-btn) {
+  border: 2px solid var(--st-line);
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 5px 0 var(--st-line);
+  color: var(--st-ink);
+}
+#class-journal#class-journal .cj-app-student :is(.st-button:not(.st-primary), .sh-cta-plain, .tw-go-plain, .cj-secondary, .mg-read, .mg-back, .st-room-btn:not(.st-room-go), .st-room-album, .st-pill-link, .st-dark-button, .st-help-tour, .st-pill-back, .tw-bubble-btn):hover:not(:disabled) {
+  background: var(--st-sky);
+  color: var(--st-ink);
+}
+#class-journal#class-journal .cj-app-student :is(.st-button:not(.st-primary), .sh-cta-plain, .tw-go-plain, .cj-secondary, .mg-read, .mg-back, .st-room-btn:not(.st-room-go), .st-room-album, .st-pill-link, .st-dark-button, .st-help-tour, .st-pill-back, .tw-bubble-btn):active:not(:disabled) {
+  transform: translateY(5px);
+  box-shadow: none;
+}
+#class-journal#class-journal .cj-app-student :is(.mg-read, .tw-go-plain, .st-button:not(.st-primary))[aria-pressed='true'] {
+  border-color: var(--st-yellow-lip);
+  background: var(--st-cream);
+  box-shadow: 0 5px 0 var(--st-yellow-lip);
+}
+#class-journal#class-journal .cj-app-student :is(.st-button, .sh-cta, .tw-go, .sw-done-home, .mg-start, .mg-read, .mg-back, .st-album-go, .st-room-go, .st-custom-go, .st-memory-go, .cj-primary, .cj-secondary, .st-room-btn, .st-room-album, .st-pill-link, .st-dark-button, .st-help-tour, .st-pill-back, .tw-bubble-btn, .st-nav button):focus-visible {
+  outline: 3px solid var(--st-ink);
+  outline-offset: 4px;
+}
+/* 기간 고르기 같은 묶음 단추: 묶음 테두리는 빼고 단추마다 보조 단추, 고른 것은 진청록 */
+#class-journal#class-journal .cj-app-student .st-segment { gap: 8px; padding: 0 0 5px; border: 0; background: none; }
+#class-journal#class-journal .cj-app-student .st-segment button { border: 2px solid var(--st-line); border-radius: 14px; background: #ffffff; box-shadow: 0 4px 0 var(--st-line); color: var(--st-ink); }
+#class-journal#class-journal .cj-app-student .st-segment button[aria-pressed='true'] { border-color: var(--st-ink); background: var(--st-ink); box-shadow: 0 4px 0 #0b2a26; color: #ffffff; }
+/* 보기만 하는 꼬리표: 테두리 없이 바탕색만 */
+#class-journal#class-journal .cj-app-student .st-album-count { border: 0; background: var(--st-sky); box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+  #class-journal#class-journal .cj-app-student :is(.st-button, .sh-cta, .tw-go, .sw-done-home, .mg-start, .mg-read, .mg-back, .st-album-go, .st-room-go, .st-custom-go, .st-memory-go, .cj-primary, .cj-secondary, .st-room-btn, .st-room-album, .st-pill-link, .st-dark-button, .st-help-tour, .st-pill-back, .tw-bubble-btn, .st-nav button, .st-segment button):active { transform: none; }
 }
 #class-journal .st-stage {
   flex: 1;
@@ -292,7 +368,7 @@
   padding: 8px 8px 10px;
   background: #fff;
   box-shadow: 0 4px 10px rgb(0 0 0 / 0.15);
-  transform: rotate(-1.2deg);
+  transform: none;
 }
 #class-journal .st-photo svg {
   display: block;
@@ -307,11 +383,13 @@
   font-size: var(--st-fs-base, 17px);
 }
 #class-journal .st-select select {
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 12px;
-  border: 2px solid var(--st-ink);
-  border-radius: 12px;
-  background: #fffdf7;
+  border: 2px solid var(--st-line);
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 4px 0 var(--st-line);
+  color: var(--st-ink);
   font-size: var(--st-fs-sm, 16px);
 }
 
@@ -347,18 +425,24 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 16px;
-  border: 2px solid var(--st-ink);
-  border-radius: 999px;
-  background: #fffdf7;
+  border: 2px solid var(--st-line);
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 4px 0 var(--st-line);
   color: var(--st-ink);
   font-family: var(--st-ui); font-weight: var(--st-ui-weight);
-  font-size: calc(var(--st-fs-base, 17px) + 1px);
+  font-size: var(--st-fs-sm, 16px);
+  cursor: pointer;
 }
+#class-journal .st-chips button:hover { background: var(--st-sky); }
+#class-journal .st-chips button:active { transform: translateY(4px); box-shadow: none; }
 #class-journal .st-chips button[aria-pressed='true'] {
+  border-color: var(--st-ink);
   background: var(--st-ink);
-  color: #fffdf7;
+  box-shadow: 0 4px 0 #0b2a26;
+  color: #ffffff;
 }
 #class-journal .st-chips i {
   width: 12px;
@@ -419,7 +503,7 @@
   color: #3f6400;
 }
 #class-journal .st-card[data-status='IN_PROGRESS'] .st-status {
-  border-color: var(--st-accent);
+  border-color: var(--st-yellow-lip);
   color: #9a4416;
 }
 
@@ -444,7 +528,7 @@
   border-color: rgb(31 36 33 / 0.12);
 }
 #class-journal .st-custom .st-pick[aria-pressed='true'] {
-  border-color: var(--st-accent);
+  border-color: var(--st-yellow-lip);
 }
 #class-journal .st-pick-grid {
   display: grid;
@@ -464,7 +548,7 @@
   text-align: left;
 }
 #class-journal .st-pick[aria-pressed='true'] {
-  border-color: var(--st-accent);
+  border-color: var(--st-yellow-lip);
 }
 #class-journal .st-pick-buddy {
   align-items: center;
@@ -705,7 +789,7 @@
 #class-journal .cj-app-student .st-sharing { max-width: 1200px; }
 #class-journal .cj-app-student .st-sharing fieldset { margin: 12px 0; padding: 20px; border-radius: 12px; }
 #class-journal .cj-app-student .st-sharing fieldset label { border: 2px solid transparent; border-radius: 10px; padding: 14px; min-height: 60px; font-size: var(--st-fs-base, 18px); cursor: pointer; gap: 14px; }
-#class-journal .cj-app-student .st-sharing label:has(input:checked) { border-color: var(--st-accent); background: #fffdf7; }
+#class-journal .cj-app-student .st-sharing label:has(input:checked) { border-color: var(--st-yellow-lip); background: #fffdf7; }
 #class-journal .cj-app-student .st-sharing label:has(input:disabled) { cursor: not-allowed; color: #5c5a54; }
 #class-journal .cj-app-student .st-sharing input { width: 24px; height: 24px; flex: 0 0 auto; accent-color: var(--st-accent); }
 #class-journal .cj-app-student .st-sharing-actions { display: flex; gap: 12px; flex-wrap: wrap; }
@@ -842,3 +926,25 @@
   color: var(--sk-ink, #0f3b36);
 }
 #class-journal .st-premium-note p { margin: 0; }
+/* 빈 화면 안내(#1110 fix_comm·fix_journal, EmptyMungchi, 옛 빈 문단 .st-empty와 다른 이름): 가운데 연하늘 묶음 — 뭉치 + 제목 + 설명 + 주 단추 */
+#class-journal .cj-app-student .st-world .st-empty-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 420px;
+  padding: 40px 24px;
+  border-radius: 28px;
+  background: var(--st-sky);
+  text-align: center;
+}
+#class-journal .cj-app-student .st-world .st-empty-face .st-companion { width: 150px; height: auto; }
+#class-journal .cj-app-student .st-world .st-empty-title { margin-top: 6px; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 26px; line-height: 1.3; color: var(--st-ink); }
+#class-journal .cj-app-student .st-world .st-empty-line { margin: 0; color: var(--st-sub); font-size: 18px; line-height: 1.5; }
+#class-journal .cj-app-student .st-world .st-empty-go { min-width: 240px; min-height: 60px; margin-top: 14px; padding: 0 32px; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 21px; }
+@media (max-width: 640px) {
+  #class-journal .cj-app-student .st-world .st-empty-box { min-height: 320px; padding: 28px 16px; }
+  #class-journal .cj-app-student .st-world .st-empty-face .st-companion { width: 110px; }
+  #class-journal .cj-app-student .st-world .st-empty-title { font-size: 22px; }
+}

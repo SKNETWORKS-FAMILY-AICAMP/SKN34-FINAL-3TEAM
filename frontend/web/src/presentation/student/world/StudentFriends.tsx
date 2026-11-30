@@ -38,7 +38,7 @@ function FriendsPage({ child }: { child: Child }) {
   return (
     <main className="st-paper st-sheet st-friends-page" aria-busy={shop.busy}>
       <section className="st-friends-left" aria-label="고른 친구">
-        <h1 className="st-friends-title"><span>뭉치</span> <span>친구들</span></h1>
+        <h1 className="st-title-mix st-friends-title">뭉치 친구들</h1>
         <div className="st-friend-stage" style={{ '--st-friend-tint': current.color } as CSSProperties}>
           <svg className="st-friend-ring" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
             <defs><path id="st-friend-ring-path" d="M100,100 m-86,0 a86,86 0 1,1 172,0 a86,86 0 1,1 -172,0" /></defs>

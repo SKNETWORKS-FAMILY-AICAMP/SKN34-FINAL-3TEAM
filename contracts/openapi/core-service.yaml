@@ -9053,7 +9053,8 @@ paths:
       operationId: post_conversations_conversationId_messages
       description: '#41 계약: docs/report/core-gateway.md 5장. 첫 응답 20초·전체
         120초, 취소 FAILED, delta 미저장. Events status, delta, result, clarification, error,
-        done. result는 AnalysisFinalResult, clarification은 question/options, error는
+        done. result는 AnalysisFinalResult, clarification은 question/options/reason/current(options는
+        DIFFERENT_PERIOD에서 질문한 기간 하나 또는 빈 배열, 자녀는 current와 같음, #1123), error는
         Problem + retryable/messageId다. delta는 임시 text만 포함한다.'
       responses:
         '200':
@@ -9112,7 +9113,8 @@ paths:
       operationId: post_conversations_conversationId_messages_messageId_retry
       description: '#41 계약: docs/report/core-gateway.md 5장. 첫 응답 20초·전체
         120초, 취소 FAILED, delta 미저장. Events status, delta, result, clarification, error,
-        done. result는 AnalysisFinalResult, clarification은 question/options, error는
+        done. result는 AnalysisFinalResult, clarification은 question/options/reason/current(options는
+        DIFFERENT_PERIOD에서 질문한 기간 하나 또는 빈 배열, 자녀는 current와 같음, #1123), error는
         Problem + retryable/messageId다. delta는 임시 text만 포함한다.'
       responses:
         '200':

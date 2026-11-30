@@ -442,7 +442,6 @@ export function ClassroomApp() {
                   if (themeView === 'intro' && introThen) openTheme(introThen.missionId, introThen.context)
                   setIntroThen(null)
                 }}
-                continuing={themeView === 'intro' && !!introThen}
                 onAlbum={() => setPage('album')} onCommunity={() => setPage('community')} />
             ) : studentPage === 'theme' && themeView === 'review' ? (
               <ThemeReview child={child} onJournal={() => setPage('journal')} onEnding={() => setPage('theme/ending')}

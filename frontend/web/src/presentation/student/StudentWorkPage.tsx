@@ -1,8 +1,8 @@
 import type { LearningMission } from '../../domain/learning.ts'
+import { Volume2 } from 'lucide-react'
 import { comparisonAnswerText } from '../../domain/learning.ts'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import type React from 'react'
 import { useSession } from '../auth/sessionContext.ts'
 import { useBlocker, useNavigate } from 'react-router'
 import { ReportProblem } from '../service/ReportProblem.tsx'
@@ -26,7 +26,6 @@ import { MissionScene } from './MissionScene.tsx'
 import { Companion } from './world/Companion.tsx'
 import { MissionDone } from './world/MissionDone.tsx'
 import { useRetryPlan } from './world/useRetryPlan.ts'
-import { SpeechBubble } from './world/SpeechBubble.tsx'
 import { Bulb, FeedbackWaiting } from './world/FeedbackWaiting.tsx'
 import { WordHelpPanel } from './WordHelpPanel.tsx'
 import { useLook } from './world/lookContext.ts'
@@ -340,10 +339,6 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
   useEffect(() => { if (notice) howwasAlert.current?.scrollIntoView({ block: 'nearest' }) }, [notice])
   // '더 보기'는 창 대신 그 칸을 펼침: 펼친 동안은 한 화면 맞춤을 풀어 이어 붙임(칸 안 자름), '접기'로 되돌림(사용자 결정 2026-11-23)
   const [expandedBy, setExpandedBy] = useState<string | null>(null)
-  const fit = useFitHeight(finishRef, !!a?.finishedAt)
-  const fitHeight = expandedBy ? null : fit.height
-  // 세 칸은 펼친 동안에도 유지(높이 제한만 풂)
-  const fitWide = fit.wide && (fit.height != null || !!expandedBy)
   // 판정 신고는 판정 ID로, 판정 전이면 신고하지 않음 (learning #146)
   const reportJudgmentId = latestFeedback(a)?.judgment?.judgmentId
   // retryable:false면 다시 요청해도 같은 실패라 재요청 버튼 대신 안내 (api-spec 3.2)
@@ -362,6 +357,12 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
   // 답을 보내는 중(submit)은 아직 답 쓰기 화면이라 버튼 문구만 바꾼다. "다시 확인하기"가 뜬 RUNNING도 대기 표시를 같이 보인다
   const lastAnswer = a.answers.at(-1)
   const waiting = !a.finishedAt && !!f && (f.status === 'PENDING' || f.status === 'RUNNING' || actions.feedback.isPending)
+  // 바로 이어 쓰기(#1110 v2 add1 B): 서술형(테마 서술형 포함)이고 되묻기에 답할 수 있을 때만. 고르기 등은 예전처럼 쓰기 화면
+  const inlineAnswer = !waiting && canAddAnswer(a) && a.answers.length > 0 && a.mission.inputType === 'NARRATIVE' && draft?.answer.inputType === 'NARRATIVE'
+    ? draft.answer : null
+  // 제목: 아직 못 찾은 요소가 있으면 그 이름 + " 쓰기"(예: 까닭 하나 더 쓰기), 없으면 되묻기 종류, 그것도 없으면 기본
+  const inlineTodo = f?.judgment?.elements?.find((e) => !e.satisfied)?.label
+  const inlineTitle = inlineTodo ? `${inlineTodo} 쓰기` : f?.followup ? followupLabel(f.followup.type) : '까닭 하나 더 쓰기'
   const waitStartedAt = waitStart && waitStart.answerId === lastAnswer?.answerId ? waitStart.at : undefined
   // 대기 화면 "움직임 줄이기"(#847, WCAG 2.2.2 "5초 넘게 움직이는 것은 멈출 수 있어야", 이슈 지침 "MissionScene 방식"):
   // 기본은 OS 설정을 따르고, 체크하면 멈춘 그림 + 문구만. MissionScene처럼 OS가 줄이기면 체크를 풀 수 없다.
@@ -387,6 +388,10 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
       setFound(false)
     }
   }, [waiting, f?.status])
+  /** 고르기 문제를 맞힌 피드백: 뭉치는 해냈어 얼굴, "찾았다!"·"?"는 쓰지 않는다(찾는 중일 때만) */
+  const solved = f?.status === 'DONE' && f.judgment?.result === 'CORRECT'
+  /** 되묻기 없이 정답으로 끝난 피드백: 큰 "정답이야!" + 칭찬 한 줄(#1110 fix_fbok) */
+  const okOnly = solved && !f?.followup
   const pending =
     actions.submit.isPending ||
     actions.feedback.isPending ||
@@ -564,13 +569,15 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
   const lit = picked === undefined ? firstFound : picked
   const onLit = (id: string) => setPicked(lit === id ? null : id)
   const answerVersions = (compact = false) => a.answers.map((v, i) => (
-    <section className="ux-answer-version sw-version" key={v.answerId} aria-label={v.version === 1 ? '처음 남긴 답' : `덧붙인 답 ${v.version - 1}`}>
+    <section className="ux-answer-version sw-version" key={v.answerId} aria-label={v.version === 1 ? '처음 남긴 답' : `덧붙인 답 ${v.version - 1}`}
+      data-reading={(!compact && waiting && i === a.answers.length - 1) || undefined}>
       {!(compact && a.answers.length === 1) && <small>{v.version === 1 ? '처음 남긴 답' : `덧붙인 답 ${v.version - 1}`}</small>}
-      <p className="cj-quote">{highlight(v.text, (compact ? marks
-        : thoughtful ? foundMarks(v.feedback.judgment?.elements ?? [], [v.text]) : []).filter((m) => m.id === lit))}</p>
-      {!compact && v.feedback.judgment && (
-        <FeedbackEvidence feedback={v.feedback} text={v.text} inputType={a.mission.inputType} lit={lit} onLit={onLit} />
-      )}
+      <p className="cj-quote">{(() => {
+        const body = highlight(v.text, (compact ? marks
+          : thoughtful ? foundMarks(v.feedback.judgment?.elements ?? [], [v.text]) : []).filter((m) => m.id === lit))
+        // 기다리는 동안 읽는 답: 글자 줄을 따라 형광 띠(인라인 배경을 줄마다 나눠 그림, #1110 add2 11')
+        return !compact && waiting && i === a.answers.length - 1 ? <span className="sw-read-text">{body}</span> : body
+      })()}</p>
       {/* 마지막 답의 되묻기는 오른쪽 피드백 상자가 보여 주므로 이전 답의 되묻기만(같은 질문 두 번 방지). 마무리 칸(compact)은 글만(시안 Finish) */}
       {!compact && v.feedback.followup && i < a.answers.length - 1 && (
         <div className="ux-timeline-question sw-asked">
@@ -582,59 +589,110 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
   ))
   return (
     <section className="st-work sw-work" aria-label="미션 작성기">
-      <header className="mg-top sw-top">
+      <header className="mg-top sw-top" data-talk={writing || waiting || undefined}>
         <div className="sw-head">
           <button type="button" className="mg-back" onClick={back}>
             <span aria-hidden="true">← </span>공책으로
           </button>
+          {/* 쓰기·기다리기(#1110 add2 10'·11'): 머리 줄은 "과목 · 생각 종류"만 작게, 미션 이름은 화면 읽기용으로만(초점 자리는 그대로) */}
           <div className="sw-title">
-            <h1 ref={title} tabIndex={-1}>{a.mission.title}</h1>
+            <h1 ref={title} tabIndex={-1} className={writing || waiting ? 'st-visually-hidden' : undefined}>{a.mission.title}</h1>
             <span>
-              {studentThinkingLabels[a.mission.thinkingType]} · {a.mission.subject} · 초{a.mission.grade}
+              {writing || waiting
+                ? `${a.mission.subject} · ${studentThinkingLabels[a.mission.thinkingType]}`
+                : `${studentThinkingLabels[a.mission.thinkingType]} · ${a.mission.subject} · 초${a.mission.grade}`}
               {isDemo ? ' · 화면 시연' : ''}
             </span>
           </div>
         </div>
+        {/* 생각 메모 단추는 쓰기·기다리기·피드백 모두 머리 줄 오른쪽(#1110 add2, 내 답 말풍선 안에 들어가지 않게) */}
+        {!a.finishedAt && memoToggle}
       </header>
       {writing && draft ? (
-        // 답 쓰기(시안 MissionWrite → #807 설계 캔버스 MissionWriteTalk): 왼쪽 그림·'오늘의 문제' 상자, 오른쪽 답 칸·도우미 말풍선
-        <div className="sw-body sw-body-write">
-          <section className="sw-side" aria-label="질문">
-            <MissionScene mission={a.mission} />
-            <div className="sw-qbox">
-              <span className="sw-qtag" aria-hidden="true">{a.themeScene ? '오늘의 문제' : '문제'}</span>
-              {/* 테마 문제는 그날 대화 마지막 줄(뭉치가 오늘 문제로 잇는 말)을 함께: 문제 글은 대화에 나온 사건 맥락을 빼고 만들어진다(#807) */}
-              {hook && <p className="sw-hook">{hook.speaker} · {hook.text}</p>}
-              <h2 className="sw-question">
-                <span className="st-visually-hidden">{companionLabel(companion)}의 질문</span>
-                {a.mission.question}
-              </h2>
-              <button type="button" className="sw-read" onClick={() => read()}>
-                질문 읽어 주기
-              </button>
-            </div>
-          </section>
-          <div className="sw-write">
-          <section className="sw-panel" aria-labelledby="sw-panel-title">
-            <div className="sw-panel-head">
-              <h2 id="sw-panel-title">{more ? '더 말해 보기' : panelTitle[a.mission.inputType]}</h2>
-              <div className="sw-toolbar" role="group" aria-label="작성 도구">
-                {saveLine}
-                {memoToggle}
-              </div>
-            </div>
-            {more && f?.followup && (
-              <div className="sw-ask">
-                <span className="sw-ask-face" aria-hidden="true">
-                  <Companion kind={companion} size={60} worn={worn} decorative />
-                </span>
-                <div>
-                  <span className="sw-chip">{followupLabel(f.followup.type)}</span>
-                  <p className="sw-ask-text">{f.followup.question}</p>
-                  {report}
+        // 쓰기(#1110 add2 10' 뭉치와 주고받기): 왼쪽 뭉치 + 뭉치 말풍선(문제 그림·문제·읽어 주기·생각 열기·낱말 물어보기),
+        // 그 아래 오른쪽에 시작 문장 줄, 내 말풍선(크림: 답 칸·저장 상태·보호자 표시·글자 수·보내기). 큰 장면 칸은 말풍선 안 작은 그림으로
+        <div className="sw-body sw-body-write sw-talk">
+          <div className="sw-talk-row">
+            <span className="sw-talk-face" aria-hidden="true">
+              <Companion kind={companion} size={104} worn={worn} decorative />
+            </span>
+            <section className="sw-side sw-mc-bubble" aria-label="질문">
+              {/* 장면 그림(움직임 효과·움직임 줄이기 칸은 #440 그대로, 크기만 작게) */}
+              <MissionScene mission={a.mission} pause />
+              <div className="sw-qbox">
+                <span className="sw-qtag st-visually-hidden" aria-hidden="true">{a.themeScene ? '오늘의 문제' : '문제'}</span>
+                {/* 테마 문제는 그날 대화 마지막 줄(뭉치가 오늘 문제로 잇는 말)을 함께(#807) */}
+                {hook && <p className="sw-hook">{hook.speaker} · {hook.text}</p>}
+                <h2 className="sw-question">
+                  <span className="st-visually-hidden">{companionLabel(companion)}의 질문</span>
+                  {sentenceLines(a.mission.question)}
+                </h2>
+                <div className="sw-talk-links">
+                  <button type="button" className="sw-read" aria-label="질문 읽어 주기" onClick={() => read()}>
+                    <Volume2 aria-hidden="true" />읽어 주기
+                  </button>
+                  <button
+                    type="button"
+                    className="sw-hint"
+                    onClick={() => {
+                      void actions.hint.mutateAsync(a.attemptId).then(setHint).catch(setError)
+                    }}
+                  >
+                    생각 열기
+                  </button>
+                  <button
+                    type="button"
+                    className="sw-word-trigger"
+                    aria-expanded={words}
+                    aria-controls={words ? 'student-word-help' : undefined}
+                    onClick={() => setWords(open => !open)}
+                  >
+                    낱말 물어보기
+                  </button>
                 </div>
+                {hint && (
+                  <p className="sw-hint-text" role="status">
+                    <span className="sw-chip">생각 열기</span> {hint}
+                  </p>
+                )}
+                {more && f?.followup && (
+                  <div className="sw-ask">
+                    <div>
+                      <span className="sw-chip">{followupLabel(f.followup.type)}</span>
+                      <p className="sw-ask-text">{f.followup.question}</p>
+                      {report}
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
+            </section>
+          </div>
+          {words && <WordHelpPanel attemptId={a.attemptId} companion={companion} />}
+          {/* 시작 문장 줄(오른쪽 작게): 지금 쓰는 글에 맞춘 안내 한 줄 + 시작 문장 칩(누르면 칸에 넣기) */}
+          {guide && (
+            <div className="sw-talk-starters">
+              <p className="sw-talk-line" role="status">{guide.line}{guide.starters.length > 0 && <span aria-hidden="true"> →</span>}</p>
+              {guide.starters.length > 0 && (
+                <div className="sw-starters" role="group" aria-label="이렇게 시작해 봐">
+                  {guide.starters.map((s) => (
+                    <button type="button" key={s.text} className="sw-starter" data-optional={s.optional || undefined}
+                      onClick={() => change(s.apply(draft.answer))}>
+                      {s.text}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          <section className="sw-panel sw-mine" data-type={a.mission.inputType} aria-labelledby="sw-panel-title">
+            <div className="sw-panel-head">
+              {/* 서술형은 답 칸 이름("내 생각과 이유")이 말풍선 제목이라 이 제목은 화면 읽기용으로만 */}
+              <h2 id="sw-panel-title" className={a.mission.inputType === 'NARRATIVE' ? 'st-visually-hidden' : undefined}>
+                {more ? '더 말해 보기' : panelTitle[a.mission.inputType]}
+              </h2>
+              {/* 저장 상태는 예전처럼 "작성 도구" 묶음 안(e2e·화면 읽기가 이 이름으로 찾음) */}
+              <div className="sw-toolbar" role="group" aria-label="작성 도구">{saveLine}</div>
+            </div>
             <AnswerFields answer={draft.answer} mission={a.mission} onChange={change} guide
               showEmpty={error instanceof ApiError && error.problem?.code === 'ANSWER_INCOMPLETE'} />
             <div className="sw-submit-row">
@@ -660,63 +718,16 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
             {alerts}
             {memoPanel}
           </section>
-            <div className="sw-helper">
-              <button
-                type="button"
-                className="sw-helper-face sw-word-trigger"
-                aria-expanded={words}
-                aria-controls={words ? 'student-word-help' : undefined}
-                onClick={() => setWords(open => !open)}
-              >
-                <Companion kind={companion} size={72} worn={worn} decorative />
-                <span>낱말 물어보기</span>
-              </button>
-              <SpeechBubble tail="left" className="sw-bubble" role="status">
-                {hint ? (
-                  <>
-                    <span className="sw-chip">생각 열기</span>
-                    <p>{hint}</p>
-                  </>
-                ) : guide ? (
-                  <p>{guide.line}</p>
-                ) : (
-                  <p>막히면 ‘생각 열기’를 눌러 봐!</p>
-                )}
-                {/* 시작 문장과 생각 열기를 한 줄에(말풍선이 길어져 1440×900 한 화면을 넘지 않게) */}
-                <div className="sw-bubble-row">
-                  {!hint && guide && guide.starters.length > 0 && (
-                    <div className="sw-starters" role="group" aria-label="이렇게 시작해 봐">
-                      {guide.starters.map((s) => (
-                        <button type="button" key={s.text} className="sw-starter" data-optional={s.optional || undefined}
-                          onClick={() => change(s.apply(draft.answer))}>
-                          {s.text}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    className="sw-hint"
-                    onClick={() => {
-                      void actions.hint.mutateAsync(a.attemptId).then(setHint).catch(setError)
-                    }}
-                  >
-                    생각 열기
-                  </button>
-                </div>
-              </SpeechBubble>
-            </div>
-            {words && <WordHelpPanel attemptId={a.attemptId} companion={companion} />}
-          </div>
         </div>
       ) : !a.finishedAt ? (
         // 피드백(시안 Feedback): 왼쪽 내가 쓴 답, 오른쪽 피드백 상자와 되묻기
-        <div className="sw-body sw-body-feedback">
+        // 기다리는 동안(#1110 add2 11'): 문제는 흐린 작은 말풍선, 내 답은 크림 말풍선(형광 띠가 한 줄씩), 아래 돋보기 뭉치 + 뭉치 말풍선
+        <div className="sw-body sw-body-feedback" data-waiting={waiting || undefined} data-reduce={reduceMotion || undefined}>
+          {/* 오늘의 문제 머리(#1110 v3 add1 A): 그림 + 과목·생각 종류 + 문제 문장, 이 화면에서는 여기 한 곳에만 */}
+          <MissionHead mission={a.mission} />
           <section className="sw-answers" aria-label="내가 쓴 답">
-            <p className="sw-qline"><b>오늘의 문제</b>{a.mission.question}</p>
             <div className="sw-toolbar" role="group" aria-label="작성 도구">
               {(memo || saveState !== 'SAVED') && saveLine}
-              {memoToggle}
             </div>
             {answerVersions()}
             {memoPanel}
@@ -727,20 +738,31 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
             <div className="sw-feedback-group" data-waiting={waiting || undefined}>
             {f && (
               // 화면 읽기 영역은 이 상자 하나: 대기 표시도 안에 넣어 결과가 오면 같은 영역의 내용이 바뀌며 읽힌다(#847)
-              <div ref={result} tabIndex={-1} className="ux-feedback sw-feedback" role="status" data-waiting={waiting || undefined}>
-                {found && (
+              <div ref={result} tabIndex={-1} className="ux-feedback sw-feedback" role="status" data-waiting={waiting || undefined} data-ok={okOnly || undefined}>
+                {/* 결과 전구만(#1110 v2): "찾았다!" 글자 꼬리표는 칭찬 한 줄과 같은 말이라 뺌. 뭉치 머리 쪽에서 "?"가 전구로 켜진다 */}
+                {found && !solved && (
                   <span className="sw-found" aria-hidden="true" data-reduce={reduceMotion || undefined}>
                     <Bulb />
-                    찾았다!
                   </span>
                 )}
+                {/* 뭉치 묶음(#1110 v3): 뭉치 + 칭찬 한 줄(작게) → 질문(크게) → 칩. 대기 중에는 대기 그림이 뭉치를 대신한다.
+                    표정은 상태대로: 아직 찾는 중이면 생각하는 얼굴("?"), 정답을 맞혔으면 해냈어 얼굴(#1110 v2 7) */}
+                {!waiting && (
+                  <span className="sw-fb-face" aria-hidden="true">
+                    <Companion kind={companion} size={120} worn={worn} decorative mood={solved ? 'happy' : 'search'} />
+                  </span>
+                )}
+                <div className="sw-fb-body">
                 <div className="sw-feedback-head">
                   {/* 대기 중에는 대기 제목("피드백 다시 받기"를 누른 직후 아직 FAILED여도 실패 제목 대신) */}
-                  <h2>{waiting ? WAITING_HEADLINE : feedbackHeadline(f)}</h2>
+                  {/* 기다리는 동안 제목은 화면 읽기용으로만(#1110 add2, 눈에는 뭉치 말풍선이 같은 말을 함) */}
+                  <h2 className={waiting ? 'st-visually-hidden' : undefined}>{waiting ? WAITING_HEADLINE : okOnly ? '정답이야!' : feedbackHeadline(f)}</h2>
                   {!waiting && f.judgment?.trial && (
                     <small className="sw-trial">AI 채점(시범){isDemo ? ' · 실제 모델 호출 없음' : ''}</small>
                   )}
                 </div>
+                {/* 되묻기 없는 정답(#1110 fix_fbok): 칭찬 한 줄은 있는 데이터(답 개수)로만 */}
+                {okOnly && <p className="sw-fb-praise">{a.answers.length > 1 ? '한 번 더 생각해서 찾아냈어!' : '처음부터 잘 찾았어!'}</p>}
                 {waiting && (
                   <FeedbackWaiting
                     key={`${lastAnswer?.answerId}:${waitStartedAt ?? 'resume'}`}
@@ -749,33 +771,33 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
                     startedAt={waitStartedAt}
                     submittedAt={lastAnswer?.submittedAt}
                     reduce={reduceMotion}
+                    // 뭉치가 찾는 것: 결과 전에 알 수 있는 기준 요소는 직전 답의 판정 요소뿐(첫 답이면 없음 → 칩 줄 없음)
+                    seek={a.answers.length > 1 ? (a.answers.at(-2)?.feedback.judgment?.elements ?? []).map((e) => e.label) : []}
                   />
                 )}
                 {f.judgment?.m2Notices?.map((notice) => (
                   <p key={notice}>{notice}</p>
                 ))}
-                {f.judgment?.result === 'HELD' && (
-                  <p>질문을 다시 읽고 생각을 조금 더 써 볼까요?</p>
+                {/* 뭉치 묶음 글은 칭찬 한 줄(위 제목, 작게) → 질문(크게) → 칩만(#1110 v2). 되묻기 종류 꼬리표("더 말해 보기")는 아래 이어 쓰기 제목으로 옮김.
+                    보류 안내("질문을 다시 읽고…")는 되묻기가 없을 때만 질문 자리에 */}
+                {f.judgment?.result === 'HELD' && !f.followup && (
+                  <div className="sw-ask">
+                    <p className="sw-ask-text">질문을 다시 읽고 생각을 조금 더 써 볼까요?</p>
+                  </div>
                 )}
                 {f.followup && (
                   <div className="sw-ask">
-                    <span className="sw-ask-face" aria-hidden="true">
-                      <Companion kind={companion} size={60} worn={worn} decorative />
-                    </span>
                     <div>
-                      <span className="sw-chip">{followupLabel(f.followup.type)}</span>
                       <p className="sw-ask-text">{f.followup.question}</p>
-                      <small className="sw-source">
-                        {f.followup.source === 'BANK'
-                          ? '질문 은행'
-                          : f.followup.source === 'LLM_RETRY'
-                            ? '재생성된 질문'
-                            : 'AI 질문'}
-                        {isDemo ? ' · 시연 예시' : ''}
-                      </small>
+                      {/* FN-JDG-06 출처 표시는 학생 화면에서는 숨김(프론트 판단, 팀 확인 전). 근거 메모: frontend.md:340.
+                          데이터(followup.source)와 학부모·관리자 화면은 그대로(#1110) */}
                     </div>
                   </div>
                 )}
+                {!waiting && lastAnswer?.feedback.judgment && (
+                  <FeedbackEvidence feedback={lastAnswer.feedback} text={lastAnswer.text} inputType={a.mission.inputType} lit={lit} onLit={onLit} />
+                )}
+                </div>
               </div>
             )}
             {/* 대기 화면 움직임 줄이기(화면설계서 SC-02-010 미션 장면처럼 그림 아래 오른쪽 작게). 읽기 영역(상자) 밖에 둬서
@@ -818,36 +840,92 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
                   다시 확인하기
                 </button>
               )}
-              {canFinish(a) && (
-                <button
-                  type="button"
-                  className="mg-read"
-                  disabled={pending}
-                  onClick={() => {
-                    void finish()
-                  }}
-                >
-                  {a.answers.length < 3 ? '마무리 보기' : '마무리하기'}
+              {inlineAnswer ? (
+                // 바로 이어 쓰기(#1110 v2 add1 B, 서술형만): 다른 화면으로 가지 않고 뭉치 묶음 아래에서 쓰고 보낸다.
+                // 쓰기 화면과 같은 draft·change()(600ms 자동 저장, 같은 초안)·submit()(같은 검사·API·followupId)을 쓴다
+                <div className="sw-inline">
+                  <label className="sw-inline-title" htmlFor="sw-inline-text">{inlineTitle}</label>
+                  <textarea
+                    id="sw-inline-text"
+                    className="sw-inline-text"
+                    value={inlineAnswer.text}
+                    placeholder="여기에 까닭을 한 가지 더 써 봐."
+                    maxLength={2400}
+                    aria-describedby={inlineAnswer.text.trim() ? undefined : 'sw-inline-why'}
+                    onChange={(e) => change({ ...inlineAnswer, text: e.target.value })}
+                    // 답변 칸과 같게 붙여넣기·끌어다 놓기 막기(P28)
+                    onPaste={(e) => e.preventDefault()}
+                    onDrop={(e) => e.preventDefault()}
+                  />
+                  {/* 쓰기 화면 답 칸과 같은 보호자 받아쓰기 표시(같은 draft 값 dictatedByGuardian, 빼면 보낼 길이 없어짐) */}
+                  <label className="ux-guardian">
+                    <input
+                      type="checkbox"
+                      checked={inlineAnswer.dictatedByGuardian}
+                      onChange={(e) => change({ ...inlineAnswer, dictatedByGuardian: e.target.checked })}
+                    />
+                    보호자가 아이의 말을 그대로 적었어요.
+                  </label>
+                  <div className="sw-inline-row">
+                    <small className="sw-inline-count">{inlineAnswer.text.length} / 2400자</small>
+                    <button
+                      type="button"
+                      className="mg-start sw-go sw-inline-send"
+                      disabled={!inlineAnswer.text.trim() || (pending && !actions.save.isPending) || saveState === 'CONFLICT' || submitQueued}
+                      aria-busy={submitQueued}
+                      onClick={() => {
+                        if (saveState === 'SAVING' || actions.save.isPending) setSubmitQueued(true)
+                        else void submit()
+                      }}
+                    >
+                      {submitQueued ? '저장하고 보내는 중이에요' : actions.submit.isPending ? '보내는 중이에요' : '뭉치에게 보내기'}
+                      <span aria-hidden="true"> →</span>
+                    </button>
+                  </div>
+                  {!inlineAnswer.text.trim() && <small id="sw-inline-why" className="sw-inline-why">한 글자라도 쓰면 보낼 수 있어요.</small>}
+                </div>
+              ) : canAddAnswer(a) && a.answers.length > 0 && (
+                <button type="button" className="mg-start sw-go sw-answer-go" onClick={() => setMore(true)}>
+                  질문에 답하기 <span aria-hidden="true">→</span>
                 </button>
               )}
-              {canAddAnswer(a) && a.answers.length > 0 && (
-                <button type="button" className="mg-start sw-go" onClick={() => setMore(true)}>
-                  질문에 답하기
-                </button>
-              )}
+              {/* 마무리·결과 신고는 주 단추 아래 오른쪽 작은 글자 링크(#1110 v3 A4). 더 답할 수 없으면 마무리가 주 단추 */}
+              <div className="sw-fb-links">
+                {canFinish(a) && (
+                  <button
+                    type="button"
+                    className={canAddAnswer(a) && a.answers.length > 0 ? 'sw-link' : 'mg-start sw-go sw-answer-go'}
+                    disabled={pending}
+                    onClick={() => {
+                      void finish()
+                    }}
+                  >
+                    {a.answers.length < 3 ? '마무리 보기' : '마무리하기'}
+                    {!(canAddAnswer(a) && a.answers.length > 0) && <span aria-hidden="true"> →</span>}
+                  </button>
+                )}
+                {report}
+              </div>
             </div>
-            {report}
             {alerts}
           </section>
         </div>
       ) : (
         // 마무리(D안, 사용자 결정 2026-11-23): 오늘의 문제 → 내 답 | 예시 답(정답)·생각 스티커 → 어땠나요(난이도 필수) → '미션 완료하기'.
         // 예전의 자기 확인(FN-LRN-13)·이전 답 비교 창·돌아보기 창은 빼고, 이전 답은 '저번엔' 한 줄과 스티커 '새로!'로 보여 준다
-        <div className="sw-finish" ref={finishRef} data-fit={fitHeight ? '' : undefined} data-wide={fitWide ? '' : undefined} style={fitHeight ? { height: fitHeight } : undefined}>
-          <p className="sw-qline"><b>오늘의 문제</b>{a.mission.question}</p>
+        // #1110 v3: 920px 한 칸을 위에서부터 이어 붙인다(예전 한 화면 맞춤·세 칸 배치 useFitHeight는 뺌)
+        <div className="sw-finish" ref={finishRef}>
+          <MissionHead mission={a.mission} />
           <h2 className="st-visually-hidden">마무리 · {a.revealKind === 'ANSWER' ? '정답과 비교해 보세요' : '예시 답과 비교해 보세요'}</h2>
           <div className="sw-reveal">
-            <ClampCard className="sw-card" label="내 답" expanded={expandedBy === '내 답'} onMore={() => setExpandedBy('내 답')} onLess={() => { setExpandedBy(null); window.scrollTo({ top: 0 }) }} head={<strong>내 답</strong>} foot={report} after={<PrevAnswer attempt={a} />}>
+            <ClampCard className="sw-card" label="내 답" expanded={expandedBy === '내 답'} onMore={() => setExpandedBy('내 답')} onLess={() => { setExpandedBy(null); window.scrollTo({ top: 0 }) }} head={<strong>내 답</strong>} after={<>
+              <PrevAnswer attempt={a} />
+              {/* 달라진 생각 한 줄(선택): 기능 그대로 내 답 칸 안 아래로(#1110 fix_finish) */}
+              {a.status !== 'COMPLETED' && (
+                <input className="sw-howwas-input" aria-label="달라진 점 (선택)" value={reflection} onChange={(e) => setReflection(e.target.value)} maxLength={1200}
+                  placeholder="달라진 생각 한 줄 (안 써도 돼요)" />
+              )}
+            </>}>
               {answerVersions(true)}
               {f?.judgment?.m2Notices?.map((notice) => (
                 <p key={notice}>{notice}</p>
@@ -855,16 +933,14 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
             </ClampCard>
             <ClampCard className="sw-card sw-card-reveal" label={a.revealKind === 'ANSWER' ? '정답' : '이렇게 쓸 수도 있어요'}
               expanded={expandedBy === 'reveal'} onMore={() => setExpandedBy('reveal')} onLess={() => { setExpandedBy(null); window.scrollTo({ top: 0 }) }}
-              head={<strong>{a.revealKind === 'ANSWER' ? '정답' : '이렇게 쓸 수도 있어요'}</strong>}
-              after={thoughtful && !fitWide && <ThoughtStickers attempt={a} lit={lit} onLit={onLit} />}
+              head={<><span className="sw-reveal-face" aria-hidden="true"><Companion kind={companion} size={64} worn={worn} decorative /></span><strong>{a.revealKind === 'ANSWER' ? '정답' : '이렇게 쓸 수도 있어요'}</strong></>}
+              after={thoughtful && <ThoughtStickers attempt={a} lit={lit} onLit={onLit} />}
               foot={a.reveal && <button type="button" className="sw-read sw-read-reveal" onClick={() => read(a.reveal)}>읽어 주기</button>}>
               {/* 정답형(고르기·순서·분류·풀이)은 게시 때 예시 답이 필수가 아니라 비어 있을 수 있다(learning Mission 게시 검사) */}
               {a.reveal ? <p className="cj-quote">{revealText(a.reveal)}</p>
                 : <p className="sw-reveal-none">{a.revealKind === 'ANSWER' ? '이 문제는 정답 글이 따로 없어요.' : '이 문제는 예시 답이 따로 없어요.'}</p>}
             </ClampCard>
           </div>
-          {/* 세 칸 배치에서는 스티커를 두 카드 아래 한 줄 띠로(예시 답 칸이 좁아 스티커가 예시 답을 밀어내지 않게) */}
-          {thoughtful && fitWide && <div className="sw-wide-stickers"><ThoughtStickers attempt={a} lit={lit} onLit={onLit} /></div>}
 
           {a.status === 'COMPLETED' && (
             <section className="sw-ideas sw-howwas sw-howwas-done" aria-label="돌아보기 완료">
@@ -890,16 +966,13 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
           )}
           {a.status !== 'COMPLETED' && (
             <section className="sw-ideas sw-howwas" aria-labelledby="sw-howwas-title">
+              {/* #1110 v3: 어땠나요 → 기분 세 칸(누르는 카드) → 아래 주 단추. 달라진 생각 한 줄은 내 답 칸 안 아래(fix_finish) */}
               <div className="sw-reflect">
-                <div className="sw-howwas-l">
-                  <h3 id="sw-howwas-title">이번 활동은 어땠나요? <small>하나 골라 주세요</small></h3>
-                  <input className="sw-howwas-input" aria-label="달라진 점 (선택)" value={reflection} onChange={(e) => setReflection(e.target.value)} maxLength={1200}
-                    placeholder="달라진 생각 한 줄 (안 써도 돼요)" />
-                </div>
+                <h3 id="sw-howwas-title">이번 활동은 어땠나요? <small>하나 골라 주세요</small></h3>
                 <div className="cj-difficulties" role="group" aria-label="난이도">
                   {(['쉬웠어', '보통', '어려웠어'] as const).map((d) => (
                     <button type="button" key={d} data-level={d} aria-pressed={difficulty === d} disabled={pending}
-                      onClick={() => { setDifficulty(d); setNotice('') }}><span className="sw-face" aria-hidden="true">{FACES[d]}</span>{difficultyLabel(d)}</button>
+                      onClick={() => { setDifficulty(d); setNotice('') }}><MoodFace level={d} />{difficultyLabel(d)}</button>
                   ))}
                 </div>
                 {/* 칸 높이가 고정된 세 칸 배치에서도 안내가 보이게 그 칸 안에서 스크롤 */}
@@ -915,6 +988,8 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
               </button>
             </div>
           )}
+          {/* 결과 신고는 주 단추 아래 오른쪽 작은 글 링크 한 곳만(#1110 fix_finish) */}
+          {report && <div className="sw-finish-report">{report}</div>}
           {alerts}
         </div>
       )}
@@ -1016,6 +1091,13 @@ const doneLabel: Record<AnswerContent['inputType'], string> = {
 }
 const plain = (s: string) => s.replace(/\s/g, '').length
 const append = (prev: string, add: string) => (prev.trim() ? prev.replace(/\s*$/, ' ') : '') + add
+/** 문제 문장을 문장 끝(? . !)마다 줄바꿈(#1110 add2). 문제 글 안 원래 줄바꿈은 CSS pre-line으로 그대로 */
+function sentenceLines(text: string) {
+  const parts = text.split(/(?<=[?.!])[ \t]+/)
+  // 줄바꿈 앞 띄어쓰기는 남겨 화면 읽기에서 문장이 붙지 않게
+  return parts.map((p, i) => (i < parts.length - 1 ? <span key={i}>{p} <br /></span> : <span key={i}>{p}</span>))
+}
+
 function writingGuide(v: AnswerContent, more: boolean, choices = 0): { line: string; starters: Starter[] } | null {
   // 고르기·순서·분류: 시작 문장 없이 할 일만(사용자 의견 2026-11-19 "고르기 문제면 처음에 시작할 때 어려울 것 같아", #807)
   if (v.inputType === 'CHOICE')
@@ -1094,7 +1176,7 @@ export function AnswerFields({
   return (
     <div className="ux-answer-fields">
       {v.inputType === 'NARRATIVE' &&
-        field('내 생각과 이유', v.text, (text) => onChange({ ...v, text }), '뭉치가 알려 준 문장으로 시작하거나 자유롭게 써 봐요', true)}
+        field('내 생각과 이유', v.text, (text) => onChange({ ...v, text }), '여기에 내 생각과 그렇게 생각한 까닭을 써 봐.', true)}
       {v.inputType === 'NARRATIVE' && guide && (
         <small className="sw-count" aria-live="polite">{v.text.replace(/\s/g, '').length ? `공백 빼고 ${v.text.replace(/\s/g, '').length}자` : '한두 문장이면 충분해요'}</small>
       )}
@@ -1304,46 +1386,21 @@ function PrevAnswer({ attempt }: { attempt: Attempt }) {
   )
 }
 
-/**
- * 마무리 영역을 화면 남은 높이에 맞춘다(PC·태블릿). 카드는 그 안에서 줄어들고 넘치면 '더 보기'.
- * 아래 줄 배치는 너비 760px 초과·높이 800px 이상·남은 높이 400px(카드마다 두세 줄이 보이는 최소) 이상, 세 칸 배치(`wide`)는
- * 너비 960px 이상·높이 800px 미만·남은 높이 480px 이상일 때 맞춘다. 그 밖은 맞추지 않고 아래로 이어 붙인다(휴대폰·아주 낮은 화면).
- */
-function useFitHeight(ref: React.RefObject<HTMLDivElement | null>, enabled: boolean) {
-  const [fit, setFit] = useState<{ height: number | null; wide: boolean }>({ height: null, wide: false })
-  useLayoutEffect(() => {
-    if (!enabled) return
-    const fit = () => {
-      const el = ref.current
-      if (!el) return
-      const top = el.getBoundingClientRect().top + window.scrollY
-      // 마무리 영역 아래에 실제로 붙는 것은 감싼 칸들의 아래 안쪽 여백·테두리뿐(.st-world 최소 높이로 생기는 빈 곳은 세지 않음)
-      let pad = 0
-      // 바깥 파란 틀(.st-world) 아래 여백은 화면 밖으로 내려가도 됨 — 흰 종이 안쪽 여백까지만
-      for (let node = el.parentElement; node && !node.classList.contains('st-world'); node = node.parentElement) {
-        const cs = getComputedStyle(node)
-        pad += parseFloat(cs.paddingBottom) + parseFloat(cs.borderBottomWidth)
-      }
-      const avail = Math.floor(window.innerHeight - top - pad)
-      // 높이 800px 이상은 아래 줄 배치로 맞춤. 낮고 넓은 화면(가로 태블릿·낮은 노트북)은 어땠나요를 오른쪽 칸으로 옮긴 세 칸 배치로 맞춤.
-      // 그 밖(휴대폰·좁고 낮은 화면)은 이어 붙임(사용자 결정 2026-11-23)
-      const w = window.innerWidth, h = window.innerHeight
-      const wide = w >= 960 && h < 800
-      setFit((p) => {
-        const next = { height: (w > 760 && h >= 800 && avail >= 400) || (wide && avail >= 480) ? avail : null, wide }
-        return p.height === next.height && p.wide === next.wide ? p : next
-      })
-    }
-    fit()
-    window.addEventListener('resize', fit)
-    return () => window.removeEventListener('resize', fit)
-  }, [enabled, ref])
-  return enabled ? fit : NO_FIT
-}
-const NO_FIT = { height: null, wide: false }
-
 const CLOSED_TYPES: AnswerContent['inputType'][] = ['CHOICE', 'ORDERING', 'CLASSIFICATION']
-const FACES = { 쉬웠어: '😄', 보통: '🙂', 어려웠어: '😥' } as const
+/**
+ * 기분 얼굴(#1110 v3, 시안 3_finish): 이모지 글꼴 대신 선 그림(학생 화면 글꼴 규칙 #1098). 고른 칸은 CSS가 얼굴을 노랑으로 칠한다
+ */
+const MOOD_MOUTH = { 쉬웠어: 'M13 24c3 5 13 5 16 0', 보통: 'M14 26h14', 어려웠어: 'M13 28c3-4 13-4 16 0' } as const
+function MoodFace({ level }: { level: keyof typeof MOOD_MOUTH }) {
+  return (
+    <svg className="sw-face" width="40" height="40" viewBox="0 0 42 42" aria-hidden="true" focusable="false">
+      <circle cx="21" cy="21" r="18" fill="#ffffff" stroke="currentColor" strokeWidth="3" />
+      <circle cx="15" cy="18" r="2.4" fill="currentColor" />
+      <circle cx="27" cy="18" r="2.4" fill="currentColor" />
+      <path d={MOOD_MOUTH[level]} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  )
+}
 type Mark = { quote: string; n: number; id: string }
 /** 공백을 \s+로 바꿔 찾음(ai verifier.is_verbatim처럼 공백 차이 허용) */
 const loose = (q: string) => new RegExp(q.trim().split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'))
@@ -1398,7 +1455,7 @@ function Stickers({ items, texts, label, title, lit, onLit, fresh }: { items: im
               <li key={e.elementId} data-checked data-n={k + 1} data-lit={lit === e.elementId || undefined} data-evidence-verified="true">
                 <button type="button" aria-pressed={lit === e.elementId} onClick={() => onLit(e.elementId)}
                   aria-label={`${e.label} — 내 답에서 찾은 곳: ${e.quote}`}>
-                  <span className="sw-stick-n" aria-hidden="true">{k + 1}</span>{e.label}
+                  <span className="sw-stick-n" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 14l5 5 11-11" /></svg></span>{e.label}
                   {fresh?.has(e.elementId) && <span className="sw-new">새로!</span>}
                 </button>
               </li>
@@ -1411,10 +1468,38 @@ function Stickers({ items, texts, label, title, lit, onLit, fresh }: { items: im
           {/* 보여 주기만 하는 목록(누르는 것 아님): 알약 모양 없이 흐린 글자(#1093) */}
           <b>아직 못 찾았어</b>
           <ul className="sw-stick-plain">
-            {no.map((e) => <li key={e.elementId} data-evidence-verified="false">{e.label}</li>)}
+            {no.map((e) => <li key={e.elementId} data-evidence-verified="false"><span className="sw-stick-todo" aria-hidden="true" />{e.label}</li>)}
           </ul>
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * 피드백·마무리 맨 위 오늘의 문제 머리(#1110 v3 add1 A): 미션 그림(staticSceneUri·sceneUri) + "과목 · 생각 종류" + 문제 문장.
+ * 그림 주소가 없거나 주소가 아니면(키 등) 하늘 바탕 돋보기 칸. 문제 문장은 늘 보인다
+ */
+function MissionHead({ mission }: { mission: Attempt['mission'] }) {
+  const uri = mission.staticSceneUri || mission.sceneUri || ''
+  const src = /^(https?:\/\/|\/[^/])/.test(uri) ? uri : null
+  const [broken, setBroken] = useState<string | null>(null)
+  return (
+    <section className="sw-mhead" aria-label="오늘의 문제">
+      {src && broken !== src ? (
+        <img className="sw-mhead-art" src={src} alt="" onError={() => setBroken(src)} />
+      ) : (
+        <span className="sw-mhead-art sw-mhead-none" aria-hidden="true">
+          <svg width="44" height="44" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" focusable="false">
+            <circle cx="13" cy="13" r="8" fill="#ffffff" />
+            <path d="M19 19l8 8" />
+          </svg>
+        </span>
+      )}
+      <div className="sw-mhead-text">
+        <p className="sw-mhead-kicker">{mission.subject} · {studentThinkingLabels[mission.thinkingType]}</p>
+        <p className="sw-mhead-q">{sentenceLines(mission.question)}</p>
+      </div>
+    </section>
   )
 }

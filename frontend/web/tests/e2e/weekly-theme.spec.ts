@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { newParent, useGoogleIdentity } from './support/google.ts'
 import { onboardParent } from './support/onboarding.ts'
 import { expectJournalDone, loginStudent, solveNarrative, studentMenu, throughTodayScene } from './support/student.ts'
-import { ensureWeeklyTheme, kstWeekday, MONDAY_MISSION, THEME_INTRO } from './support/theme.ts'
+import { ensureWeeklyTheme, kstWeekday, MONDAY_MISSION } from './support/theme.ts'
 
 // 서버 날짜를 고정할 수 없어(learning ClockConfig = 시스템 KST) 무료 일요일 THEME_DAY_CLOSED(FN-RET-07)인 날은 건너뛴다.
 // 월요일 문제는 월~토 열려 있으므로 나머지 요일에는 같은 흐름이 된다.
@@ -18,24 +18,27 @@ test('주간 테마 시작 이야기 → 월요일 문제·되묻기 → 마무�
   try {
     // #648·#487 새 홈: 옛 "이번 주 테마" 카드·요일별 문제 목록 대신 왼쪽 테마 제목·오늘 문제 버튼, 오른쪽 요일 칩(FN-RET-07, user-flow 3.2)
     await expect(page.getByRole('heading', { level: 1, name: theme.title, exact: true })).toBeVisible()
-    await expect(page.getByText(`안녕, ${nickname}! · 이번 주 테마`)).toBeVisible()
+    await expect(page.getByText("이번 주 사건", { exact: true })).toBeVisible()
     const chips = page.getByRole('list', { name: '이번 주 진행' })
     const mondayChip = chips.getByRole('listitem', { name: /^월요일 / })
     // 안 푼 문제를 풀 수 있는 마지막 날: 평일은 토요일, 토요일(프리미엄 일요일)은 오늘(#487 45행)
     const until = kstWeekday() === 6 ? '오늘까지' : '토요일까지'
     await expect(mondayChip).toHaveAccessibleName(monday ? '월요일 오늘 문제' : `월요일 아직 안 풀었어요, ${until} 풀 수 있어요`)
-    // 월요일 문제를 여는 버튼: 월요일에는 "오늘 문제 풀기", 화~토에는 "아직 안 푼 문제 N개 · 월…요일"(가장 앞 요일인 월요일부터 엶,
-    // 다른 요일은 요일 칩으로 고름 #487 42행)
+    // 월요일 문제를 여는 버튼: 월요일에는 "오늘 단서 찾기", 화~금에는 "아직 안 푼 문제 N개 · 월…요일"(가장 앞 요일인 월요일부터 엶,
+    // 다른 요일은 요일 칩으로 고름 #487 42행), 토요일은 그 카드가 없어(#1110 v2) 월요일 칸으로 연다
     const openMonday = monday
-      ? page.getByRole('button', { name: '오늘 문제 풀기', exact: true })
-      : page.getByRole('button', { name: /^아직 안 푼 문제 \d개 · 월/ })
+      ? page.getByRole('button', { name: '오늘 단서 찾기', exact: true })
+      : kstWeekday() === 6
+        ? chips.getByRole('button', { name: '월요일 문제 풀기' })
+        : page.getByRole('button', { name: /^아직 안 푼 문제 \d개 · 월/ })
     await openMonday.click()
 
     // 그 주 처음 문제를 열면 시작 이야기부터(/student/theme/intro, #440 사용자 결정 2026-11-13·14). 옛 홈 카드의 시작 이야기 글은 여기로 옮겨 왔다
     await page.waitForURL('**/student/theme/intro')
     await expect(page.getByRole('heading', { level: 1, name: theme.title, exact: true })).toBeVisible()
-    await expect(page.getByRole('region', { name: '시작 이야기' }).getByText(THEME_INTRO)).toBeVisible()
-    await page.getByRole('button', { name: /이번 주 시작하기 · 오늘 문제로/ }).click()
+    // 그림이 있으면 긴 시작 이야기 글 대신 한 주 안내 세 줄, 그림이 없으면 시작 이야기 글(#1110 fix2_story)
+    await expect(page.getByRole('list', { name: '이번 주 하는 법' })).toBeVisible()
+    await page.getByRole('button', { name: '이번 주 시작하기 →', exact: true }).click()
     // 시작 이야기를 닫으면 누른 그 문제로 이어진다: 오늘 장면(대화가 있으면)을 지나 답변 작성(미션 안내 없음, #807)
     await throughTodayScene(page)
     await expect(page.getByRole('heading', { level: 1, name: MONDAY_MISSION })).toBeVisible()

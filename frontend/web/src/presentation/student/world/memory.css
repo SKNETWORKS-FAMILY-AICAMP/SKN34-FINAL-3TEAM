@@ -12,7 +12,7 @@
 #class-journal .cj-app-student .st-memory-form input[aria-invalid] { border-color: #a3360e; }
 #class-journal .cj-app-student .st-memory-form input:focus-visible,
 #class-journal .cj-app-student .st-memory button:focus-visible,
-#class-journal .cj-app-student .st-memory-cards > li:focus-visible { outline: 4px solid var(--sk-accent); outline-offset: 3px; }
+#class-journal .cj-app-student .st-memory-cards > li:focus-visible { outline: 4px solid var(--st-ink); outline-offset: 3px; }
 #class-journal .cj-app-student .st-memory-go,
 #class-journal .cj-app-student .st-memory-explain {
   min-height: 56px; padding: 0 28px; border-radius: 999px; border: 3px solid var(--sk-ink); background: var(--sk-accent);
@@ -45,8 +45,8 @@
   font-size: var(--st-fs-base); line-height: 1.55; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
 }
 #class-journal .cj-app-student .st-memory-box p { margin: 0; flex: 1 1 260px; }
-#class-journal .cj-app-student .st-memory-box[data-tone='soft'] { background: #fff1d6; }
-#class-journal .cj-app-student .st-memory-box[data-tone='warn'] { background: #ffe3d3; border-color: #c2410c; }
+#class-journal .cj-app-student .st-memory-box[data-tone='soft'] { background: var(--st-cream); }
+#class-journal .cj-app-student .st-memory-box[data-tone='warn'] { background: var(--st-cream); border-color: var(--st-yellow-lip); }
 #class-journal .cj-app-student .st-memory-found { display: flex; flex-direction: column; gap: 12px; }
 #class-journal .cj-app-student .st-memory-found-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px; }
 #class-journal .cj-app-student .st-memory-found-head strong { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: var(--st-fs-md); }
@@ -66,7 +66,7 @@
 #class-journal .cj-app-student .st-memory-card-body > strong { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: var(--st-fs-md); }
 #class-journal .cj-app-student .st-memory-card-body ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 #class-journal .cj-app-student .st-memory-card-body ul li {
-  padding: 8px 10px; border-radius: 12px; background: #fff1d6; display: flex; gap: 8px; align-items: flex-start; font-size: var(--st-fs-sm);
+  padding: 8px 10px; border-radius: 12px; background: var(--st-cream); display: flex; gap: 8px; align-items: flex-start; font-size: var(--st-fs-sm);
 }
 #class-journal .cj-app-student .st-memory-card-body ul li > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 #class-journal .cj-app-student .st-memory-card-body ul li > span:last-child > span {

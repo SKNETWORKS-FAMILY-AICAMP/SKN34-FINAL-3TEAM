@@ -282,26 +282,34 @@ class AiClient internal constructor(factory: InternalRestClientFactory, private 
         return AnalysisResult(data, resultScope, source, evidence)
     }
     /**
-     * `clarification` body (#824): either the current-scope notice (known `reason`, non-blank `message`, `current` scope as text),
-     * or a non-blank `question` with `options[]` of a text label and a parseable child/period scope, sent on unchanged.
+     * `clarification` body (#824): either the current-scope notice (known `reason`, non-blank `message`, `current` scope as text,
+     * optional `options[]` since #1123), or a non-blank `question` with `options[]`, sent on unchanged.
+     * Each option needs a text label and a parseable child/period scope.
      */
     private fun clarification(input: JsonNode): AnalysisClarification {
         if (input.has("current")) {
             val current = input.path("current")
             if (input.path("reason").asText() !in AnalysisClarification.REASONS ||
                 !input.path("message").isTextual || input.path("message").asText().isBlank()) invalidResult()
+            if (input.has("options") && !input.path("options").isArray) invalidResult()
+            val options = input.path("options").map {
+                if (!it.path("label").isTextual || it.path("label").asText().isBlank()) invalidResult()
+                AnalysisClarification.Option(it.path("label").asText(), optionScope(it.path("scope")))
+            }
             return AnalysisClarification.ScopeNotice(input.path("reason").asText(), input.path("message").asText(),
-                AnalysisResult.Scope(current.path("childId").asText(), current.path("from").asText(), current.path("to").asText()))
+                AnalysisResult.Scope(current.path("childId").asText(), current.path("from").asText(), current.path("to").asText()), options)
         }
         if (!input.path("question").isTextual || input.path("question").asText().isBlank() || !input.path("options").isArray) invalidResult()
         val options = input.path("options").map {
             if (!it.path("label").isTextual) invalidResult()
-            val scope = it.path("scope")
-            val child = uuid(scope, "childId")
-            try { AnalysisScope(child, java.time.LocalDate.parse(scope.path("from").asText()), java.time.LocalDate.parse(scope.path("to").asText())) }
-            catch (_: Exception) { invalidResult() }
+            optionScope(it.path("scope"))
         }
         return AnalysisClarification.Options(input, options)
+    }
+    private fun optionScope(scope: JsonNode): AnalysisScope {
+        val child = uuid(scope, "childId")
+        return try { AnalysisScope(child, java.time.LocalDate.parse(scope.path("from").asText()), java.time.LocalDate.parse(scope.path("to").asText())) }
+        catch (_: Exception) { invalidResult() }
     }
     private fun uuid(node: JsonNode, field: String): java.util.UUID = try { java.util.UUID.fromString(node.path(field).asText()) } catch (_: Exception) { invalidResult() }
     private fun invalidResult(): Nothing = throw BusinessException(HttpStatus.BAD_GATEWAY, "AI_INVALID_RESPONSE", "AI 분석 결과가 계약과 다릅니다.")

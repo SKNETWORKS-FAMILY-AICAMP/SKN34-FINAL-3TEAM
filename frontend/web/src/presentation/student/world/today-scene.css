@@ -128,7 +128,7 @@
   transform: translateX(-50%);
   pointer-events: none;
 }
-#class-journal .st-world .ts-tail-fill { fill: #fff8e6; }
+#class-journal .st-world .ts-tail-fill { fill: var(--st-cream); }
 #class-journal .st-world .ts-tail-line { fill: none; stroke: #1f4e6b; stroke-width: 3; stroke-linejoin: round; stroke-linecap: butt; }
 #class-journal .st-world .ts-name {
   position: absolute;
@@ -168,7 +168,7 @@
   padding: 18px 20px 12px;
   border: 3px solid #1f4e6b;
   border-radius: 18px;
-  background: #fff8e6;
+  background: var(--st-cream);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
   color: var(--sk-ink, #0f3b36);
   font-family: inherit;
@@ -185,10 +185,10 @@
   align-self: stretch;
   min-height: 56px;
   padding: 10px 22px;
-  border: 3px solid #1f4e6b;
-  border-radius: 18px;
-  background: #ff8a1f;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  border: 0;
+  border-radius: 20px;
+  background: var(--st-yellow);
+  box-shadow: 0 7px 0 var(--st-yellow-lip);
   color: var(--sk-ink, #0f3b36);
   font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   font-size: 21px;
@@ -197,10 +197,10 @@
   animation: ts-start-in 0.25s ease-out both;
 }
 @keyframes ts-start-in { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
-#class-journal .st-world .ts-start:focus-visible { outline: 4px solid #ffd84d; outline-offset: 3px; }
+#class-journal .st-world .ts-start:focus-visible { outline: 4px solid var(--st-ink); outline-offset: 3px; }
 #class-journal .st-world .ts-chip:focus-visible,
 #class-journal .st-world .ts-box:focus-visible,
-#class-journal .st-world .ts-advance:focus-visible { outline: 4px solid #ff8a1f; outline-offset: 3px; }
+#class-journal .st-world .ts-advance:focus-visible { outline: 4px solid var(--st-ink); outline-offset: 3px; }
 /* 세로로 긴 화면(휴대폰·좁은 창): 그림 아래에 상자를 붙인다 */
 @media (max-aspect-ratio: 5/4) {
   /* 이름표 줄이 두 줄로 내려가도 그림을 가리지 않게 그림 위 칸에 따로 둔다 */
@@ -225,4 +225,44 @@
   #class-journal .st-world .ts-cam,
   #class-journal .st-world .ts-rise { animation: none; }
   #class-journal .st-world .ts-intro { display: none; }
+}
+/* 대사 칸 왼쪽 뭉치 자리(#1110): 칸 전체를 오른쪽으로 비키고 그 자리에 56px 뭉치(뭉치가 말할 때만 그림).
+   이름표·말꼬리 자리는 대사 칸 기준 계산이라 그대로 맞는다 */
+#class-journal .st-world .ts-talk[data-face] { left: calc(4% + 68px); }
+#class-journal .st-world .ts-face { position: absolute; left: -68px; bottom: 0; display: flex; justify-content: center; width: 60px; }
+#class-journal .st-world .ts-face .st-companion { width: 56px; height: auto; }
+@media (max-aspect-ratio: 5/4) {
+  #class-journal .st-world .ts-talk[data-face] { left: auto; margin-left: 72px; }
+}
+/* ── 리허설 다듬기(#1110 fix2_scene) ──
+   어두운 바탕·흐린 그림·그림 양옆 검은 띠를 빼고, 흰 종이 위에 그림 바탕색과 같은 크림 칸(시연 그림 7장 모서리 #fdf3e3~#fef6eb의 가운데 값)에 그림.
+   뭉치 + 대사 말풍선(흰 바탕·하늘 선) + "문제 시작하기"는 그림 아래쪽 한 줄 그대로 */
+#class-journal .st-world .ts-stage.ts-scene { background: none; color: var(--st-ink); }
+#class-journal .st-world .ts-stage { background: none; color: var(--st-ink); }
+#class-journal .st-world .ts-back { min-height: 48px; }
+#class-journal .st-world .ts-title {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0 0 0 6px;
+  color: var(--st-ink);
+  font-size: 26px;
+}
+#class-journal .st-world .ts-title span { color: var(--st-sub); font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 16px; }
+#class-journal .st-world .ts-frame { border-radius: 24px; box-shadow: none; background: #fdf4e7; }
+#class-journal .st-world .ts-art img { background: #fdf4e7; }
+#class-journal .st-world .ts-box {
+  border: 2px solid var(--st-line);
+  background: #ffffff;
+  box-shadow: 0 4px 0 var(--st-line);
+}
+#class-journal .st-world .ts-tail-fill { fill: #ffffff; }
+#class-journal .st-world .ts-tail-line { stroke: var(--st-line); stroke-width: 2; }
+#class-journal .st-world .ts-pos { color: var(--st-sub); }
+#class-journal .st-world .ts-face .st-companion { filter: drop-shadow(0 2px 0 rgb(15 59 54 / 0.12)); }
+@media (max-aspect-ratio: 5/4) {
+  #class-journal .st-world .ts-title { flex-wrap: wrap; font-size: 22px; }
+}
+@media (max-width: 520px) {
+  #class-journal .st-world .ts-title { padding: 0; border-radius: 0; font-size: 19px; }
 }

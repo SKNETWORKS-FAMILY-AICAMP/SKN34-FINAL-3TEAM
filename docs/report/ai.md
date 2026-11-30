@@ -96,7 +96,7 @@ START → classify ─(범위 불명확·충돌)→ END [clarification]
 ```
 
 - P25(#392, [서비스 기획 방향](planning.md#3-서비스-기획-방향-리텐션일일-리포트-2026-11-06-p20p25)): 일일 리포트 고정 대화는 core가 범위(그날)와 리포트 요약을 요청에 넣는다. ai는 report를 직접 호출하지 않고 기존 흐름을 그대로 쓴다
-- 구성: `analysis_agent/graph.py`(조립), `service.py`(`AnalysisService`: 범위·기한·프롬프트 선택, 그래프 실행·최종 상태 → 이벤트, #253), `state.py`, `context.py`(`AgentContext`), `nodes/`(understand·retrieve·respond), `tools.py`(`RecordTools`, 호출마다 권한 재확인), `calculators.py`, `verification.py`, `templates.py`, `prompts.py`(`analysis@4`, #454), `router.py`(SSE), `clients/learning_client.py`(learning 기록 조회 HTTP, #65)
+- 구성: `analysis_agent/graph.py`(조립), `service.py`(`AnalysisService`: 범위·기한·프롬프트 선택, 그래프 실행·최종 상태 → 이벤트, #253), `state.py`, `context.py`(`AgentContext`), `nodes/`(understand·retrieve·respond), `tools.py`(`RecordTools`, 호출마다 권한 재확인), `calculators.py`, `verification.py`, `templates.py`, `prompts.py`(`analysis@6`, #454·#1123), `router.py`(SSE), `clients/learning_client.py`(learning 기록 조회 HTTP, #65)
 - LLM 호출은 기존 `LlmClient` 사용(재시도·사용량 이벤트 `ANALYSIS`·대체 모델 유지). classify는 `generate`(구조화 출력), answer는 `stream`(일반 텍스트). LangGraph는 분기·상태·스트리밍만
 - 도구 선택은 질문 유형 → 도구 표(6유형). 학생·기간은 LLM이 아니라 core가 확인한 `scope`만 사용
 
@@ -114,7 +114,7 @@ START → classify ─(범위 불명확·충돌)→ END [clarification]
 - 대조 실패(숫자가 계산값·기록 수·기간 날짜에 없음, 한글 수 표현, 따옴표 인용 불일치, 레벨·등급·점수·사고력 표현) → `source: TEMPLATE`, `fallback.reason: VERIFICATION_FAILED`
 - LLM 장애 → 규칙 응답(`AI_UNAVAILABLE`), 기록 부족 → 기간·기록 수만 안내(`fallback` null), 조회 실패 → `error`(빈 기록으로 대체하지 않음)
 - 체크포인터 없음(이전 대화는 core가 `history`로 전달), 전체 마감 `ANALYSIS_DEADLINE` 110초(core 전체 120초 안). 첫 이벤트는 classify 시작 `status`라 core 첫 응답 20초 조건과 무관
-- core 계약(#41에서 반영): `result`의 `messageId`·`scope.changed`는 core가 붙임. `clarification` `{reason: OTHER_CHILD|DIFFERENT_PERIOD|UNCLEAR, message, current}`, `error` `{code, message, retryable}`(code: `RECORDS_UNAVAILABLE`·`RECORDS_NOT_READY`·`RECORDS_INVALID`·`FORBIDDEN`·`INTERNAL_ERROR`). 전후 변화 근거는 `answerVersion`·`submittedAt`이 null(core가 learning evidence 값으로 채움)
+- core 계약(#41에서 반영): `result`의 `messageId`·`scope.changed`는 core가 붙임. `clarification` `{reason: OTHER_CHILD|DIFFERENT_PERIOD|UNCLEAR, message, current, options}`(options는 10.2절), `error` `{code, message, retryable}`(code: `RECORDS_UNAVAILABLE`·`RECORDS_NOT_READY`·`RECORDS_INVALID`·`FORBIDDEN`·`INTERNAL_ERROR`). 전후 변화 근거는 `answerVersion`·`submittedAt`이 null(core가 learning evidence 값으로 채움)
 - 남은 작업: 유형별 대조 통과율 확인(실제 learning 연동·core 대화 저장은 #41·#65에서 완료)
 
 ### #66 스트리밍·근거 계약 (2026-10-29)
@@ -367,7 +367,7 @@ core #43의 `GET /internal/model-versions/active`와 `model.version.activated.v1
 |---|---|---|
 | `judgment` | `ai/judgment` | `judgment/prompts.py`, `judge@2` |
 | `followup` | `ai/followup` | `followup/prompts.py`, `followup@4` |
-| `analysis` | `ai/analysis` | `analysis_agent/prompts.py`, `analysis@4` (#454) |
+| `analysis` | `ai/analysis` | `analysis_agent/prompts.py`, `analysis@6` (#454·#1123) |
 | `reportNarrative` | `ai/report-narrative` | `report_narrative/prompts.py`, `report@3` (#1103) |
 | `reportTemplate` | `ai/report-template` | `analysis_agent/template_prompts.py`, `analysis-template@1` (#280) |
 | `missionDraft` | `ai/mission-draft` | `mission_draft/prompts.py`, `mission-draft@1` (#354) |
@@ -443,6 +443,7 @@ P25의 ai 몫. core가 메시지마다 고정 판을 읽어 넘긴 리포트 요
 - 요청 `AnalysisRequest.report`(`reportId`, `revision`, `date`, `metrics[]`, `problems[]`). 있으면 `scope.from = scope.to = date`가 아니면 400
 - 답변 프롬프트에 `[고정 리포트]` 블록(지표·문제 JSON). 리포트 지표 개수·문제 수·문제 제목 속 숫자를 숫자 대조 허용 목록에 더함. 인용 대조는 learning `[원문]`만
 - 고정 대화에서 `DIFFERENT_PERIOD`면 "이 대화는 {날짜} 일일 리포트로 고정돼 있어요. 다른 날은 새 대화에서 물어봐 주세요."
+- 질문한 기간을 날짜로 정하면 위 안내 대신 "이 대화는 {날짜} 일일 리포트로 고정돼 있어요. 아래 기간은 새 대화에서 볼 수 있어요."와 그 기간 선택지(10.2절). 웹은 리포트 연결을 풀고 새 기간 대화로 넘어감
 - **리포트 인용은 받지 않음**: 요약에 원문을 넣으면 근거 구조와 core 근거 ID 저장을 바꿔야 함
 - **프롬프트 버전**: 본문을 바꾸면 `PROMPT_VERSION`을 올림. 어떤 환경에서 이전 버전을 활성으로 지정해 두었다면 새 이미지에서는 `503 AI_PROMPT_VERSION_UNAVAILABLE`이므로 배포 때 활성 항목을 바꾸거나 지움
 
@@ -455,6 +456,18 @@ P25의 ai 몫. core가 메시지마다 고정 판을 읽어 넘긴 리포트 요
 - core 요청에 날짜를 넣지 않음(계약 변경 없음. 시계 차이는 자정 전후 몇 초 범위)
 - 범위 안의 더 좁은 기간도 다른 기간으로 봄(한 주를 골라 두고 "오늘"을 물으면 `DIFFERENT_PERIOD`)
 - 실제 LLM으로의 확인은 kind에서 필요
+
+### 10.2 기간 되묻기 선택지 (#1123)
+
+11/28 운영 점검에서 "이번 주에 아이가 가장 잘한 활동은 뭐야?"에 "어느 기간을 볼지 골라 주세요."만 나오고 고를 버튼이 없었다. ai가 선택지 없이 `{reason, message, current}`만 보냈고, core는 `options: []`로 바꿔 웹이 버튼을 그리지 못했다.
+
+- `analysis@6`: 분류 출력에 `asked_from`·`asked_to`(질문한 기간, 정할 수 없으면 null) 추가
+- `DIFFERENT_PERIOD`이고 질문한 기간이 쓸 만하면(둘 다 있음, 시작 ≤ 끝, 시작 ≤ 오늘) `options`에 `{label: "YYYY-MM-DD ~ YYYY-MM-DD 기록 보기", scope}` 하나. 안내는 "질문한 기간이 골라 둔 조회 기간(…)과 달라요. 아래 기간으로 볼까요? 골라 둔 기간으로 보려면 기간을 빼고 다시 물어봐 주세요."
+- **골라 둔 기간은 선택지로 주지 않음**: 웹은 선택지를 누르면 같은 질문을 그 범위로 다시 보내는데, 요청에 '확인한 범위' 표시가 없어 같은 되묻기가 반복되고 매번 사용 1회가 차감됨
+- 질문한 기간이 골라 둔 범위와 같으면 LLM이 `DIFFERENT_PERIOD`라고 해도 되묻지 않고 답함(선택지를 눌러 다시 물은 경우)
+- `OTHER_CHILD`·`UNCLEAR`, 날짜를 못 정한 `DIFFERENT_PERIOD`는 지금처럼 선택지 없이 안내만
+- 웹은 바꾸지 않음(이미 options로 버튼을 그리고, 일일 리포트 고정 대화에서 다른 기간을 고르면 새 대화로 넘어감)
+- 실제 LLM이 `asked_from`·`asked_to`를 잘 채우는지는 kind·운영에서 확인 필요
 
 ## 11. 모델 등록 API (#367)
 

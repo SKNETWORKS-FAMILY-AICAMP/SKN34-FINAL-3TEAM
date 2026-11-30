@@ -95,7 +95,7 @@ def test_verified_llm_answer() -> None:
         "contentAllowed": True,
     }
     assert [(e["kind"], e["answerId"]) for e in result["evidence"]] == [("ANSWER", "a-2")]
-    assert result["versions"] == {"model": "fake-model", "prompt": "analysis@5"}
+    assert result["versions"] == {"model": "fake-model", "prompt": "analysis@6"}
     assert [r.call_type for r in llm.requests] == ["ANALYSIS", "ANALYSIS"]
     assert len(llm.usages) == 2  # 노드별 LLM 호출마다 사용량 1건
 
@@ -139,7 +139,31 @@ def test_scope_conflict_ends_with_clarification_without_records() -> None:
     assert last_name == "clarification"
     assert last["reason"] == "DIFFERENT_PERIOD"
     assert last["current"]["childId"] == "s-1"
+    assert last["options"] == []  # 질문한 기간을 날짜로 못 정하면 선택지 없음
     assert records.calls == []  # 범위를 임의로 정해 조회하지 않음
+
+
+def test_different_period_clarification_carries_the_asked_period_option() -> None:
+    llm = FakeLlm(
+        Classification.model_validate(
+            {
+                "intent": "COUNT",
+                "scopeIssue": "DIFFERENT_PERIOD",
+                "askedFrom": "2026-10-13",
+                "askedTo": "2026-10-19",
+            }
+        )
+    )
+    records = FakeRecords()
+    last_name, last = events(post(llm, records))[-1]
+    assert last_name == "clarification"
+    assert last["options"] == [
+        {
+            "label": "2026-10-13 ~ 2026-10-19 기록 보기",
+            "scope": {"childId": "s-1", "from": "2026-10-13", "to": "2026-10-19"},
+        }
+    ]
+    assert records.calls == []
 
 
 def test_verification_failure_falls_back_to_template() -> None:

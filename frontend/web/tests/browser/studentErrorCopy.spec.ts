@@ -66,7 +66,7 @@ test('빈 칸으로 내면 ANSWER_INCOMPLETE 없이 안내가 보이고, 그 칸
 test('무료 학생이 추가 문제를 시작하면 이용권·프리미엄 말 없이 아이 말로 안내한다', async ({ page }) => {
   await student(page)
   await page.getByRole('button', { name: /더 풀어 보기/ }).click()
-  await page.getByRole('button', { name: '미션 열기', exact: true }).first().click()
+  await page.getByRole('button', { name: /미션 열기$/ }).first().click()
   await page.getByRole('button', { name: '미션 시작하기' }).click()
   await expect(page.getByRole('status').filter({ hasText: '이 문제는 지금은 열 수 없어요. 오늘 문제를 먼저 풀어 봐요!' })).toBeVisible()
   await expect(page.locator('.mg-page')).not.toContainText(NO_PAYMENT)

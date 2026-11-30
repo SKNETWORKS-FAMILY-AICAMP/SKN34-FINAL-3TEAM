@@ -50,10 +50,10 @@ async function mockTheme(page: Page, change: string, arg?: unknown) {
     await queryClient.invalidateQueries()
   }, { change, arg })
 }
-/** 홈 '오늘 문제 풀기'로 시작 이야기를 연다(홈 미션 목록을 받기 전에 누르면 아무 일도 없어 다시 누름) */
+/** 홈 '오늘 단서 찾기'로 시작 이야기를 연다(홈 미션 목록을 받기 전에 누르면 아무 일도 없어 다시 누름) */
 async function openTodayIntro(page: Page) {
   await expect(async () => {
-    if (!page.url().includes('/student/theme/intro')) await page.getByRole('button', { name: /오늘 문제 풀기/ }).click({ timeout: 3_000 })
+    if (!page.url().includes('/student/theme/intro')) await page.getByRole('button', { name: /오늘 단서 찾기/ }).click({ timeout: 3_000 })
     await expect(page).toHaveURL(/\/student\/theme\/intro/, { timeout: 3_000 })
   }).toPass({ timeout: 20_000 })
 }
@@ -72,7 +72,9 @@ test('#440 시작 이야기: 그 주 처음 문제를 열면 화면 가득 재�
   await stage.getByRole('button', { name: '건너뛰기 →' }).click()
   const title = page.getByRole('heading', { level: 1, name: '이야기 마을의 수수께끼' })
   await expect(title).toBeFocused()
-  await expect(page.locator('.tw-story-text')).toContainText('이야기 마을에서 일어난 일')
+  // 그림이 있으면 시작 이야기 긴 글 대신 한 주 안내 세 줄(#1110 fix2_story)
+  await expect(page.locator('.tw-story-text')).toHaveCount(0)
+  await expect(page.getByRole('list', { name: '이번 주 하는 법' }).getByRole('listitem')).toHaveText(['월~금, 하루에 한 문제', '풀 때마다 단서 1개', '금요일에 범인 고르기'])
   // 이야기 화면 그림은 멈춘 그림(재생은 다시 보기로)
   await expect(page.locator('.tw-story-art .tm-player')).toHaveAttribute('data-motion', 'static')
   await expect(page.locator('.tw-story-art .tm-fx')).toHaveCount(0)
@@ -80,7 +82,7 @@ test('#440 시작 이야기: 그 주 처음 문제를 열면 화면 가득 재�
   await page.getByRole('button', { name: '시작 장면 다시 보기', exact: true }).click()
   await expect(stage).toBeVisible()
   await stage.getByRole('button', { name: '건너뛰기 →' }).click()
-  await page.getByRole('button', { name: '이번 주 시작하기 · 오늘 문제로 →', exact: true }).click()
+  await page.getByRole('button', { name: '이번 주 시작하기 →', exact: true }).click()
   // 열람 기록(INTRO) 뒤 그 문제의 오늘 장면으로 이어감(미션 안내 없음, #807)
   await expect(page).toHaveURL(/\/student\/theme\/scene\/MON$/)
   await expect(page.getByRole('main', { name: '오늘 장면' }).locator('.ts-box')).toBeVisible()
@@ -141,7 +143,7 @@ test('#440 움직임 줄이기면 화면 가득 재생 없이 바로 이야기(�
   await expect(page.locator('.tw-story-art .tm-player')).toHaveAttribute('data-motion', 'static')
   await expect(page.locator('.tm-fx')).toHaveCount(0)
   await expect(page.locator('.tm-caption')).toHaveCount(0)
-  await page.getByRole('button', { name: '이번 주 시작하기 · 오늘 문제로 →', exact: true }).click()
+  await page.getByRole('button', { name: '이번 주 시작하기 →', exact: true }).click()
   // 오늘 장면도 움직임 줄이기면 당기기·제목 연출·올라오기 없이 바로 대화(#807)
   await expect(page.locator('.ts-box')).toBeVisible()
   await expect(page.locator('.ts-intro')).toHaveCount(0)
@@ -183,7 +185,11 @@ test('#440 문제 장면은 미션 움직임의 효과만 재생하고(카메라
   expect(Math.abs(imgBox!.height - layerBox!.height)).toBeLessThanOrEqual(4)
   if (testInfo.project.name === 'laptop')
     expect(await page.locator('.st-world').evaluate(el => el.getBoundingClientRect().height)).toBeLessThanOrEqual(900)
-  await scene.getByRole('checkbox', { name: '움직임 줄이기' }).check()
+  // 쓰기 화면은 그림 오른쪽 아래 원형 멈춤 단추(#1110 fix2_write)
+  const pause = scene.getByRole('button', { name: '움직임 멈추기', exact: true })
+  await expect(pause).toHaveAttribute('aria-pressed', 'false')
+  await pause.click()
+  await expect(pause).toHaveAttribute('aria-pressed', 'true')
   await expect(scene.locator('.tm-fx')).toHaveCount(0)
   await expect(scene.locator('figcaption')).toContainText('정적 장면')
   const after = await img.boundingBox()

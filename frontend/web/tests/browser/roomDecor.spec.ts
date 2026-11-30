@@ -16,7 +16,14 @@ async function student(page: Page) {
   await page.getByRole('button', { name: /확인|들어가기/ }).click()
   await waitForStudentHome(page)
 }
-const menu = (page: Page, name: string) => page.getByRole('navigation', { name: '학생 메뉴' }).getByRole('button', { name, exact: true }).click()
+const menu = async (page: Page, name: string) => {
+  await page.getByRole('navigation', { name: '학생 메뉴' }).getByRole('button', { name, exact: true }).click()
+  // #1110: 안 본 기념 액자가 있으면 내 방에 들어갈 때 가운데 팝업(모달)이 방을 덮는다. 이 시험들은 방 꾸미기를 보므로 뜨면 닫는다
+  if (name === '내 방') {
+    const close = page.getByRole('dialog', { name: '새 액자를 받았어요!' }).getByRole('button', { name: '새 액자 알림 닫기' })
+    await close.waitFor({ timeout: 5_000 }).then(() => close.click(), () => {})
+  }
+}
 const drawer = (page: Page) => page.getByRole('region', { name: '방 꾸미기' })
 /** 방 그림 면(놓인 방 소품)의 배경 색들. 입체 소품은 CSS 색(rgb), 그림판·바닥·벽 그림은 data URI 안 색(%23RRGGBB)으로 찾는다 */
 const decorPaint = (scope: Locator) => scope.locator('[data-decor]').evaluateAll((els) => els.map((e) => `${getComputedStyle(e).backgroundColor} ${e.getAttribute('style') ?? ''}`).join(' | '))
@@ -141,7 +148,8 @@ test('방 소품 색(#805): 하늘을 누르면 바로 그 색, 키보드로도 
   // 고른 색에 초점이 있어도 초점이 보인다: 고른 표시는 짙은 주황 고리(그림자, #b85c00), 초점은 파란 외곽선(#885 점검에서 찾음)
   const ring = await sky.evaluate((e) => { const s = getComputedStyle(e); return { outline: `${s.outlineStyle} ${s.outlineColor}`, shadow: s.boxShadow } })
   expect(ring.outline).toBe('solid rgb(62, 139, 203)')
-  expect(ring.shadow).toContain('rgb(184, 92, 0)')
+  // #1110 v3: 주황을 쓰지 않아 고른 색 고리는 진청록(#0f3b36, 옮기기 판 바탕과 대비 3:1 이상 그대로)
+  expect(ring.shadow).toContain('rgb(15, 59, 54)')
   await move.getByRole('button', { name: '다 놓았어요' }).click()
   await expect(card).toContainText('놓음 1/1')
   // 저장 요청에는 계약 칸 다섯 개(색 포함, core #758)

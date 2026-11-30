@@ -110,6 +110,44 @@ const FACE: Shape[] = [
   circle(140, 148, 9, { fill: CHEEK }),
 ]
 
+/**
+ * 표정(#1110 v3 B2 "표정 = 상태", 시안 mock-v2 mungchi_thinking·mungchi_happy). 얼굴만 바꾸고 몸·발은 그대로.
+ * search(찾는 중): 눈동자 위로, 입 작은 o. 몸 기울기(-8도)와 "?"는 Companion이 옷·모자와 함께 돌려 그린다
+ * happy(해냈어): 눈 ^ ^, 웃는 입(안쪽 분홍). 반짝이 둘은 MOOD_EXTRA
+ */
+export type FriendMood = 'base' | 'search' | 'happy'
+const MOOD_FACE: Record<Exclude<FriendMood, 'base'>, Shape[]> = {
+  search: [
+    circle(80, 128, 10, { fill: LINE }),
+    circle(120, 128, 10, { fill: LINE }),
+    circle(85, 122, 3.4, { fill: WHITE }),
+    circle(125, 122, 3.4, { fill: WHITE }),
+    ellipse(103, 151, 5, 5.5, stroke(LINE, 4)),
+    circle(60, 150, 9, { fill: CHEEK }),
+    circle(140, 150, 9, { fill: CHEEK }),
+  ],
+  happy: [
+    path('M68 132 Q78 120 88 132', stroke(LINE, 5)),
+    path('M112 132 Q122 120 132 132', stroke(LINE, 5)),
+    path('M86 146 Q100 168 114 146 Z', { fill: LINE }),
+    path('M92 154 Q100 162 108 154 Z', { fill: '#F08A7A' }),
+    circle(58, 148, 10, { fill: CHEEK }),
+    circle(142, 148, 10, { fill: CHEEK }),
+  ],
+}
+/** 표정 옆 그림(몸 밖): 찾는 중 = 파란 "?"(글자 대신 선 그림, 학생 화면 글꼴 규칙), 해냈어 = 노란 반짝이 둘 */
+const MOOD_EXTRA: Record<Exclude<FriendMood, 'base'>, Shape[]> = {
+  search: [
+    path('M168 44 Q168 32 179 32 Q190 32 190 43 Q190 51 181 54 Q178 56 178 61', stroke('#247daf', 6)),
+    circle(178, 71, 3.6, { fill: '#247daf' }),
+  ],
+  happy: [
+    path('M30 60 l5 11 11 5 -11 5 -5 11 -5 -11 -11 -5 11 -5z', { fill: '#ffda76', stroke: '#0f3b36', strokeWidth: 2, strokeLinejoin: 'round' }),
+    path('M168 50 l4 9 9 4 -9 4 -4 9 -4 -9 -9 -4 9 -4z', { fill: '#ffda76', stroke: '#0f3b36', strokeWidth: 2, strokeLinejoin: 'round' }),
+  ],
+}
+export const moodExtra = (mood: FriendMood): ReactElement[] => (mood === 'base' ? [] : draw(MOOD_EXTRA[mood], 'm'))
+
 const draw = (shapes: Shape[], prefix: string): ReactElement[] =>
   shapes.map(([tag, attrs, children], i) =>
     createElement(tag, { key: `${prefix}${i}`, ...attrs }, ...(children ? draw(children, `${prefix}${i}-`) : [])))
@@ -162,10 +200,11 @@ export const frontEdge = (id: FriendId, view: FriendView = 'front') =>
   view === 'side' ? Math.round(100 + (EDGE[id] - 100) * 0.94) : EDGE[id]
 
 /** 친구 한 명의 몸 그림(발 → 몸 → 얼굴). `<svg viewBox={FRIEND_VIEWBOX}>` 안에 넣는다. 옆모습은 오른쪽을 본다(왼쪽은 scaleX(-1)) */
-export function friendArt(id: FriendId, view: FriendView = 'front'): ReactElement {
+export function friendArt(id: FriendId, view: FriendView = 'front', mood: FriendMood = 'base'): ReactElement {
   const body = draw(BODIES[id], 'b')
-  return createElement('g', { className: 'st-friend-art', 'data-friend': id, 'data-view': view },
+  const face = view === 'front' ? (mood === 'base' ? FACE : MOOD_FACE[mood]) : view === 'side' ? sideFace(id) : BACK
+  return createElement('g', { className: 'st-friend-art', 'data-friend': id, 'data-view': view, 'data-mood': mood === 'base' ? undefined : mood },
     ...draw(FEET, 'f'),
     ...(view === 'side' ? [createElement('g', { key: 'side-body', transform: 'translate(100 0) scale(.94 1) translate(-100 0)' }, ...body)] : body),
-    ...draw(view === 'front' ? FACE : view === 'side' ? sideFace(id) : BACK, 'c'))
+    ...draw(face, 'c'))
 }

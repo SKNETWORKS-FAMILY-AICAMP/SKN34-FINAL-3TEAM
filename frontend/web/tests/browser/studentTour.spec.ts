@@ -50,7 +50,7 @@ test('첫 로그인: 자동 시작 → 8개 대사를 화면을 옮기며 끝까
 
   const steps: [RegExp, RegExp, string | null][] = [
     [/\/student\/home\?tour=1$/, /안녕!/, null],
-    [/\/student\/home\?tour=2$/, /(오늘 문제|이어서 풀기)/, 'any'],
+    [/\/student\/home\?tour=2$/, /(오늘 문제|오늘 단서 찾기|이어서 풀기)/, 'any'], // #1110: 홈 주 단추 이름이 '오늘 단서 찾기'
     [/\/student\/home\?tour=3$/, /(월요일부터 금요일까지)/, 'home-days'],
     [/\/student\/journal\?tour=4$/, /아직 비어 있지만/, null],
     [/\/student\/activities\?tour=5$/, /얼마나 해 봤는지 모아 볼 수 있어/, 'activities-list'],
