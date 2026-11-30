@@ -506,7 +506,7 @@ export function ClassroomApp() {
                 onOpen={(e) => navigate(`/student/album/${encodeURIComponent(e.themeId)}/${encodeURIComponent(e.weekStart)}`)}
               />
             ) : studentPage === 'activities' ? (
-              <ThinkingActivitiesPage key={child.id} child={child} />
+              <ThinkingActivitiesPage key={child.id} child={child} onMissions={() => setPage('missions')} />
             ) : studentPage === 'home' ? (
               <StudentHome
                 child={child}
