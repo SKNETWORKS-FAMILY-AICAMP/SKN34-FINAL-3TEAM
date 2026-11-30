@@ -1,0 +1,368 @@
+# 웹(frontend/web) 운영 배포: main SHA 빌드 → prod 승인 → S3 업로드(assets 먼저, index.html 마지막) → CloudFront 무효화.
+# 손 런북(infrastructure/aws/README.md B 런북 11단계)과 같은 순서를 자동으로 한다. 자세한 설명은 infrastructure/cd/README.md "웹 배포".
+# - images 변경 push(digest PR 병합)면 그 digest의 main-<SHA 12자리>로 빌드해 화면과 API 버전을 맞춘다.
+# - frontend/web 변경 push와 수동 실행은 main HEAD(또는 입력 SHA)로 빌드한다.
+# - 되돌리기: 수동 실행에 rollbackIndexVersion(기록된 이전 index.html S3 버전 ID)을 주면 빌드 없이 그 버전을 다시 올리고 무효화한다.
+# - 이전 해시 assets는 지우지 않는다(되돌린 index.html이 그대로 열린다).
+# 버킷·배포 ID·역할은 저장소 변수로 받는다(계정 전환 때 파일을 바꾸지 않는다).
+name: cd-web
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "빌드할 main 커밋 SHA(7~40자리). 비우면 main HEAD"
+        required: false
+        default: ""
+        type: string
+      rollbackIndexVersion:
+        description: "되돌리기: 다시 올릴 index.html S3 버전 ID(이전 실행 요약의 '이전 index.html 버전'). 주면 빌드하지 않음"
+        required: false
+        default: ""
+        type: string
+      smoke:
+        description: "배포 뒤 작업자 PC(cd-prod runner)에서 verify_cd_deployment.py 경로 확인"
+        required: false
+        default: true
+        type: boolean
+  push:
+    branches: [main]
+    paths:
+      - "frontend/web/**"
+      - "infrastructure/gitops/environments/prod/images/**"
+
+permissions:
+  contents: read
+
+# 웹 전용. 백엔드 cd-prod와 따로 돈다. 진행 중인 배포는 취소하지 않는다(대기 중인 실행은 GitHub가 가장 새 것 하나만 남긴다)
+concurrency:
+  group: cd-web-prod
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.resolve.outputs.mode }}
+      sha: ${{ steps.resolve.outputs.sha }}
+      reason: ${{ steps.resolve.outputs.reason }}
+    steps:
+      - name: main에서만 실행
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "웹 운영 배포는 main에서만 실행합니다: $GITHUB_REF" >&2
+          exit 1
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: resolve
+        name: 빌드할 main SHA 정하기
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_SHA: ${{ inputs.sha }}
+          ROLLBACK_VERSION: ${{ inputs.rollbackIndexVersion }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          images_dir=infrastructure/gitops/environments/prod/images
+          mode=deploy
+          if [ "$EVENT" = "workflow_dispatch" ] && [ -n "$ROLLBACK_VERSION" ]; then
+            if [ -n "$INPUT_SHA" ]; then
+              echo "sha와 rollbackIndexVersion은 함께 줄 수 없습니다" >&2
+              exit 1
+            fi
+            mode=rollback
+            sha="$GITHUB_SHA"
+            reason="되돌리기(빌드 없음)"
+          elif [ "$EVENT" = "workflow_dispatch" ] && [ -n "$INPUT_SHA" ]; then
+            if ! [[ "$INPUT_SHA" =~ ^[0-9a-f]{7,40}$ ]]; then
+              echo "sha는 소문자 16진수 7~40자리여야 합니다" >&2
+              exit 1
+            fi
+            sha=$(git rev-parse --verify "$INPUT_SHA^{commit}")
+            reason="수동 실행 입력 SHA"
+          elif [ "$EVENT" = "push" ]; then
+            base="$BEFORE"
+            if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+              base=$(git rev-parse "$GITHUB_SHA^")
+            fi
+            changed=$(git diff --name-only "$base" "$GITHUB_SHA" -- "$images_dir")
+            if [ -z "$changed" ]; then
+              sha="$GITHUB_SHA"
+              reason="frontend/web 변경 push(main HEAD)"
+            else
+              # digest PR의 revert는 API가 이전 SHA로 돌아가므로 SHA를 커밋 제목에서 읽지 않는다.
+              # 웹도 되돌릴 때는 수동 실행(rollbackIndexVersion 또는 sha)으로 한다
+              if git log --format=%s "$base..$GITHUB_SHA" | grep -qiE '^revert|/revert-'; then
+                echo "images 되돌리기(revert)가 들어 있습니다. 웹은 수동 실행으로 맞춥니다(rollbackIndexVersion 또는 sha 입력)." >&2
+                exit 1
+              fi
+              # digest 커밋 제목 'chore: prod 이미지 digest main-<12>'(병합 커밋이면 브랜치 이름 cd/prod-images-main-<12>-…)
+              subject=$(git log -1 --format=%s "$base..$GITHUB_SHA" -- "$images_dir")
+              tag=$(grep -oE 'main-[0-9a-f]{12}' <<<"$subject" | head -1 || true)
+              if [ -z "$tag" ]; then
+                echo "images 변경 커밋 제목에서 main-<SHA>를 찾지 못했습니다: $subject" >&2
+                echo "수동 실행에 sha를 직접 주세요." >&2
+                exit 1
+              fi
+              # 이번 push에서 migration.revision이 바뀐 파일은 같은 태그여야 한다
+              for f in core-service learning-service report-api; do
+                old=$(git show "$base:$images_dir/$f.json" 2>/dev/null | jq -r '.migration.revision // empty' || true)
+                new=$(jq -r '.migration.revision // empty' "$images_dir/$f.json")
+                if [ "$old" != "$new" ] && [ "$new" != "$tag" ]; then
+                  echo "$f.json revision($new)이 커밋 제목의 $tag와 다릅니다. 수동 실행에 sha를 직접 주세요." >&2
+                  exit 1
+                fi
+              done
+              sha=$(git rev-parse --verify "${tag#main-}^{commit}")
+              reason="prod images 변경 push($tag, API와 같은 SHA)"
+            fi
+          else
+            sha="$GITHUB_SHA"
+            reason="수동 실행(main HEAD)"
+          fi
+          if ! git merge-base --is-ancestor "$sha" origin/main; then
+            echo "$sha는 main 이력에 없습니다" >&2
+            exit 1
+          fi
+          {
+            echo "mode=$mode"
+            echo "sha=$sha"
+            echo "reason=$reason"
+          } >> "$GITHUB_OUTPUT"
+          echo "- 방식: $mode / main SHA: \`$sha\` / 근거: $reason" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: prepare
+    runs-on: ubuntu-latest
+    # Required reviewers(김동섭·김태윤) 중 1명이 승인해야 시작한다. OIDC sub의 context가 environment:prod가 된다
+    environment: prod
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      base_url: ${{ steps.check.outputs.base_url }}
+    env:
+      MODE: ${{ needs.prepare.outputs.mode }}
+      SHA: ${{ needs.prepare.outputs.sha }}
+      ROLLBACK_VERSION: ${{ inputs.rollbackIndexVersion }}
+    steps:
+      - id: check
+        name: 변수 확인
+        # 저장소 변수든 Environment prod 변수든 step에서 읽어 다음 step으로 넘긴다
+        env:
+          ROLE_ARN: ${{ vars.CD_WEB_ROLE_ARN }}
+          AWS_REGION_VAR: ${{ vars.CD_AWS_REGION }}
+          CD_BASE_URL: ${{ vars.CD_BASE_URL }}
+          WEB_BUCKET: ${{ vars.WEB_BUCKET }}
+          WEB_DISTRIBUTION_ID: ${{ vars.WEB_DISTRIBUTION_ID }}
+        run: |
+          set -euo pipefail
+          missing=()
+          [ -n "$ROLE_ARN" ] || missing+=(CD_WEB_ROLE_ARN)
+          [ -n "$AWS_REGION_VAR" ] || missing+=(CD_AWS_REGION)
+          [ -n "$WEB_BUCKET" ] || missing+=(WEB_BUCKET)
+          [ -n "$WEB_DISTRIBUTION_ID" ] || missing+=(WEB_DISTRIBUTION_ID)
+          [ -n "$CD_BASE_URL" ] || missing+=(CD_BASE_URL)
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "GitHub 변수가 없습니다: ${missing[*]} (infrastructure/cd/README.md 웹 배포 1회 설정)" >&2
+            exit 1
+          fi
+          if [ "$MODE" = "rollback" ] && ! [[ "$ROLLBACK_VERSION" =~ ^[A-Za-z0-9._+/=-]{1,1024}$ ]]; then
+            echo "rollbackIndexVersion 형식이 S3 버전 ID가 아닙니다" >&2
+            exit 1
+          fi
+          if ! [[ "$WEB_BUCKET" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]] || ! [[ "$WEB_DISTRIBUTION_ID" =~ ^[A-Z0-9]{8,20}$ ]]; then
+            echo "WEB_BUCKET(버킷 이름만) 또는 WEB_DISTRIBUTION_ID(배포 ID) 형식이 아닙니다" >&2
+            exit 1
+          fi
+          echo "base_url=${CD_BASE_URL%/}" >> "$GITHUB_OUTPUT"
+          mkdir -p "$RUNNER_TEMP/cd-web"
+          {
+            echo "WORK=$RUNNER_TEMP/cd-web"
+            echo "WEB_BUCKET=$WEB_BUCKET"
+            echo "WEB_DISTRIBUTION_ID=$WEB_DISTRIBUTION_ID"
+          } >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+        if: env.MODE == 'deploy'
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+      - uses: actions/setup-node@v7
+        if: env.MODE == 'deploy'
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/web/package-lock.json
+      - name: 빌드 (공개 환경값 없음, 런북과 같음)
+        if: env.MODE == 'deploy'
+        working-directory: frontend/web
+        run: |
+          set -euo pipefail
+          npm ci
+          npm run build
+          test -s dist/index.html
+          test -n "$(ls -A dist/assets)"
+          if [ -e dist/mockServiceWorker.js ]; then
+            echo "개발용 mockServiceWorker.js가 빌드에 남았습니다" >&2
+            exit 1
+          fi
+          cp dist/index.html "$WORK/index.html"
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.CD_WEB_ROLE_ARN }}
+          aws-region: ${{ vars.CD_AWS_REGION }}
+      - id: previous
+        name: 지금 index.html 버전 기록(되돌리기 기준)
+        run: |
+          set -euo pipefail
+          if prev=$(aws s3api head-object --bucket "$WEB_BUCKET" --key index.html --query VersionId --output text 2>"$WORK/head.err"); then
+            if [ -z "$prev" ] || [ "$prev" = "None" ] || [ "$prev" = "null" ]; then
+              echo "웹 버킷 버전 관리가 꺼져 있어 되돌릴 버전을 남길 수 없습니다" >&2
+              exit 1
+            fi
+          elif grep -q '(404)' "$WORK/head.err"; then
+            prev=none   # 빈 버킷 첫 배포
+          else
+            cat "$WORK/head.err" >&2
+            exit 1
+          fi
+          echo "version=$prev" >> "$GITHUB_OUTPUT"
+      - name: 되돌릴 index.html 받기
+        if: env.MODE == 'rollback'
+        run: |
+          set -euo pipefail
+          aws s3api get-object --bucket "$WEB_BUCKET" --key index.html --version-id "$ROLLBACK_VERSION" \
+            "$WORK/index.html" > /dev/null
+          test -s "$WORK/index.html"
+      - name: assets 업로드 (긴 캐시, 이전 해시 파일은 지우지 않음)
+        if: env.MODE == 'deploy'
+        working-directory: frontend/web
+        run: |
+          set -euo pipefail
+          aws s3 cp dist/assets "s3://$WEB_BUCKET/assets" --recursive --only-show-errors \
+            --cache-control "public, max-age=31536000, immutable"
+      - name: 그 밖 정적 파일 업로드 (index.html 제외)
+        if: env.MODE == 'deploy'
+        working-directory: frontend/web
+        run: |
+          set -euo pipefail
+          aws s3 cp dist "s3://$WEB_BUCKET" --recursive --only-show-errors \
+            --exclude "assets/*" --exclude "index.html"
+      - id: index
+        name: index.html 마지막 교체 (no-cache)
+        run: |
+          set -euo pipefail
+          new=$(aws s3api put-object --bucket "$WEB_BUCKET" --key index.html --body "$WORK/index.html" \
+            --cache-control no-cache --content-type "text/html; charset=utf-8" --query VersionId --output text)
+          echo "version=$new" >> "$GITHUB_OUTPUT"
+      - id: invalidation
+        name: CloudFront 무효화와 완료 대기
+        run: |
+          set -euo pipefail
+          id=$(aws cloudfront create-invalidation --distribution-id "$WEB_DISTRIBUTION_ID" --paths "/*" \
+            --query Invalidation.Id --output text)
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          aws cloudfront wait invalidation-completed --distribution-id "$WEB_DISTRIBUTION_ID" --id "$id"
+      - name: 운영 주소가 올린 index.html·assets를 주는지 (sha256)
+        env:
+          BASE_URL: ${{ steps.check.outputs.base_url }}
+        run: |
+          set -euo pipefail
+          want=$(sha256sum "$WORK/index.html" | cut -d' ' -f1)
+          got=""
+          for _ in 1 2 3 4 5 6; do
+            got=$(curl -fsS --max-time 20 -H 'Cache-Control: no-cache' "$BASE_URL/index.html" | sha256sum | cut -d' ' -f1 || true)
+            [ "$got" = "$want" ] && break
+            sleep 10
+          done
+          if [ "$got" != "$want" ]; then
+            echo "운영 index.html sha256이 올린 파일과 다릅니다" >&2
+            exit 1
+          fi
+          # index.html이 가리키는 해시 assets가 모두 열리는지. 배포 빌드면 로컬 파일과 sha256까지 비교
+          count=0
+          grep -oE '/assets/[A-Za-z0-9._-]+' "$WORK/index.html" | sort -u > "$WORK/assets.txt" || true
+          while read -r path; do
+            remote=$(curl -fsS --max-time 30 "$BASE_URL$path" | sha256sum | cut -d' ' -f1)
+            if [ "$MODE" = "deploy" ]; then
+              local_sum=$(sha256sum "frontend/web/dist$path" | cut -d' ' -f1)
+              if [ "$remote" != "$local_sum" ]; then
+                echo "$path sha256이 로컬 빌드와 다릅니다" >&2
+                exit 1
+              fi
+            fi
+            count=$((count + 1))
+          done < "$WORK/assets.txt"
+          if [ "$count" -eq 0 ]; then
+            echo "index.html에 /assets/ 참조가 없습니다" >&2
+            exit 1
+          fi
+          echo "- 운영 확인: index.html sha256 \`${want:0:12}…\` 일치, assets $count개 열림" >> "$GITHUB_STEP_SUMMARY"
+      - name: 배포 기록
+        if: always()
+        env:
+          RESULT: ${{ job.status }}
+          REASON: ${{ needs.prepare.outputs.reason }}
+          PREVIOUS: ${{ steps.previous.outputs.version }}
+          CURRENT: ${{ steps.index.outputs.version }}
+          INVALIDATION: ${{ steps.invalidation.outputs.id }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/cd-web"
+          jq -n --arg result "$RESULT" --arg mode "$MODE" --arg sha "$SHA" --arg reason "$REASON" \
+            --arg previous "$PREVIOUS" --arg current "$CURRENT" --arg restored "$ROLLBACK_VERSION" \
+            --arg invalidation "$INVALIDATION" --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --arg actor "$GITHUB_ACTOR" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{result: $result, mode: $mode, mainSha: $sha, reason: $reason,
+              previousIndexVersion: ($previous | select(. != "") // null),
+              currentIndexVersion: ($current | select(. != "") // null),
+              restoredFromVersion: (if $mode == "rollback" then $restored else null end),
+              invalidationId: ($invalidation | select(. != "") // null),
+              run: $run, actor: $actor, recordedAt: $at}' > "$RUNNER_TEMP/cd-web/record.json"
+          {
+            echo "## 웹 배포 기록"
+            echo "- 결과: $RESULT / 방식: $MODE / main SHA: \`$SHA\`"
+            echo "- 이전 index.html 버전(되돌리기 입력): \`${PREVIOUS:-없음}\`"
+            echo "- 새 index.html 버전: \`${CURRENT:-없음}\`"
+            if [ "$MODE" = "rollback" ]; then echo "- 다시 올린 버전: \`$ROLLBACK_VERSION\`"; fi
+            echo "- CloudFront 무효화 ID: \`${INVALIDATION:-없음}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: cd-web-${{ github.run_id }}
+          path: ${{ runner.temp }}/cd-web/record.json
+          retention-days: 90
+          if-no-files-found: warn
+
+  verify:
+    needs: [prepare, deploy]
+    # fixture는 작업자 PC에만 있으므로(CD README D) cd-release 비상용 경로와 같은 self-hosted runner에서 돈다.
+    # push 실행은 저장소 변수 CD_WEB_SMOKE_ON_PUSH가 'true'일 때만(runner가 꺼져 있으면 job이 대기하므로 기본 끔)
+    if: needs.deploy.result == 'success' && ((github.event_name == 'workflow_dispatch' && inputs.smoke) || (github.event_name == 'push' && vars.CD_WEB_SMOKE_ON_PUSH == 'true'))
+    runs-on: [self-hosted, cd-prod]
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - name: 배포 후 경로 확인 (로그인·학습 제출·리포트 조회)
+        env:
+          BASE_URL: ${{ needs.deploy.outputs.base_url }}
+        run: |
+          if (-not $env:CD_SMOKE_FIXTURE_FILE) { throw 'runner 환경변수 CD_SMOKE_FIXTURE_FILE이 없습니다(CD README D)' }
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/cd-web" | Out-Null
+          python scripts/verify_cd_deployment.py --base-url $env:BASE_URL `
+            --fixture $env:CD_SMOKE_FIXTURE_FILE --output "$env:RUNNER_TEMP/cd-web/smoke.json"
+          if ($LASTEXITCODE -ne 0) { throw '배포 후 경로 확인 실패(웹은 이미 교체됨. 되돌리기는 CD README 웹 배포 절)' }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: cd-web-smoke-${{ github.run_id }}
+          path: ${{ runner.temp }}/cd-web/smoke.json
+          retention-days: 90
+          if-no-files-found: warn
