@@ -178,6 +178,31 @@ test('#440 문제 푸는 화면은 단계 칩 없이 메모를 답 칸 아래에
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
 })
 
+// #1134 풀이 최종 답 칸: 분수('/')·대분수를 칠 수 있는 일반 자판, 숫자 혹은 분수 안내(답 단위가 없어도 보임)
+test('풀이 문제 최종 답 칸은 분수를 쓸 수 있고 숫자 혹은 분수 안내가 보인다 @responsive', async ({ page }) => {
+  await student(page)
+  const attemptId = await page.evaluate(async () => {
+    const path = '/src/mocks/fixtures/student.ts'
+    const { fixtureStore, persistFixtureState } = await import(path)
+    const data = fixtureStore.snapshot(), child = data.session.child
+    const sample = data.attempts.find((a: { mission: { inputType: string } }) => a.mission.inputType === 'NARRATIVE')
+    if (!sample) throw new Error('Missing synthetic narrative mission')
+    const mission = { ...sample.mission, inputType: 'SOLUTION_STEPS', answerUnit: null, inputTemplate: ['무엇을 구하나요?', '계산'], grade: child.grade }
+    const attempt = await fixtureStore.start(mission, child)
+    persistFixtureState()
+    return attempt.attemptId as string
+  })
+  await navigate(page, `/student/attempts/${attemptId}`)
+  const final = page.getByRole('textbox', { name: '최종 답', exact: true })
+  await expect(final).toBeVisible()
+  await expect(final).toHaveAttribute('inputmode', 'text')
+  await expect(page.getByText('숫자 혹은 분수로 써 주세요(분수 예: 3/4, 1/2).', { exact: true })).toBeVisible()
+  for (const written of ['1과 5/12', '17/12']) {
+    await final.fill(written)
+    await expect(final).toHaveValue(written)
+  }
+})
+
 // #710 내 공책 탭: 기록 종류(context, core #700)로 "테마 문제 / 더 풀어 본 문제"를 나눈다. 미션 고르기에서 연 문제는 EXTRA로 시작한다
 test('내 공책은 테마 문제와 더 풀어 본 문제 탭으로 나뉘고 화살표로 옮긴다 @responsive', async ({ page }) => {
   await student(page)
