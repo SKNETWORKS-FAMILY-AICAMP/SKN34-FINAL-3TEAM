@@ -51,6 +51,7 @@ test('답변 칸 붙여넣기·끌어다 놓기는 막히고 메모 칸은 붙�
   // 안내 문구 없음(#800 결정): 답 칸 영역에 붙여넣기 안내가 생기지 않는다
   await expect(page.getByText('직접 써 볼까?')).toHaveCount(0)
   await page.getByRole('button', { name: '생각 메모 · 나만 보기', exact: true }).click()
+  await page.getByRole('tab', { name: '글', exact: true }).click() // #1110 help: 빈 메모는 그림 탭부터 열린다
   await page.getByTestId('private-memo').focus()
   await page.evaluate(value => navigator.clipboard.writeText(value), '메모로 붙인 글')
   await page.keyboard.press('ControlOrMeta+V')

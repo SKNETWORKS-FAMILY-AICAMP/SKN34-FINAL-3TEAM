@@ -1,6 +1,6 @@
 import type { LearningMission } from '../../domain/learning.ts'
 import { ThinkingTag } from './world/ThinkingTag.tsx'
-import { Volume2 } from 'lucide-react'
+import { BookOpen, Lightbulb, Pencil, Volume2, X } from 'lucide-react'
 import { comparisonAnswerText } from '../../domain/learning.ts'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -21,6 +21,7 @@ import {
 } from '../../domain/classroom.ts'
 import type { AnswerContent, Attempt, Draft, Reflection } from '../../domain/classroom.ts'
 import { ErrorNotice, MemoCanvas, Modal } from '../shared/ClassroomParts.tsx'
+import type { MemoStroke } from '../shared/ClassroomParts.tsx'
 import { StartError } from './startBlock.tsx'
 import { startBlockedMessage } from '../../domain/studentStart.ts'
 import { MissionScene } from './MissionScene.tsx'
@@ -88,10 +89,18 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
     )
   const [saveError, setSaveError] = useState<unknown>(null),
     [error, setError] = useState<unknown>(null)
-  const [memo, setMemo] = useState(false),
+  // 오른쪽 쪽지(#1110 help): 낱말 도우미·생각 메모는 같은 자리에 한 번에 하나만
+  const [sheet, setSheet] = useState<'word' | 'memo' | null>(null),
     [hint, setHint] = useState(''),
-    [words, setWords] = useState(false),
     [more, setMore] = useState(false)
+  const memo = sheet === 'memo', words = sheet === 'word'
+  // 생각 메모 탭(글 메모가 있으면 글, 없으면 그림)과 그림 선 목록(쪽지를 닫거나 탭을 바꿔도 이 화면 안에서는 남게, 저장은 안 함)
+  const [memoTab, setMemoTab] = useState<'draw' | 'text'>('draw')
+  const strokes = useRef<MemoStroke[]>([])
+  const [inkVersion, setInkVersion] = useState(0)
+  const [pen, setPen] = useState<{ color: string; erase: boolean }>({ color: PEN_COLORS[0].value, erase: false })
+  const wordOpener = useRef<HTMLButtonElement>(null),
+    memoOpener = useRef<HTMLButtonElement>(null)
   const [memoTarget, setMemoTarget] = useState(''),
     [memoError, setMemoError] = useState('')
   const [conflict, setConflict] = useState<Draft | null>(null),
@@ -441,16 +450,82 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
       )}
     </div>
   )
+  // 쪽지 닫기: 닫으면 그 쪽지를 연 단추로 초점을 돌려준다(Esc·× 같음)
+  const closeSheet = () => {
+    const opener = sheet === 'word' ? wordOpener : memoOpener
+    setSheet(null)
+    requestAnimationFrame(() => opener.current?.focus())
+  }
+  const closeRef = useRef(closeSheet)
+  closeRef.current = closeSheet
+  // 쪽지는 모달이 아니라 초점이 쪽지 밖(답 칸 등)에 있어도 Esc로 닫는다. 모달(role=dialog)이 떠 있으면 모달 몫으로 둔다
+  useEffect(() => {
+    if (!sheet) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[role="dialog"]')) return
+      e.preventDefault()
+      closeRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [sheet])
+  const toggleMemo = () => {
+    if (memo) return closeSheet()
+    const tab = draft?.memo.trim() ? 'text' : 'draw'
+    setMemoTab(tab)
+    setSheet('memo')
+    // 열면 고른 탭으로 초점(쪽지 안에서 바로 탭·Esc를 쓸 수 있게)
+    requestAnimationFrame(() => document.getElementById(`sw-memo-tab-${tab}`)?.focus())
+  }
   const memoToggle = (
-    <button type="button" className="sw-memo-toggle" aria-pressed={memo} disabled={!!a.finishedAt} onClick={() => setMemo(!memo)}>
-      생각 메모 · 나만 보기
+    <button ref={memoOpener} type="button" className="sw-memo-toggle" aria-pressed={memo} disabled={!!a.finishedAt} onClick={toggleMemo}>
+      <Pencil aria-hidden="true" />생각 메모 · 나만 보기
     </button>
   )
-  // 생각 메모(시안 MissionWrite 노란 쪽지): 답 칸을 가리지 않고 아래에 같이 펼친다
+  // 탭 키보드(왼쪽·오른쪽 화살표, Home·End): 두 탭 사이를 옮기고 그 탭으로 초점
+  const memoTabKey = (e: { key: string; preventDefault: () => void }) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
+    e.preventDefault()
+    const next = e.key === 'Home' ? 'draw' : e.key === 'End' ? 'text' : memoTab === 'draw' ? 'text' : 'draw'
+    setMemoTab(next)
+    requestAnimationFrame(() => document.getElementById(`sw-memo-tab-${next}`)?.focus())
+  }
+  // 생각 메모 쪽지(#1110 help, 시안 help_memo): 연노랑 쪽지, [그림] [글] 탭. 글 메모·옮기기 기능은 그대로
   const memoPanel = memo && draft && (
     <section className="sw-memo" aria-label="생각 메모">
-      <strong className="sw-memo-title">생각 메모 · 나만 보기</strong>
-      <MemoCanvas />
+      <span className="sw-memo-tape" aria-hidden="true" />
+      <header className="sw-sheet-head">
+        <Pencil className="sw-sheet-ico" aria-hidden="true" />
+        <strong>생각 메모</strong>
+        <span className="sw-sheet-sub">나만 봐요 · 부모님도 못 봐요</span>
+        <button type="button" className="sw-sheet-close" aria-label="생각 메모 닫기" onClick={closeSheet}><X aria-hidden="true" /></button>
+      </header>
+      <div className="sw-memo-tabs" role="tablist" aria-label="메모 종류" onKeyDown={memoTabKey}>
+        {(['draw', 'text'] as const).map((t) => (
+          <button key={t} type="button" role="tab" id={`sw-memo-tab-${t}`} aria-selected={memoTab === t} aria-controls={`sw-memo-${t}`}
+            tabIndex={memoTab === t ? 0 : -1} onClick={() => setMemoTab(t)}>
+            {t === 'draw' ? '그림' : '글'}
+          </button>
+        ))}
+      </div>
+      {memoTab === 'draw' ? (
+        <div className="sw-memo-draw" role="tabpanel" id="sw-memo-draw" aria-labelledby="sw-memo-tab-draw">
+          <MemoCanvas strokes={strokes} color={pen.color} erase={pen.erase} redraw={inkVersion} tools={false} />
+          <div className="sw-memo-tools" role="group" aria-label="그리기 도구">
+            {PEN_COLORS.map((c) => (
+              <button key={c.value} type="button" className="sw-pen" style={{ background: c.value }} aria-label={`${c.name} 펜`}
+                aria-pressed={!pen.erase && pen.color === c.value} onClick={() => setPen({ color: c.value, erase: false })} />
+            ))}
+            <button type="button" className="sw-tool" aria-pressed={pen.erase} onClick={() => setPen((p) => ({ ...p, erase: true }))}>지우개</button>
+            <button type="button" className="sw-tool" onClick={() => { strokes.current.pop(); setInkVersion((v) => v + 1) }}>
+              <span aria-hidden="true">↶ </span>하나 지우기
+            </button>
+            <button type="button" className="sw-tool" onClick={() => { strokes.current = []; setInkVersion((v) => v + 1) }}>다 지우기</button>
+          </div>
+          <small className="sw-memo-note">그림은 이 화면에서만 보여요. 글 메모는 저장돼요.</small>
+        </div>
+      ) : (
+      <div className="sw-memo-text" role="tabpanel" id="sw-memo-text" aria-labelledby="sw-memo-tab-text">
       <label className="cj-field">
         글 메모
         <textarea
@@ -494,7 +569,7 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
                 change(appendMemo(draft.answer, draft.memo, selectedMemoTarget))
                 setMemoError('')
                 setNotice('메모를 답에 붙였어요.')
-                setMemo(false)
+                closeSheet()
               } catch (e) {
                 setMemoError(e instanceof Error ? e.message : '메모를 옮기지 못했어요. 다시 해 볼까요?')
               }
@@ -506,6 +581,8 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
         </>
       ) : (
         <p>이 문제는 답 칸에서 직접 골라 주세요.</p>
+      )}
+      </div>
       )}
     </section>
   )
@@ -639,16 +716,17 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
                       void actions.hint.mutateAsync(a.attemptId).then(setHint).catch(setError)
                     }}
                   >
-                    생각 열기
+                    <Lightbulb aria-hidden="true" />생각 열기
                   </button>
                   <button
                     type="button"
+                    ref={wordOpener}
                     className="sw-word-trigger"
                     aria-expanded={words}
                     aria-controls={words ? 'student-word-help' : undefined}
-                    onClick={() => setWords(open => !open)}
+                    onClick={() => setSheet(words ? null : 'word')}
                   >
-                    낱말 물어보기
+                    <BookOpen aria-hidden="true" />낱말 도우미
                   </button>
                 </div>
               </div>
@@ -692,7 +770,6 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
               )}
             </div>
           </div>
-          {words && <WordHelpPanel attemptId={a.attemptId} companion={companion} />}
           <section className="sw-panel sw-mine" data-type={a.mission.inputType} aria-labelledby="sw-panel-title">
             <div className="sw-panel-head">
               {/* 서술형은 답 칸 이름("내 생각과 이유")이 말풍선 제목이라 이 제목은 화면 읽기용으로만 */}
@@ -725,7 +802,6 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
               </button>
             </div>
             {alerts}
-            {memoPanel}
           </section>
         </div>
         </>
@@ -741,7 +817,6 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
               {(memo || saveState !== 'SAVED') && saveLine}
             </div>
             {answerVersions()}
-            {memoPanel}
           </section>
           <section className="sw-feedback-panel" aria-label="피드백">
             {/* 상자와 움직임 줄이기 체크박스를 묶는 칸: 결과 때는 없는 것처럼(display: contents), 대기 중에는 그림·말풍선 너비만큼 줄어
@@ -1008,6 +1083,12 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
         </div>
         </>
       )}
+        {/* 오른쪽 쪽지 자리(#1110 help): 낱말 도우미(쓰기 단계)·생각 메모(답을 다 쓰기 전) 중 하나. 모달이 아니라 뒤 화면도 조작 가능 */}
+        {((words && writing) || (memo && !a.finishedAt)) && (
+          <div className="sw-sheet" data-kind={sheet ?? undefined}>
+            {words ? <WordHelpPanel attemptId={a.attemptId} companion={companion} onClose={closeSheet} /> : memoPanel}
+          </div>
+        )}
       </div>
       {(leaveOpen || blocker.state === 'blocked') && draft && (
         <Modal title="아직 저장하지 못한 입력이 있어요." onClose={stay}>
@@ -1089,6 +1170,12 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
   )
 }
 
+/** 생각 메모 펜 색(#1110 help): 파랑(기본)·빨강·진초록 */
+const PEN_COLORS = [
+  { name: '파랑', value: '#2b7bd0' },
+  { name: '빨강', value: '#e0463a' },
+  { name: '진초록', value: '#0f3b36' },
+] as const
 /** 되묻기 종류 이름(시안 Feedback의 노란 꼬리표) */
 /**
  * 답 쓰기 도우미(시안 MissionWrite 말풍선, 화면 안 규칙·AI 호출 없음, 사용자 의견 2026-11-15 "칸이 커서 어떻게 써야 할지 모를 것 같아").
