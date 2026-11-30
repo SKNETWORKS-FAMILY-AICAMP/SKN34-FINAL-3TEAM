@@ -265,3 +265,36 @@ test('관리자 메뉴의 정보 영역은 화면 폭 안에 유지된다 @respo
   }
   expect(errors).toEqual([])
 })
+
+async function sidebarLook(page: Page) {
+  await openMenu(page)
+  const sidebar = page.locator('#admin-navigation')
+  await expect(sidebar).toBeVisible()
+  const look = await sidebar.evaluate(el => {
+    const style = (selector: string, props: string[]) => {
+      const target = selector ? el.querySelector(selector)! : el
+      const computed = getComputedStyle(target)
+      return props.map(p => computed.getPropertyValue(p)).join('|')
+    }
+    return {
+      sidebar: style('', ['background-color', 'width', 'font-family']),
+      brand: el.querySelector('.ad-brand')!.textContent,
+      search: style('.ad-nav-search', ['background-color', 'border-color']),
+      group: style('.ad-nav-group', ['color', 'font-size']),
+      current: style('nav a[aria-current="page"]', ['background-color', 'color', 'font-size']),
+      profile: style('.ad-sidebar-profile', ['border-top-color']),
+    }
+  })
+  const location = await page.locator('.ad-location').evaluate(el => [el.querySelector('span')?.textContent, getComputedStyle(el).fontSize])
+  return { look, location, logo: await page.locator('#admin-navigation .ad-brand .app-brand').count() }
+}
+
+test('주간 테마 검수 화면도 다른 관리자 화면과 같은 사이드바와 위치 표시를 쓴다 @responsive', async ({ page }) => {
+  await login(page)
+  const home = await sidebarLook(page)
+  expect(home.logo).toBe(1)
+  expect(home.location[0]).toBe('워크스페이스')
+  await page.locator('#admin-navigation').getByRole('link', { name: '주간 테마 검수', exact: true }).click()
+  await expect(page).toHaveURL(/\/admin\/theme-drafts/)
+  expect(await sidebarLook(page)).toEqual(home)
+})
