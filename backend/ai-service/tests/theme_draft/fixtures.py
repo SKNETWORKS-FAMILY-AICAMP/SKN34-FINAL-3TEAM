@@ -16,10 +16,15 @@ import copy
 from typing import Any
 
 from app.mission_draft.prompts import GeneratedAnswerKey, GeneratedDraft, GeneratedElement
-from app.theme_draft.checks import REVIEW_IDS
+from app.theme_draft.checks import DAY_CHECK_IDS, FRAME_REVIEW_IDS, REVIEW_IDS
 from app.theme_draft.models import (
+    DayCheckItem,
+    DialogueFitItem,
+    FrameReviewItem,
+    GeneratedDayCheck,
     GeneratedDialogue,
-    GeneratedHelperJudge,
+    GeneratedDialogueFit,
+    GeneratedFrameReview,
     GeneratedLine,
     GeneratedMissionReview,
     GeneratedStoryReview,
@@ -53,7 +58,7 @@ HOOK = {
 # 이름은 없음
 MATERIAL = {
     "MON": "지호의 일지: 보리는 비가 그치자 공을 물고 마을 길로 달려 나갔다. 지호가 부르자 한 번 "
-    "돌아보고 다시 달렸다.",
+    "돌아보고 다시 달렸다. 빈 공터 쪽이었다.",
     "TUE": "이웃 할머니의 말: 보리가 꼬리를 흔들며 내 앞을 지나갔어. 조금 뒤에 지호가 보리를 "
     "부르며 따라왔지.",
     "WED": "본 아이의 말: 보리가 나비를 쫓아 길모퉁이를 돌았어. 나비가 날아가자 한참 냄새를 "
@@ -80,14 +85,29 @@ HELPER = {
     "FRI": "가게 주인",
 }
 TYPE_DAY = {t: d for d, t in DAY_TYPES.items()}
-# 그날 돕는 사람의 약속 줄(#782 설계 v10: 요일마다 다른 말, 기록 날은 자기 기록)
-PROMISE = {
-    "MON": "도와주면 그때 본 걸 알려 줄게.",
-    "TUE": "같이 봐 주면 내가 아는 것도 말해 줄게.",
-    "WED": "도와주면 그날 내가 본 걸 말해 줄게.",
-    "THU": "같이 해 주면 그때 본 것도 알려 줄게.",
-    "FRI": "도와주면 내 일지를 보여 줄게.",
+# #971 다음 행동(내부 칸 nextTarget). 기본 요청 배정(월 갈 곳·수 만날 사람·목 갈 곳·금 만날 사람)
+# 그대로 줄거리에 넣어 둔다: 지문에 그 낱말이 있고(MATERIAL_NEXT) 오늘 온 까닭·할 일·대화에는
+# 없음(NEXT_EARLY), 등장인물·그날 장소 사람·후보·특징 값이 아님(NEXT_SOURCE). 수사 날(화)은 빈 칸
+NEXT = {
+    "MON": "빈 공터",
+    "TUE": "",
+    "WED": "나비 쫓던 아이",
+    "THU": "발자국 끝",
+    "FRI": "산책 손님",
 }
+# 그날 장소 사람이 지문 글을 꺼내는 줄(#971 이어 가기: 보답 약속 없음 — NEXT_PROMISE)
+PROMISE = {
+    "MON": "이 쪽지를 같이 읽어 볼래?",
+    "TUE": "아침에 쓴 내 글이 여기 있어.",
+    "WED": "이웃들이 남긴 말을 적어 뒀어.",
+    "THU": "가게 앞에서 잰 값을 적어 뒀단다.",
+    "FRI": "오늘 가게 일을 적은 글이야.",
+}
+
+
+# #971 새 흐름 문제 초안(증거 글 + 시키는 말 한 문장)
+# #971 테마 미션 말투: 시키는 말은 해요체
+QUESTION = {d: f"{MATERIAL[d]} 이 글을 읽고 까닭과 함께 써 보세요." for d in MATERIAL}
 
 
 def feature(name: str, values: dict[str, str], code: str | None = None) -> dict[str, Any]:
@@ -122,6 +142,12 @@ def day(
         "missionMaterial": MATERIAL[d],
         "dayStep": STEP[d],
         "helper": HELPER[d],
+        "nextTarget": NEXT[d],
+        # #971 새 흐름: 줄거리가 짠 문제 초안(미션 대역 mission_draft의 문제 글과 같음 —
+        # QUESTION_DRAFT). 대화는 비워 두어 대화 단계가 고쳐 쓰기(대역 dialogue)를 부름
+        "question": QUESTION[d],
+        # #971 한 묶음: 그날 문제의 답이 어떻게 단서가 되는지(검토용 내부 칸)
+        "clueLink": f"{d} 증거 글을 읽고 낸 답이 그날 단서가 됨",
     }
 
 
@@ -140,6 +166,9 @@ def valid_theme() -> dict[str, Any]:
         "target": "강아지 보리",
         "candidates": list(CANDIDATES),
         "answer": ANSWER,
+        # #779 컷 장소(6컷 테마 필수): 사건 장소·정답 장소 모습
+        "introPlace": "그네와 미끄럼틀이 있는 비 온 뒤 마을 놀이터",
+        "outroPlace": "고랑마다 상추가 자라는 마을 텃밭",
         "features": [
             feature("땅", {"놀이터": "모래", "텃밭": "흙", "창고": "시멘트", "정자": "흙"}),
             feature("지붕", {"놀이터": "없음", "텃밭": "없음", "창고": "있음", "정자": "있음"}),
@@ -202,57 +231,82 @@ def cut(scene: str, action: str, caption: str, mood: str) -> dict[str, str]:
 
 
 # 시작: 1 평소 모습과 주인·2 사건(뭉치 없음, none) → 3 뭉치 혼자 출동·4 현장 도착(none 아님)
+# #779(사용자 결정 2026-11-19) 6컷 틀(cuts.LAYOUTS): 시작 1 사람·2 사건 물건·3 사람 리액션·4 뭉치
+# 달리기·5 뭉치·6 함께, 종료 1 뭉치·2 뭉치 달리기·3 사람·4 뭉치·5 사람·6 함께. 자막은 모든 컷
+# ('이름: 대사', 시작 1은 장면 소개, 2026-11-23 설계 v2)
 INTRO_CUTS = [
     cut(
         "비 그친 마을 길에서 지호가 보리와 공놀이를 한다",
         "보리가 공을 물고 꼬리를 흔든다",
-        "비가 그친 오후.",
+        "비 그친 오후의 마을 길…",
         "none",
     ),
     cut(
-        "빈 목줄만 남은 길모퉁이에서 지호가 두리번거린다",
-        "지호가 깜짝 놀라 주위를 둘러본다",
-        "보리가 사라졌다!",
+        "길모퉁이에 빈 목줄만 놓여 있고 지호의 손이 목줄을 든다",
+        "지호가 빈 목줄을 들어 올린다",
+        "지호: 어라? 목줄만 있어!",
+        "none",
+    ),
+    cut(
+        "길모퉁이에서 지호가 깜짝 놀란 얼굴로 두리번거린다",
+        "지호가 펄쩍 놀라 주위를 둘러본다",
+        "지호: 뭉치야, 도와줘!",
         "none",
     ),
     cut(
         "주황 조끼를 입은 뭉치가 마을 길 위에 있다",
-        "뭉치가 옆으로 통통 튀어 간다",
-        "구조대 뭉치 출동!",
+        "뭉치가 짧은 갈색 발로 옆으로 힘차게 달려간다",
+        "뭉치: 구조대 뭉치, 출동!",
         "determined",
     ),
     cut(
-        "뭉치와 지호가 길모퉁이에서 마주 본다",
-        "둘이 함께 고개를 끄덕인다",
-        "보리는 어디에 숨어 있을까?",
+        "길모퉁이 앞에 선 뭉치의 얼굴이 크게 보인다",
+        "뭉치가 놀란 입에서 자신 있게 웃는다",
+        "뭉치: 내가 꼭 찾아낼게!",
+        "smile",
+    ),
+    cut(
+        "길모퉁이에 지호가 서 있고 조금 떨어진 곳에 뭉치가 있다",
+        "지호가 고개를 끄덕이고 뭉치가 고개를 갸웃한다",
+        "뭉치: 어디에 숨었을까?",
         "determined",
     ),
 ]
-# 종료: 1 단서 정리 → 2 정답 장소 앞 → 3 주인이 대상을 받아 듦 → 4 함께 기뻐함. 뭉치는 제자리
-# 동작만(손짓·뛰기는 사람, CUT_ACTION)
 OUTRO_CUTS = [
     cut(
-        "뭉치가 바닥에 펼쳐진 단서 쪽지들 앞에 서 있다",
-        "뭉치가 쪽지들을 보며 고개를 갸웃한다",
-        "모은 단서를 정리해 볼까?",
-        "determined",
-    ),
-    cut(
-        "뭉치와 지호가 텃밭 앞에 도착해 바라본다",
-        "뭉치가 제자리에서 통통 튄다",
-        "지붕 없는 흙밭으로!",
-        "determined",
-    ),
-    cut(
-        "텃밭 고랑에서 지호가 찾은 보리를 안아 올리고 뭉치가 곁에서 지켜본다",
-        "지호가 보리를 안아 올린다",
-        "찾았다, 텃밭이었어!",
+        "뒤쪽 나무판에 단서 그림들이 붙어 있고 그 앞에 뭉치의 얼굴이 크게 보인다",
+        "뭉치가 고개를 갸웃하다 활짝 웃는다",
+        "뭉치: 알았다! 텃밭이야!",
         "surprised",
     ),
     cut(
-        "뭉치와 지호와 보리가 함께 웃는다",
-        "지호가 손뼉을 치고 뭉치는 제자리에서 통통 튄다",
-        "단서가 길을 알려 줬어.",
+        "텃밭으로 가는 흙길에 뭉치가 있다",
+        "뭉치가 짧은 갈색 발로 옆으로 힘차게 달려간다",
+        "뭉치: 텃밭으로 가 보자!",
+        "smile",
+    ),
+    cut(
+        "텃밭 고랑에서 지호가 찾은 보리를 안아 올린다",
+        "지호가 보리를 안아 올린다",
+        "지호: 짜잔! 보리다!",
+        "none",
+    ),
+    cut(
+        "텃밭 앞에서 지호가 보리를 안고 웃고 조금 떨어진 곳에 뭉치가 있다",
+        "지호가 활짝 웃고 뭉치가 몸을 살짝 흔든다",
+        "뭉치: 사건 해결!",
+        "smile",
+    ),
+    cut(
+        "텃밭 앞에서 지호와 보리가 함께 웃는다",
+        "지호가 폴짝 뛰며 활짝 웃는다",
+        "지호: 보리야, 집에 가자!",
+        "none",
+    ),
+    cut(  # #779 엔딩: 그 컷에 보이는 인물이 뭉치에게 고마워함
+        "텃밭 앞에서 보리를 안은 지호가 뭉치 쪽으로 몸을 돌리고 조금 떨어진 곳에 뭉치가 있다",
+        "지호가 뭉치를 보며 웃고 뭉치가 쑥스럽게 웃으며 몸을 살짝 흔든다",
+        "지호: 고마워, 뭉치!",
         "smile",
     ),
 ]
@@ -271,8 +325,19 @@ def day_with(theme: dict[str, Any], d: str, **changes: Any) -> dict[str, Any]:
     return theme
 
 
+def story_week() -> dict[str, Any]:
+    """#971 설계 v2: 뼈대 검사 FRAME_HINT(HINT 안 씀)를 통과하는 줄거리 — 수요일 HINT(지붕 없음)를
+    사건 단서로 바꾼 판. 검사 단위 시험은 valid_theme(HINT 그대로)을 쓴다."""
+    return day_with(
+        valid_theme(),
+        "WED",
+        clue="내가 봤는데 보리는 꼬리를 흔들며 뛰어갔어.",
+        condition={"kind": "STORY", "feature": "", "allowed": []},
+    )
+
+
 def generated_theme(theme: dict[str, Any] | None = None) -> GeneratedTheme:
-    return GeneratedTheme.model_validate(theme or valid_theme())
+    return GeneratedTheme.model_validate(theme or story_week())
 
 
 def mission_draft(thinking_type: str, hints: int = 3, **overrides: Any) -> GeneratedDraft:
@@ -284,7 +349,7 @@ def mission_draft(thinking_type: str, hints: int = 3, **overrides: Any) -> Gener
     body: dict[str, Any] = {
         "title": "뭉치의 탐정 수첩",
         # #782: 줄거리가 정한 그날 지문을 문제 글에 그대로 넣음(MATERIAL_MISSING)
-        "question": f"{MATERIAL[TYPE_DAY[thinking_type]]} 이 글을 읽고 까닭과 함께 써 보자.",
+        "question": QUESTION[TYPE_DAY[thinking_type]],
         "guide": None,
         "sceneNote": None,
         "choices": None,
@@ -292,11 +357,16 @@ def mission_draft(thinking_type: str, hints: int = 3, **overrides: Any) -> Gener
         "answerKey": GeneratedAnswerKey(choiceIds=None, assignments=None, finalAnswer="579")
         if solve
         else None,
-        "exampleAnswer": None if solve else "길이 미끄러웠으니 천천히 걸어야 한다고 생각해.",
+        # #971 EXAMPLE_NEXT: 갈 곳·만날 사람 날 예시 답에 다음 행동 낱말(공터·나비·산책)
+        "exampleAnswer": None
+        if solve
+        else "보리는 공터로 달려가 나비를 쫓았으니, 산책 손님도 보리를 봤을 거예요.",
         "forbiddenTerms": [],
-        "hints": ["무엇을 보았는지 떠올려 볼까?", "왜 그렇게 생각했을까?", "다른 생각도 있을까?"][
-            :hints
-        ],
+        "hints": [
+            "무엇을 보았는지 떠올려 볼까요?",
+            "왜 그렇게 생각했을까요?",
+            "다른 생각도 있을까요?",
+        ][:hints],
         "elements": [
             GeneratedElement(
                 code=f"{thinking_type}_X",
@@ -312,11 +382,9 @@ def mission_draft(thinking_type: str, hints: int = 3, **overrides: Any) -> Gener
 
 
 def dialogue(day: str | None = None, **overrides: Any) -> GeneratedDialogue:
-    """미션 전 대화 4줄(모든 학년 4~5줄). 검사 시험은 이 4줄을 그대로 보고, 그래프에서는 코드가
+    """미션 전 대화 4줄(모든 학년 2~6줄). 검사 시험은 이 4줄을 그대로 보고, 그래프에서는 코드가
     오늘 온 까닭을 주인공의 말로 앞에 붙여 5줄이 된다(#782 설계 v3). 요일을 주면 셋째 줄은 그날
-    돕는 사람의 약속(#782 미션 방식, 부탁 날 ASK_PROMISE — 다른 날에도 그대로 둠). #782 설계 v10:
-    요일마다 다른 말이고 금요일(기록 날)은 자기
-    일지(ASK_PROMISE 감각)."""
+    장소 사람이 지문 글을 꺼내는 말(#971 이어 가기, 보답 약속 없음)."""
     body: dict[str, Any] = {
         "lines": [
             # 첫날에도 쓰므로 '어제'를 쓰지 않음(#782 DAY1_TIME)
@@ -336,10 +404,8 @@ def dialogue(day: str | None = None, **overrides: Any) -> GeneratedDialogue:
 def story_review(
     verdicts: dict[str, str] | None = None,
     days: dict[str, list[str]] | None = None,
-    promise_days: list[str] | None = None,
 ) -> GeneratedStoryReview:
-    """promise_days: CLUE_LOGIC 중 약속 줄만 틀린 요일(#782 설계 v12)."""
-    ids = REVIEW_IDS  # #782 설계 v13: HELPER_FIT 포함
+    ids = REVIEW_IDS  # #971: NEXT_FIT 포함
     verdicts, days = verdicts or {}, days or {}
     return GeneratedStoryReview(
         items=[
@@ -348,28 +414,41 @@ def story_review(
                 verdict=verdicts.get(i, "PASS"),
                 days=days.get(i, []),  # type: ignore[arg-type]
                 reason=f"{i} 사유",
-                promiseDays=(promise_days or []) if i == "CLUE_LOGIC" else [],  # type: ignore[arg-type]
             )
             for i in ids
         ]
     )
 
 
-def helper_judge(forced: dict[str, str] | None = None) -> GeneratedHelperJudge:
-    """돕는 사람 판정(#782 설계 v13 가). forced: {요일: 근거}만 FORCED, 나머지 요일은 NATURAL."""
-    forced = forced or {}
-    return GeneratedHelperJudge.model_validate(
-        {
-            "items": [
-                {
-                    "day": d,
-                    "flow": "FORCED" if d in forced else "NATURAL",
-                    "reason": forced.get(d) or "자연스러움",
-                }
-                for d in ("MON", "TUE", "WED", "THU", "FRI")
-            ]
-        }
+def frame_review(verdicts: dict[str, str] | None = None) -> GeneratedFrameReview:
+    """#971 설계 v2 한 주 설계 검토(기본 모두 PASS)."""
+    verdicts = verdicts or {}
+    return GeneratedFrameReview(
+        items=[
+            FrameReviewItem(id=i, verdict=verdicts.get(i, "PASS"), days=[], reason=f"{i} 사유")  # type: ignore[arg-type]
+            for i in FRAME_REVIEW_IDS
+        ]
     )
+
+
+def day_check(verdicts: dict[str, str] | None = None, level: str = "DAY") -> GeneratedDayCheck:
+    """#971 설계 v2 요일 검토(기본 모두 PASS)."""
+    verdicts = verdicts or {}
+    return GeneratedDayCheck(
+        items=[
+            DayCheckItem(id=i, verdict=verdicts.get(i, "PASS"), level=level, reason=f"{i} 사유")  # type: ignore[arg-type]
+            for i in DAY_CHECK_IDS
+        ]
+    )
+
+
+def dialogue_fit(verdicts: dict[str, str] | None = None) -> GeneratedDialogueFit:
+    verdicts = verdicts or {}
+    items = [
+        DialogueFitItem(id=i, verdict=verdicts.get(i, "PASS"), reason=f"{i} 사유")  # type: ignore[arg-type]
+        for i in ("DIALOGUE", "MATERIAL")
+    ]
+    return GeneratedDialogueFit(items=items)
 
 
 def mission_review(verdicts: dict[str, str] | None = None) -> GeneratedMissionReview:

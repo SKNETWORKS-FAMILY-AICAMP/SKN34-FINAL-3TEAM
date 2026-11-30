@@ -152,6 +152,29 @@ def test_invalid_output_extra_comes_after_normal_retries() -> None:
     assert llm.calls == 3
 
 
+def test_busy_error_retried_once_more_but_not_timeout() -> None:
+    """#971: 주간 테마는 max_retries=0이어도 429·5xx·연결 오류만 busy_retries만큼 더 부름
+    (r971-free10 OpenAI 503 과부하 한 번에 테마 전체를 버림). 시간 초과는 늘리지 않음."""
+    llm = ScriptedLlm(
+        [LlmError("LLM_SERVER_ERROR", retryable=True), Answer(value="ok")], max_retries=0
+    )
+    llm.busy_retries = 1
+    assert generate(llm).data.value == "ok"
+    assert llm.calls == 2
+    twice = ScriptedLlm([LlmError("LLM_RATE_LIMITED", retryable=True)] * 3, max_retries=0)
+    twice.busy_retries = 1
+    with pytest.raises(LlmUnavailable):
+        generate(twice)
+    assert twice.calls == 2  # 한 번만 더
+    timeout = ScriptedLlm(
+        [LlmError("LLM_TIMEOUT", retryable=True), Answer(value="ok")], max_retries=0
+    )
+    timeout.busy_retries = 1
+    with pytest.raises(LlmUnavailable):
+        generate(timeout)
+    assert timeout.calls == 1
+
+
 def test_recorder_failure_does_not_break_call() -> None:
     llm = ScriptedLlm([Answer(value="ok")])
 

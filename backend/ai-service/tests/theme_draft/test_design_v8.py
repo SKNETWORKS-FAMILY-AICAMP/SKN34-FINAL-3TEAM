@@ -5,12 +5,12 @@
 칸 때문에 다시 만들지 않게 한다.
 """
 
-import copy
 import json
 from typing import Any
 
 from app.theme_draft import checks, families, prompts
 from app.theme_draft.models import GeneratedMissionReview, MissionReviewItem
+from tests.theme_draft import fixtures
 from tests.theme_draft.fixtures import (
     MATERIAL,
     day_with,
@@ -94,7 +94,7 @@ def test_material_request_sentence_may_be_reworded() -> None:
     )
     draft = _draft("ANALYZE", question=question)
     assert not [r for r in checks.material_problems(theme, _request("ANALYZE"), draft)]
-    assert "부탁·쓰임 문장" in prompts.PLAN_SYSTEM
+    assert "시키는 말은 쓰지 않는다(question이 시킴)" in prompts.PLAN_SYSTEM  # #971 새 흐름
 
 
 # ---------------------------------------------------------------- F. 지문 탓이면 지문만 고쳐 씀
@@ -118,7 +118,11 @@ def test_graph_material_fault_fixes_material_not_mission() -> None:
             return GeneratedMissionReview(verdict="FAIL", items=items)  # type: ignore[arg-type]
         return mission_review()
 
-    every = [(f"{d}.missionMaterial", MATERIAL[d] + suffix) for d in MATERIAL]
+    # #971 새 흐름(자유 요일): 지문 탓이면 그날 문제 초안과 증거 글을 함께 고쳐 씀
+    every = [(f"{d}.missionMaterial", MATERIAL[d] + suffix) for d in MATERIAL] + [
+        (f"{d}.question", fixtures.QUESTION[d].replace(MATERIAL[d], MATERIAL[d] + suffix))
+        for d in MATERIAL
+    ]
 
     def draft(n: int, d: str | None) -> Any:  # 다시 만들 때는 고친 지문을 씀
         base = mission_draft(checks.DAY_TYPE[d or "MON"])
@@ -184,21 +188,9 @@ def test_long_request_and_promise_line_is_split() -> None:
         "알림 글을 나눌 방법을 같이 정리해 줄래요?",
         "도와주면 그때 본 걸 알려 줄게요.",
     ]
-    full = [{"speaker": "안내원", "text": line}] + [{"speaker": "뭉치", "text": "응"}] * 3
+    hi = checks.DIALOGUE_LINES[GRADE][1]
+    full = [{"speaker": "안내원", "text": line}] + [{"speaker": "뭉치", "text": "응"}] * (hi - 2)
     assert checks.split_long_lines(full, GRADE) == full  # 줄 수 상한을 넘으면 나누지 않음
-
-
-def test_promise_matches_sense() -> None:
-    theme = copy.deepcopy(valid_theme())
-    d = checks.theme_day(theme, "MON")
-    d["condition"] = {**d["condition"], "feature": "들린 소리"}
-    d["evidence"] = {"kind": "SIGHTING", "when": "그때"}
-    # #782 설계 v9: '그때 들은 걸'은 전해 들은 말로 읽혀 '내가 들은 소리를'
-    assert prompts.ask_promise(theme, d) == "도와주면 그때 내가 들은 소리를 알려 줄게"
-    assert not checks.ask_promise_missing(
-        {**d, "missionWay": checks.ASK, "helper": "관리인"},
-        [{"speaker": "관리인", "text": "도와주면 그때 내가 들은 소리를 알려 줄게."}],
-    )
 
 
 # ---------------------------------------------------------------- J. 손에 든 것 예시
@@ -206,7 +198,9 @@ def test_in_hand_examples_do_not_say_helper_kept_it() -> None:
     for t in (families.ORIGIN, families.GIFT, families.ROUTE):
         assert "맡아 두며" not in t.rules and "맡아 둔 사람" not in t.rules, t.code
     assert checks.KEPT_SELF.search("내가 맡아 두며 보니 상자에 꽃가루가 묻어 있었어!")
-    theme = day_with(gift_theme(), "MON", missionWay=checks.ASK, clue="상자 안쪽에서 꽃향이 났어!")
+    theme = day_with(
+        gift_theme(), "MON", missionWay=checks.FOLLOW, clue="상자 안쪽에서 꽃향이 났어!"
+    )
     checks.normalize_clue_source(theme)
     assert "맡아 보니" in checks.theme_day(theme, "MON")["clue"]
 
@@ -244,3 +238,60 @@ def test_person_clue_types_get_trace_length_and_korean_clock() -> None:
     }
     assert "INTRO_CLOCK" in codes(lost)
     assert "INTRO_CLOCK" not in codes({**lost, "intro": "세 시간 동안 지호는 보리를 찾았어요."})
+
+
+def test_story_clue_value_of_non_candidate_row_is_caught() -> None:
+    """r971-rep21 t17 해먹: 사건 단서 '바스락 소리가 가까워졌다가 멀어지는'(후보가 아닌 줄의 소리)이
+    정답 '삐걱 소리'와 어긋났는데 그 테마 표에 없는 값이라 통과 — 사실표 전체 값을 봄. 작가 지시문
+    두 곳도 같은 범위로 알림. 끝 이야기 새 인물 금지(NAME_LATE)도 작가 지시문에."""
+    theme = vehicle_theme()
+    theme["candidates"] = ["버스", "기차", "자전거", "킥보드"]
+    table, _ = checks.feature_table(theme)
+    assert checks.story_value_hits(theme, table, "멀리서 탈탈탈 소리가 들렸어!") == ["탈탈탈 소리"]
+    assert checks.story_value_hits(theme, table, "삼촌이 손을 흔드는 걸 봤어!") == []
+    assert "이번 후보가 아닌 다른 동물·물건의 소리·자국" in prompts.PLAN_SYSTEM
+    assert "NAME_LATE" in prompts.PLAN_SYSTEM
+
+
+def test_clue_value_plain_rule_reaches_writer_and_clue_fix() -> None:
+    """r971-week3s·3r wk3g3: 미션 단계 단서 고쳐 쓰기(fix_rules)에 바른 말 규칙이 없어 '분명
+    소리 없음이었어'·'상자 무게는 가벼운 상자였어'가 나옴(처음 작가는 '소리가 안 났어'로 씀) — 같은
+    상수를 두 곳에 줌. 규칙의 예문은 단서 값 검사를 통과해야 함."""
+    assert prompts.CLUE_VALUE_PLAIN in prompts.PLAN_SYSTEM
+    assert prompts.CLUE_VALUE_PLAIN in prompts.fix_rules(vehicle_theme(), "MON.clue")
+    assert checks.value_in_text("가벼운 상자", "선물 상자는 가벼운 상자였어!")
+    assert checks.value_in_text("소리 없음", "흔들어 본 선물 상자는 소리가 안 났어!")
+
+
+def test_dialogue_and_material_rules_shared_by_writers_and_fit_review() -> None:
+    """세 곳 맞대기(2026-11-26): 대화 맞춤 확인이 요구하는 두 규칙을 쓰는 쪽(줄거리 작가·자료 고쳐
+    쓰기·대화 단계 작가)이 같은 상수로 받는다 — 검토만 만들고 쓰는 쪽은 몰랐던 것."""
+    match, truth = prompts.DIALOGUE_MATCH_RULE, prompts.MATERIAL_TRUTH_RULE
+    for system in (prompts.AUTHOR_SYSTEM, prompts.DAY_SYSTEM, prompts.DAYS_FIX_SYSTEM):
+        assert match in system and truth in system
+    assert match in prompts.DIALOGUE_FREE_SYSTEM
+    assert match.strip() in prompts.DIALOGUE_FIT_SYSTEM
+    assert truth.strip() in prompts.DIALOGUE_FIT_SYSTEM
+    theme = vehicle_theme()
+    for d in theme["days"]:
+        d["missionWay"] = checks.FREE
+    assert truth in prompts.fix_rules(theme, "MON.missionMaterial")
+
+
+def test_mission_stage_fix_keeps_evidence_owner_and_task_size() -> None:
+    """r971-week3t·3u 원문 읽기: 미션 단계 고쳐 쓰기가 그날 증거의 주인·자리를 바꿔 대화와 어긋나고
+    (3t wk3g3 화 작업 일지 → 친구의 준비 일지, 3u wk3g4 목 사람이 두 곳에), 글 전체 고쳐 쓰기를 시켜
+    예시 답 5문장 상한과 부딪힘(3t wk1g6 금 — 검토는 '한 문장씩이면 통과'로 넘김). 같은 상수를 고쳐
+    쓰기·대화 작가·검토에 주고, 처음 쓰는 작가 지시문은 그대로 둔다(사용자 결정)."""
+    keep, size = prompts.EVIDENCE_KEEP_RULE, prompts.QUESTION_SIZE_RULE
+    for system in (prompts.AUTHOR_SYSTEM, prompts.DAY_SYSTEM, prompts.DAYS_FIX_SYSTEM):
+        assert keep not in system and size not in system
+    assert keep in prompts.DIALOGUE_FREE_SYSTEM and keep.strip() in prompts.DIALOGUE_FIT_SYSTEM
+    assert "시킨 일" in prompts.MISSION_REVIEW_SYSTEM
+    theme = vehicle_theme()
+    for d in theme["days"]:
+        d["missionWay"] = checks.FREE
+    for key in ("missionMaterial", "question", "clue"):
+        assert keep in prompts.fix_rules(theme, f"MON.{key}")
+    assert size in prompts.fix_rules(theme, "MON.question")
+    assert f"{max(checks.EXAMPLE_SENTENCES.values())}문장" in size
