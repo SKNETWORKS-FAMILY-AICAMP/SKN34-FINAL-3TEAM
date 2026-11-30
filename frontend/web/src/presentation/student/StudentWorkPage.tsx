@@ -758,7 +758,7 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
                   {/* 기다리는 동안 제목은 화면 읽기용으로만(#1110 add2, 눈에는 뭉치 말풍선이 같은 말을 함) */}
                   <h2 className={waiting ? 'st-visually-hidden' : undefined}>{waiting ? WAITING_HEADLINE : okOnly ? '정답이야!' : feedbackHeadline(f)}</h2>
                   {!waiting && f.judgment?.trial && (
-                    <small className="sw-trial">AI 채점(시범){isDemo ? ' · 실제 모델 호출 없음' : ''}</small>
+                    <small className="sw-trial">AI 채점(시범)</small>
                   )}
                 </div>
                 {/* 되묻기 없는 정답(#1110 fix_fbok): 칭찬 한 줄은 있는 데이터(답 개수)로만 */}
