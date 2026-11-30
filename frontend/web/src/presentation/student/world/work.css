@@ -2114,10 +2114,7 @@
    큰 흰 판 없이 하늘 점무늬 바탕, 위 줄(돌아가기·미션 이름 | 생각 메모·포인트 동전) → 말판 → 1280 이상 두 칸(왼쪽 문제 카드 | 오른쪽 대화).
    읽기만 하는 것은 테두리 없이 바탕·그림자만, 누르는 것은 테두리와 같은 색 아랫단, 노란 주 단추는 화면마다 하나.
    예전 규칙(#class-journal 하나)보다 늘 앞서게 id를 두 번 쓴다. 미션 안내(.mg-page)는 mission-guide.css 끝 */
-#class-journal .cj-app-student .st-world:has(.sw-page, .mg-page) {
-  background: #bfdff6 radial-gradient(#a5ceee 1.6px, transparent 1.7px) 0 0 / 22px 22px;
-}
-#class-journal .cj-app-student .st-world:has(.sw-page, .mg-page) .st-shell { background: transparent; }
+/* 바깥 바탕·흰 판은 다른 학생 화면과 같다(#1110 polish: 흐름 화면만 판이 없던 예외를 없앰). 판 위 카드는 부드러운 그림자 .14 */
 #class-journal#class-journal .st-world .sw-work { gap: 0; color: #0f3b36; word-break: keep-all; }
 #class-journal#class-journal .st-world .sw-flow-top { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; margin: 0; }
 #class-journal#class-journal .st-world .sw-flow-top .sw-head { flex: 1 1 auto; flex-wrap: nowrap; gap: 12px 40px; }
@@ -2171,8 +2168,7 @@
   top: calc(var(--sw-board-dot) / 2 - 2px);
   right: calc(100% + 8px);
   width: calc(var(--sw-board-gap) - 16px);
-  /* 아직 안 간 길: 흰 점선(바탕 #bfdff6과 #b9d8ec가 거의 같아 안 보였음). 지나온 길은 아래 #f0d9a6 */
-  border-top: 4px dashed #ffffff;
+  border-top: 4px dashed #b9d8ec;
 }
 #class-journal .st-world .sw-board-path > li[data-state="done"] + li::before { border-top-color: #f0d9a6; }
 #class-journal .st-world .sw-board-dot {
@@ -2193,8 +2189,10 @@
 }
 #class-journal .st-world .sw-board-path > li[data-state="done"] .sw-board-dot { background: #fff6e3; box-shadow: inset 0 0 0 3px #f0d9a6; color: #0f3b36; font-size: 20px; }
 #class-journal .st-world .sw-board-path > li[data-state="now"] .sw-board-dot { background: #ffda76; box-shadow: inset 0 0 0 3px #0f3b36, 0 4px 0 #e0b04a; overflow: hidden; }
+/* 지금 칸 바깥에 이 미션의 생각 유형 색 4px 테두리(#1110 polish B, MissionBoard --sw-board-type) */
+#class-journal .st-world .sw-board-path > li[data-state="now"] .sw-board-dot { outline: 4px solid var(--sw-board-type, transparent); outline-offset: 2px; }
 #class-journal .st-world .sw-board-dot .st-companion { width: 46px; height: auto; }
-/* 단계 이름은 바탕(#bfdff6) 위 5.6:1(#4f6b78은 4.1:1이라 진하게) */
+/* 단계 이름은 흰 판 위 #2c5566(대비 7:1 넘음) */
 #class-journal .st-world .sw-board-name { color: #2c5566; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 15px; white-space: nowrap; }
 #class-journal .st-world .sw-board-path > li[data-state="now"] .sw-board-name { color: #0f3b36; }
 #class-journal .st-world .sw-board-reward {
@@ -2230,7 +2228,7 @@
   border: 0;
   border-radius: 28px;
   background: #ffffff;
-  box-shadow: 0 12px 28px rgba(15, 59, 54, 0.10);
+  box-shadow: 0 12px 28px rgba(15, 59, 54, 0.14);
   rotate: none;
   transform: none;
 }
@@ -2292,7 +2290,7 @@
   padding: 18px 26px;
   border-radius: 28px;
   background: #ffffff;
-  box-shadow: 0 12px 28px rgba(15, 59, 54, 0.10);
+  box-shadow: 0 12px 28px rgba(15, 59, 54, 0.14);
   color: #0f3b36;
 }
 #class-journal#class-journal .st-world .sw-hint-bubble .sw-talk-starters { justify-content: flex-start; gap: 8px 14px; }
@@ -2352,7 +2350,7 @@
   padding: 26px 30px;
   border-radius: 28px;
   background: #ffffff;
-  box-shadow: 0 12px 28px rgba(15, 59, 54, 0.10);
+  box-shadow: 0 12px 28px rgba(15, 59, 54, 0.14);
 }
 #class-journal#class-journal .st-world .sw-flow .sw-feedback .sw-feedback-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin: 0; }
 #class-journal#class-journal .st-world .sw-flow .sw-feedback:not([data-ok]) .sw-feedback-head h2 { margin: 0; color: #0f3b36; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 18px; }
