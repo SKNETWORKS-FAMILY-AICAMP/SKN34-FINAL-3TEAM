@@ -1,6 +1,6 @@
 {
   "image": {
     "repository": "453569741021.dkr.ecr.ap-northeast-2.amazonaws.com/sagomungchi/report-service",
-    "digest": "sha256:4f5254965ec3b7bb1eb3ce62f0c9b8db752932873e7be284d85991787534dd8c"
+    "digest": "sha256:80feafff846f8b8a8727ecbdc4c52852396a0fdc3a5877d5a17ae1e91cbb085f"
   }
 }
