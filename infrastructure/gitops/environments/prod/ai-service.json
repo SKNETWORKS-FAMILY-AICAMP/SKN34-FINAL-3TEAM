@@ -75,6 +75,34 @@
       }
     },
     {
+      "name": "DICT_KOREAN_API",
+      "value": "https://stdict.korean.go.kr/api/search.do"
+    },
+    {
+      "name": "DICT_KOREAN_API_KEY",
+      "valueFrom": {
+        "secretKeyRef": {
+          "key": "DICT_KOREAN_API_KEY",
+          "name": "ai-word-dictionary",
+          "optional": true
+        }
+      }
+    },
+    {
+      "name": "KLI_KOREAN_API",
+      "value": "https://kli.korean.go.kr/term/api/search.do"
+    },
+    {
+      "name": "KLI_KOREAN_API_KEY",
+      "valueFrom": {
+        "secretKeyRef": {
+          "key": "KLI_KOREAN_API_KEY",
+          "name": "ai-word-dictionary",
+          "optional": true
+        }
+      }
+    },
+    {
       "name": "REPORT_LLM_ENDPOINT",
       "value": "sagomungchi-demo-explanation"
     },
