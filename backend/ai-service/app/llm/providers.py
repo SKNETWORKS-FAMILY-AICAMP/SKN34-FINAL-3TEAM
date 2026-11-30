@@ -407,6 +407,7 @@ def create_theme_llms(settings: Settings, recorder: UsageRecorder) -> tuple[LlmC
         )
         # 형식 밖 응답만 한 번 더(테마 경로의 미션 생성·칸 고쳐 쓰기·검토 모두 이 클라이언트를 씀)
         client.invalid_output_retries = settings.theme_llm_invalid_retries
+        client.busy_retries = settings.theme_llm_busy_retries  # 429·5xx·연결 오류만 한 번 더(#971)
         return client
 
     return make(settings.theme_generation_model), make(settings.theme_review_model)

@@ -41,7 +41,8 @@ INPUT_GUIDE: dict[InputType, str] = {
     ),
     "SOLUTION_STEPS": (
         "풀이 단계: 학생이 무엇을 구하나요·어떻게 구할까요·계산·확인해 보기를 씀. "
-        "answerKey.finalAnswer에 단위 없이 최종 답만. "
+        "answerKey.finalAnswer에 단위 없이 최종 답만(나눠떨어지는 분수는 자연수로 — 8/2가 아니라 "
+        "4). "
         "요소는 아래 요소 규칙의 유형 요소와 FINAL_ANSWER 하나. "
         "choices·categories는 null"
     ),
@@ -86,6 +87,8 @@ FAILURE_FIX = {
     ("LEAK", "EXAMPLE_ANSWER"): "질문·안내·생각 열기 질문에 예시 답 내용을 쓰지 않는다",
 }
 CHECK_FIX = {
+    "ANSWER_FORM": "최종 답이 나눠떨어지는 분수면 자연수로 쓰고, 개수를 묻는 문제는 자연수 답이 "
+    "나오게 수를 고른다",
     "STANDARD_CODE": "요소의 standardCode는 주어진 성취기준 코드만 쓴다",
     "ELEMENT_CODE": "요소 code는 주어진 목록과 입력 방식 규칙을 지킨다",
     "SHAPE": "선택지·그룹·정답 키가 서로 맞게(정답 id가 선택지에 있게) 만든다",

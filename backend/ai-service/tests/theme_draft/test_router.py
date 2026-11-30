@@ -98,8 +98,8 @@ def test_service_passes_deadline_from_settings() -> None:
     finished = time.monotonic()
     ((request, deadline),) = runner.calls
     assert request.grade == 3 and request.mission_for("SOLVE").input_type == "SOLUTION_STEPS"
-    # 기준안 15분. 요청 처리(앱 기동 포함) 시간이 기계마다 달라 요청 전후 시각으로 범위를 잡음
-    assert started + 900 <= deadline <= finished + 900
+    # 25분(#971 2026-11-26). 요청 처리 시간이 기계마다 달라 요청 전후 시각으로 범위를 잡음
+    assert started + 1500 <= deadline <= finished + 1500
 
 
 def test_missing_internal_token_is_401() -> None:

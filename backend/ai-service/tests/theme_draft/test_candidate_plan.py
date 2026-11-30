@@ -97,10 +97,12 @@ def test_ferry_only_at_water_place() -> None:
     water = all_plans(WATER_VEHICLE)
     assert any("여객선" in p["candidates"] for p in water)
     assert any(p["answer"] == "여객선" for p in water)
-    # 물가가 아니면 표 5개에서 여객선을 빼 4개가 남음(후보는 늘 같은 4개, 정답만 바뀜)
-    assert {frozenset(p["candidates"]) for p in all_plans(SEEDS["VEHICLE"])} == {
-        frozenset({"자전거", "킥보드", "버스", "기차"})
-    }
+    # #971(사용자 결정 2026-11-26): 택시·오토바이·경운기를 더해 장소마다 후보 넷이 늘 같지 않음
+    # (전에는 물가가 아니면 늘 자전거·킥보드·버스·기차). 경운기는 시골·농장(산골 마을)에서만
+    inland = all_plans(SEEDS["VEHICLE"])
+    assert len({frozenset(p["candidates"]) for p in inland}) > 5
+    assert any("경운기" in p["candidates"] for p in inland)
+    assert all("경운기" not in p["candidates"] for p in water)  # 바닷가 마을: 시골 말이 없음
 
 
 # ---------------------------------------------------------------- 동물 사는 곳·계절
@@ -130,7 +132,8 @@ def test_winter_drops_hibernating_animals() -> None:
     summer = [d for d in WEEKS if d.month in (6, 7, 8)]
     winter_seen = {c for w in winter for g in GRADES for c in plan(forest, w, g)["candidates"]}
     assert not winter_seen & families.ANIMAL_NO_WINTER
-    assert winter_seen == {"너구리", "까치", "비둘기", "참새"}  # 겨울 숲은 꼭 4마리
+    # 겨울 숲: 겨울잠 동물 빼고(#971 산토끼·고라니 더함 — 고라니가 없으면 어떤 정답이든 꼬리 두 번)
+    assert winter_seen == {"너구리", "까치", "비둘기", "참새", "산토끼", "고라니"}
     summer_seen = {c for w in summer for g in GRADES for c in plan(forest, w, g)["candidates"]}
     assert families.ANIMAL_NO_WINTER <= summer_seen
 
@@ -241,7 +244,11 @@ def test_answers_spread_over_year_and_grades(topic: str) -> None:
     counts = Counter(p["answer"] for p in all_plans(topic))
     pool = len(counts)
     table = families.parse_topic(topic).facts  # type: ignore[union-attr]
-    expected = 4 if topic == SEEDS["VEHICLE"] else len(table.rows)  # type: ignore[union-attr]
+    fields = prompts.parse_topic_fields(topic)
+    assert fields is not None
+    # 탈것은 장소에 맞는 줄만(여객선 물가·경운기 시골), 그 밖은 표 전부
+    vehicle = fields.story_type.code == "VEHICLE"
+    expected = len(prompts.candidate_pool(request(topic), fields)) if vehicle else len(table.rows)  # type: ignore[union-attr]
     assert pool == expected  # 모든 이름이 한 번 넘게 정답으로 나옴
     top = counts.most_common(1)[0][1] / sum(counts.values())
     # 가장 많은 정답도 균등 몫의 1.6배 이하. 소리 탐정은 1.8배(#782): 줄이 10 → 16으로 늘어 한
@@ -249,3 +256,143 @@ def test_answers_spread_over_year_and_grades(topic: str) -> None:
     # 나머지 이름 몫이 조금 늘어남(지금 씨앗 값에서 가장 많은 정답 22번 = 균등 몫의 1.69배)
     bound = 1.8 if topic == SEEDS["SOUND"] else 1.6
     assert top <= bound / pool, counts
+
+
+# ---------------------------------------------------------------- 지난 테마 정답·호칭 피하기(#971)
+def recent(topic: str, week: datetime.date, answer: str, helpers: list[str] | None = None) -> dict:
+    return {
+        "weekStart": week.isoformat(),
+        "topic": topic,
+        "answer": answer,
+        "helpers": helpers or [],
+    }
+
+
+def plan_with(topic: str, week: datetime.date, history: list[dict], grade: int = 3) -> dict:
+    body = request_body(grade=grade, topic=topic)
+    body["weekStart"] = week.isoformat()
+    body["recentThemes"] = history
+    found = prompts.candidate_plan_for(ThemeDraftRequest.model_validate(body))
+    assert found is not None
+    return found
+
+
+@pytest.mark.parametrize("code", list(SEEDS))
+def test_same_type_answer_is_not_repeated_until_pool_is_used(code: str) -> None:
+    """같은 종류가 2주마다 돌아와도(가장 나쁜 경우) 정답 풀을 다 쓰기 전에는 정답이 되풀이되지
+    않고, 다 쓰면 가장 오래전 정답. 다른 종류의 지난 정답은 보지 않음."""
+    seed = SEEDS[code]
+
+    def week_pool(week: datetime.date, grade: int) -> set[str]:
+        req = request(seed, week, grade)
+        fields = prompts.parse_topic_fields(seed)
+        assert fields is not None and fields.story_type.facts is not None
+        if fields.story_type.facts.groups:  # 소리 탐정: 그 주 범주의 줄만
+            return set(prompts.group_pool(req, fields, prompts.candidate_group_for(req)))
+        return set(prompts.candidate_pool(req, fields))
+
+    for grade in GRADES:
+        history: list[dict] = []
+        answers: list[str] = []
+        for week in WEEKS[::2][:12]:
+            other = recent(SEEDS["GIFT" if code != "GIFT" else "PRANK"], week, "아무거나")
+            p = plan_with(seed, week, [*history, other], grade)
+            assert p["answer"] in p["candidates"] and len(set(p["candidates"])) == len(
+                p["candidates"]
+            )
+            pool = week_pool(week, grade)
+            window = [a for a in answers if a in pool][-(len(pool) - 1) :] if len(pool) > 1 else []
+            assert p["answer"] not in window, (grade, answers, p["answer"])
+            assert plan_with(seed, week, [*history, other], grade) == p  # 같은 요청은 같은 값
+            answers.append(p["answer"])
+            history.append(recent(seed, week, p["answer"]))
+
+
+def test_empty_recent_keeps_old_plan_and_helpers_go_to_plan_prompt() -> None:
+    seed, week = SEEDS["VEHICLE"], WEEKS[10]
+    assert plan_with(seed, week, []) == plan(seed, week)
+    body = request_body(grade=3, topic=seed)
+    body["weekStart"] = week.isoformat()
+    body["recentThemes"] = [
+        recent(SEEDS["GIFT"], week - datetime.timedelta(weeks=1), "목도리", ["소식지 편집자"]),
+        recent(SEEDS["GIFT"], week - datetime.timedelta(weeks=6), "고무공", ["오래된 호칭"]),
+    ]
+    text = prompts.plan_user(ThemeDraftRequest.model_validate(body), [])
+    assert "소식지 편집자" in text and "오래된 호칭" not in text
+    assert "최근 4주" not in prompts.plan_user(request(seed, week), [])
+
+
+def test_recent_helper_repeat_is_flagged_not_rewritten() -> None:
+    """같은 학년 최근 4주 호칭과 끝 두 낱말이 같으면 경고만(다시 쓰지 않음, 사용자 11-26)."""
+    from app.theme_draft.service import helper_warnings
+
+    theme = {"days": [{"helper": "동네 소식지 편집자"}, {"helper": "화단 관리인"}, {"helper": ""}]}
+    assert checks.helper_repeats(theme, ["마을 소식지 편집자", "관리인"]) == ["동네 소식지 편집자"]
+    assert checks.helper_repeats(theme, []) == []
+    week = WEEKS[10]
+    body = request_body(grade=3, topic=SEEDS["GIFT"])
+    body["weekStart"] = week.isoformat()
+    body["recentThemes"] = [
+        recent(SEEDS["VEHICLE"], week - datetime.timedelta(weeks=2), "버스", ["마을 소식지 편집자"])
+    ]
+    found = helper_warnings(theme, ThemeDraftRequest.model_validate(body))
+    assert [w.item for w in found] == ["HELPER_REPEAT"] and "동네 소식지 편집자" in found[0].reason
+    assert helper_warnings(theme, request(SEEDS["GIFT"], week)) == []
+
+
+@pytest.mark.parametrize("code", ["PRANK", "FOOTPRINT", "GIFT", "SECRET_INGREDIENT"])
+def test_candidates_can_each_be_ruled_out_by_a_different_feature(code: str) -> None:
+    """사용자 11-29 '꼬리 가운데 줄기 이런 게 못 알아듣게': 후보가 새끼리면 꼬리로만 갈려 한 테마에
+    꼬리 문제 두 번(저장 측정 비둘기 25테마 중 19). 고를 수 있으면 빼는 날마다 하나씩 다른 특징으로
+    빠지는 조합이고, 적힌 차례·허용 값대로 RULE을 두면 실제로 그 후보만 빠진다(4p 비둘기: 털로
+    생쥐·너구리가 함께 빠져 지킬 수 없는 지시 → 두 테마 실패)."""
+    table = families.STORY_TYPES[code].facts
+    assert table is not None
+    for p in all_plans(SEEDS[code]):
+        rest = [c for c in p["candidates"] if c != p["answer"]]
+        order = table.elimination_plan(p["answer"], rest)
+        assert order is not None and len({f for f, _, _ in order}) == len(rest)
+        theme = {
+            "candidates": p["candidates"],
+            "features": [
+                {
+                    "name": f,
+                    "values": [
+                        {"candidate": c, "value": table.fact(c, f)} for c in p["candidates"]
+                    ],
+                }
+                for f in table.features
+            ],
+            "days": [
+                {"condition": {"kind": "RULE", "feature": f, "allowed": ok}} for f, _, ok in order
+            ],
+        }
+        seen: set[str] = set()
+        for d, (_, c, _) in zip(checks.fill_rules_out(theme)["days"], order, strict=True):
+            assert set(d["rulesOut"]) - seen == {c}
+            seen |= set(d["rulesOut"])
+
+
+def test_plan_prompt_tells_which_feature_rules_out_each_candidate() -> None:
+    """사용자 11-30: 후보마다 뺄 특징을 코드가 정해 작가에게(같은 특징 두 번·들은 소리 먼저
+    막기)."""
+    req = request(SEEDS["VEHICLE"])
+    user = prompts.plan_user(req, [])
+    assert "후보를 빼는 차례(코드가 정함, 그대로): 1) " in user
+
+
+def test_answer_only_value_feature_goes_last_when_possible() -> None:
+    """4q wk3g5 화 '꼬리가 부채처럼 넓게'·wk3g3 화 '외투와 모자만': 정답만 가진 값의 특징을
+    금요일 전에 쓰면 본 그대로 쓰는 순간 답이 드러남(들은 소리 마지막의 일반화). 동물·재료는 고를
+    수 있으면 마지막에만, 탈것·선물은 특징이 셋뿐이라 못 지킴(특징 늘리기 몫)."""
+    feet = families.STORY_TYPES["FOOTPRINT"].facts
+    assert feet is not None
+    order = feet.elimination_plan("비둘기", ["까치", "고라니", "산토끼"])
+    assert order and order[-1][0] == "꼬리 모양"
+    table = families.STORY_TYPES["SECRET_INGREDIENT"].facts
+    assert table is not None
+    for p in all_plans(SEEDS["SECRET_INGREDIENT"]):
+        rest = [c for c in p["candidates"] if c != p["answer"]]
+        plan = table.elimination_plan(p["answer"], rest)
+        assert plan is not None
+        assert not any(table.answer_only(p["answer"], p["candidates"], f) for f, _, _ in plan[:-1])

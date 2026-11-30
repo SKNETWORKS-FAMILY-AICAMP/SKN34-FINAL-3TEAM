@@ -11,9 +11,8 @@ import copy
 from typing import Any
 
 from app.theme_draft import checks, families, prompts
-from tests.theme_draft.fixtures import day_with, generated_theme, valid_theme
+from tests.theme_draft.fixtures import day_with, valid_theme
 from tests.theme_draft.test_families_in_hand import gift_theme
-from tests.theme_draft.test_graph import fixes, gen_llm, review_llm, run
 from tests.theme_draft.test_theme_structure import _draft, _request
 
 GRADE = 3
@@ -88,24 +87,13 @@ def test_first_line_falls_back_to_code_sentence_so_dialogue_is_not_retried() -> 
     assert checks.first_line_text(ok, "TUE") == checks.theme_day(ok, "TUE")["dayStep"]
 
 
-def test_graph_second_fix_of_day_step_uses_code_sentence_and_keeps_dialogue() -> None:
-    """모델이 두 번 다 자기 이름을 쓰면 두 번째는 코드 문장, 월요일 대화는 빠지지 않음."""
-    named = "지호가 보리를 찾으러 공원에 왔어."
-    gen = gen_llm(
-        theme=lambda n, d: generated_theme(day_with(valid_theme(), "MON", dayStep=named)),
-        fix=lambda n, d: fixes(("MON.dayStep", named)),
-    )
-    response = run(gen, review_llm())
-    assert response.failure is None
-    assert gen.count("GeneratedFixes") == 1 and gen.count("GeneratedTheme") == 1
-    assert response.dialogues[0].day == "MON"
-    assert response.dialogues[0].lines[0].text.endswith("조사를 시작했어.")
-    assert not [w for w in response.warnings if w.stage == "DIALOGUE"]
+# #971 새 흐름: 오늘 온 까닭 칸(dayStep)은 새 줄거리에 없어 그래프 시험을 뺌
 
 
 def test_day_step_prompts_tell_today_reason() -> None:
-    plan = prompts.PLAN_SYSTEM
-    assert "오늘 장소·그곳 사람이 사건과 어떻게 닿는지" in plan and "DAY_STEP_MADE" in plan
+    """#971 새 흐름: 줄거리 지시문에 오늘 온 까닭 칸이 없고(대화가 첫 줄부터 씀), 예전 저장본 칸
+    고쳐 쓰기 규칙만 남음."""
+    assert "- dayStep:" not in prompts.PLAN_SYSTEM
     rules = " ".join(prompts.fix_rules(valid_theme(), "WED.dayStep"))
     assert "DAY_STEP_MADE" in rules and "지호" in rules and "SELF_NAME" in rules
 
@@ -157,11 +145,11 @@ def test_helper_cannot_say_they_entrusted_the_object() -> None:
 def test_secret_food_event_has_not_happened_yet() -> None:
     """5차 hand5: 토요일 대회 떡인데 월요일에 '내가 대회에서 눈으로 직접 본 할머니 떡'."""
     food = {**gift_theme(), "storyType": "SECRET_INGREDIENT", "target": "할머니의 떡"}
-    bad_day = day_with(food, "MON", clue="내가 대회에서 본 할머니 떡은 잿빛이 아니었어!")
+    bad_day = day_with(food, "MON", clue="내가 대회에서 본 할머니 떡은 회색빛이 아니었어!")
     bad = [r for r in checks.check_theme(bad_day, GRADE) if r.startswith("EVENT_LATER")]
     assert bad and list(checks.fix_targets(bad)) == ["MON.clue"]
     assert not checks.event_later_problems(
-        day_with(food, "MON", clue="떡을 만들 때 내가 본 색은 잿빛이 아니었어!")
+        day_with(food, "MON", clue="떡을 만들 때 내가 본 색은 회색빛이 아니었어!")
     )
     assert not checks.event_later_problems(day_with(gift_theme(), "MON", clue="대회에서 봤어."))
     rules = families.SECRET_INGREDIENT.rules

@@ -26,6 +26,8 @@ logger = logging.getLogger(__name__)
 TRACEPARENT = re.compile(r"00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}")
 
 T = TypeVar("T", bound=BaseModel)
+# 제공자가 잠깐 바쁜 오류(시간 초과는 아님 — 긴 호출을 또 하면 마감만 넘김)
+BUSY_CODES = frozenset({"LLM_RATE_LIMITED", "LLM_SERVER_ERROR", "LLM_CONNECTION"})
 
 
 @dataclass(frozen=True)
@@ -138,6 +140,9 @@ class LlmClient(ABC):
         # 주간 테마는 1(#535 7차: 응답 한 번이 형식 밖이면 테마 실행 전체가 끝나 글 20건 3번 중 4건
         # 실패)
         self.invalid_output_retries = 0
+        # 제공자가 잠깐 바쁜 오류(BUSY_CODES)만 따로 더 부르는 횟수. 기본 0. 주간 테마는 1
+        # (#971 r971-free10: OpenAI 503 과부하 한 번에 테마 전체를 버림 2/10)
+        self.busy_retries = 0
 
     @property
     def model(self) -> str:
@@ -167,7 +172,8 @@ class LlmClient(ABC):
         """
         retries = self._max_retries if max_retries is None else max_retries
         invalid_extra, invalid_used = self.invalid_output_retries, 0
-        for attempt in range(retries + 1 + invalid_extra):
+        busy_extra, busy_used = self.busy_retries, 0
+        for attempt in range(retries + 1 + invalid_extra + busy_extra):
             timeout_this = self._timeout if timeout is None else timeout
             if deadline is not None:
                 timeout_this = min(timeout_this, deadline - time.monotonic())
@@ -204,10 +210,13 @@ class LlmClient(ABC):
                             observation=observation,
                             span=span,
                         )
-                    if exc.retryable and attempt - invalid_used < retries:
+                    if exc.retryable and attempt - invalid_used - busy_used < retries:
                         retry = True
                     elif exc.code == "LLM_INVALID_OUTPUT" and invalid_used < invalid_extra:
                         invalid_used += 1
+                        retry = True
+                    elif exc.code in BUSY_CODES and busy_used < busy_extra:
+                        busy_used += 1
                         retry = True
                     else:
                         raise LlmUnavailable(exc.code, exc.retryable) from exc

@@ -58,14 +58,14 @@ data class AppProperties(
 
     /**
      * 주간 테마 초안 (#438, class-diagram 4.4). 생성 주기 app.theme-draft.interval·주간 자동 크론 app.theme-draft.weekly-cron(ThemeDraftScheduler).
-     * 값은 모두 기준안(learning.md #438 절): 상한 3회(미션 초안과 같음), ai 대기 16분(ai 마감 15분, P12 예외), 리스 18분(대기보다 길게).
+     * 값은 모두 기준안(learning.md #438 절): 상한 3회(미션 초안과 같음), ai 대기 27분(ai 마감 25분 + 멈춤 그물 30초, P12 예외, #971 2026-11-26 — 글·그림·영상이 한 마감 안), 리스 30분(대기보다 길게).
      * enabled는 생성 주기와 주간 자동을 함께 끔
      */
     data class ThemeDraft(
         val enabled: Boolean = true,
         val maxAttempts: Int = 3,
-        val aiReadTimeout: Duration = Duration.ofMinutes(16),
-        val lease: Duration = Duration.ofMinutes(18),
+        val aiReadTimeout: Duration = Duration.ofMinutes(27),
+        val lease: Duration = Duration.ofMinutes(30),
     ) {
         init {
             require(maxAttempts >= 1) { "app.theme-draft.max-attempts는 1 이상: $maxAttempts" }

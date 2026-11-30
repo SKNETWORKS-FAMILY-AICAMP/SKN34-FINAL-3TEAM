@@ -18,17 +18,30 @@ import itertools
 import json
 import random
 import re
+from collections.abc import Iterable
 from typing import Any
 
 from app.followup.leak_guard import find_text_leaks
 from app.mission_draft import checks as mission_checks
 from app.mission_draft.models import Draft, MissionDraftRequest
-from app.theme_draft.families import StoryType, is_animal, kept_target, story_type, theme_branch
+from app.theme_draft import cuts as cut_layout
+from app.theme_draft.families import (
+    HEARD_FEATURES,
+    StoryType,
+    is_animal,
+    kept_target,
+    story_type,
+    theme_branch,
+    type_cuts,
+)
 
 DAYS = ("MON", "TUE", "WED", "THU", "FRI")
 DAY_KO = dict(zip(DAYS, ("월", "화", "수", "목", "금"), strict=True))
 # 요일 배치 기준안(에픽 #436 확인 필요). learning이 다시 검사
 DAY_TYPE = {"MON": "ANALYZE", "TUE": "EVALUATE", "WED": "CREATE", "THU": "SOLVE", "FRI": "REFLECT"}
+# 문제 답에서 단서를 끌어내지 않는 생각 유형: 수학 날(11-26)·새로 만들기 날(11-27)
+# — 미션 단계에 단서를 주지 않음
+CLUE_FREE_TYPES = ("SOLVE", "CREATE")
 
 # 학년별 기준안(#437 본문)
 CANDIDATES = {3: 4, 4: 4, 5: 4, 6: 4}  # 모든 학년 4개(사용자 결정 2026-11-10)
@@ -41,8 +54,11 @@ HINTS = {3: 3, 4: 2, 5: 1, 6: 1}
 EXAMPLE_SENTENCES = {3: 5, 4: 5, 5: 5, 6: 5}
 EXAMPLE_LONG_TYPES = ("NARRATIVE", "ESSAY")
 # 미션 전 대화 줄 수(#782 테마 짜임, 사용자 결정 2026-11-19 모든 학년 4~5줄. 전에는 초3·초4 3~4줄·
-# 초5·초6 2~3줄에 끝 두 줄을 코드가 넣어 모델 줄이 대부분 1줄이었음)
-DIALOGUE_LINES = {3: (4, 5), 4: (4, 5), 5: (4, 5), 6: (4, 5)}
+# 초5·초6 2~3줄에 끝 두 줄을 코드가 넣어 모델 줄이 대부분 1줄이었음). 사용자 결정 2026-11-29 2~6줄
+# (자유도): 하한 4줄에 맞추려 3줄 대화를 다시 쓰며 무대 설명 줄('여기가 민박집 앞 바닷길이네')을
+# 끼움
+# (3z·4a·4c 작가 첫 대화 180개 중 4줄 145·3줄 28, 3줄 → LINE_COUNT 다시 쓰기 16번)
+DIALOGUE_LINES = {3: (2, 6), 4: (2, 6), 5: (2, 6), 6: (2, 6)}
 LINE_MAX = 40
 # 흔적 날 단서는 누구의 흔적인지(찾는 대상 낱말)를 꼭 넣어 그만큼 상한을 늘림(기준안, #535 6차 원인:
 # 32자 안에서 대상 낱말이 빠져 글 검토 CLUE_LOGIC "흔적이 대상의 것인지 드러나지 않음"이 늘었음)
@@ -52,6 +68,7 @@ TRACE_CLUE_MAX = 46
 # 5건: 허용 값 둘인 단서를 한 값 단서라고 부름, 없는 단서로 후보를 뺐다고 씀). 마무리 장면
 # 상한(기준안) — 정리는 길어야 140자 안팎
 OUTRO_STORY_MAX = 160
+OUTRO_RECAP_MAX = 130  # 작가 정리(#971), 정리+마무리가 outro 300자 안
 WEEKDAY_WORDS = re.compile(r"[월화수목금]요일")
 # 단서 앞 그때 시각 붙이기(CLUE_TIME·add_clue_time)는 #782 테마 짜임에서 뺐다(사용자 결정
 # 2026-11-19, 단서를 발견 장면 대사처럼). 붙였던 까닭은 #535 7차 글 검토 CLUE_LOGIC "흔적·기록이
@@ -66,6 +83,8 @@ TEXT_MAX = {
     "title": 20,
     "incident": 60,  # #634 ③ 내부 칸(기준안)
     "answerLook": 60,
+    "introPlace": 60,  # #779 컷 장소(기준안, 칸 고쳐 쓰기 상한)
+    "outroPlace": 60,
     "bigQuestion": 40,
     "intro": 200,
     "outro": 300,
@@ -82,7 +101,33 @@ TEXT_MAX = {
     "helperUse": LINE_MAX,
     # 그날 미션 지문이 될 증거 내용(내부 칸, #782 기준안). 미션이 question 안에 그대로 넣음
     "missionMaterial": 150,
+    # #971 다음 행동으로 갈 곳·만날 사람·쓴 글을 읽을 사람(내부 칸, 기준안)
+    "nextTarget": 12,
+    # #971 한 묶음: 그날 문제의 답이 어떻게 단서가 되는지(검토용 내부 칸, 기준안)
+    "clueLink": 120,
 }
+# #971(사용자 결정 2026-11-24 "미션 글자 수도 학생이 읽을 수 있게 간단하게"): 지문 상한을 학년별로
+# 줄임(15차 지문 중간값 81~92자, 최대 150자). 줄거리가 학년을 적어 둔 테마(theme.grade)만 —
+# 예전 저장본은 150자 그대로(기준안)
+# 사용자 결정 2026-11-29: 초5·6은 모든 날 150자(11-26 요약 날 값) — 자료가 답 한 줄뿐이라 따라 쓰기
+# (4c·4g 초5·6 자료 평균 80~92자). 11-26 요약 날 늘림 때 '자료가 짧다' 지적 3 → 0, '너무 어려움' 0.
+# 초3·4는 11-24 '학생이 읽을 수 있게 간단하게' 그대로
+MATERIAL_MAX = {3: 90, 4: 90, 5: 150, 6: 150}
+# 사용자 결정 2026-11-26: 문단·글 전체를 간추리거나 요약·고쳐 쓰는 성취기준 날만 지문을 조금 길게
+# (r971-week3l·3m '자료가 두세 문장이라 간추리거나 고쳐 쓸 글이 없어 너무 쉬움'). 고시 원문에
+# 요약·간추리·고쳐 쓴·글 전체·글의 구조·문단이 든 국어 성취기준. 초5·6은 11-24 전 상한(150자)
+TEXT_LEVEL_STANDARDS = frozenset({"4국01-01", "4국02-02", "4국03-01", "6국02-01", "6국03-05"})
+MATERIAL_MAX_TEXT = {3: 120, 4: 120, 5: 150, 6: 150}
+
+
+def material_max_for(grade: int, codes: Iterable[str]) -> int:
+    """그날 지문 글자 상한: 글 단위 활동 성취기준(TEXT_LEVEL_STANDARDS)이면 MATERIAL_MAX_TEXT."""
+    table = MATERIAL_MAX_TEXT if set(codes) & TEXT_LEVEL_STANDARDS else MATERIAL_MAX
+    return table[grade]
+
+
+# #971 한 묶음: 단서 문장 글자 중 이만큼이 문제·자료와 겹치면 결론을 대 놓고 쓴 것(기준안)
+CLUE_COPY_MIN = 0.8
 DAY_TEXTS = (
     "place",
     "sceneNote",
@@ -93,8 +138,14 @@ DAY_TEXTS = (
     "dayStep",
     "helper",
 )
-CUTS = 4  # 시작·종료 영상 콘티 컷 수(4·6·8·6초, theme_video_cut_seconds, 사용자 결정 2026-11-11)
-CAPTION_MAX = 30  # 컷 문구(움직임 captions로 웹이 띄움) 글자 상한(기준안)
+# #971 새 흐름(자유) 요일의 글 칸: 오늘 온 까닭·할 일 대신 문제 초안(대화는 대화 단계가 검사)
+FREE_TEXTS = ("place", "sceneNote", "clue", "discovery", "missionMaterial", "helper", "question")
+# 문제 초안 글자 상한(설정 theme_question_max_chars와 같은 값, 기준안)
+QUESTION_MAX = {3: 240, 4: 240, 5: 280, 6: 280}
+# 새 테마 시작·종료 영상 콘티 컷 수(#779 2026-11-19 6컷 × 4초). 예전 4컷(4·6·8·6초) 초안은 부분
+# 다시 생성에서만 쓰이고 이 검사는 새 줄거리만 봄
+CUTS = cut_layout.NEW_CUTS
+CAPTION_MAX = 30  # 움직임 captions(웹이 띄움) 글자 상한(기준안). 컷 자막 상한은 cuts.CAPTION_MAX
 MUNGCHI_MOODS = ("none", "smile", "surprised", "determined")
 # 콘티 scene·action을 칸 하나만 고쳐 쓸 때 알려 주는 글자 상한(기준안, 길이 검사는 하지 않음)
 CUT_TEXT_MAX = 80
@@ -104,22 +155,36 @@ CUT_TEXT_MAX = 80
 # (손전등·놓인·모은 단서 같은 말은 걸리지 않게). '모으·모아·모은다'는 '다섯 흔적을 모아'·
 # '단서를 모아 보자'처럼 손 동작이 아닌 말에 걸려 뺌(#535 7차: 종료 1컷 CUT_ACTION 5번, 초4
 # auto4가 이 사유로 다시 생성하다 마감 실패). 손으로 모으는 말은 '손을·두 손'으로 잡힘
+# #779(실측 2026-11-18): 제자리 통통 튀기도 영상에서 갈색 발이 흰 다리로 바뀌어 뭉치 동작에서 뺌
+# (뭉치는 표정·고개 갸웃·몸 살짝 흔들기만). 달리는 컷(cuts.CutSpec who RUN)만 달리기를 허용
+# (MUNGCHI_RUN_WORDS)
 MUNGCHI_HAND_WORDS = tuple(
     (
         "손을|손으로|손가락|두 손|한 손|양손|손뼉|박수|만세|팔을|양팔|"
         "가리키며|가리키고|가리킨다|가리켜|짚는|짚고|짚어|짚으|건네|건넨|안아|안고|안는|껴안|"
         "놓는|놓고|놓아|내려놓|들어 올|들어올|집어|줍|쥐고|쥔다|뛰|점프|달리|달려|달린|"
+        "통통|튀어|튀고|튀며|튄다|튀는|깡충|"
         # #634 동물 주인공: 뭉치가 동물을 붙잡는 꼴(붙잡는 건 중립 인물)
         "잡아|잡고|잡는|붙잡"
     ).split("|")
 )
+# 출동 컷(시작 3)에서만 뭉치에게 허용하는 달리기 낱말. 화면 쪽으로 달려오는 말은
+# APPROACH_WORDS가 막음
+MUNGCHI_RUN_WORDS = ("뛰", "달리", "달려", "달린")
 # …이·…가로 끝나도 주어가 아닌 낱말(콘티 마디의 주어를 가를 때)
 NOT_SUBJECT = tuple("같이 많이 높이 깊이 길이 가까이 바닷가 물가 강가 길가 냇가 창가".split())
 # 화면 쪽으로 다가오거나 화면 밖으로 나가면 확대돼 몸이 잘리거나 인물이 사라진다(비교 시험
 # 2026-11-11: "화면 쪽으로 다가온다" 컷에서 빠른 모델이 확대해 뭉치 발이 잘림)
-APPROACH_WORDS = tuple("다가오|다가온|달려오|달려온|걸어오|걸어온|화면 밖|밖으로|들어간".split("|"))
-# 시작 콘티 1 평소 모습·2 사건에는 뭉치가 없고 3 출동·4 현장 도착에는 나옴(사용자 결정 2026-11-11)
-INTRO_MUNGCHI = (False, False, True, True)
+# #779: '들어간'은 뺌. 카메라가 뒤에서 따라가며 문 안으로 걸어 들어가는 컷이 이야기 이동을 보여
+# 주는 연출이라(만화 연출 시제품 2026-11-18), 인물이 사라지는 것은 영상 검토 CONTINUITY가 봄
+APPROACH_WORDS = tuple("다가오|다가온|달려오|달려온|걸어오|걸어온|화면 밖|밖으로".split("|"))
+# 사람도 공중 손짓(손뼉·손 흔들기·만세)은 쓰지 않음(#779 사용자 결정 2026-11-19). 줄거리 지시로만
+# 막고 코드 검사가 없어, 글 모델이 쓰면 그림 지시엔 손뼉·영상 금지 목록엔 clapping이 함께 들어갔음
+# (재검토 2026-11-20, 시험 데이터 "지호가 손뼉을 치며 폴짝 뛴다"가 통과). 종류 역할 글의 "손뼉 없이"
+# 같은 부정은 걸지 않음(AIR_HAND_NOT)
+AIR_HAND_WORDS = ("손뼉", "박수", "손을 흔", "손 흔들", "만세")
+AIR_HAND_NOT = ("손뼉 없이", "박수 없이")
+# 컷마다 뭉치가 나오는지·달리기를 허용하는지는 컷 틀(cuts.LAYOUTS, #779)
 CANDIDATE_CHARS = (2, 10)
 FEATURES = (2, 5)
 CHARACTERS = (1, 3)
@@ -169,17 +234,126 @@ CLUE_TYPES = (
     "물기",
     "크기",
 )
-# #782 설계 v13: HELPER_FIT(부탁 날 돕는 사람의 일이 그 장소에 맞고 아이 답이 쓰이는지)
+# #971 NEXT_FIT(이어 가기 날 지문이 사건 이야기이고 답이 다음 행동을 정하며 단서가 그곳에서
+# 나오는지,
+# #782 v13 HELPER_FIT 자리)
 REVIEW_IDS = (
     "CLUE_LOGIC",
     "ANSWER_HINT",
     "GRADE_VOCAB",
     "STANDARD_FIT",
-    "HELPER_FIT",
+    "NEXT_FIT",
     "SAFETY",
 )
 # STORY_LINK: 문제 소재가 수사 연결 문장·오늘 장소·찾은 증거에서 왔는지(#535, 기준안)
 MISSION_REVIEW_IDS = ("EXAMPLE_COMPLETE", "STANDARD_FIT", "MATERIAL", "STORY_LINK")
+DIALOGUE_FIT_IDS = ("DIALOGUE", "MATERIAL")  # 대화 맞춤 확인(models.DialogueFitId)
+# #971 설계 v2(2026-11-25): 한 주 설계 검토 — SOURCE 증거 준 사람이 정답을 모르는 까닭, PREMISE
+# 이야기 틀이 말이 되고 재미있나, GOAL 큰 질문이 주제 목표 그대로, MATH 수학 날 특징이 이야기로 뜻이
+# 있나, FACT 사실 틀림, STORY_FIT 시작 이야기가 정답을 암시하지 않고 끝 이야기가 단서 때·장소와 맞나
+# (마지막 글 검토를 일반 생성에서 뺀 자리, #779 세션 제안 2026-11-25)
+FRAME_REVIEW_IDS = ("SOURCE", "SOURCE_REPEAT", "PREMISE", "GOAL", "MATH", "FACT", "STORY_FIT")
+# 요일 검토 네 기준: FLOW 미션 흐름, CLUE 단서, GRADE 학년, STORY 이야기
+DAY_CHECK_IDS = ("FLOW", "CLUE", "GRADE", "STORY")
+
+
+RECORD_MAX = 2  # #971 설계 v2: 한 주 RECORD(그때 대상을 찍은 사진·기록) 날 상한(기준안)
+
+
+def frame_logic(frame: dict) -> list[str]:
+    """#971 설계 v2 코드 검사 A: 요일 글을 쓰기 전에 뼈대만 보고 거르는 것.
+
+    HINT(후보를 빼지 않고 정답 값만 알려 줌)는 그때 남은 후보가 모두 같은 값이라 학생에게 쓸모가
+    없다 — s18·실험에서 '6m 이어졌어'·'남은 둘 다 6'·'정답과 딱 맞았다' 날이 모두 이 꼴(무료 확인
+    check_a 7곳이 읽어서 찾은 결함과 같음). 빼지 않는 날은 사건 단서(STORY)로 쓴다. 증거를 준 사람이
+    모르는 까닭(sourceKnows)이 빈 날도 거른다(그날 사람 helper가 있는 날만, #971 자유도)."""
+    out = []
+    days = frame.get("days") or []
+    # r971-v2-plan: 30일 중 21일이 '그때 대상을 찍은 사진·기록'(RECORD)이었고 찍은 사람이 장소를
+    # 아는
+    # 결함이 모두 그 날 — 한 주 최대 RECORD_MAX일(흔적·목격·기억으로)
+    records = [d.get("day") for d in days if (d.get("evidence") or {}).get("kind") == "RECORD"]
+    if len(records) > RECORD_MAX:
+        out.append(
+            f"FRAME_RECORD {' '.join(records)} 그때 대상을 찍은 사진·적은 기록(RECORD) 날이 "
+            f"{len(records)}일(한 주 최대 {RECORD_MAX}일) — 찍거나 적은 사람이 "
+            "그 자리에 있어 정답을 알게 됨. 나머지는 흔적(TRACE)·목격(SIGHTING, 잠깐 봄)으로"
+        )
+    for i, d in enumerate(days):
+        day = d.get("day")
+        nxt = days[i + 1] if i + 1 < len(days) else None
+        if is_story(d.get("condition") or {}) and nxt is not None:
+            lead = d.get("leadsTo") or ""
+            words = [w for w in re.split(r"\s+", nxt.get("place") or "") if len(w) >= 2]
+            if not lead.strip() or not any(w in lead for w in words):
+                out.append(
+                    f"FRAME_LEADS {day} 사건 단서 날은 이 단서를 보고 다음 날 장소"
+                    f"('{nxt.get('place')}')로 가는 까닭을 leadsTo에 쓴다(지금 '{lead}')"
+                )
+        if (d.get("condition") or {}).get("kind") == "HINT":
+            out.append(
+                f"FRAME_HINT {day} 후보를 빼지 않고 정답 값만 알려 주는 단서(HINT)는 남은 후보를 "
+                "가르지 못해 쓸모가 없음 — 후보를 빼는 날(RULE)로 하거나 사건 단서(STORY)로"
+            )
+        # #971 자유도(2026-11-25): 그날 사람이 증거를 준 날만 모르는 까닭이 있어야 함
+        if (d.get("helper") or "").strip() and not (d.get("sourceKnows") or "").strip():
+            out.append(f"FRAME_SOURCE {day} 증거를 준 사람이 정답을 모르는 까닭(sourceKnows)이 빔")
+    return out + feature_repeat(frame)
+
+
+def feature_repeat(frame: dict) -> list[str]:
+    """같은 특징으로 두 날 후보를 빼는데 사실표의 다른 특징으로 날마다 가를 수 있으면 FAIL.
+
+    사용자 11-29 '꼬리 가운데 줄기 이런 게 못 알아듣게': 같은 특징을 다시 쓰면 정답만 가진 값(넓은
+    꼬리·부릉 소리)을 그날까지 숨기느라 '꼬리 깃이 바닥과 나란'·'낮고 굵은 울림'처럼 돌려 씀(저장
+    측정 비둘기 25테마 중 19테마 꼬리 문제 두 번). 요일 글 전이라 한 주 다시 쓰기만(요일 어긋남
+    없음)."""
+    table = story_type(frame).facts
+    answer = str(frame.get("answer") or "")
+    if table is None or answer not in table.rows:
+        return []
+    days = frame.get("days") or []
+    # 뼈대 검사 때는 rulesOut이 아직 비어 있음(plan_theme이 뒤에 채움 — r971-week4n 비둘기 2테마가
+    # 꼬리 두 번인데 통과)
+    if frame.get("features") and not any(d.get("rulesOut") for d in days):
+        days = fill_rules_out(frame)["days"]
+    seen: set[str] = set()
+    plan: list[tuple[str, str, list[str]]] = []
+    for d in days:
+        new = [c for c in d.get("rulesOut") or [] if c not in seen]
+        seen |= set(new)
+        feature = (d.get("condition") or {}).get("feature")
+        if new and feature and all(c in table.rows for c in new):
+            plan.append((str(d.get("day")), str(feature), new))
+    used = [f for _, f, _ in plan]
+    out: list[str] = []
+    # 사용자 11-30 예측 수정: 들은 소리 특징을 마지막으로 빼는 날 전에 쓰면 그 소리를 그대로 쓰는
+    # 순간
+    # 정답 소리가 드러남(4o wk2g5 '부우웅 … 릉', 4i~4o 매번) — 정답 소리가 다른 후보와 겹치지 않을
+    # 때만
+    cands = [str(c) for c in frame.get("candidates") or []]
+    for day, f, _ in plan[:-1]:
+        mine = table.fact(answer, f)
+        if f in HEARD_FEATURES and mine and [table.fact(c, f) for c in cands].count(mine) == 1:
+            out.append(
+                f"FRAME_HEARD_EARLY {day} 들은 소리 특징({f})으로 마지막 날 전에 후보를 뺌 — "
+                "그 소리를 그대로 쓰면 정답 소리가 드러나고 숨기면 억지가 됨. 들은 소리는 "
+                "마지막으로 빼는 날에"
+            )
+    if len(set(used)) == len(used):
+        return out
+    order = table.elimination_plan(answer, [c for _, _, new in plan for c in new])
+    if order is None:
+        return out
+    twice = sorted({f for f in used if used.count(f) > 1})
+    way = ", ".join(f"{c} → {f}" for f, c, _ in order)
+    return [
+        *out,
+        f"FRAME_FEATURE_REPEAT 같은 특징({'·'.join(twice)})으로 두 날 후보를 뺌 — 사실표의 다른 "
+        f"특징으로 날마다 하나씩 뺄 수 있음(차례대로 {way}). 같은 특징을 다시 쓰면 정답만 가진 "
+        "값을 숨기느라 묘사가 어려워짐",
+    ]
+
 
 COLOR = re.compile(
     r"빨간|빨강|파란|파랑|노란|노랑|초록|하얀|하양|흰|검은|검정|까만|분홍|주황|보라|갈색|회색|푸른|붉은"
@@ -216,6 +390,18 @@ def value_in_text(value: str, text: str | None) -> bool:
         return True
     # 값이 '물가 아님'처럼 '…아님'이면 '물가가 아니었어'도 같은 값(40개 측정 r782-final40 오탐)
     if v.endswith("아님") and len(v) > 2 and re.search(re.escape(v[:-2]) + r"\S{0,2}아니", c):
+        return True
+    # '소리 없음'이면 '소리가 안 났어·소리가 없었어', '종 안 울림'이면 '종이 안 울렸어'도 같은 값
+    # (사용자 2026-11-26: "소리 없음이었어가 아니라 소리가 안 났어가 맞는 말")
+    if (
+        v.endswith("없음")
+        and len(v) > 2
+        and re.search(re.escape(v[:-2]) + r"\S{0,2}(없|안나|안났)", c)
+    ):
+        return True
+    if (m := re.fullmatch(r"(.+?)안(.)림", v)) and re.search(
+        re.escape(m.group(1)) + r"\S{0,2}안" + re.escape(m.group(2)), c
+    ):
         return True
     return len(v) >= 2 and v[-1] in NOMINAL_ENDINGS and v[:-1] in c
 
@@ -301,10 +487,19 @@ SENSE_SEEN = re.compile(r"(?<![가-힣])본\s|봤")
 
 
 def clue_source_problems(theme: Theme, day: dict) -> list[str]:
-    """부탁 날 단서가 돕는 사람이 본 것·가진 기록인지(CLUE_SOURCE, 그 단서만 고쳐 씀). 수사 날
-    기록 단서는 기록을 따져 확실해진 사실인지(#782 설계 v9)."""
+    """이어 가기 날 단서가 그 사람(다음 행동으로 만난 사람·쓴 글을 읽은 사람)이 직접 본 것·가진
+    기록인지(CLUE_SOURCE, 그 단서만 고쳐 씀). 갈 곳 날(#971)은 그 자리에서 찾은 흔적이라 '내가
+    본'을 붙이지 않아도 됨. 수사 날 기록 단서는 기록을 따져 확실해진 사실인지(#782 설계 v9)."""
     clue = str(day.get("clue") or "").strip()
-    if mission_way(day) != ASK:
+    place = next_kind(day) == PLACE
+    if free_day(day):  # #971 새 흐름: 그날 증거를 살펴 알게 된 사실(전해 들은 말·남이 본 것 금지)
+        bad = []
+        if HEARSAY_END.search(clue):
+            bad.append("전해 들은 말 끝(~대·~래·~더라) — 증거를 살펴 알게 된 사실로 직접 말함")
+        if other := other_source(clue):
+            bad.append(f"다른 사람('{other}')이 듣거나 본 것 — 그날 증거를 살펴 알게 된 사실로")
+        return bad
+    if mission_way(day) != FOLLOW:
         # #782 설계 v9: 수사 날 지문이 그 기록이라 단서가 '메모에는 ~라고 적혀 있어'로 옮기면
         # 지문에 없는 말이 기록에 있다고 하게 됨(5·6차 snd3 수 — 기록 수사 날 7일 중 2일)
         # 미션 방식이 없는 예전 저장본은 보지 않음(그때는 '일지에 ~ 적혀 있어'가 기록 단서 꼴)
@@ -321,17 +516,17 @@ def clue_source_problems(theme: Theme, day: dict) -> list[str]:
     bad = []
     if HEARSAY_END.search(clue):
         bad.append(
-            "전해 들은 말 끝(~대·~래·~더라) — 돕는 사람이 자기가 본 것·가진 기록을 직접 말함"
+            "전해 들은 말 끝(~대·~래·~더라) — 그 사람이 자기가 본 것·가진 기록을 직접 말함"
             "('그때 내가 봤어', '내 사진에 ~가 찍혀 있어')"
         )
     if other := other_source(clue):
         bad.append(
-            f"다른 사람('{other}')이 듣거나 본 것 — 돕는 사람이 자기가 본 것·가진 기록을 직접 말함"
+            f"다른 사람('{other}')이 듣거나 본 것 — 그 사람이 자기가 본 것·가진 기록을 직접 말함"
         )
     kind = (day.get("evidence") or {}).get("kind")
-    if kind == "TRACE" and not TRACE_LINK.search(clue):
+    if kind == "TRACE" and not place and not TRACE_LINK.search(clue):
         bad.append(
-            "흔적 날인데 돕는 사람이 본 흔적이라는 말이 없음('내가 창고 앞에서 본 발자국은 ~'처럼)"
+            "흔적 날인데 그 사람이 본 흔적이라는 말이 없음('내가 창고 앞에서 본 발자국은 ~'처럼)"
         )
     if kind == "TRACE" and sense_of(clue) and SENSE_SEEN.search(clue):
         bad.append(
@@ -341,10 +536,7 @@ def clue_source_problems(theme: Theme, day: dict) -> list[str]:
         )
     medium = (plan_slot(theme, day.get("day") or "") or {}).get("medium")
     if kind == "RECORD" and medium and not own_record(clue, medium):
-        bad.append(
-            f"기록 날인데 돕는 사람 자신의 기록이 아님('내 {medium}에 ~'처럼 — 약속은 '도와주면 내 "
-            f"{medium}{josa(medium, '을', '를')} 보여 줄게')"
-        )
+        bad.append(f"기록 날인데 그 사람 자신의 기록이 아님('내 {medium}에 ~'처럼)")
     return bad
 
 
@@ -387,8 +579,32 @@ def sense_of(text: str) -> tuple[str, str] | None:
     )
 
 
+# #971(사용자 2026-11-24 "단서 말투도 알아듣게"): 출처 말이 겹친 단서('내가 그때 눈으로 직접 본
+# 이름표 곁 바닥 재질은')는 겹친 말만 코드가 덜어 낸다(뜻은 그대로, 모델 글을 새로 쓰지 않음)
+# 문장 맨 앞은 덜지 않음(앞에 말이 있을 때만): '직접 본 작은 북은'이 '본 작은 북은'으로 남던 것
+# (r971-week3h·3j·3p·3q 단서 935개 중 4개)
+CLUE_STACK = re.compile(r"(?<=\s)(?:눈으로\s?직접|직접\s?눈으로|눈으로|직접)\s(?=(?:본|봤|보았))")
+# 특징 이름의 어려운 말(20테마 측정 '바닥 재질은 돌이 아니었어'·'길이 보통 너비가 아니라고')
+CLUE_HARD_WORDS = ("재질", "너비", "형태", "무늬", "질감", "모양새")
+
+
+def clue_plain_problems(theme: Theme, d: dict) -> list[str]:
+    """단서가 아이가 바로 알아듣기 어려운 말을 쓰는지(CLUE_PLAIN, 그 단서만 고쳐 씀). 특징 값
+    낱말 안에 든 말은 빼고 본다(값은 그대로 써야 함)."""
+    clue = str(d.get("clue") or "")
+    table, _ = feature_table(theme)
+    values = [str(v) for vals in table.values() for v in vals.values() if v]
+    hard = [w for w in CLUE_HARD_WORDS if w in clue and not any(w in v for v in values)]
+    if not hard:
+        return []
+    return [
+        f"어려운 말 {hard} — 초3이 바로 알아듣는 말로 풀어 씀('바닥 재질은 돌이 아니었어' → "
+        "'고양이가 있던 바닥은 돌바닥이 아니었어')"
+    ]
+
+
 def normalize_clue_source(theme: Theme) -> Theme:
-    """부탁 날 단서의 출처 말을 코드가 먼저 다듬는다(#782 설계 v4, 모델 호출 없음, 제자리).
+    """이어 가기 날 단서의 출처 말을 코드가 먼저 다듬는다(#782 설계 v4, 모델 호출 없음, 제자리).
 
     전해 들은 말 끝 → 직접 말('멎었대!' → '멎었어!'), 기록 날 매체 낱말로 시작하면 앞에 '내 ',
     흔적 날 돕는 사람 연결이 없으면 앞에 '내가 보니 '(소리·냄새·맛이면 '내가 흔들어 보니 ' 등).
@@ -396,7 +612,16 @@ def normalize_clue_source(theme: Theme) -> Theme:
     그대로라 여러 번 불러도 같다. 줄거리·칸 고쳐 쓰기·단서만 고쳐 쓰기 뒤마다 finalize_texts가
     부름."""
     for d in theme.get("days") or []:
-        if not isinstance(d, dict) or mission_way(d) != ASK or not d.get("clue"):
+        if not isinstance(d, dict) or not d.get("clue"):
+            continue
+        if free_day(d):  # #971 새 흐름: 전해 들은 말 끝·겹친 출처 말만(남의 말이면 검사가 봄)
+            text = str(d["clue"]).strip()
+            if not other_source(text):
+                for pattern, repl in HEARSAY_FIX:
+                    text = pattern.sub(repl, text)
+            d["clue"] = CLUE_STACK.sub("", text)
+            continue
+        if mission_way(d) != FOLLOW:
             continue
         text = str(d["clue"]).strip()
         limit = day_text_max(d, "clue", theme)
@@ -404,6 +629,7 @@ def normalize_clue_source(theme: Theme) -> Theme:
             continue
         for pattern, repl in HEARSAY_FIX:
             text = pattern.sub(repl, text)
+        text = CLUE_STACK.sub("", text)  # #971 '내가 그때 눈으로 직접 본' → '내가 그때 본'
         kind = (d.get("evidence") or {}).get("kind")
         medium = (plan_slot(theme, d.get("day") or "") or {}).get("medium")
         if kind == "RECORD" and medium and text.startswith(medium) and len(text) + 2 <= limit:
@@ -412,7 +638,8 @@ def normalize_clue_source(theme: Theme) -> Theme:
         # 전에'는 말한 사람이 맡긴 사람이 되어 다른 날 맡긴 사람과 부딪혀(5차 hand6b)
         # '맡겨지기 전에'
         before = object_self_trace(theme, d) and not KEPT_TRACE_WHEN.search(text)
-        if kind == "TRACE" and not TRACE_LINK.search(text):
+        # 갈 곳 날(#971)은 그 자리에서 찾은 흔적이라 '내가 보니'를 붙이지 않음
+        if kind == "TRACE" and next_kind(d) != PLACE and not TRACE_LINK.search(text):
             sense = sense_of(text)
             lead = f"내가 {sense[1]} " if sense else "내가 보니 "
             lead = f"맡겨지기 전에 {lead}" if before else lead
@@ -452,12 +679,14 @@ HEARSAY_FIX = (
 
 
 def story_clue_template(theme: Theme, day: dict) -> str | None:
-    """부탁 날 사건 단서의 출처만 코드가 고친 문장: 전해 들은 말 끝을 직접 말로('멎었대!' →
-    '멎었어!'), 흔적 날에 돕는 사람과 연결이 없으면 '내가 보니'를 앞에. 내용은 모델 글 그대로."""
+    """이어 가기 날 사건 단서의 출처만 코드가 고친 문장: 전해 들은 말 끝을 직접 말로('멎었대!' →
+    '멎었어!'), 흔적 날에 그 사람과 연결이 없으면 '내가 보니'를 앞에(갈 곳 날은 빼고). 내용은
+    모델 글 그대로."""
     text = str(day.get("clue") or "").strip()
     for pattern, repl in HEARSAY_FIX:
         text = pattern.sub(repl, text)
-    if (day.get("evidence") or {}).get("kind") == "TRACE" and not TRACE_LINK.search(text):
+    trace = (day.get("evidence") or {}).get("kind") == "TRACE"
+    if trace and next_kind(day) != PLACE and not TRACE_LINK.search(text):
         sense = sense_of(text)
         text = f"내가 {sense[1]} {text}" if sense else f"내가 보니 {text}"
     return text if text != str(day.get("clue") or "").strip() else None
@@ -474,7 +703,7 @@ def clue_template(theme: Theme, day: dict) -> str | None:
     cond = day.get("condition") or {}
     way = mission_way(day)
     if is_story(cond):
-        return story_clue_template(theme, day) if way == ASK else None
+        return story_clue_template(theme, day) if way == FOLLOW else None
     feature = str(cond.get("feature") or "").strip()
     allowed = [str(a) for a in cond.get("allowed") or []]
     excluded = [str(e) for e in cond.get("excluded") or []]
@@ -485,6 +714,8 @@ def clue_template(theme: Theme, day: dict) -> str | None:
 
         if len(allowed) == 1:
             v = allowed[0]
+            if v.endswith("꼬리"):  # '동물은 넓은 꼬리였어'(동물이 꼬리) → 가졌어(학생 눈 7번)
+                return f"{q(v)}{josa(v, '을', '를')} 가졌어!"
             return f"{q(v)}{josa(v, '이었', '였')}어!"
         if excluded:
             last = excluded[-1]
@@ -509,7 +740,7 @@ def clue_template(theme: Theme, day: dict) -> str | None:
     # 대상 낱말이 특징 이름에 이미 있으면(소리 탐정 '소리 난 곳') 앞말에서 빼도 CLUE_OWNER를 지킴
     bare = bool(subj) and subj in feature
     kept_verb = {"사진": "찍혀", "영상": "찍혀", "녹음": "담겨"}.get(medium, "적혀")
-    if way != ASK:  # 수사 날: 따져서 확실해진 사실(기록 날은 배정 매체 낱말)
+    if way != FOLLOW:  # 수사 날: 따져서 확실해진 사실(기록 날은 배정 매체 낱말)
         what = f"{medium}{josa(medium, '을', '를')} " if kind == "RECORD" else "증거를 "
         leads = [f"{subj} {what}따져 보니 " if subj and not bare else f"{what}따져 보니 "]
         if feature in PROOF_FEATURES:  # #782 설계 v8: 산 가게는 산 근거 말(CLUE_PROOF)
@@ -536,10 +767,12 @@ def clue_template(theme: Theme, day: dict) -> str | None:
         # #782 설계 v6 KEPT_TRACE(v7 맡겨지기 전). v8: 소리·맛·냄새 특징은 본 것이 아니라 그렇게
         # 해서 안 것(CLUE_SOURCE — 전에는 틀 문장이 '내가 본 ~ 흔적'이라 늘 걸림)
         seen = "맡겨지기 전 내가 본" if kept_target(theme) else "내가 본"
+        if next_kind(day) == PLACE:  # #971 갈 곳 날: 그 자리에서 찾은 흔적
+            seen = "맡겨지기 전" if kept_target(theme) else ""
         if sense := sense_of(feature):
             pre = "맡겨지기 전에 " if kept_target(theme) else ""
             how = f"{pre}내가 {sense[1]}"
-        leads = [f"{seen} {subj} 흔적, " if subj else f"{seen} 흔적, "]
+        leads = [(f"{seen} {subj} 흔적, " if subj else f"{seen} 흔적, ").lstrip()]
         if sense:
             leads = [f"{how} {subj} " if subj else f"{how} "]
     else:
@@ -664,19 +897,29 @@ def theme_day(theme: Theme, day: str) -> dict:
 
 # 칸 하나만 고쳐 쓰면 되는 줄거리 검사 사유(fix_theme). 이야기 틀·정답 논리·표에 닿지 않는 글 칸만
 FIX_PATH = re.compile(
-    r"^(?:title|bigQuestion|intro|outro|incident|answerLook"
+    r"^(?:title|bigQuestion|intro|outro|incident|answerLook|introPlace|outroPlace"
     r"|(?:MON|TUE|WED|THU|FRI)\."
-    r"(?:place|sceneNote|clue|discovery|missionHook|missionMaterial|dayStep|helper|helperUse)"
-    r"|(?:introCuts|outroCuts)[1-4]\.caption)$"
+    r"(?:place|sceneNote|clue|discovery|missionHook|missionMaterial|dayStep|helper|helperUse"
+    r"|nextTarget|question|clueLink)"
+    r"|(?:introCuts|outroCuts)[1-6]\.caption)$"
 )
 # 콘티 scene·action은 뭉치 동작 검사(CUT_ACTION)·그림에 나오면 안 되는 이름(CUT_TARGET, #765)일
 # 때만 그 칸을 고쳐 쓴다(정답 유출은 다시 생성)
-CUT_FIX_PATH = re.compile(r"^(?:introCuts|outroCuts)[1-4]\.(?:scene|action)$")
+CUT_FIX_PATH = re.compile(r"^(?:introCuts|outroCuts)[1-6]\.(?:scene|action)$")
 FIX_REASON = (
     re.compile(r"^LENGTH (\S+) \d+자 > \d+$"),
-    re.compile(r"^CUT_ACTION ((?:introCuts|outroCuts)[1-4])\.(scene|action) "),
+    re.compile(r"^CUT_ACTION ((?:introCuts|outroCuts)[1-6])\.(scene|action) "),
     # #765 그림에 나오면 안 되는 대상·후보 이름이 컷 설명에 있으면 그 칸만 고쳐 씀
-    re.compile(r"^CUT_TARGET ((?:introCuts|outroCuts)[1-4])\.(scene|action) "),
+    re.compile(r"^CUT_TARGET ((?:introCuts|outroCuts)[1-6])\.(scene|action) "),
+    # #779 자막 꼴('이름: 대사', 말하는 사람이 그 컷에 보임)·자막 있는 컷이 비면 그 자막만 고쳐 씀
+    re.compile(r"^CUT_SPEAKER ((?:introCuts|outroCuts)[1-6])\.(caption) "),
+    # #779 종료 1컷 자막은 뭉치가 정답을 말함(경찰관 떡집 콘티: "장난꾸러기 찾았다!"로 정답이 빠짐)
+    re.compile(r"^CUT_ANSWER ((?:introCuts|outroCuts)[1-6])\.(caption) "),
+    # #779 종료 6컷(엔딩)은 그 컷에 보이는 인물이 뭉치에게 고마워함(사용자 결정 2026-11-19)
+    re.compile(r"^CUT_THANKS ((?:introCuts|outroCuts)[1-6])\.(caption) "),
+    # #779 답을 알던 사람이 없는 종류의 종료 3컷 '딩동댕'(4테마 확인 2026-11-24)
+    re.compile(r"^CUT_KNOWER ((?:introCuts|outroCuts)[1-6])\.(caption) "),
+    re.compile(r"^REQUIRED ((?:introCuts|outroCuts)[1-6])\.(caption)$"),
     re.compile(
         r"^CLUE_EARLY (MON|TUE|WED|THU|FRI) "
         r"(discovery|sceneNote|missionMaterial|missionHook|dayStep)에 "
@@ -686,8 +929,29 @@ FIX_REASON = (
     re.compile(r"^REQUIRED (MON|TUE|WED|THU|FRI)\.(dayStep)$"),
     # #782 설계 v10: 국어 부탁 날 아이 답의 쓰임이 비면 그 칸만 써 넣음
     re.compile(r"^REQUIRED (MON|TUE|WED|THU|FRI)\.(helperUse)$"),
+    # #971 다음 행동 칸: 비거나·사람이 맞지 않거나·지문에 없거나·미리 말하면 그 칸만 고쳐 씀
+    re.compile(r"^REQUIRED (MON|TUE|WED|THU|FRI)\.(nextTarget)$"),
+    # #971 새 흐름: 문제 초안이 비거나·단서 결론·번호 물음이면 그 칸만 고쳐 씀
+    re.compile(r"^REQUIRED (MON|TUE|WED|THU|FRI)\.(question)$"),
+    re.compile(r"^CLUE_EARLY (MON|TUE|WED|THU|FRI) (question)에 "),
+    # #971 한 묶음: 단서 문장을 문제·자료에 그대로 쓰면 그 칸만, 이어짐 칸이 비면 써 넣음
+    re.compile(r"^CLUE_COPY (MON|TUE|WED|THU|FRI) (question|missionMaterial)에 "),
+    re.compile(r"^REQUIRED (MON|TUE|WED|THU|FRI)\.(clueLink)$"),
+    re.compile(r"^NUMBERED_ASK (MON|TUE|WED|THU|FRI) (question)에 "),
+    re.compile(r"^QUESTION_MATERIAL (MON|TUE|WED|THU|FRI) (question)에 "),
+    re.compile(r"^QUESTION_REGISTER (MON|TUE|WED|THU|FRI) (question)에 "),
+    # #971 줄거리 단계 확인(r971-p5): 단서 말투·그래프 눈금·개수 소수·끝 이야기에만 나오는 인물
+    re.compile(r"^CLUE_TONE (MON|TUE|WED|THU|FRI) (clue) "),
+    re.compile(r"^THU_CLUE_NUMBER (MON|TUE|WED|THU|FRI) (clue) "),  # #971 수학 날 단서 수
+    re.compile(r"^GRAPH_ASK (MON|TUE|WED|THU|FRI) (question)에 "),
+    re.compile(r"^COUNT_DECIMAL (MON|TUE|WED|THU|FRI) (question|missionMaterial)에 "),
+    re.compile(r"^NAME_LATE (outro) "),
+    re.compile(r"^OPEN_DAY (outro) "),
+    re.compile(r"^NARRATION_MIX (intro|outroRecap|outro) "),  # 이야기 글 말투 섞임
+    re.compile(r"^NEXT_SOURCE (MON|TUE|WED|THU|FRI) (nextTarget) "),
+    re.compile(r"^MATERIAL_NEXT (MON|TUE|WED|THU|FRI) (missionMaterial)에 "),
     # #782: 수사 연결 문장이 학생이 할 수 없는 활동 이름(발표 글 등)으로 청하면 그 칸만 고쳐 씀
-    re.compile(r"^ACT_NAME (MON|TUE|WED|THU|FRI) (missionHook|missionMaterial)에 "),
+    re.compile(r"^ACT_NAME (MON|TUE|WED|THU|FRI) (missionHook|missionMaterial|question)에 "),
     # #782 미션 방식 흐름(사용자 결정 2026-11-20): 단서·장면 메모·수사 연결 문장 그 칸만
     re.compile(r"^EVIDENCE_EARLY (MON|TUE|WED|THU|FRI) (sceneNote|missionHook)에 "),
     re.compile(r"^HOOK_SELF (MON|TUE|WED|THU|FRI) (missionHook)에 "),
@@ -699,6 +963,7 @@ FIX_REASON = (
     # #782 설계 v7: 오늘 온 까닭
     re.compile(r"^DAY_STEP_MADE (TUE|WED|THU|FRI) (dayStep)에 "),
     re.compile(r"^SELF_NAME (MON|TUE|WED|THU|FRI) (dayStep)에 "),
+    re.compile(r"^DAY_STEP_SAME (MON|TUE|WED|THU|FRI) (dayStep)에 "),
     # #782 설계 v6
     re.compile(r"^KEPT_TRACE (MON|TUE|WED|THU|FRI) (clue) "),
     # #782 설계 v12: 9차 치명 결함 종류(그 칸만 고쳐 씀)
@@ -730,6 +995,8 @@ FIX_REASON = (
     re.compile(r"^CLUE_OWNER (MON|TUE|WED|THU|FRI) (clue) "),
     # #782 설계 v3: 부탁 날 단서가 전해 들은 말이거나 흔적 날에 돕는 사람과 연결이 없으면 그 단서만
     re.compile(r"^CLUE_SOURCE (MON|TUE|WED|THU|FRI) (clue) "),
+    # #971(사용자 2026-11-24 "단서 말투도 알아듣게"): 어려운 말이면 그 단서만 고쳐 씀
+    re.compile(r"^CLUE_PLAIN (MON|TUE|WED|THU|FRI) (clue) "),
     # 단서 문장의 허용 값 낱말이 빠지거나 허용 밖 값이 들어가면 그 단서만 고쳐 씀(#535 7차: 흔적
     # 단서에 대상 낱말을 넣으며 값 낱말이 빠져 CLUE_TEXT 0.5 → 2.0, 줄거리 전체를 다시 만들며
     # 되풀이됨)
@@ -748,7 +1015,7 @@ FIX_REASON = (
     ),
     # #634 ③: 사건(incident)·정답 동물 모습(answerLook)이 비면 그 칸만 써 넣음(판정 실측 3건이
     # 이 사유로 줄거리를 다시 만듦)
-    re.compile(r"^REQUIRED (incident|answerLook)$"),
+    re.compile(r"^REQUIRED (incident|answerLook|introPlace|outroPlace)$"),  # 장소는 #779
     # 증거 종류(evidence.kind)는 그대로 두고 단서 문장만 그 종류에 맞게 고쳐 씀(실측 2026-11-11:
     # 단서 글자 수 초과와 섞이면 줄거리 전체를 다시 만들어 상한까지 실패, 글 20건 1건·전체 실측
     # 1건). 배정(evidencePlan)과 종류가 다르면 fix_theme이 종류를 배정대로 바꾸고 그날 단서·증거
@@ -874,8 +1141,15 @@ def is_story(cond: dict) -> bool:
 
 
 def story_value_hits(theme: Theme, table: dict[str, dict[str, str]], clue: str | None) -> list[str]:
-    """사건 단서가 말하면 안 되는 낱말: 후보 이름과 후보 특징 표의 값(말하면 몰래 후보를 가름)."""
-    values = sorted({v for vals in table.values() for v in vals.values() if v})
+    """사건 단서가 말하면 안 되는 낱말: 후보 이름과 후보 특징 표의 값(말하면 몰래 후보를 가름).
+    사실표 종류는 후보가 아닌 줄의 값도(r971-rep21 t17 해먹: 사건 단서 '바스락 소리가 가까워졌다가
+    멀어지는'이 정답 '삐걱 소리'와 어긋남 — 저장 사건 단서 780개 중 이것만 걸림)."""
+    facts = story_type(theme).facts
+    rows = facts.rows.values() if facts is not None else []
+    values = sorted(
+        {v for vals in table.values() for v in vals.values() if v}
+        | {v for r in rows for v in r if v}
+    )
     names = [c for c in theme.get("candidates") or [] if c and compact(c) in compact(clue)]
     return list(dict.fromkeys([*names, *[v for v in values if mentions_value(v, clue)]]))
 
@@ -887,8 +1161,30 @@ def story_value_hits(theme: Theme, table: dict[str, dict[str, str]], clue: str |
 # 함께 발견이 있는 테마는 18개 중 9개 실패(없는 테마 22개 중 4개) — 단서 조건과 '그 일을 하던
 # 자리'를 함께 맞추느라 우연이 지나치거나('물뿌리개 곁에서 강아지 발자국') 논리가
 # 어긋남('상자를 저울에 올리니 묵직한 상자')
-ASK, INVESTIGATE = "ASK", "INVESTIGATE"
-MISSION_WAYS = (ASK, INVESTIGATE)
+# #971(사용자 결정 2026-11-24 "나·A"): 부탁(ASK)을 이어 가기(FOLLOW)로 바꿈. 부탁 날 미션은 돕는
+# 사람의 일이라 사건과 상관없었다(떡집 테마에 '읽기 습관 추천 카드'). 이어 가기 날은 미션 지문이 그
+# 주 사건 이야기이고, 문제의 답이 다음 행동(갈 곳·만날 사람·쓴 글을 읽을 사람, nextKind)을 정하며
+# 단서는 그 다음 행동으로 간 곳(nextTarget)에서 나온다. 예전 저장본의 'ASK'는 FOLLOW로 읽는다
+# (mission_way). 부분 다시 생성은 다음 행동 칸이 없는 예전 이어 가기 날 미션을 막는다(regen)
+FOLLOW, INVESTIGATE = "FOLLOW", "INVESTIGATE"
+OLD_ASK = "ASK"
+# #971 새 흐름(사용자 결정 2026-11-24): 요일 방식을 코드가 정하지 않음. 새 줄거리는 모든 요일이
+# 자유 — 탐정 뭉치가 그날 증거를 살피고 성취기준 활동이 곧 살피는 방법, 장면·대화·문제 초안·
+# 단서를 줄거리가 한 번에 짬. 이어 가기·수사는 예전 저장본 읽기용
+FREE = "FREE"
+MISSION_WAYS = (FOLLOW, INVESTIGATE)  # 예전 배정(mission_way_plan)이 고르는 방식
+# 다음 행동 종류(#971, 코드가 정함 — next_kind_for). 갈 곳은 흔적 날(그 자리에서 흔적을 찾음),
+# 쓴 글을 읽을 사람은 쓰기 성취기준 날(쓴 글이 붙거나 전해져 그 글을 본 사람이 찾아와 본 것을
+# 알려 줌), 그 밖은 만날 사람(그때 본 사람·기록을 가진 사람)
+PLACE, PERSON, READER = "PLACE", "PERSON", "READER"
+NEXT_KINDS = (PLACE, PERSON, READER)
+NEXT_KO = {PLACE: "갈 곳", PERSON: "만날 사람", READER: "쓴 글을 읽을 사람"}
+# 다음 행동 칸(nextTarget) 낱말 중 어디에나 흔한 말 — 미리 말했는지·지문·예시 답에 있는지 볼 때
+# 뺀다(그것만 있으면 칸 전체로 봄)
+NEXT_GENERIC = frozenset(
+    "주인 사람 이웃 아저씨 아주머니 할머니 할아버지 담당자 직원 선생님 어른 아이 친구 쪽 근처 "
+    "둘레 주변".split()
+)
 # 수사 날은 증거를 따지는 활동이 곧 성취기준 행동인 '판단하기' 읽기·매체 성취기준 날만(서술·논술).
 # 작은 생성 r782-ways-rd3~rd5 수사 날 8개: 사실·의견(4국02-04)·출처(4국02-05)·매체 신뢰성(6국06-02)
 # 5개는 모두 목격 메모·취재 기록을 따져 자연스러웠고, 요약·주장(6국02-01)·추론(6국02-02) 3개는
@@ -899,20 +1195,93 @@ INVESTIGATE_STANDARDS = frozenset({"4국02-04", "4국02-05", "6국06-02"})
 INVESTIGATE_INPUTS = ("NARRATIVE", "ESSAY")
 
 
+def free_day(day: dict) -> bool:
+    """새 흐름(자유) 요일인지(#971)."""
+    return day.get("missionWay") == FREE
+
+
 def mission_way(day: dict) -> str:
     """그날 미션 방식. 칸이 없으면(예전 저장본) 수사 — 예전 수사 연결 문장·지문은 증거의 한
-    부분이었음."""
+    부분이었음. 예전 'ASK'(부탁)는 이어 가기(#971)."""
     way = day.get("missionWay")
-    return way if way in MISSION_WAYS else INVESTIGATE
+    if way == OLD_ASK:
+        return FOLLOW
+    return way if way in (*MISSION_WAYS, FREE) else INVESTIGATE
+
+
+def next_kind_for(codes: list[str], evidence: str | None) -> str:
+    """이어 가기 날 다음 행동 종류(#971, 코드가 정함): 쓰기 성취기준(국어 03 영역) 날은 쓴 글을
+    읽을 사람, 흔적 날은 갈 곳, 그 밖은 만날 사람."""
+    if any((m := KOREAN_AREA.match(c)) and m.group(1) == "03" for c in codes):
+        return READER
+    return PLACE if evidence == "TRACE" else PERSON
+
+
+def next_kind(day: dict) -> str | None:
+    """그날 다음 행동 종류(이어 가기 날만, plan_theme이 코드로 넣음). 칸이 없는 예전 저장본·수사
+    날은 None — 다음 행동 검사·지시는 칸이 있는 날만 한다."""
+    kind = day.get("nextKind")
+    return kind if mission_way(day) == FOLLOW and kind in NEXT_KINDS else None
+
+
+# 다음 행동 낱말 끝의 조사(낱말을 지문·답에서 찾을 때 뺌 — '게시판을 본 이웃'의 '게시판을' →
+# '게시판'). 두 글자 이상 남을 때만
+NEXT_JOSA = re.compile(r"(?:에서|으로|을|를|이|가|은|는|의|에|로|와|과|도)$")
+
+
+def next_words(target: str | None, place: str | None = None) -> list[str]:
+    """다음 행동 칸의 알아볼 낱말(두 글자 이상, 끝 조사·흔한 말·그날 장소 이름에 있는 말 뺌 — 장소는
+    이미 아는 곳이라 '떡집 뒷문'이면 '뒷문'만). 남는 말이 없으면 칸 전체(띄어쓰기 없앤 것)."""
+    seen = compact(place)
+    words = []
+    for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", target or ""):
+        bare = NEXT_JOSA.sub("", w)
+        w = bare if len(bare) >= 2 else w
+        if w not in NEXT_GENERIC and w not in seen:
+            words.append(w)
+    whole = compact(target)
+    return list(dict.fromkeys(words)) or ([whole] if whole else [])
+
+
+def mentions_next(day: dict, text: str | None) -> list[str]:
+    """text가 그날 다음 행동 칸의 낱말을 말하면 그 낱말들(그날 장소 이름에 있는 말은 빼고 봄)."""
+    seen = str(day.get("place") or "")
+    return [w for w in next_words(day.get("nextTarget"), seen) if w in compact(text)]
+
+
+# 다음 행동 칸 끝 조사(r971-d5 auto4 '숲 해설사님께' — 이름표가 '숲 해설사님께: …')
+NEXT_JOSA_END = re.compile(r"(?:께|에게|한테|께서)$")
+
+
+def same_as_place(day: dict) -> bool:
+    """다음 행동 칸이 그날 장소 이름 안의 말뿐인지(새로 갈 곳·만날 사람이 아님)."""
+    target, place = compact(day.get("nextTarget")), compact(day.get("place"))
+    words = [
+        NEXT_JOSA.sub("", w)
+        for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", day.get("nextTarget") or "")
+    ]
+    rest = [w for w in words if len(w) >= 2 and w not in NEXT_GENERIC and w not in place]
+    return bool(target) and not rest and (target in place or all(w in place for w in words if w))
+
+
+def labeled_clue(day: dict) -> str:
+    """학생이 보는 단서(#971): 이어 가기 날은 단서 앞에 다음 행동으로 간 곳·만난 사람을 붙인다
+    ('빵집 주인: 그때 손에 든 건 배표가 아니었어!'). 단서 문장은 모델이 쓰고 코드는 이름표만
+    붙인다(웹 단서 목록의 '월 · '처럼). 응답 Theme·글 검토·판정이 같은 글을 본다."""
+    clue = str(day.get("clue") or "")
+    target = str(day.get("nextTarget") or "").strip()
+    if not next_kind(day) or not target or not clue:
+        return clue
+    return f"{target}: {clue}"
 
 
 # 미션 방식과 증거 종류의 짝(#782, 2026-11-20 작은 생성 r782-ways-rd3를 읽고 찾음): 수사 날에 증거가
-# 흔적이면 읽고 따질 말·글이 없다('주인의 생각을 추론해 볼래?'). 흔적은 본 사람이 알려 주고(부탁),
-# 목격·기록은 본 사람이 알려 주거나 그 말·기록을 따진다
+# 흔적이면 읽고 따질 말·글이 없다('주인의 생각을 추론해 볼래?'). 흔적은 이어 가기(갈 곳에서 찾음),
+# 목격·기록은 이어 가기(만날 사람)이거나 그 말·기록을 따진다
 WAY_FITS = {
-    "TRACE": (ASK,),
-    "SIGHTING": (ASK, INVESTIGATE),
-    "RECORD": (ASK, INVESTIGATE),
+    "TRACE": (FOLLOW,),
+    "SIGHTING": (FOLLOW, INVESTIGATE),
+    "RECORD": (FOLLOW, INVESTIGATE),
 }
 
 
@@ -928,14 +1297,50 @@ def testimony_day(day: dict) -> bool:
     return day.get("missionWay") == INVESTIGATE
 
 
+def helper_repeats(theme: Theme, recent: list[str]) -> list[str]:
+    """이번 주 돕는 사람 중 같은 학년 최근 호칭과 끝 두 낱말이 같은 것(앞의 장소 말·띄어쓰기는 무시,
+    '마을 소식지 편집자'와 '동네 소식지 편집자'는 같음). 11-23 9차 호칭 135개에서 21개를 잡고 잘못
+    잡은 것 0. 다시 쓰지 않고 '확인 필요' 경고만(사용자 결정 2026-11-26 — 작가 자유도·시간)."""
+
+    def key(h: str) -> str:
+        return "".join(h.split()[-2:])
+
+    seen = {key(r) for r in recent if r.strip()}
+    out: list[str] = []
+    for d in theme.get("days") or []:
+        h = str(d.get("helper") or "").strip()
+        if h and key(h) in seen and h not in out:
+            out.append(h)
+    return out
+
+
+def day_clue_avoid(theme: Theme, day: str) -> list[str]:
+    """사실표 종류에서 그날 미션 글(자료·문제·예시 답)에 못 쓸 낱말 — 미션 검사
+    CANDIDATE_NAME·ANSWER_FACT가 막는 후보 이름 전부·정답 값 전부. 검토가 결론·재료를 그 낱말로
+    밝히라 해서 실패하던 것(r971-week3c·3d 예시 답, week3h·3k 문제·자료). 단서에 나온 낱말만 주면
+    '개굴개굴 소리' 단서에 '개구리'가 빠져 검토·고쳐 쓰기가 계속 그 이름을 씀(r971-rep21 t15 못 냄).
+    수학 날은 단서가 문제와 이어지지 않아 빈 목록, 수사 날 증언 값(그날 지문에 들어가도 되는 값)은
+    미션 검사와 같이 뺌."""
+    if DAY_TYPE.get(day) == "SOLVE" or not story_type(theme).hide_candidates:
+        return []
+    said = testimony_ok(theme, f"{day}.missionMaterial")
+    return sorted({*candidate_words(theme), *(v for v in secret_values(theme) if v not in said)})
+
+
 def testimony_ok(theme: Theme, path: str) -> list[str]:
-    """수사 날 지문(그날 missionMaterial)에 있어도 되는 그날 단서 값(단서가 알려 주는 값). 그 밖의
-    칸·날은 빈 목록."""
+    """그날 자료(missionMaterial, 문제 초안 포함)에 있어도 되는 그날 단서 값. 수사 날·#971 자유
+    요일(수학 날 빼고) 모두 단서가 알려 주는 값 전부 — 정답 값 낱말을 막아 '깃털'을 '가운데 줄
+    양옆에 가는 갈래'로 돌려 쓴 지식 퀴즈가 됨(r971-week4a wk1g5, 사용자 2026-11-29 "깃털이랑
+    조각이 너무 어려운데"). 한 후보만 가진 값('노란색' → '해바라기 꽃잎과 같은 빛깔')도 정답을
+    정하는 그날 단서에만 나오므로 그날 자료에서는 허용(다른 날·칸은 그대로 막음). 그 밖의 칸·날은
+    빈 목록."""
     head, _, key = path.partition(".")
     if key != "missionMaterial" or head not in DAYS:
         return []
     d = theme_day(theme, head)
-    return clue_says(d) if testimony_day(d) else []
+    if testimony_day(d) or (free_day(d) and DAY_TYPE.get(head) != "SOLVE"):
+        return clue_says(d)
+    return []
 
 
 def mission_way_plan(
@@ -981,17 +1386,22 @@ def mission_way_plan(
 
 def refit_ways(theme: Theme) -> list[str]:
     """줄거리 뒤 코드가 증거 배정을 옮겨(fit_evidence_plan) 그날 방식과 증거가 안 맞게 되면(수사
-    날이 흔적이 되면) 그날을 부탁으로 바꾼다(본 사람이 알려 줌, 부탁은 모든 증거와 맞음).
-    바꾼 요일을 돌려준다 — 그날 단서·증거 발견 줄은 증거가 바뀌어 어차피 고쳐 쓰고, 할 일·지문은
-    부탁에 맞게 고쳐 쓴다(WAY_FIX)."""
+    날이 흔적이 되면) 그날을 이어 가기로 바꾸고(이어 가기는 모든 증거와 맞음) 다음 행동 종류도
+    정한다(#971). 이어 가기 날 증거가 바뀌어 다음 행동 종류(갈 곳 ↔ 만날 사람)가 달라져도 다시
+    정한다. 바꾼 요일을 돌려준다 — 그날 단서·증거 발견 줄은 증거가 바뀌어 어차피 고쳐 쓰고, 할
+    일·지문·다음 행동 칸은 새 방식에 맞게 고쳐 쓴다(WAY_FIX)."""
     changed = []
     for d in theme.get("days") or []:
         kind = (d.get("evidence") or {}).get("kind")
         slot = plan_slot(theme, d.get("day") or "") or {}
-        if d.get("missionWay") in MISSION_WAYS and not way_fits(
-            d["missionWay"], slot.get("kind") or kind
-        ):
-            d["missionWay"] = ASK
+        evidence = slot.get("kind") or kind
+        codes = list(frame_of(theme, d.get("day") or "").get("codes") or [])
+        if d.get("missionWay") in MISSION_WAYS and not way_fits(d["missionWay"], evidence):
+            d["missionWay"] = FOLLOW
+            d["nextKind"] = next_kind_for(codes, evidence)
+            changed.append(d["day"])
+        elif d.get("nextKind") in NEXT_KINDS and next_kind_for(codes, evidence) != d["nextKind"]:
+            d["nextKind"] = next_kind_for(codes, evidence)
             changed.append(d["day"])
     return changed
 
@@ -1011,210 +1421,9 @@ ASK_PROMISE_VERB = re.compile(
     # #782 설계 v12: 10차 '들은 소리 이야기도 해 줄게'·'들린 소리를 전해 줄게'
     r"|이야기\s?(?:도|를)?\s?해\s?(?:줄게|줄께|드릴게|줄\s?거야)|전해\s?(?:줄게|줄께|드릴게)"
 )
-ASK_PROMISE_CASE = re.compile(
-    # #782 설계 v9: '내가 들은 소리를'·'맡은 냄새를'·'맛본 걸'
-    r"본\s?[걸것거]|봤|그때|들은\s?(?:[걸것거]|소리)|맡은\s?(?:[걸것거]|냄새)|맛본\s?[걸것거]|"
-    # #782 설계 v12: 10차 '내가 본 장면을'·'살펴본 우산들의 모습을'·'잠들 무렵 들린 소리를'(맞는
-    # 약속인데 '약속 없음'으로 잡음 — 10차 '약속 없음' 14번 중 7번)
-    r"(?<![가-힣])본\s|살펴본|들린\s|들은\s|" + "|".join(RECORD_WORDS)
-)
-# #782 설계 v10: 사건 단서 날은 단서 마지막 말이 듣기('소리가 났어·들렸어')일 때만 들은 날. v9는
-# 단서 어디든 '소리'가 있으면 들은 날이라 "그 소리가 난 뒤 창문에 달빛이 비쳤어"(본 것)도 '들은
-# 소리'로 약속했음. 쉼표·'뒤'에서 끊은 마지막 말을 본다
-CLAUSE_CUT = re.compile(r"[,.!?…~]|\s뒤(?:에|로)?(?=\s|$)")
-# #782 설계 v12: '이어졌어·멎었어'도 소리 이야기(12차 snd5b), '흔들렸어'의 '들렸'은 아님(13차 snd3b)
-HEARD_END = re.compile(
-    r"소리[^,]*?(?:났|(?<!흔)들렸|들었|울렸|이어졌|멎었|그쳤|멈췄)[가-힣\s]{0,6}$"
-)
-# 약속 감각이 그날 단서와 다름: 본 날인데 '들은·들려'(기록 아님), 들은 날인데 '본·봤'('들어 봤'은
-# 듣기)
-# 8차 a: '본 걸 들려줄게'(이야기해 줄게)의 '들려'를 들은 것으로 봐 대화를 29번 다시 만듦 →
-# '들은 소리·것'·'들었'·'들렸'만 들은 것
-PROMISE_HEARD = re.compile(r"(?<!만)들은\s?(?:소리|것|걸|거)|들었|들렸")
-PROMISE_SEEN = re.compile(r"(?<![가-힣])본\s?(?:[걸것거]|게|대로)|(?<![어아])(?<![어아]\s)봤")
-# #782 설계 v12: 약속 말에 붙은 지금 일('오늘 본 것'·'아까')·전해 들은 말('전해 들은 소리')
-PROMISE_NOW = re.compile(r"(?<![가-힣])(?:오늘|아까|방금)")
-PROMISE_HEARSAY = re.compile(r"전해\s?들|들었대|했대|였대|이었대")
-PROMISE_IF = re.compile(r"(?:면|다면|으면)(?:[,\s]|$)")
-PROMISE_WHAT = {
-    "SEEN": "본 것",
-    "HEARD": "들은 소리",
-    "TASTED": "맛본 것",
-    "SMELLED": "맡은 냄새",
-}
-
-
 # #782 설계 v12: 단서 문장이 본 것이라고 말함('본 ○○'·'내가 봤어'·'눈으로', SOUND_SEEN).
 # '흔들어 보니'·'따져 보니'는 본 것이 아님
 CLUE_SEEN = re.compile(r"(?<![가-힣])본\s|(?:내가|제가|직접)\s?(?:봤|보았|보니)|눈으로")
-
-
-def promise_clause(text: str) -> str:
-    """약속 줄에서 조건('~하면') 뒤 약속 말(#782 설계 v12). 조건이 없으면 줄 전체."""
-    return PROMISE_IF.split(text or "")[-1]
-
-
-def last_clause(text: str) -> str:
-    """쉼표·문장 끝·'뒤'에서 끊은 마지막 말(#782 설계 v10)."""
-    parts = [p.strip() for p in CLAUSE_CUT.split(text or "") if p.strip()]
-    return parts[-1] if parts else ""
-
-
-def promise_sense(theme: Theme, day: dict | str) -> tuple[str, str | None]:
-    """부탁 날 돕는 사람이 도와주면 알려 줄 것의 감각(#782 설계 v10). (감각, 기록 매체).
-
-    RECORD(배정 매체, 배정이 없는 예전 저장본은 증거 발견 줄의 기록 낱말, 없으면 '기록') /
-    특징 이름의 감각(소리 HEARD·맛 TASTED·냄새·향 SMELLED) / 사건 단서 날(특징 없음)은 단서 마지막
-    말이 듣기일 때만 HEARD, 그 밖은 SEEN. 대화 요청의 약속 뜻·코드 대신 문장(ask_promise)·대화
-    검사(ASK_PROMISE)가 같이 쓴다."""
-    d = theme_day(theme, day) if isinstance(day, str) else day
-    if (d.get("evidence") or {}).get("kind") == "RECORD":
-        found = next((w for w in RECORD_WORDS if w in str(d.get("discovery") or "")), "기록")
-        return "RECORD", (plan_slot(theme, str(d.get("day") or "")) or {}).get("medium") or found
-    feature = str((d.get("condition") or {}).get("feature") or "")
-    clue = str(d.get("clue") or "")
-    if feature:
-        if "맛" in feature:
-            return "TASTED", None
-        if "냄새" in feature or SENSE_PATTERN["향"].search(feature):
-            return "SMELLED", None
-        base = "HEARD" if "소리" in feature else "SEEN"
-    else:
-        base = "HEARD" if HEARD_END.search(last_clause(clue)) else "SEEN"
-    # #782 설계 v12: 사건 단서 날은 마지막 말(알려 주는 사실)이 소리 이야기일 때만 들은 날(HEARD_END
-    # 넓힘). '내가 들은 그 밤, … 종이 장식이 흔들렸어'는 본 날(13차 snd5 — 앞말의 '들은'만 보고 들은
-    # 날로 정했다가 약속이 어긋남). 소리 특징 단서를 '본'으로 쓰면 SOUND_SEEN이 단서를 고침
-    return base, None
-
-
-def promise_meaning(theme: Theme, day: dict | str) -> str:
-    """약속 뜻의 목적어('본 것을'·'들은 소리를'·'자기 일지를', #782 설계 v10). 대화 요청과 대화
-    검사 사유가 같은 말을 쓴다."""
-    sense, medium = promise_sense(theme, day)
-    what = f"자기 {medium or '기록'}" if sense == "RECORD" else PROMISE_WHAT[sense]
-    return what + josa(what, "을", "를")
-
-
-def ask_promise_mismatch(theme: Theme, day: dict, lines: list[dict[str, str]]) -> str | None:
-    """부탁 날 돕는 사람의 약속 줄 감각이 그날 단서와 다르면 그 설명(#782 설계 v10). 약속 줄이
-    없거나(ask_promise_missing이 봄) 부탁 날이 아니면 None."""
-    helper = str(day.get("helper") or "").strip()
-    if mission_way(day) != ASK or not helper:
-        return None
-    said = [
-        x["text"]
-        for x in lines
-        if x.get("speaker") == helper and ASK_PROMISE_VERB.search(x["text"])
-    ]
-    if not said:
-        return None
-    # #782 설계 v12: 약속 말(조건 '~하면' 뒤)에 지금 일·전해 들은 말이 붙으면 그때 본 단서와 어긋남
-    # (9차 '도와주면 오늘 본 것도 알려 줄게' 42줄 중 저장 결과 7·8·9차에서 잘못 잡은 것 0).
-    # 조건('오늘 글을 같이 써 주면')의 '오늘'은 됨
-    promised = [promise_clause(t) for t in said]
-    if all(PROMISE_NOW.search(t) for t in promised):
-        return "약속에 '오늘·아까'처럼 지금 일을 붙임"
-    if all(PROMISE_HEARSAY.search(t) for t in promised):
-        return "약속을 전해 들은 말로 함"
-    sense, medium = promise_sense(theme, day)
-    if sense == "RECORD":
-        medium = medium or "기록"
-        words = RECORD_WORDS if medium == "기록" else MEDIUM_WORDS.get(medium, (medium,))
-        fits = [t for t in said if any(w in t for w in words)]
-        return None if fits else f"기록 날인데 약속에 자기 {medium}이(가) 없음"
-    if sense == "SEEN" and all(
-        PROMISE_HEARD.search(t)
-        and not PROMISE_SEEN.search(t)
-        and not any(w in t for w in RECORD_WORDS)
-        for t in said
-    ):
-        return "본 것을 알려 줄 날인데 '들은' 것을 약속함"
-    if sense == "HEARD" and all(PROMISE_SEEN.search(t) for t in said):
-        return "들은 소리를 알려 줄 날인데 '본' 것을 약속함"
-    return None
-
-
-# 약속 같은 줄: 약속 말이 있거나 '도와주면 ~ 줄게'(부탁 '도와줄래?'는 아님)
-PROMISE_ISH = re.compile(
-    r"도와\s?주면[^?]*(?:줄게|줄께|드릴게)|도와준다면[^?]*(?:줄게|줄께|드릴게)|"
-    + ASK_PROMISE_VERB.pattern
-)
-
-
-# #782 설계 v11: 돕는 사람의 부탁 문장(물음·'부탁'·'~해 줘·줄래'). 약속을 대신 넣을 때 덮어쓰지
-# 않음(부탁이 사라지면 그날 미션으로 잇는 말이 없어짐)
-HELPER_REQUEST = re.compile(r"\?|부탁|줄래|도와\s?줘|해\s?줘|주세요|주겠니")
-
-
-def line_sentences(text: str) -> list[str]:
-    return [p.strip() for p in re.split(r"(?<=[.?!])\s+", text or "") if p.strip()]
-
-
-def put_promise(
-    lines: list[dict[str, str]], helper: str, sentence: str, grade: int
-) -> list[dict[str, str]] | None:
-    """약속 줄을 코드 문장으로 바꿔 넣는다(#782 설계 v10, v12부터 마지막 시도에도 남은 사유가
-    ASK_PROMISE뿐일 때만). #782 설계 v11: 돕는 사람의 부탁 문장(HELPER_REQUEST)은 덮어쓰지 않는다.
-
-    ① 돕는 사람 줄에 약속 같은 문장(부탁 아님)이 있으면 그 문장을 바꿈. 바꾼 줄이 40자를 넘으면
-       그 줄에 부탁이 없을 때만 줄 전체를 바꾸고, 부탁이 있으면 약속 문장만 빼고 ②로
-    ② 줄 수가 학년 상한 아래면 마지막 뭉치 줄 앞에 돕는 사람의 말로 넣음
-    ③ 상한이면 돕는 사람의 첫 줄(곤란한 말)을 바꿈 — 부탁 문장이 든 줄은 부탁은 두고 나머지 문장
-       자리에 약속(40자 안일 때만, 아니면 다음 돕는 사람 줄), 돕는 사람 줄이 모두 부탁뿐이면 첫
-       줄의 부탁 뒤에 붙임(40자 안일 때만). 돕는 사람이 말하지 않았으면 마지막 줄 앞 줄(첫 줄은
-       코드가 붙인 오늘 온 까닭이라 두고)
-    넣을 수 없으면 None."""
-    if len(sentence) > LINE_MAX or len(lines) < 2:
-        return None
-    out = [dict(x) for x in lines]
-    for i, x in enumerate(out):
-        if x.get("speaker") != helper:
-            continue
-        parts = line_sentences(str(x.get("text") or ""))
-        hits = [
-            j for j, p in enumerate(parts) if PROMISE_ISH.search(p) and not HELPER_REQUEST.search(p)
-        ]
-        if not hits:
-            continue
-        kept = " ".join(
-            sentence if j == hits[0] else p
-            for j, p in enumerate(parts)
-            if j == hits[0] or j not in hits
-        )
-        if len(kept) <= LINE_MAX:
-            out[i] = {**x, "text": kept}
-            return out
-        rest = [p for j, p in enumerate(parts) if j not in hits]
-        if not any(HELPER_REQUEST.search(p) for p in rest):
-            out[i] = {**x, "text": sentence}
-            return out
-        out[i] = {**x, "text": " ".join(rest)}  # 약속 문장만 빼고 부탁은 둠
-        break
-    line = {"speaker": helper, "text": sentence}
-    if len(out) + 1 <= DIALOGUE_LINES[grade][1]:
-        return [*out[:-1], line, out[-1]]
-    mine = [i for i, x in enumerate(out[:-1]) if i and x.get("speaker") == helper]
-    if not mine:
-        if len(out) < 3:  # 첫 줄·마지막 줄밖에 없으면 바꿀 줄이 없음
-            return None
-        out[-2] = line
-        return out
-    for i in mine:
-        parts = line_sentences(str(out[i].get("text") or ""))
-        asks = [p for p in parts if HELPER_REQUEST.search(p)]
-        if not asks:  # 곤란한 말만 있는 줄
-            out[i] = {**out[i], "text": sentence}
-            return out
-        if len(asks) < len(parts) and len(text := " ".join([*asks, sentence])) <= LINE_MAX:
-            out[i] = {**out[i], "text": text}
-            return out
-    parts = line_sentences(str(out[mine[0]].get("text") or ""))
-    if all(HELPER_REQUEST.search(p) for p in parts):
-        text = " ".join([*parts, sentence])
-        if len(text) <= LINE_MAX:
-            out[mine[0]] = {**out[mine[0]], "text": text}
-            return out
-    return None
 
 
 def hook_asks_self(day: dict) -> bool:
@@ -1247,28 +1456,28 @@ def way_problems(day: dict) -> list[str]:
     """요일 글 칸의 미션 방식 흐름 문제(줄거리 검사, 모두 그 칸만 고쳐 씀)."""
     bad: list[str] = []
     way, name = mission_way(day), day.get("day")
-    if way == ASK and OWN_RECORD_MATERIAL.search(str(day.get("missionMaterial") or "")):
+    if way == FOLLOW and OWN_RECORD_MATERIAL.search(str(day.get("missionMaterial") or "")):
         bad.append(
-            f"MATERIAL_RECORD {name} missionMaterial에 돕는 사람 자신의 기록(부탁 날 지문은 그 "
-            "사람이 하는 일의 자료 — 안내문·쪽지·시·셀 수. 그 사람의 기록은 미션을 마친 뒤 "
-            "단서로 나옴)"
+            f"MATERIAL_RECORD {name} missionMaterial에 그 사람 자신의 기록(이어 가기 날 지문은 "
+            "사건 이야기 글 — 안내문·소식·일기·시·셀 수. 단서가 되는 기록은 미션을 마친 뒤 다음 "
+            "행동으로 간 곳에서 나옴)"
         )
     # 부탁 날 증거는 문제를 마친 뒤 단서로 나옴. 장면 메모는 대화·그림 재료라 흔적을 쓰면 문제 전에
     # 새어 나감(어제 찾은 흔적을 말하는 오늘 온 까닭·대화 첫 줄은 정상이라 장면 메모만 봄)
-    if way == ASK and EVIDENCE_EARLY_WORDS.search(str(day.get("sceneNote") or "")):
+    if way == FOLLOW and EVIDENCE_EARLY_WORDS.search(str(day.get("sceneNote") or "")):
         bad.append(
-            f"EVIDENCE_EARLY {name} sceneNote에 흔적·자국(부탁 날은 돕는 사람이 그 일을 하는 "
-            "모습만, 증거는 문제 뒤 단서로)"
+            f"EVIDENCE_EARLY {name} sceneNote에 흔적·자국(이어 가기 날 장면은 그날 장소 사람과 "
+            "지문 글이 있는 모습만, 증거는 문제 뒤 단서로)"
         )
     # 할 일 문장(대화 재료)도 흔적·자국은 같음(실측 r782-ways-rd6 초4 '흔적이 자리도 살필래?').
     # '도와주면 내가 본 흔적도 알려 줄게' 같은 약속은 됨. 기록 낱말(영상·사진·메모)은 보지 않음 —
     # 매체 성취기준 날 할 일에 원래 들어가는 낱말이라(40개 측정 r782-final40: '말·글·영상을 비교해
     # 볼래?'·'사진을 안전하게 나누는 방법' 등 44번 잘못 잡음)
     hook = str(day.get("missionHook") or "")
-    if way == ASK and EVIDENCE_EARLY_WORDS.search(hook) and not ASK_PROMISE_VERB.search(hook):
+    if way == FOLLOW and EVIDENCE_EARLY_WORDS.search(hook):
         bad.append(
-            f"EVIDENCE_EARLY {name} missionHook에 흔적·자국(부탁 날 할 일은 돕는 사람의 일만, "
-            "증거는 문제 뒤 단서로)"
+            f"EVIDENCE_EARLY {name} missionHook에 흔적·자국(이어 가기 날 할 일은 지문 글을 같이 "
+            "읽자는 말만, 증거는 문제 뒤 단서로)"
         )
     if hook_asks_self(day):
         bad.append(
@@ -1298,55 +1507,7 @@ def day1_time(theme: Theme, text: str) -> bool:
 HELPER_REGEN_DAYS = 3  # 돕는 사람 문제가 이 요일 수 이상이면 줄거리를 다시(기준안)
 
 
-# #782 설계 v3(사용자 결정 2026-11-21): 돕는 사람은 일 → 사람 → 장소 순서로 정한다. 장소를 먼저
-# 두고 그 장소 사람에게 성취기준 일을 맡기니 "운동장 선생님이 모래밭에서 시 감상 글을 부탁"처럼
-# 동떨어졌음(2차 측정 억지 30일 중 13일). 국어 부탁 날은 성취기준 영역(코드 셋째·넷째 자리,
-# 돌아보기는
-# 생각 유형)마다 그 일을 하는 사람 호칭과 아이 답의 쓰임을 코드가 준다. 기준안 — 확인 전
-# #782 설계 v9: 돌아보기 날 따로 둔 틀('방문자 쉼터 담당자'·'처음 온 아이들에게 줄 경험 모음')을
-# 뺌 — 성취기준과 상관없이 늘 같은 틀이라 6차 측정 억지 13일 중 6일이 "경험 모음이 그 사람 일과
-# 안 맞음". 돌아보기 날도 그날 성취기준 영역의 일 틀을 쓴다
-HELPER_FRAMES: dict[str, tuple[tuple[str, ...], str, tuple[str, ...]]] = {
-    # 영역: (호칭 후보, 아이 답의 쓰임, 질문에 있어야 할 쓰임 낱말)
-    "05": (
-        ("동네 시인", "그림책 작가", "이야기 할머니", "책방 주인"),
-        "작품 소개판에 붙일게",
-        ("소개판", "게시판", "모음"),
-    ),
-    "02": (
-        ("소식지 기자", "작은 도서관 사서", "마을 소식판 담당자"),
-        "소식지에 실을게",
-        ("소식지", "소식판"),
-    ),
-    "03": (
-        ("게시판 담당자", "행사 준비 담당자", "편지함 지기"),
-        "게시판에 붙일게",
-        ("게시판", "편지"),
-    ),
-    "04": (
-        ("안내 방송 담당자", "표지판 목수", "안내문 쓰는 직원"),
-        "안내판·방송 글로 쓸게",
-        ("안내판", "방송", "표지판", "안내문"),
-    ),
-    "06": (
-        ("마을 방송부원", "영상 기록가", "마을 소식 기자"),
-        "마을 방송·영상 안내에 쓸게",
-        ("방송", "영상"),
-    ),
-}
-# #782 설계 v10: 줄거리 지시문에는 호칭 목록 대신 영역의 일 종류만 준다(7차 같은 호칭 17번 —
-# 코드가 준 호칭 둘 중에서만 골라 한 주·여러 테마에 같은 사람이 되풀이됨). 모델이 그날 성취기준의
-# 일 → 그 일을 하는 사람 → 아이 답의 쓰임(helperUse) → 장소 순서로 정한다. HELPER_FRAMES는 예전
-# 저장본 쓰임 낱말용 데이터로만 남긴다(#782 설계 v11: 대신용 틀로 쓰던 돕는 사람 검토 review_helpers
-# 는 뺌). 기준안 — 확인 전
-AREA_WORK = {
-    "01": "듣기·말하기 — 남의 말을 듣고 정리하거나 자기 생각을 말로 전하는 일",
-    "02": "읽기 — 글을 읽고 간추리거나 추론해 남에게 전하는 일",
-    "03": "쓰기 — 남에게 알리거나 마음·의견을 전하는 글을 쓰는 일",
-    "04": "문법 — 낱말·문장을 바르게 고치거나 다듬어 남이 읽을 글로 만드는 일",
-    "05": "문학 — 시·이야기 같은 작품을 읽고 느낌을 나누거나 작품을 소개하는 일",
-    "06": "매체 — 기사·영상·안내 같은 매체 자료를 살펴 남에게 알리는 일",
-}
+# 국어 성취기준 영역(코드 셋째·넷째 자리, #971 다음 행동 종류 — 03 쓰기는 쓴 글을 읽을 사람)
 KOREAN_AREA = re.compile(r"^\d국(\d\d)-")
 # 그래프로 나타내고 해석하는 수학 성취기준(그리기만 하는 성취기준은 learning AUTO_EXCLUDED로
 # 이미 뺌).
@@ -1354,36 +1515,16 @@ KOREAN_AREA = re.compile(r"^\d국(\d\d)-")
 GRAPH_STANDARDS = frozenset({"4수04-01", "4수04-02", "4수04-03", "6수04-02", "6수04-03"})
 
 
-def frame_area(codes: list[str], thinking: str) -> str | None:
-    """국어 성취기준의 일 틀 영역(돌아보기 날도 영역대로, #782 설계 v9). 수학은 None."""
-    if not any(KOREAN_AREA.match(c) for c in codes):
-        return None
-    area = next(m.group(1) for c in codes if (m := KOREAN_AREA.match(c)))
-    return area if area in HELPER_FRAMES else "02"
-
-
 def day_frames(
     days: list[tuple[str, list[str], str]], ways: dict[str, str], rng: random.Random
 ) -> dict[str, dict[str, Any]]:
-    """요일마다 성취기준 코드와, 국어 부탁 날이면 그날 일 종류(work)·대신용 호칭 둘·아이 답의
-    쓰임(내부 칸 dayFrames). days는 (요일, 성취기준 코드, 생각 유형). 같은 호칭이 두 요일에 나오지
-    않게 고른다. #782 설계 v10: 줄거리 지시문에는 work만 주고 roles·use·useWords는 대신용 틀과
-    예전 저장본(부분 다시 생성 #537)용으로 그대로 둔다."""
-    used: set[str] = set()
-    out: dict[str, dict[str, Any]] = {}
-    for day, codes, thinking in days:
-        frame: dict[str, Any] = {"codes": list(codes)}
-        area = frame_area(codes, thinking) if ways.get(day) == ASK else None
-        if area:
-            roles, use, words = HELPER_FRAMES[area]
-            free = [r for r in roles if r not in used] or list(roles)
-            picked = rng.sample(free, min(2, len(free)))
-            used.update(picked)
-            real = next(m.group(1) for c in codes if (m := KOREAN_AREA.match(c)))
-            work = AREA_WORK.get(real) or AREA_WORK[area]
-            frame |= {"work": work, "roles": picked, "use": use, "useWords": list(words)}
-        out[day] = frame
-    return out
+    """요일마다 성취기준 코드(내부 칸 dayFrames). days는 (요일, 성취기준 코드, 생각 유형).
+
+    #971: 부탁 날의 일 종류·대신용 호칭·아이 답의 쓰임(work·roles·use·useWords)은 더 만들지 않는다
+    (이어 가기 날 미션은 돕는 사람의 일이 아니라 그 주 사건 이야기). 예전 저장본의 그 칸은 그대로
+    읽는다(frame_of·day_use). ways·rng는 부르는 쪽 모양을 지키려고 받기만 함."""
+    del ways, rng
+    return {day: {"codes": list(codes)} for day, codes, _ in days}
 
 
 def frame_of(theme: Theme, day: str) -> dict[str, Any]:
@@ -1391,8 +1532,12 @@ def frame_of(theme: Theme, day: str) -> dict[str, Any]:
 
 
 def helper_use_day(theme: Theme, day: dict) -> bool:
-    """#782 설계 v10: 국어 부탁 날(dayFrames에 일 틀이 있는 부탁 날) — helperUse를 쓰는 날."""
-    return mission_way(day) == ASK and bool(frame_of(theme, str(day.get("day"))).get("roles"))
+    """helperUse를 쓰는 날. #971 아침 재설계부터 없음: 쓴 글을 읽을 사람 날도 학생이 지문 속 그
+    사람에게 보내는 글을 써서(그 사람이 읽고 단서를 줌) 게시판 같은 가는 곳이 필요 없다(전에는
+    '게시판을 본 이웃'이 갑자기 나와 아이 글과 단서가 따로 놂, 20테마 측정). 예전 저장본도 쓰지
+    않음."""
+    del theme, day
+    return False
 
 
 # #782 설계 v10: 쓰임 낱말은 helperUse의 마지막 '에·에다·으로·로' 앞 말에서 뽑는다('책 추천
@@ -1413,20 +1558,80 @@ def use_words(text: str) -> list[str]:
 
 
 def day_use(theme: Theme, day: str) -> tuple[str, list[str]]:
-    """국어 부탁 날 아이 답의 쓰임 (글, 쓰임 낱말). 모델이 쓴 helperUse에서 뽑고, 비었거나 낱말이
-    없으면(예전 저장본) dayFrames 쓰임·쓰임 낱말. 국어 부탁 날이 아니면 ('', [])."""
-    frame = frame_of(theme, day)
-    if not frame.get("useWords"):
+    """쓴 글을 읽을 사람 날 아이 글이 가는 곳 (글, 쓰임 낱말, #971). 모델이 쓴 helperUse에서 뽑는다.
+    그 밖의 날은 ('', []). 예전 저장본(부탁 날 dayFrames 쓰임)은 다음 행동 칸이 없어 쓰지 않음."""
+    d = theme_day(theme, day)
+    if not helper_use_day(theme, d):
         return "", []
-    use = str(theme_day(theme, day).get("helperUse") or "").strip()
-    # helperUse가 틀의 쓰임과 같거나 낱말이 없으면(예전 저장본) 틀의 쓰임 낱말로 봄
-    if use != frame.get("use") and (words := use_words(use)):
-        return use, words
-    return str(frame.get("use") or ""), list(frame["useWords"])
+    use = str(d.get("helperUse") or "").strip()
+    return (use, words) if (words := use_words(use)) else ("", [])
+
+
+def next_problems(theme: Theme, d: dict) -> list[str]:
+    """이어 가기 날 다음 행동 칸 검사(#971, 다음 행동 종류가 있는 날만 — 예전 저장본은 안 봄).
+
+    - REQUIRED·LENGTH nextTarget(12자)
+    - NEXT_SOURCE: 만날 사람·읽을 사람이 등장인물(퀴즈를 낸 사람 포함 — 처음부터 답을 알거나 이야기
+      속 사람이라 묻지 않을 까닭이 없음)·그날 장소 사람(helper, 처음부터 말하면 됨)·다른 요일의
+      다음 행동과 같음·그날 장소 이름뿐·찾는 대상과 같음, 칸에 후보 이름이 들어감(잃어버린 것·길
+      찾기는 후보가 장소라 갈 곳이 후보면 답이 드러남), 칸에 특징 표 값 낱말이 들어감(갈 곳
+      '모래밭'이 바닥 특징 '모래'를 미리 알려 주거나 단서와 어긋남)
+    - MATERIAL_NEXT: 지문에 다음 행동 낱말이 없음(다음 행동은 지문 속 사건의 한 부분 — 그때 그
+      자리에 있던 사람·대상이 지나간 자리·쓴 글을 받을 사람). #971 아침 재설계에서 고르기 검사
+      (nextOthers·MATERIAL_CHOICE·NEXT_TOLD)와 미리 말함(NEXT_EARLY)은 뺐다 — 답으로 다음 행동을
+      고르게 하니 매일 '사람 셋 늘어놓고 하나 고르기' 문제가 됨(20테마 측정 7/20)
+    """
+    kind = next_kind(d)
+    if not kind:
+        return []
+    day = d["day"]
+    target = str(d.get("nextTarget") or "").strip()
+    if not target:
+        return [f"REQUIRED {day}.nextTarget"]
+    bad: list[str] = []
+    if len(target) > TEXT_MAX["nextTarget"]:
+        bad.append(f"LENGTH {day}.nextTarget {len(target)}자 > {TEXT_MAX['nextTarget']}")
+    name = compact(target)
+    people = {compact(c.get("name")) for c in theme.get("characters") or []} - {""}
+    why = ""
+    if kind != PLACE and (name in people or any(p and p in name for p in people)):
+        why = "등장인물(이야기 속 사람은 처음부터 물어보면 됨, 그날 처음 만나는 사람으로)"
+    elif kind != PLACE and name == compact(d.get("helper")):
+        why = "그날 장소 사람과 같음(처음부터 말하면 됨, 다른 사람으로)"
+    elif name in {
+        compact(x.get("nextTarget"))
+        for x in theme.get("days") or []
+        if x.get("day") != day and next_kind(x)
+    }:
+        why = "다른 요일과 같은 다음 행동(같은 사람·곳이 두 번 단서를 주면 처음부터 말하면 됨)"
+    elif NEXT_JOSA_END.search(target):
+        why = "끝에 조사가 붙음(학생 화면 이름표 — '숲 해설사님께' 대신 '숲 해설사님')"
+    elif same_as_place(d):
+        why = "그날 장소 이름과 같음(이미 와 있는 곳 — 장소 안·곁의 다른 자리·처음 만나는 사람으로)"
+    elif (t := compact(theme.get("target"))) and (t in name or name in t):
+        why = "찾는 대상과 같음"
+    elif named := [c for c in theme.get("candidates") or [] if c and compact(c) in name]:
+        why = f"후보 이름 {named}이 들어감(답이 드러남)"
+    else:
+        table, _ = feature_table(theme)
+        values = sorted({v for vals in table.values() for v in vals.values() if v})
+        if hits := [v for v in values if mentions_value(v, target)]:
+            why = f"특징 값 낱말 {hits}이 들어감(단서보다 먼저 값을 알려 주거나 단서와 어긋남)"
+    if why:
+        bad.append(f"NEXT_SOURCE {day} nextTarget {why}")
+    material = str(d.get("missionMaterial") or "")
+    if not mentions_next(d, material):
+        bad.append(
+            f"MATERIAL_NEXT {day} missionMaterial에 다음 행동({NEXT_KO[kind]} '{target}')이 없음 — "
+            "그때 그 자리에 있던 사람·대상이 지나간 자리·쓴 글을 받을 사람으로 사건 이야기 속에 "
+            "낱말 그대로 넣음"
+        )
+    return bad
 
 
 def helper_problems(theme: Theme) -> list[str]:
-    """돕는 사람이 앞 요일과 같거나 등장인물·찾는 대상·후보면 그날 돕는 사람을 바꿔 씀(HELPER_SAME).
+    """돕는 사람이 등장인물·찾는 대상·후보면 그날 돕는 사람을 바꿔 씀(HELPER_SAME, #971 자유도부터
+    앞 요일과 같은 사람·사람 없는 날은 됨).
 
     실측 r782-ways-rd4: 등장인물(떡집 사장님·캠핑장 관리인)이 매일 돕는 사람이 되어 같은 사람이 사흘
     '도와주면 본 걸 알려 줄게'를 함('왜 처음부터 안 알려 줘?'). 바꾸는 날은 helper와, 옛 호칭이
@@ -1436,7 +1641,6 @@ def helper_problems(theme: Theme) -> list[str]:
     taken = {compact(c.get("name")) for c in theme.get("characters") or []}
     taken |= {compact(theme.get("target")), *(compact(c) for c in theme.get("candidates") or [])}
     taken.discard("")
-    seen: set[str] = set()
     bad: list[str] = []
     flagged: list[str] = []
     for d in theme.get("days") or []:
@@ -1445,14 +1649,8 @@ def helper_problems(theme: Theme) -> list[str]:
             continue
         # #782 설계 v10: 국어 부탁 날 배정 호칭 검사는 뺌(모델이 그날 일을 하는 사람을 정함).
         # #782 설계 v11: 억지는 미션 검토 STORY_LINK·글 검토·측정 판정이 봄(review_helpers 뺌)
-        why = (
-            "등장인물·찾는 대상·후보가 돕는 사람"
-            if name in taken
-            else "앞 요일과 같은 돕는 사람"
-            if name in seen
-            else ""
-        )
-        seen.add(name)
+        # #971 자유도(2026-11-25): 같은 사람이 여러 날 나와도 됨(앞 요일과 같음 검사 뺌)
+        why = "등장인물·찾는 대상·후보가 돕는 사람" if name in taken else ""
         if not why:
             continue
         flagged.append(d["day"])
@@ -1487,60 +1685,9 @@ def helper_problems(theme: Theme) -> list[str]:
     if len(flagged) >= HELPER_REGEN_DAYS:
         return [
             f"HELPER_WEEK 돕는 사람이 {len(flagged)}일({'·'.join(flagged)}) 등장인물이거나 "
-            "앞 요일과 같음(요일마다 그날 장소의 다른 사람, 등장인물 아님)"
+            "찾는 대상·후보임(그날 장소에 어울리는 다른 사람으로)"
         ]
     return bad
-
-
-# 약속 줄 같음 비교에서 뺄 글자(띄어쓰기·문장부호, #782 설계 v13)
-PROMISE_PUNCT = re.compile(r"[\s,.!?~·…'\"‘’“”]")
-
-
-def same_week_promises(theme: Theme, dialogues: dict[str, list[dict]]) -> dict[str, list[str]]:
-    """같은 주에 돕는 사람의 약속 줄이 글자 그대로 같은 뒤 요일들과 그 사유(#782 설계 v13).
-
-    요일 대화는 따로 동시에 만들어 서로 못 본다. 같은 감각 요일이 둘이면 "그 일을 도와주면, 그때
-    들은 소리를 알려 줄게."처럼 똑같아짐(11·12·13차 매번 1~2건, 저장 결과에서 잘못 잡은 것 0).
-    띄어쓰기·문장부호·끝의 '요'만 다르면 같은 줄로 본다."""
-    seen: dict[str, str] = {}
-    out: dict[str, list[str]] = {}
-    for d in theme.get("days") or []:
-        day, helper = d.get("day"), str(d.get("helper") or "").strip()
-        if mission_way(d) != ASK or not helper:
-            continue
-        for x in dialogues.get(str(day)) or []:
-            text = str(x.get("text") or "")
-            if x.get("speaker") != helper or not ASK_PROMISE_VERB.search(text):
-                continue
-            # 끝의 '요'도 뺌('알려 줄게'·'알려 줄게요'는 같은 줄, 측정 기준과 같은 잣대 — 14차 snd6)
-            key = re.sub(r"요$", "", PROMISE_PUNCT.sub("", text))
-            if key not in seen:
-                seen[key] = str(day)
-                continue
-            out.setdefault(str(day), []).append(
-                f"PROMISE_SAME {day} 약속 줄이 {seen[key]} 요일과 같음('{text}') — "
-                f"같은 뜻을 {seen[key]} 요일과 다른 말로"
-            )
-    return out
-
-
-def ask_promise_missing(day: dict, lines: list[dict[str, str]]) -> bool:
-    """부탁 날 대화에 돕는 사람이 '도와주면 그때 본 걸 알려 줄게'처럼 사건에서 본 것·가진 기록을
-    알려 주겠다는 약속이 없는지."""
-    helper = str(day.get("helper") or "").strip()
-    if mission_way(day) != ASK or not helper:
-        return False
-
-    def kept(text: str) -> bool:
-        m = ASK_PROMISE_VERB.search(text)
-        if not m:
-            return False
-        # '도와주면 알려 줄게'처럼 알려 줄 것을 따로 말하지 않으면 됨. '~을/를/걸 알려 줄게'처럼
-        # 말하면 그것이 본 것·그때·기록이어야 함(실측 '인사말 만들 때 살펴볼 점을'·'고마운 걸')
-        names_thing = re.search(r"(?:을|를|걸)\s*$", text[: m.start()])
-        return not names_thing or bool(ASK_PROMISE_CASE.search(text))
-
-    return not any(kept(x["text"]) for x in lines if x.get("speaker") == helper)
 
 
 def kind_fits(kind: StoryType, feature: str | None, evidence: str | None) -> bool:
@@ -1673,10 +1820,12 @@ PERSON_OF_TARGET = re.compile(r"^\s*(.+?)(?:이|가) 타고 온")
 def clue_person(theme: Theme) -> str | None:
     """모든 단서에 넣을 낱말(CLUE_OWNER, 공백 뺀 꼴): 탈것 찾기의 온 사람('삼촌이 타고 온 탈것' →
     '삼촌'), 소리 탐정의 '소리'(families.clue_word). 그 밖·형식 밖은 None."""
-    t = story_type(theme)
-    if t.clue_word:
-        return t.clue_word
-    if t.code != "VEHICLE":
+    return story_type(theme).clue_word or arrival_person(theme)
+
+
+def arrival_person(theme: Theme) -> str | None:
+    """탈것 찾기의 온 사람(공백 뺀 꼴, '삼촌이 타고 온 탈것' → '삼촌'), 그 밖·형식 밖은 None."""
+    if story_type(theme).code != "VEHICLE":
         return None
     m = PERSON_OF_TARGET.match(str(theme.get("target") or ""))
     return compact(m.group(1)) if m else None
@@ -1866,9 +2015,13 @@ def place_problems(theme: Theme) -> list[str]:
         ]
     )
     cands = [str(c).strip() for c in theme.get("candidates") or []]
+    where = {
+        "여객선": "물가 장소에서만(world·intro에 바다·강가·항구 같은 물가 말이 없음",
+        "경운기": "시골·농장에서만(world·intro에 시골·농장·밭길 같은 말이 없음",
+    }
     return [
-        f"VEHICLE_PLACE 후보 {name}은 물가 장소에서만(world·intro에 바다·강가·항구 같은 물가 말이 "
-        "없음 — 후보를 바꾸거나 물가 장소로)"
+        f"VEHICLE_PLACE 후보 {name}은 {where.get(name, '맞는 장소에서만(')} — 후보를 바꾸거나 "
+        "맞는 장소로)"
         for name, need in t.place_needs
         if name in cands and not need.search(text)
     ]
@@ -1950,13 +2103,13 @@ KO_CLOCK = re.compile(
 
 
 def object_self_trace(theme: Theme, day: dict) -> bool:
-    """맡겨 둔 대상 자체의 흔적 단서인지(#782 설계 v6): 맡겨 두는 종류 + 부탁 날 + 흔적 + 대상
-    물건 특징."""
+    """맡겨 둔 대상 자체의 흔적 단서인지(#782 설계 v6): 맡겨 두는 종류 + 이어 가기 날 + 흔적 +
+    대상 물건 특징."""
     feature = str((day.get("condition") or {}).get("feature") or "")
     clue = str(day.get("clue") or "")
     return (
         kept_target(theme)
-        and mission_way(day) == ASK
+        and mission_way(day) == FOLLOW
         and (day.get("evidence") or {}).get("kind") == "TRACE"
         and (
             bool(OBJECT_SELF_FEATURE.search(feature))
@@ -1988,10 +2141,13 @@ def kept_trace_problems(theme: Theme) -> list[str]:
                 "자기가 줍거나 날랐다고 씀(맡겨지기 전에 그 물건이 놓여 있을 때나 주운 사람이 들고 "
                 "지날 때 곁에서 본 것으로, '맡겨지기 전에 그 ○○가 놓여 있을 때 보니 ~')"
             )
-        if KEPT_SELF.search(clue) and "관리실" not in str(d.get("helper") or ""):
+        # #971: 이어 가기 날 단서를 말하는 사람은 다음 행동으로 만난 사람(nextTarget)
+        teller = str((d.get("nextTarget") if next_kind(d) else d.get("helper")) or "")
+        if KEPT_SELF.search(clue) and "관리실" not in teller:
             bad.append(
-                f"KEPT_PLACE {d['day']} clue 대상은 관리실에 맡겨 두었는데 돕는 사람이 자기가 맡아 "
-                "두었거나 맡겼다고 씀(맡긴 곳은 관리실, 돕는 사람은 맡겨지기 전에 본 사람)"
+                f"KEPT_PLACE {d['day']} clue 대상은 관리실에 맡겨 두었는데 단서를 말하는 사람이 "
+                "자기가 맡아 두었거나 맡겼다고 씀(맡긴 곳은 관리실, 그 사람은 맡겨지기 전에 본 "
+                "사람)"
             )
     return bad
 
@@ -2263,18 +2419,38 @@ def cut_target_problems(theme: Theme) -> list[str]:
     t = story_type(theme)
     bad = []
     for scene, key in (("INTRO", "introCuts"), ("OUTRO", "outroCuts")):
+        hidden = type_cuts(t, len(theme.get(key) or []) or CUTS)  # #779 컷 수에 맞춘 컷 번호
         for i, cut in enumerate(theme.get(key) or [], 1):
             for k in ("scene", "action"):
                 text = str(cut.get(k) or "")
-                if (scene, i) in t.hidden_target_cuts and (word := cut_target_word(theme, text)):
+                if (scene, i) in hidden.hidden_target and (word := cut_target_word(theme, text)):
                     bad.append(
                         f"CUT_TARGET {key}{i}.{k} 대상이 나오지 않는 컷에 찾는 대상 낱말 "
                         f"'{word}'(없다는 말도 쓰지 않음)"
                     )
-                if (scene, i) in t.hidden_candidate_cuts and (
+                if (scene, i) in hidden.hidden_candidate and (
                     names := candidate_names(theme, text)
                 ):
                     bad.append(f"CUT_TARGET {key}{i}.{k} 후보가 나오지 않는 컷에 후보 이름 {names}")
+                # #779: 동물을 뺀 종료 컷(target_off_cuts)에 '동물'로 쓰면 이름 검사를 지나가 그
+                # 컷 그림에 동물이 나왔음(5차 콘티 종료 6컷 "동물이 길을 향한다")
+                elif (scene, i) in t.target_off_cuts and (
+                    word := next((w for w in t.owner_words if w in text), None)
+                ):
+                    bad.append(
+                        f"CUT_TARGET {key}{i}.{k} 동물이 나오지 않는 컷에 '{word}'(이미 떠남)"
+                    )
+                # 탈것 찾기 시작 1컷(평소 모습)에 온 사람을 쓰면 2컷 "와 계시네!"(깜짝 방문)와
+                # 어긋남(1단계 실측 2026-11-23, 1컷에 짐을 정리하는 삼촌)
+                if (
+                    (scene, i) == ("INTRO", 1)
+                    and (who := arrival_person(theme))
+                    and who in compact(text)
+                ):
+                    bad.append(
+                        f"CUT_TARGET {key}{i}.{k} 시작 1컷(평소 모습)에 찾아올 사람 '{who}'"
+                        "(2컷에서 처음 보임, 없다는 말도 쓰지 않음)"
+                    )
     return bad
 
 
@@ -2285,7 +2461,16 @@ def candidate_name_fields(theme: Theme) -> list[tuple[str, str]]:
     """
     fields = [
         (k, intro_story(theme) if k == "intro" else str(theme.get(k) or ""))
-        for k in ("title", "world", "intro", "bigQuestion", "styleNote", "outfit", "incident")
+        for k in (
+            "title",
+            "world",
+            "intro",
+            "bigQuestion",
+            "styleNote",
+            "outfit",
+            "incident",
+            "introPlace",
+        )
     ]
     fields += [
         (f"{d['day']}.{k}", str(d.get(k) or ""))
@@ -2321,7 +2506,46 @@ def day_text_max(day: dict, key: str, theme: Theme | None = None) -> int:
         or (theme is not None and clue_person(theme))
     ):
         return TRACE_CLUE_MAX
+    if key == "missionMaterial" and theme is not None and theme.get("grade") in MATERIAL_MAX:
+        codes = frame_of(theme, str(day.get("day") or "")).get("codes") or []
+        return material_max_for(int(theme["grade"]), codes)
+    if key == "question":  # #971 새 흐름 문제 초안(학년별, 학년을 모르면 가장 긴 값)
+        grade = (theme or {}).get("grade")
+        return QUESTION_MAX.get(int(grade), max(QUESTION_MAX.values())) if grade else 280
     return TEXT_MAX[key]
+
+
+NARRATION_QUOTE = re.compile(r"[‘“\"][^’”\"]*[’”\"]")
+
+
+def narration_styles(text: str | None) -> set[str]:
+    """이야기 글 문장 끝 말투(따옴표 속 말은 빼고): '다'로 끝나면 '-다', 그 밖 한글로 끝나면 '-어'.
+    저장 142테마의 따옴표 밖 '다'로 끝나는 문장 227개가 모두 '-다' 말투였음(낱말 끝 '바다.' 같은
+    오탐 0)."""
+    plain = NARRATION_QUOTE.sub("", text or "")
+    return {
+        "-다" if e.endswith("다") else "-어" for e in re.findall(r"([가-힣]+)[.!?](?=\s|$)", plain)
+    }
+
+
+def narration_problems(theme: Theme) -> list[str]:
+    """한 이야기 글 안에서 '-어'·'-다' 말투가 섞인 곳(NARRATION_RULE, 칸 고쳐 쓰기). 끝 이야기는
+    정리(outroRecap)와 마무리 장면을 코드가 이어 붙이므로 둘을 함께 보고, 정리와 다른 쪽을 고침."""
+    bad = []
+    if len(narration_styles(intro_story(theme))) > 1:
+        bad.append("NARRATION_MIX intro 시작 이야기 안에서 '-어'와 '-다' 말투가 섞임(하나로)")
+    if "outroStory" in theme:
+        recap = narration_styles(theme.get("outroRecap"))
+        story = narration_styles(theme.get("outroStory"))
+        if len(recap) > 1:
+            bad.append("NARRATION_MIX outroRecap 끝맺음 정리 안에서 '-어'와 '-다' 말투가 섞임")
+        elif len(story) > 1 or (recap and story and recap != story):
+            want = next(iter(recap), "")
+            bad.append(
+                f"NARRATION_MIX outro 마무리 장면 말투가 섞이거나 앞 정리({want})와 다름 — 정리와 "
+                "같은 말투로, 첫 문장은 정리에서 이어지게"
+            )
+    return bad
 
 
 def intro_story(theme: Theme) -> str:
@@ -2477,6 +2701,8 @@ def with_first_line(theme: Theme, day: str, lines: list[dict], grade: int) -> li
     넘으면 모델의 앞쪽 줄(오늘 온 까닭을 되풀이하는 줄)부터 지워 맞춘다(#782 설계 v4 B2: 3차 측정
     way4 'LINE_COUNT 6줄'로 그날 대화가 빠짐). 마지막 줄(뭉치)은 지우지 않는다. 까닭이 첫 줄로 쓸
     수 없으면(first_line_problems) 코드 문장으로 붙인다(#782 설계 v7)."""
+    if free_day(theme_day(theme, day)):  # #971 새 흐름: 대화는 줄거리가 첫 줄부터 씀
+        return list(lines)
     step = first_line_text(theme, day)
     if not step:
         return list(lines)
@@ -2492,6 +2718,9 @@ def fill_day_steps(theme: Theme) -> Theme:
     쓰고(코드가 쓰면 한 주가 같은 꼴), 코드 문장은 빈 칸·두 번 고쳐도 걸릴 때만(fix_theme)."""
     days = theme.get("days") or []
     for i, d in enumerate(days):
+        # #971 한 묶음: 자유 요일은 오늘 온 까닭 칸이 없음(대화가 첫 줄부터)
+        if free_day(d):
+            continue
         if isinstance(d, dict) and d.get("place") and not str(d.get("dayStep") or "").strip():
             d["dayStep"] = day_step_text(theme, i)
     return theme
@@ -2521,7 +2750,10 @@ def day_step_problems(theme: Theme) -> list[str]:
 
     - DAY_STEP_MADE 화~금: 어제 돕는 사람이 하지 않은 일·오늘 할 일, 어제·오늘이 아닌 다른 날
       돕는 사람(그 사람과 오늘 사이에 일이 없음)
-    - SELF_NAME 모든 요일: 대화 첫 줄로 첫 등장인물이 말하는데 자기 이름"""
+    - SELF_NAME 모든 요일: 대화 첫 줄로 첫 등장인물이 말하는데 자기 이름
+    - DAY_STEP_SAME(#971): 같은 꼴로 시작하거나 끝나는 날이 셋 이상(r971-b5 auto4 다섯 날 '나는 ~
+      살펴보려 해', new6b 다섯 날 '나는 ~ 살펴보러 왔어') — 셋째 날부터 고쳐 씀(상한 뒤에는 넘어감,
+      코드 문장으로 바꾸지 않음)"""
     days = theme.get("days") or []
     if tuple(d.get("day") for d in days) != DAYS:  # 요일이 어긋나면 DAYS가 먼저 잡음(어제가 없음)
         return []
@@ -2556,6 +2788,45 @@ def day_step_problems(theme: Theme) -> list[str]:
                 f"SELF_NAME {d['day']} dayStep에 '{first_speaker(theme)}' 이름(대화 첫 줄로 그 "
                 "인물이 직접 하는 말이라 자기 이름을 쓰지 않음, '나'의 말로)"
             )
+    # 코드 문장(빈 칸·두 번째 고쳐 쓰기)은 같은 꼴 검사에서 뺌(코드 문장은 검사를 모두 통과해야 함)
+    model_days = [
+        d
+        for i, d in enumerate(days)
+        if str(d.get("dayStep") or "").strip() != day_step_text(theme, i)
+    ]
+    return bad + day_step_same(model_days)
+
+
+# 오늘 온 까닭을 매일 같은 말로 여는 낱말(장소·사람 이름으로 여는 것은 같은 꼴로 보지 않음)
+STEP_OPENERS = frozenset({"나는", "난", "나도", "우리는", "우리", "오늘은", "오늘", "저는"})
+
+
+def step_keys(step: str) -> tuple[str, str]:
+    """오늘 온 까닭의 시작 말(STEP_OPENERS 낱말일 때만)과 끝 말(문장부호를 뺀 마지막 네 글자)."""
+    text = re.sub(r"[.!?~…\s]+$", "", step.strip())
+    words = text.split()
+    opener = words[0] if words and words[0] in STEP_OPENERS else ""
+    return (opener, re.sub(r"\s", "", text)[-4:])
+
+
+def day_step_same(days: list[dict]) -> list[str]:
+    """같은 주 오늘 온 까닭이 같은 꼴로 시작·끝나는 날이 셋 이상이면 셋째 날부터(DAY_STEP_SAME)."""
+    keys = {d["day"]: step_keys(str(d.get("dayStep") or "")) for d in days if d.get("dayStep")}
+    bad: list[str] = []
+    for slot, what in ((0, "시작"), (1, "끝")):
+        seen: dict[str, list[str]] = {}
+        for day, key in keys.items():
+            if key[slot]:
+                seen.setdefault(key[slot], []).append(day)
+        for word, group in seen.items():
+            for day in group[2:]:
+                reason = (
+                    f"DAY_STEP_SAME {day} dayStep에 같은 주 {len(group)}일이 같은 {what} "
+                    f"말('{word}') "
+                    "— 요일마다 다른 말투(놀람·물음·다짐)로"
+                )
+                if not any(r.startswith(f"DAY_STEP_SAME {day} ") for r in bad):
+                    bad.append(reason)
     return bad
 
 
@@ -2699,6 +2970,10 @@ def _known_subject(theme: Theme, before: str, first_person: bool) -> str | None:
             return "child"
         if len(tok) >= 2 and SUBJECT_TOKEN.fullmatch(tok) and not KNOWN_NOT_SUBJECT.search(tok):
             return "other"
+        # r971-week3i wk1g6: 받침 뒤 주어 '이'(직원이)를 몰라 더 앞의 아이 이름을 주어로 잡음
+        # ('도하는 직원이 주운 상자' → INTRO_FOUND 오탐, 고친 시작 이야기가 같은 말을 되풀이)
+        if len(tok) >= 3 and tok.endswith("이") and tok not in NOT_SUBJECT:
+            return "other"
     return None
 
 
@@ -2838,7 +3113,28 @@ def finalize_texts(theme: Theme) -> Theme:
     시각을
     빼기로 함, 실측 시각·'그때'로 시작하는 단서 58/180).
     """
-    return compose_outro(compose_intro(fill_day_steps(normalize_clue_source(theme))))
+    return compose_outro(
+        compose_intro(fill_day_steps(normalize_clue_source(repair_questions(theme))))
+    )
+
+
+def repair_questions(theme: Theme) -> Theme:
+    """자유 요일 문제 초안이 자료(missionMaterial)를 말 바꿔 넣었으면 자료 원문 + 시키는 말로 다시
+    맞춘다(제자리, #971 한 묶음). r971-f5·g5: 줄거리 몇 개가 다섯 요일 모두 자료를 말 바꿔 넣어
+    QUESTION_MATERIAL 84번 — 칸 고쳐 쓰기 두 번에도 3일씩 남아 줄거리를 다시 만들며 마감에 걸림.
+    시키는 말(ASK_END로 끝나는 문장)이 없으면 그대로 둔다(QUESTION_MATERIAL이 잡음)."""
+    for d in theme.get("days") or []:
+        if not isinstance(d, dict) or not free_day(d):
+            continue
+        material = str(d.get("missionMaterial") or "").strip()
+        question = str(d.get("question") or "").strip()
+        if not material or not question or _covered(material, question) >= MATERIAL_COVER:
+            continue
+        parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+|\n+", question) if p.strip()]
+        asks = [p for p in parts if ASK_END.search(p)]
+        if asks:
+            d["question"] = f"{material} {' '.join(asks)}"
+    return theme
 
 
 def plan_slot(theme: Theme, day: str) -> dict[str, str | None] | None:
@@ -2925,34 +3221,53 @@ def set_text_at(theme: Theme, path: str, text: str) -> None:
 def text_max(path: str, theme: Theme | None = None) -> int:
     key = path.rpartition(".")[2]
     if key == "caption":
+        if theme is not None and (m := re.match(r"(introCuts|outroCuts)", path)):
+            return cut_layout.CAPTION_MAX.get(len(theme.get(m.group(1)) or []), CAPTION_MAX)
         return CAPTION_MAX
     if key in ("scene", "action"):
         return CUT_TEXT_MAX
     if path == "outro" and theme is not None and "outroStory" in theme:
         return OUTRO_STORY_MAX
+    if path == "outroRecap":  # #971 작가 끝맺음 요약만 다시 맞출 때
+        return OUTRO_RECAP_MAX
     head = path.partition(".")[0]
-    if theme is not None and key == "clue" and head in DAYS:
+    if theme is not None and key in ("clue", "missionMaterial", "question") and head in DAYS:
         return day_text_max(theme_day(theme, head), key, theme)
+    if key == "question":  # #971 새 흐름 문제 초안(줄거리를 모르면 가장 긴 학년 값)
+        return max(QUESTION_MAX.values())
     return TEXT_MAX[key]
 
 
-def mungchi_clauses(text: str) -> list[str]:
+def mungchi_clauses(text: str, names: list[str] | tuple[str, ...] = ()) -> list[str]:
     """콘티 문장에서 뭉치가 주어인 마디. 뭉치가 나오는 컷에만 쓴다.
 
     '…고 '·'…며 '·'…가운데 '·'…동안 '·쉼표로 마디를 나눈다. '뭉치와 민지가'·'모두'처럼 함께 하는
     주어도 뭉치 마디이고 '뭉치를'·'뭉치 곁에서'는 아니다. 다른 사람이 주어(…이·…가, 마디 첫 낱말
-    …는·…들은)인 마디는 빼고, 주어가 없는 마디는 앞 마디의 주어를 잇는다(첫 마디는 뭉치).
+    …는·…들은, 인물 이름·'…님' 뒤 은·는)인 마디는 빼고, 주어가 없는 마디는 앞 마디의 주어를
+    잇는다(첫 마디는 뭉치).
+
+    #779(대표 5종 콘티 2026-11-19): 받침 있는 이름 뒤 '은'('예린은 염소를 안고')을 다른 사람 주어로
+    못 봐 엔딩 컷(찾은 염소를 안은 채 뭉치에게 고마워함)이 뭉치 손 동작으로 걸렸음. 받침 뒤 '은'을
+    모두 주어로 보면 '작은 상자'의 '작은'도 걸려 진짜 뭉치 동작을 놓치므로 인물 이름과 '…님'만.
     """
     out: list[str] = []
     mungchi = True
+    people = "|".join(re.escape(n) for n in names if n and n != "뭉치")
+    other = re.compile(
+        rf"(?:^|\s)(?:{people})(?:은|는)\s|^\S+님(?:은|는)\s" if people else r"^\S+님(?:은|는)\s"
+    )
     for part in re.split(r"(?<=[고며]) |(?<=가운데) |(?<=동안) |[,.] ", text):
         if re.search(r"뭉치(?:가|는|도|와|과|랑|하고)(?:\s|$)", part) or re.match(
             r"(?:모두|다 ?같이|다 ?함께|함께)", part
         ):
             mungchi = True
-        elif re.match(r"\S+(?:는|들은|도)\s", part) or any(
-            not w.endswith(NOT_SUBJECT)
-            for w in re.findall(r"(?:^|(?<=\s))(\S+(?:이|가))(?=\s)", part)
+        elif (
+            re.match(r"\S+(?:는|들은|도)\s", part)
+            or other.search(part)
+            or any(
+                not w.endswith(NOT_SUBJECT)
+                for w in re.findall(r"(?:^|(?<=\s))(\S+(?:이|가))(?=\s)", part)
+            )
         ):
             mungchi = False
         if mungchi:
@@ -2960,14 +3275,32 @@ def mungchi_clauses(text: str) -> list[str]:
     return out
 
 
-def cut_action_problems(text: str, has_mungchi: bool = True) -> list[str]:
-    """뭉치가 손·팔다리를 쓰는 동작(뭉치가 나오는 컷만), 화면 쪽으로 다가오거나 나가는 동작."""
-    clauses = mungchi_clauses(text) if has_mungchi else []
-    hands = [w for w in MUNGCHI_HAND_WORDS if any(w in c for c in clauses)]
+def cut_action_problems(
+    text: str,
+    has_mungchi: bool = True,
+    may_run: bool = False,
+    names: list[str] | tuple[str, ...] = (),
+) -> list[str]:
+    """뭉치가 손·팔다리를 쓰거나 뛰는 동작(뭉치가 나오는 컷만), 화면 쪽으로 다가오거나 나가는 동작.
+
+    may_run(출동 컷)이면 뭉치의 달리기 낱말(MUNGCHI_RUN_WORDS)은 걸지 않는다(#779).
+    """
+    clauses = mungchi_clauses(text, names) if has_mungchi else []
+    words = [w for w in MUNGCHI_HAND_WORDS if not (may_run and w in MUNGCHI_RUN_WORDS)]
+    hands = [w for w in words if any(w in c for c in clauses)]
     near = [w for w in APPROACH_WORDS if w in text]
+    plain = text
+    for neg in AIR_HAND_NOT:
+        plain = plain.replace(neg, "")
+    air = [w for w in AIR_HAND_WORDS if w in plain]
     out = []
     if hands:
         out.append(f"뭉치가 손·팔다리를 쓰는 동작({', '.join(hands)}), 손짓은 사람만")
+    if air and has_mungchi:  # 뭉치가 나오는 컷만(2026-11-23 설계 v2: 사람만 나오는 컷은 손뼉 됨)
+        out.append(
+            f"공중 손짓({', '.join(air)})은 뭉치가 나오는 컷에서는 사람도 쓰지 않음"
+            "(폴짝 뛰거나 웃는 것으로)"
+        )
     if near:
         out.append(f"화면 쪽으로 다가오거나 화면 밖으로 나가는 동작({', '.join(near)})")
     return out
@@ -3027,7 +3360,8 @@ def check_logic(theme: Theme, cands: list[str], answer: str, days: list[dict]) -
         day, cond = d["day"], d.get("condition") or {}
         if is_story(cond):  # 사건 단서: 아무 후보도 빼지 않고 후보 이름·특징 값을 말하지 않음
             hits = story_value_hits(theme, table, d.get("clue"))
-            # #782 설계 v8: 탈것 사건 단서의 '바퀴'(바퀴 자국은 자전거·킥보드만 남김)
+            # #782 설계 v8: 탈것 사건 단서의 '바퀴'(바퀴로 오는 탈것만 자국을 남겨 기차·여객선이
+            # 빠짐 — #971 뒤 버스·자동차·오토바이·경운기도 바퀴 자국)
             if story_type(theme).code == "VEHICLE" and "바퀴" in str(d.get("clue") or ""):
                 hits = [*hits, "바퀴"]
             if hits:
@@ -3059,44 +3393,49 @@ def check_logic(theme: Theme, cands: list[str], answer: str, days: list[dict]) -
                 f"허용 {sorted(allowed)}·빠짐 {sorted(out_vals)} — 직접 본 사람이 'A나 B'로 말하지 "
                 "않게)"
             )
-        clue = compact(d.get("clue"))
-        missing = [a for a in sorted(allowed) if not value_in_text(a, d.get("clue"))]
-        outside = [
-            v
-            for v in sorted(set(vals.values()) - allowed)
-            if compact(v) in clue and not any(compact(v) in compact(a) for a in allowed)
-        ]
-        if negative_form(d):  # 빠지는 값을 부정으로 말함('나무는 아니었어') — 허용 값은 안 씀
-            # #782 설계 v8: 부정문 안에 허용 값이 섞이면 무엇이 빠지는지 흐려짐(코드 틈)
-            mixed = [
-                a
-                for a in sorted(allowed)
-                if value_in_text(a, d.get("clue"))
-                and not any(compact(a) in compact(e) for e in cond["excluded"])
+        # #971 한 묶음(사용자 결정 2026-11-24): 자유 요일 단서는 자료와 같은 쪽의 사실을 아이 말로
+        # 씀 — 값 낱말·부정형 강제(CLUE_TEXT)는 자료와 반대로 쓰게 만들어 뺌(r971-g5 hand3 화 '돌을
+        # 깔았어' → '돌길이 아니었어'). 단서와 조건이 맞는지는 글 검토 CLUE_LOGIC이 봄
+        if not free_day(d):
+            clue = compact(d.get("clue"))
+            missing = [a for a in sorted(allowed) if not value_in_text(a, d.get("clue"))]
+            outside = [
+                v
+                for v in sorted(set(vals.values()) - allowed)
+                if compact(v) in clue and not any(compact(v) in compact(a) for a in allowed)
             ]
-            if mixed:
+            if negative_form(d):  # 빠지는 값을 부정으로 말함('나무는 아니었어') — 허용 값은 안 씀
+                # #782 설계 v8: 부정문 안에 허용 값이 섞이면 무엇이 빠지는지 흐려짐(코드 틈)
+                mixed = [
+                    a
+                    for a in sorted(allowed)
+                    if value_in_text(a, d.get("clue"))
+                    and not any(compact(a) in compact(e) for e in cond["excluded"])
+                ]
+                if mixed:
+                    bad.append(
+                        f"CLUE_TEXT {day} clue 빠지는 값을 부정으로 말하면서 허용 값 {mixed} "
+                        "낱말도 씀(빠지는 값만 '…는 아니었어')"
+                    )
+                missing, outside = [], []
+            elif cond.get("excluded"):  # #782 설계 v3: 허용 값이 둘 이상이면 늘어놓지 않고 부정으로
                 bad.append(
-                    f"CLUE_TEXT {day} clue 빠지는 값을 부정으로 말하면서 허용 값 {mixed} "
-                    "낱말도 씀(빠지는 값만 '…는 아니었어')"
+                    f"CLUE_TEXT {day} clue 빠지는 값 {cond['excluded']}을 '없었다·않았다'처럼 본 "
+                    f"것 "
+                    "없이 씀 — 본 것·들은 것이 그 값이 아니었다고('내가 본 바닥은 나무는 "
+                    "아니었어', 직접 본 사람은 하나만 봄)"
+                    if ABSENT_FORM.search(str(d.get("clue") or ""))
+                    else f"CLUE_TEXT {day} clue 허용 값을 '나'로 늘어놓지 말고 빠지는 값 "
+                    f"{cond['excluded']}을 부정으로 씀('…는 아니었어', 직접 본 사람은 하나만 봄)"
                 )
-            missing, outside = [], []
-        elif cond.get("excluded"):  # #782 설계 v3: 허용 값이 둘 이상이면 늘어놓지 않고 부정으로
-            bad.append(
-                f"CLUE_TEXT {day} clue 빠지는 값 {cond['excluded']}을 '없었다·않았다'처럼 본 것 "
-                "없이 씀 — 본 것·들은 것이 그 값이 아니었다고('내가 본 바닥은 나무는 "
-                "아니었어', 직접 본 사람은 하나만 봄)"
-                if ABSENT_FORM.search(str(d.get("clue") or ""))
-                else f"CLUE_TEXT {day} clue 허용 값을 '나'로 늘어놓지 말고 빠지는 값 "
-                f"{cond['excluded']}을 부정으로 씀('…는 아니었어', 직접 본 사람은 하나만 봄)"
-            )
-            missing, outside = [], []
-        if missing:  # 문장이 조건보다 좁으면 표보다 일찍 답이 정해짐(시험 lab3-beach5-1)
-            bad.append(
-                f"CLUE_TEXT {day} clue 단서 문장에 허용 값 {missing} 낱말이 없음(허용 값 "
-                f"{sorted(allowed)}을 그대로 씀)"
-            )
-        if outside:
-            bad.append(f"CLUE_TEXT {day} clue 단서 문장에 허용 밖 값 {outside} 낱말이 있음")
+                missing, outside = [], []
+            if missing:  # 문장이 조건보다 좁으면 표보다 일찍 답이 정해짐(시험 lab3-beach5-1)
+                bad.append(
+                    f"CLUE_TEXT {day} clue 단서 문장에 허용 값 {missing} 낱말이 없음(허용 값 "
+                    f"{sorted(allowed)}을 그대로 씀)"
+                )
+            if outside:
+                bad.append(f"CLUE_TEXT {day} clue 단서 문장에 허용 밖 값 {outside} 낱말이 있음")
         fit = [c for c in cands if vals[c] in allowed]
         if vals[answer] not in allowed:
             bad.append(f"LOGIC {day} 단서가 정답을 뺌(정답 값 {vals[answer]})")
@@ -3229,7 +3568,8 @@ def _search_logic_fix(
             for combo in itertools.combinations(others, r)
         ]
         now = set(cond.get("allowed") or [])
-        opts = [{**cond, "kind": k, "allowed": a} for a in sets for k in ("RULE", "HINT")]
+        # #971 설계 v2: HINT는 쓰지 않음(frame_logic) — 빼지 않는 날로 바꿀 때는 사건 단서만
+        opts = [{**cond, "kind": "RULE", "allowed": a} for a in sets]
         opts = [o for o in opts if not (o["kind"] == cond.get("kind") and set(o["allowed"]) == now)]
         # 후보를 빼지 않는 날로 바꿀 때는 사건 단서도 후보(#782 테마 짜임)
         opts.append({"kind": STORY, "feature": "", "allowed": []})
@@ -3364,7 +3704,9 @@ def outro_recap(theme: Theme) -> str:
     """
     # 말투는 마무리 장면 끝에 맞춤: '…요.'면 '빠졌어요', '…다.'면 '빠졌다', 그 밖은 '빠졌어'
     # (실측 2026-11-16: 정리는 '빠졌어'인데 마무리 장면은 '찾았다'로 끝나 섞임)
-    story = str(theme.get("outroStory") or "").strip()
+    # 따옴표 대사로 끝나면 지문 끝을 봄(저장 끝 이야기 721개 중 4개가 '…말했다. “맞아!”'로
+    # 끝나 '-어'로 맞춤)
+    story = NARRATION_QUOTE.sub("", str(theme.get("outroStory") or "")).strip()
     ending = (
         "요" if re.search(r"요[.!?]?$", story) else "다" if re.search(r"다[.!?]?$", story) else ""
     )
@@ -3418,7 +3760,13 @@ def compose_outro(theme: Theme) -> Theme:
     """
     if "outroStory" in theme:
         story = str(theme.get("outroStory") or "").strip()
-        theme["outro"] = f"{outro_recap(theme)} {story}".strip()
+        # #971 자유도(2026-11-25): 작가가 쓴 정리(outroRecap)를 쓰고, 길거나 정답 이름이 없으면
+        # 코드 정리로(고쳐 쓰기 호출 없음). 단서와 맞는지는 설계 검토 STORY_FIT이 봄
+        recap = str(theme.get("outroRecap") or "").strip()
+        answer = compact(theme.get("answer"))
+        if len(recap) > OUTRO_RECAP_MAX or not answer or answer not in compact(recap):
+            recap = outro_recap(theme)
+        theme["outro"] = f"{recap} {story}".strip()
     return theme
 
 
@@ -3434,39 +3782,122 @@ def elimination_summary(theme: Theme) -> str:
     return ", ".join(parts) + f" → 남은 정답 {theme.get('answer')}"
 
 
-def check_cuts(theme: Theme) -> list[str]:
-    """시작·종료 영상 콘티: 정확히 4컷, 칸 비지 않음, 문구 길이, 뭉치 표정.
+def clear_off_captions(theme: Theme) -> None:
+    """자막 없는 컷의 caption을 비운다(#779 6컷 틀 B안: 자막은 중요한 순간 컷에만, 다시 생성 없이
+    코드가 비움). 예전 4컷은 모든 컷이 자막 컷이라 그대로."""
+    for scene, key in (("INTRO", "introCuts"), ("OUTRO", "outroCuts")):
+        cuts = theme.get(key) or []
+        specs = cut_layout.layout(len(cuts))[scene]
+        for i, cut in enumerate(cuts, 1):
+            if i <= len(specs) and not specs[i - 1].caption:
+                cut["caption"] = ""
 
-    시작 콘티 1·2(평소 모습·사건)는 뭉치가 나오지 않아 mungchiMood가 none이고, 3·4(출동·현장
-    도착)는 뭉치가 나와 none이 아니다. 그림에 나오면 안 되는 대상·후보 이름은 CUT_TARGET(#765).
+
+THANKS = re.compile(r"고마|고맙|감사")  # 종료 6컷 감사 말(#779 CUT_THANKS)
+
+
+def caption_speaker(text: str) -> str | None:
+    """'이름: 대사' 꼴 자막의 이름(꼴이 아니면 None)."""
+    m = re.match(r"^\s*([^:：\s][^:：]{0,14}?)\s*[:：]\s*\S", text)
+    return m.group(1).strip() if m else None
+
+
+def caption_problems(theme: Theme, scene: str, i: int) -> list[str]:
+    """자막 있는 컷의 자막 꼴(#779 사용자 결정 2026-11-19): 비지 않음, 글자 상한, 6컷은 '이름: 대사'
+    이고 말하는 사람이 그 컷에 보임(뭉치 혼자 컷은 뭉치, 사람 컷은 그 컷 scene·action에 나오는
+    인물, 함께 컷은 뭉치나 인물). 시작 1컷은 이름 없는 장면 소개. 자막 없는 컷은 보지 않음."""
+    key = "introCuts" if scene == "INTRO" else "outroCuts"
+    n = len(theme.get(key) or [])
+    cut = theme[key][i - 1]
+    spec = cut_layout.spec(scene, i, n)
+    text = str(cut.get("caption") or "").strip()
+    if not spec.caption:
+        return []
+    if not text:
+        return [f"REQUIRED {key}{i}.caption"]
+    bad = []
+    limit = cut_layout.CAPTION_MAX.get(n, CAPTION_MAX)
+    if len(text) > limit:
+        bad.append(f"LENGTH {key}{i}.caption {len(text)}자 > {limit}")
+    if n == 4 or spec.narrator:  # 예전 4컷(내레이터 자막)·시작 1컷 장면 소개
+        return bad
+    name = caption_speaker(text)
+    people = [str(c.get("name") or "") for c in theme.get("characters") or [] if c.get("name")]
+    where = f"{cut.get('scene') or ''} {cut.get('action') or ''}"
+    matched = [p for p in people if name and (p == name or name in p or p in name)]
+    # 공개 때 처음 나오는 사람(시간 탐정의 그 일을 한 사람 등, 등장인물 목록 밖 — #782 WHEN_DOER)도
+    # 그 컷 장면에 나오면 말할 수 있음(11종류 확인 2026-11-24: 막아 두자 확인 자막을 아이가 대신함)
+    if name and not matched and name != "뭉치" and name in where:
+        matched = [name]
+    if name is None:
+        bad.append(f"CUT_SPEAKER {key}{i}.caption '이름: 대사' 꼴이 아님")
+    elif spec.mungchi_alone and name != "뭉치":
+        bad.append(f"CUT_SPEAKER {key}{i}.caption 뭉치 혼자 나오는 컷이라 말하는 사람은 '뭉치'")
+    elif spec.who in ("PEOPLE", "OBJECT") and not matched:
+        bad.append(
+            f"CUT_SPEAKER {key}{i}.caption 사람만 나오는 컷이라 말하는 사람은 그 컷에 보이는 인물"
+            f"({', '.join(people)}) 중 한 명('{name}' 아님)"
+        )
+    elif spec.who == "GROUP" and name != "뭉치" and not matched:
+        bad.append(
+            f"CUT_SPEAKER {key}{i}.caption 말하는 사람은 뭉치나 그 컷에 보이는 인물"
+            f"({', '.join(people)}) 중 한 명('{name}' 아님)"
+        )
+    elif matched and not any(p in where or name in where for p in matched):
+        bad.append(f"CUT_SPEAKER {key}{i}.caption '{name}'이(가) 그 컷 scene·action에 나오지 않음")
+    answer = str(theme.get("answer") or "").strip()
+    if (scene, i) == ("OUTRO", 1) and answer and not mentions_value(answer, text):
+        bad.append(f"CUT_ANSWER {key}{i}.caption 뭉치가 정답({answer})을 말해야 함")
+    # 4테마 확인(2026-11-24): 소리 탐정에서 답을 모르던 할머니가 '딩동댕'을 함 — 답을 알던 사람의
+    # 확인 말은 줄거리 종류 규칙에 그 말이 정해진 종류(퀴즈)만, 검사는 종류 규칙 글을 그대로 따름
+    if (scene, i) == ("OUTRO", 3) and "딩동댕" in text and "딩동댕" not in story_type(theme).rules:
+        bad.append(
+            f"CUT_KNOWER {key}{i}.caption 이 종류는 답을 알던 사람이 없어 '딩동댕'을 쓰지 않음"
+            "(공개에 놀라는 말 — 예: '와! 뭉치 말대로 ○○였구나!')"
+        )
+    if (scene, i) == ("OUTRO", 6) and (
+        name == "뭉치" or not THANKS.search(text) or "뭉치" not in text
+    ):
+        bad.append(
+            f"CUT_THANKS {key}{i}.caption 그 컷에 보이는 인물이 뭉치에게 고마워하는 말"
+            "(예: '아린: 고마워, 뭉치!')"
+        )
+    return bad
+
+
+def check_cuts(theme: Theme) -> list[str]:
+    """시작·종료 영상 콘티: 정확히 6컷(#779), 칸 비지 않음, 자막 꼴·길이, 뭉치 표정.
+
+    누가 나오는지는 컷 틀(cuts.LAYOUTS): 뭉치가 나오지 않는 컷(사람만·사건 물건)은 mungchiMood가
+    none, 뭉치가 나오는 컷은 none이 아니다. 뭉치 혼자 달리는 컷만 달리기 낱말을 허용한다. 그림에
+    나오면 안 되는 대상·후보 이름은 CUT_TARGET(#765).
     """
     bad = []
-    for key in ("introCuts", "outroCuts"):
+    for scene, key in (("INTRO", "introCuts"), ("OUTRO", "outroCuts")):
         cuts = theme.get(key) or []
         if len(cuts) != CUTS:
             bad.append(f"CUTS {key} {CUTS}컷 필요(지금 {len(cuts)}컷)")
+            continue
+        names = [str(c.get("name") or "") for c in theme.get("characters") or []]
         for i, cut in enumerate(cuts, 1):
-            for k in ("scene", "action", "caption"):
+            spec = cut_layout.spec(scene, i, CUTS)
+            for k in ("scene", "action"):
                 if not str(cut.get(k) or "").strip():
                     bad.append(f"REQUIRED {key}{i}.{k}")
-            if len(cut.get("caption") or "") > CAPTION_MAX:
-                bad.append(
-                    f"LENGTH {key}{i}.caption {len(cut.get('caption') or '')}자 > {CAPTION_MAX}"
-                )
-            has_mungchi = key == "outroCuts" or (i <= len(INTRO_MUNGCHI) and INTRO_MUNGCHI[i - 1])
+            bad += caption_problems(theme, scene, i)
+            may_run = spec.who == "RUN"  # 뭉치 혼자 달리는 컷(#779)
             for k in ("scene", "action"):
-                for problem in cut_action_problems(str(cut.get(k) or ""), has_mungchi):
+                for problem in cut_action_problems(
+                    str(cut.get(k) or ""), spec.has_mungchi, may_run, names
+                ):
                     bad.append(f"CUT_ACTION {key}{i}.{k} {problem}")
             mood = cut.get("mungchiMood")
             if mood not in MUNGCHI_MOODS:
                 bad.append(f"CUT_MOOD {key}{i} mungchiMood는 {list(MUNGCHI_MOODS)} 중 하나")
-            elif key == "outroCuts" and mood == "none":
-                bad.append(f"CUT_MOOD {key}{i} 종료 콘티는 모두 뭉치가 나와 none이 아님")
-            elif key == "introCuts" and i <= len(INTRO_MUNGCHI):
-                if INTRO_MUNGCHI[i - 1] and mood == "none":
-                    bad.append(f"CUT_MOOD {key}{i} 뭉치가 나오는 컷이라 none이 아님")
-                elif not INTRO_MUNGCHI[i - 1] and mood != "none":
-                    bad.append(f"CUT_MOOD {key}{i} 뭉치가 나오지 않는 컷이라 none")
+            elif spec.has_mungchi and mood == "none":
+                bad.append(f"CUT_MOOD {key}{i} 뭉치가 나오는 컷이라 none이 아님")
+            elif not spec.has_mungchi and mood != "none":
+                bad.append(f"CUT_MOOD {key}{i} 뭉치가 나오지 않는 컷이라 none")
     return bad + cut_target_problems(theme)
 
 
@@ -3619,10 +4050,38 @@ def v12_problems(theme: Theme) -> list[str]:
     return bad
 
 
+OPEN_NOTE = re.compile(r"(토요일|주말|생일)에\s?열어")
+
+
+def open_before_day(theme: Theme) -> str:
+    """시작 이야기 쪽지가 정한 여는 날(토요일 등)을 끝 이야기가 말하지 않은 채 상자를 열면 그 날."""
+    m = OPEN_NOTE.search(str(theme.get("intro") or ""))
+    story = str(theme.get("outroStory") or theme.get("outro") or "")
+    if not m or "열" not in story or m.group(1) in story:
+        return ""
+    return m.group(1)
+
+
 def check_theme(theme: Theme, grade: int, standard_codes: set[str] | None = None) -> list[str]:
     """check_theme 노드의 코드 검사. 빈 목록이면 통과."""
     mark_excluded(theme)  # #782 부정형 단서: 빠지는 값을 늘 최신 표·조건으로
     bad = known_feature_problems(theme)
+    bad += narration_problems(theme)  # 이야기 글 말투 섞임(사용자 11-16·11-27)
+    # #971 r971-p5 hand3: 끝 이야기에 처음 나오는 인물('은우가 사는 은행나무집')
+    if late := late_names(theme):
+        bad.append(
+            f"NAME_LATE outro 끝 이야기에만 나오는 인물 {late} — 앞 장면에 없는 사람은 "
+            "끝 이야기에서 빼거나 '집 주인'처럼 부름"
+        )
+    # 4l·4m·4n·small4p wk3g3: 쪽지는 '토요일에 열어 보세요'인데 끝 이야기가 금요일 단서 바로 뒤
+    # 상자를
+    # 엶(끝 이야기 규칙에 '토요일이 되어'를 넣어도 작가가 빠뜨림 — small4p) → 마무리 장면만 고쳐 씀
+    if open_day := open_before_day(theme):
+        bad.append(
+            f"OPEN_DAY outro 시작 이야기 쪽지는 '{open_day}에 열어 보세요'인데 끝 이야기가 "
+            f"{open_day}이 된 것을 말하지 않고 상자를 엶 — '{open_day}이 되자'처럼 그날이 된 것을 "
+            "밝힘"
+        )
     for k in (
         "title",
         "world",
@@ -3641,6 +4100,8 @@ def check_theme(theme: Theme, grade: int, standard_codes: set[str] | None = None
     required = ["incident"] if is_animal(theme) else []
     if story_type(theme).needs_answer_look:
         required.append("answerLook")
+    if len(theme.get("introCuts") or []) == cut_layout.NEW_CUTS:  # #779 6컷 컷 장소
+        required += list(cut_layout.PLACE_KEY.values())
     bad += [f"REQUIRED {k}" for k in required if not str(theme.get(k) or "").strip()]
     chars = theme.get("characters") or []
     if not CHARACTERS[0] <= len(chars) <= CHARACTERS[1] or any(
@@ -3706,11 +4167,19 @@ def check_theme(theme: Theme, grade: int, standard_codes: set[str] | None = None
             bad.append(
                 f"TARGET_NAMES target에 후보 {table.name} 이름 {named}(정답을 드러내지 않는 말로)"
             )
-        for path, text in candidate_name_fields(theme):
+        # r971-week3h wk2g6 월: #971 문제 초안(question)은 미션 검사 CANDIDATE_NAME이 보는 글인데
+        # 줄거리 검사에 빠져, 고친 문제에 '쓰레기통 둘레'가 들어가도 받아들인 뒤 미션이 매번 실패.
+        # 미션 검사와 같이 그날 증언 값은 허용
+        questions = [
+            (f"{d['day']}.question", str(d.get("question") or ""))
+            for d in theme.get("days") or []
+            if isinstance(d, dict) and free_day(d)
+        ]
+        for path, text in [*candidate_name_fields(theme), *questions]:
             if named := candidate_names(theme, text):
                 bad.append(f"CANDIDATE_NAME {path}에 후보 {table.name} 이름 {named}(엔딩 전 글)")
             # #782 설계 v13: 수사 날 지문 증언에는 그날 단서 내용이 들어감(그 값은 뺌)
-            said_ok = testimony_ok(theme, path)
+            said_ok = testimony_ok(theme, path.replace(".question", ".missionMaterial"))
             if hits := [v for v in answer_fact_hits(theme, text) if v not in said_ok]:
                 which = "후보를 가르는" if story_type(theme).strict_facts else "정답만의"
                 bad.append(f"ANSWER_FACT {path}에 {which} {table.name} 값 {hits}(엔딩 전 글)")
@@ -3720,10 +4189,12 @@ def check_theme(theme: Theme, grade: int, standard_codes: set[str] | None = None
     for d in days:
         if d.get("thinkingType") != DAY_TYPE[d["day"]]:
             bad.append(f"DAYS {d['day']} 유형은 {DAY_TYPE[d['day']]}")
-        for k in DAY_TEXTS:
+        for k in FREE_TEXTS if free_day(d) else DAY_TEXTS:
             v = d.get(k) or ""
             if not v.strip():
-                bad.append(f"REQUIRED {d['day']}.{k}")
+                # #971 자유도(2026-11-25): 자유 요일은 그날 사람이 없어도 됨(뭉치와 등장인물이 찾음)
+                if not (k == "helper" and free_day(d)):
+                    bad.append(f"REQUIRED {d['day']}.{k}")
             elif len(v) > day_text_max(d, k, theme):
                 bad.append(f"LENGTH {d['day']}.{k} {len(v)}자 > {day_text_max(d, k, theme)}")
         # #782 설계 v10: 국어 부탁 날은 아이 답의 쓰임(helperUse)이 있어야 함(칸 고쳐 쓰기로
@@ -3733,15 +4204,22 @@ def check_theme(theme: Theme, grade: int, standard_codes: set[str] | None = None
             bad.append(f"REQUIRED {d['day']}.helperUse")
         elif len(use) > TEXT_MAX["helperUse"]:
             bad.append(f"LENGTH {d['day']}.helperUse {len(use)}자 > {TEXT_MAX['helperUse']}")
+        bad += next_problems(theme, d)  # #971 다음 행동 칸
         # 단서는 그날 미션을 마친 뒤 보여 주므로 증거 발견 줄은 단서 결론을 말하지 않는다. 수사 연결
         # 문장은 그날 배울 개념을 말하는 자리라 개념 낱말이 단서 값과 같을 수밖에 없어
         # (특징을 성취기준
         # 내용에서 고름, 실측 repo-fair4-3) 코드로 막지 않고 글 검토(정답 암시)가 본다
         slot = plan_slot(theme, d["day"])
         planned = evidence_plan_problems(d, slot) if slot else []
-        bad += planned
+        # #971 한 묶음: 자유 요일은 증거 종류 낱말(CLUE_EVIDENCE)·대상 낱말(CLUE_OWNER)을 보지 않음
+        # (자료에서 알게 된 사실을 아이 말로, r971-g5 auto3 줄거리 10번 걸려 마감)
+        free = free_day(d)
+        if not free:
+            bad += planned
         clue_planned = any(r.startswith(f"CLUE_EVIDENCE {d['day']} clue ") for r in planned)
-        if not clue_planned and clue_evidence_mismatch(d):  # 같은 칸 사유를 두 번 내지 않음
+        if free:
+            pass
+        elif not clue_planned and clue_evidence_mismatch(d):  # 같은 칸 사유를 두 번 내지 않음
             bad.append(
                 f"CLUE_EVIDENCE {d['day']} clue 단서 문장의 "
                 "증거와 evidence 종류가 다름(사진·영상·녹음·기록·"
@@ -3757,6 +4235,8 @@ def check_theme(theme: Theme, grade: int, standard_codes: set[str] | None = None
             bad.append(f"CLUE_WORDING {d['day']} clue {problem}")
         for problem in clue_source_problems(theme, d):
             bad.append(f"CLUE_SOURCE {d['day']} clue {problem}")
+        for problem in clue_plain_problems(theme, d):
+            bad.append(f"CLUE_PLAIN {d['day']} clue {problem}")
         # 흔적 단서는 누구의 흔적인지 밝힌다(#535 6차: "흔적이 대상의 것인지 드러나지 않음").
         # 칸 고쳐 쓰기 대상
         trace = (d.get("evidence") or {}).get("kind") == "TRACE"
@@ -3765,7 +4245,8 @@ def check_theme(theme: Theme, grade: int, standard_codes: set[str] | None = None
         # 있었다는 뜻이 되어 후보를 가름(3·5차 글 검토 CLUE_LOGIC 7·ANSWER_HINT 4)
         story_person = is_story(d.get("condition") or {}) and bool(clue_person(theme))
         if (
-            (trace or owner_all)
+            not free
+            and (trace or owner_all)
             and not story_person
             and target_words(theme)
             and not names_target(theme, d.get("clue"))
@@ -3778,7 +4259,7 @@ def check_theme(theme: Theme, grade: int, standard_codes: set[str] | None = None
         # #634 ④ 탈것 찾기: 모든 단서는 온 사람이 탄 탈것의 증거임을 밝힘(작은 실측: '따르릉 소리가
         # 났다'만 써서 글 검토 CLUE_LOGIC "그 소리가 할머니의 탈것에서 났다는 연결이 없음")
         person = clue_person(theme)
-        if person and person not in compact(d.get("clue")):
+        if person and not free and person not in compact(d.get("clue")):
             why = (
                 f"'{person}' 낱말이 없음(그 소리의 증거임을 밝힘)"
                 if story_type(theme).clue_word
@@ -3788,7 +4269,7 @@ def check_theme(theme: Theme, grade: int, standard_codes: set[str] | None = None
         # 부탁 날 증거 발견 줄은 그날 단서가 나오는 곳이고 문제 전에 학생에게 보이지 않는
         # 내부 메모라 보지 않는다(#782 실측 r782-ways-rd3~rd6: 글 검토 ANSWER_HINT 10번 중 8번이 이
         # 날들의 증거 발견 줄을 지적해 줄거리를 다시 만들고 마감에 걸림)
-        if mission_way(d) == INVESTIGATE and (early := early_values(d, d.get("discovery"))):
+        if mission_way(d) != FOLLOW and (early := early_values(d, d.get("discovery"))):
             bad.append(f"CLUE_EARLY {d['day']} discovery에 그날 단서 결론(허용 값 {early})")
         # 장면 메모가 증거가 남은 자리의 특징 값을 말하면 대화·그림이 문제 전에 단서를 알려 줌
         # (실측 2026-11-15·16 글 검토 ANSWER_HINT: '흙길의 발자국'). 칸 고쳐 쓰기로 고침(#535)
@@ -3812,7 +4293,9 @@ def check_theme(theme: Theme, grade: int, standard_codes: set[str] | None = None
                     f"(값 {says}, 단서와 같은 꼴)이 없음 — 그때 직접 본 사람의 말에 넣음(단서는 "
                     "따져서 확실해진 그 증언 내용)"
                 )
-        elif early := early_values(d, d.get("missionMaterial")):
+        # #971 한 묶음: 자유 요일 자료에는 단서 재료가 있어야 함(학생이 풀어 알아냄) — 결론만
+        # 막음(CLUE_COPY)
+        elif not free_day(d) and (early := early_values(d, d.get("missionMaterial"))):
             bad.append(f"CLUE_EARLY {d['day']} missionMaterial에 그날 단서 결론(허용 값 {early})")
         # 오늘 온 까닭(#782 테마 짜임 기준안): 대화 모델 재료라 문제 전에 학생이 읽는 글. 그날·앞
         # 요일 단서 결과를 말하지 않는다(사용자 결정 2026-11-19 "어제 한 일만 잇기": 문제는 순서
@@ -3838,7 +4321,97 @@ def check_theme(theme: Theme, grade: int, standard_codes: set[str] | None = None
                 f"ACT_NAME {d['day']} missionMaterial에 학생이 글로 할 수 없는 활동을 시키는 "
                 f"말({'·'.join(acts)}). 지문은 이야기 속 글이라 시키지 않고 자료만 둔다"
             )
-        for k in ("discovery", "missionHook", "missionMaterial"):
+        # #971 새 흐름: 줄거리가 쓴 문제 초안도 문제 전에 학생이 읽음(단서 결론·후보 이름을 막음)
+        material = str(d.get("missionMaterial") or "")
+        if free_day(d) and material.strip() and str(d.get("question") or "").strip():
+            if _covered(material, str(d.get("question"))) < MATERIAL_COVER:
+                bad.append(
+                    f"QUESTION_MATERIAL {d['day']} question에 그날 증거 글(missionMaterial)이 "
+                    "그대로 없음 — 증거 글을 낱말 그대로 넣고 그 뒤에 시키는 말"
+                )
+        # #971 한 묶음(사용자 결정 2026-11-24): 자유 요일 문제·자료에는 단서 재료(사실)가 들어가고
+        # 학생이 활동으로 결론을 냄. 단서 문장을 거의 그대로 옮긴 것만 막음(결론을 대 놓고 씀)
+        # r971-g5 auto4 목: 문제 초안의 '그래프로 나타내'가 미션 단계에서야 걸려 못 고침
+        # #971 테마 미션 말투: 문제 초안의 시키는 말도 해요체('~써 보세요')
+        if free_day(d) and (
+            rude := not_polite(ask_text(str(d.get("question") or ""), str(material)))
+        ):
+            bad.append(
+                f"QUESTION_REGISTER {d['day']} question에 시키는 말이 해요체가 아님(예: '~써 "
+                f"보세요') — {rude[0]}"
+            )
+        names = [c.get("name", "") for c in theme.get("characters") or []]
+        if free_day(d) and (wrong := vocative_problems(names, d.get("question"))):
+            bad.append(
+                f"QUESTION_REGISTER {d['day']} question에 부름말이 틀림({', '.join(wrong)}) — "
+                "받침 있는 이름은 '○○아,', 없으면 '○○야,'"
+            )
+        if free_day(d) and (acts := act_names(d.get("question"))):
+            bad.append(
+                f"ACT_NAME {d['day']} question에 학생이 글로 할 수 없는 활동 이름"
+                f"({'·'.join(acts)}). 그 생각 부분(정리·계산·해석)으로 시킨다"
+            )
+        create = free_day(d) and DAY_TYPE.get(d["day"]) == "CREATE"
+        # #971 (가)(사용자 결정 2026-11-24): 새로 만들기 날은 후보를 빼지 않는 날(사건 단서·힌트) —
+        # 새로 만들기 활동으로는 사실을 '알아낼' 것이 없어 r971-p5 4테마 모두 단서가 자료 그대로
+        # #971 사용자 결정 2026-11-26: 수학 날 단서는 문제 답과 끊고 계산 값을 쓰지 않음(문제를 마친
+        # 뒤 보이므로 다시 풀 때 답이 됨). 숫자만 봄(말로 쓴 수는 지시문·측정 판정)
+        if (
+            free_day(d)
+            and DAY_TYPE.get(d["day"]) == "SOLVE"
+            and re.search(r"\d", str(d.get("clue") or ""))
+        ):
+            bad.append(
+                f"THU_CLUE_NUMBER {d['day']} clue 수학 날 단서에 수(계산 값)를 쓰지 않음 — "
+                "해결하고 나아가서 본 것을 말로"
+            )
+        if create and (d.get("condition") or {}).get("kind") == "RULE":
+            bad.append(
+                f"CREATE_RULE {d['day']} 새로 만들기 날은 후보를 빼지 않는 날(사건 단서·힌트) — "
+                "후보 빼기는 다른 요일로"
+            )
+        if free_day(d) and (tone := clue_tone(d.get("clue"))):
+            bad.append(
+                f"CLUE_TONE {d['day']} clue 단서는 등장인물이 하는 아이 말('~었어!·~였어')로 — "
+                f"'{tone}'로 끝남"
+            )
+        graph = set(frame_of(theme, d["day"]).get("codes") or []) & GRAPH_STANDARDS
+        if free_day(d) and graph and "눈금" not in str(d.get("question") or ""):
+            bad.append(
+                f"GRAPH_ASK {d['day']} question에 그래프 성취기준인데 눈금 한 칸·막대 칸 수·알 수 "
+                "있는 점을 묻지 않음(그래프를 글로 나타내고 해석)"
+            )
+        for k in ("question", "missionMaterial"):
+            if free_day(d) and (m := COUNT_DECIMAL.search(str(d.get(k) or ""))):
+                bad.append(
+                    f"COUNT_DECIMAL {d['day']} {k}에 개수를 소수로 씀('{m.group(0)}') — "
+                    f"소수·분수는 "
+                    "길이·무게·들이처럼 자연스러운 양으로"
+                )
+        if free_day(d) and not create:
+            clue = str(d.get("clue") or "")
+            for k in ("missionMaterial", "question"):
+                if clue.strip() and _covered(clue, str(d.get(k) or "")) >= CLUE_COPY_MIN:
+                    bad.append(
+                        f"CLUE_COPY {d['day']} {k}에 그날 단서 문장이 거의 그대로 — 재료(사실)만 "
+                        "두고 결론은 학생이 활동으로 내게"
+                    )
+        if free_day(d):
+            link = str(d.get("clueLink") or "")
+            if not link.strip():
+                bad.append(f"REQUIRED {d['day']}.clueLink")
+            elif len(link) > TEXT_MAX["clueLink"]:
+                bad.append(f"LENGTH {d['day']}.clueLink {len(link)}자 > {TEXT_MAX['clueLink']}")
+        if (
+            free_day(d)
+            and NUMBERED_ASK.search(str(d.get("question") or ""))
+            and not (set(frame_of(theme, d["day"]).get("codes") or []) & GRAPH_STANDARDS)
+        ):
+            bad.append(
+                f"NUMBERED_ASK {d['day']} question에 번호로 나눈 물음 — 시키는 말 한 문장에 활동 "
+                f"하나"
+            )
+        for k in ("discovery", "missionHook", "missionMaterial", "question"):
             named = [c for c in cands if c != answer and compact(c) in compact(d.get(k))]
             if named:
                 bad.append(f"ANSWER_LEAK {d['day']}.{k}에 후보 이름 {named}")
@@ -3846,13 +4419,14 @@ def check_theme(theme: Theme, grade: int, standard_codes: set[str] | None = None
         # #782 설계 v9: 수학 날 지문·할 일이 그 학년이 아직 배우지 않은 셈을 시키면 미션을 몇 번
         # 다시 만들어도 같은 셈(6차 snd3b '남은 1/4통에 2/4통을 더 채움')
         if any("수" in c for c in frame_of(theme, d["day"]).get("codes") or []):
-            for k in ("missionMaterial", "missionHook"):
+            for k in ("missionMaterial", "missionHook", "question"):
                 if ahead := math_ahead([str(d.get(k) or "")], grade):
                     bad.append(
                         f"GRADE_MATH {d['day']} {k}에 초{grade}에서 아직 배우지 않은 수학 개념"
                         f"({'·'.join(ahead)}) — 그 학년이 배운 셈으로 풀리는 자료·부탁으로"
                     )
-    bad += helper_problems(theme)  # #782 미션 방식: 요일마다 다른 그날 사람
+    if not all(free_day(d) for d in days):  # #971 새 흐름은 그날 사람을 모델이 자유롭게
+        bad += helper_problems(theme)  # #782 미션 방식: 요일마다 다른 그날 사람
     if day1_time(theme, str(theme_day(theme, "MON").get("dayStep") or "")):
         bad.append(
             "DAY1_TIME MON dayStep에 '어제'(첫날은 시작 이야기의 사건에서 이어짐, 시작 이야기에 "
@@ -3874,7 +4448,11 @@ def check_theme(theme: Theme, grade: int, standard_codes: set[str] | None = None
             (k, intro_story(theme) if k == "intro" else theme.get(k))
             for k in ("title", "world", "intro", "bigQuestion", "styleNote", "outfit")
         ]
-        fields += [(f"{d['day']}.{k}", d.get(k)) for d in days for k in DAY_TEXTS]
+        fields += [
+            (f"{d['day']}.{k}", d.get(k))
+            for d in days
+            for k in (FREE_TEXTS if free_day(d) else DAY_TEXTS)
+        ]
         fields += [
             (f"characters.{c.get('name')}", (c.get("name") or "") + (c.get("look") or ""))
             for c in chars
@@ -3934,12 +4512,183 @@ MATH_AHEAD: tuple[tuple[str, re.Pattern[str], int], ...] = (
 )
 
 
+# #971 5테마 확인(r971-b5): 번호를 막자 한 문장에 할 일 4~5개를 몰아넣음('질문을 만들고, 짐작한
+# 일과 글에서 찾은 말, 다른 짐작을 쓴 뒤 돌아보세요'). 저장 90문제 지문 밖 시키는 말 중간 83~87자,
+# 잘 된 문제 29~60자('떡을 꺼낸 뒤 천을 쓰려는 까닭을 짐작해 써 보세요'). 그래프 성취기준은
+# 나타내기·해석하기를 함께 시켜 따로(기준안)
+ASK_MAX = {3: 70, 4: 70, 5: 80, 6: 80}
+ASK_MAX_GRAPH = 120
+# 시키는 문장 끝(r971-c5 hand3: 국어사전 성취기준의 사전 뜻 풀이 '고르다=여럿 중 정하다'까지 세어
+# 세 번 모두 걸려 테마 실패 → 시키는 문장만 셈)
+ASK_END = re.compile(r"(?:세요|봐요|볼래요?|봐|써|해|줘|하자|보자)[.!?]?$")
+
+
+# #971 테마 미션 말투(사용자 결정 2026-11-24 "해요체로 통일하고 테마 미션에만"): 문장 끝이 '요'.
+# 따옴표 안(자료·인물 말)과 한글로 끝나지 않는 줄(계산식)은 보지 않음
+POLITE_END = re.compile(r"요[.!?~…]*$")
+# r971-week3o wk3g3 수: 보고하는 글(4국03-02)에 '소제목을 붙여 써요'인데 예시 답의 '소제목: …' 줄을
+# 말투로 16번 버려 테마 실패(저장 측정 전체 27번·6테마). 이름표 단 제목 줄은 문장이 아니라 보지 않음
+HEADING_LINE = re.compile(r"^(?:소|큰|작은)?제목\s*[:：]")
+QUOTED = re.compile(r"[\"“‘'][^\"”’']*[\"”’']")
+
+
+def sentences(text: str | None) -> list[str]:
+    """한글로 끝나는 문장(따옴표 안·계산식 줄·'소제목:' 이름표 줄 뺌)."""
+    lines = QUOTED.sub("", str(text or "")).splitlines()
+    bare = "\n".join(line for line in lines if not HEADING_LINE.match(line.strip()))
+    parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+|\n+", bare) if p.strip()]
+    return [p for p in parts if re.search(r"[가-힣][.!?~…]*$", p)]
+
+
+def not_polite(text: str | None) -> list[str]:
+    """해요체가 아닌 문장(따옴표 안·계산식 줄·'소제목:' 이름표 줄 뺌)."""
+    return [p for p in sentences(text) if not POLITE_END.search(p)]
+
+
+HEARD_AGAIN = re.compile(r"직접\s*(?:듣|들)(?:진|지는|지도)|직접 들은 건 아니|전해 들었|못 들었")
+# 사용자 결정 2026-11-27: 친구(이야기 속 아이)를 '○○야,'·'○○아,'로 부르며 시작하는 쪽지는 반말
+FRIEND_CALL = re.compile(r"^[가-힣]{1,4}(?:야|아)\s*[,!]")
+
+
+def has_batchim(ch: str) -> bool:
+    code = ord(ch) - 0xAC00
+    return 0 <= code < 11172 and code % 28 != 0
+
+
+def vocative_problems(names: list[str], text: str | None) -> list[str]:
+    """이름 뒤 부름말이 받침과 맞지 않는 것('보민이야,'·'선우아,' — 맞는 말은 '보민아,'·'선우야,').
+    r971-week3y wk3g3: 규칙 문구 "'○○야,'"를 받침 있는 이름에도 붙임(저장 부름말 14개 중 틀린
+    2개)."""
+    bad = []
+    for name in [n for n in names if n]:
+        for m in re.finditer(re.escape(name) + r"(이야|야|아)\s*[,!]", str(text or "")):
+            suffix = m.group(1)
+            want = "아" if has_batchim(name[-1]) else "야"
+            if suffix != want:
+                bad.append(f"{name}{suffix} → {name}{want}")
+    return bad
+
+
+def friend_note(text: str | None) -> bool:
+    """예시 답이 친구를 부르며 시작하는 쪽지인지('제목:' 이름표 줄 뒤 첫 줄)."""
+    lines = [x.strip() for x in str(text or "").splitlines() if x.strip()]
+    first = next((x for x in lines if not HEADING_LINE.match(x)), "")
+    return bool(FRIEND_CALL.match(first))
+
+
+# #971 r971-p5: 단서가 '~확인했다.'·'따뜻하다.'처럼 아이 말이 아님(20일 중 2일)
+CLUE_TONE_END = re.compile(r"(다|요)[.!?~…]*$")
+# r971-p5 new6b 목: 소수 나눗셈을 끼우려고 '자국이 모두 12.0개'
+COUNT_DECIMAL = re.compile(r"\d+\.\d+\s?(?:개|마리|명|번|장|권|송이|그루|대|켤레)")
+
+
+def clue_tone(clue: str | None) -> str:
+    """단서가 '~다'·'~요'로 끝나면 그 끝말(아이 말 '~었어!'가 아님)."""
+    m = CLUE_TONE_END.search(str(clue or "").strip())
+    return m.group(1) if m else ""
+
+
+def late_names(theme: Theme) -> list[str]:
+    """끝 이야기에만 나오는 등장인물(시작 이야기·요일 장면·대화에 없음, r971-p5 hand3 '은우')."""
+    before = " ".join(
+        [str(theme.get(k) or "") for k in ("intro", "introStory")]
+        + [
+            str(d.get(k) or "")
+            for d in theme.get("days") or []
+            for k in ("sceneNote", "clue", "missionMaterial", "question", "discovery")
+        ]
+        + [
+            f"{x.get('speaker')} {x.get('text')}"
+            for d in theme.get("days") or []
+            for x in d.get("dialogue") or []
+        ]
+    )
+    outro = str(theme.get("outroStory") or theme.get("outro") or "")
+    return [
+        n
+        for c in theme.get("characters") or []
+        if (n := str(c.get("name") or "")) and n in outro and n not in before
+    ]
+
+
+def create_story(theme: Theme) -> list[str]:
+    """#971 (가): 새로 만들기 날(CREATE) 자유 요일이 후보를 빼는 날(RULE)이면, 정답 논리가 그대로
+    맞을 때만 사건 단서로 바꾼다(제자리, 바꾼 요일). 못 바꾸면 그대로(CREATE_RULE이 잡음)."""
+    days = theme.get("days") or []
+    changed = []
+    for i, d in enumerate(days):
+        cond = d.get("condition") or {}
+        if not free_day(d) or DAY_TYPE.get(d.get("day")) != "CREATE" or cond.get("kind") != "RULE":
+            continue
+        trial = [dict(x) for x in days]
+        trial[i] = {**d, "condition": {"kind": STORY, "feature": "", "allowed": []}}
+        if not _logic_only(theme, trial):
+            d["condition"] = trial[i]["condition"]
+            changed.append(d["day"])
+    if changed:
+        # r971-s15 new5: 돌려받은 값을 버려 수요일 rulesOut에 옛 값(참새·까치)이 남음 → 글 검토
+        # CLUE_LOGIC 4번
+        refill_rules_out(theme)
+    return changed
+
+
+def refill_rules_out(theme: Theme) -> None:
+    """fill_rules_out은 사본을 돌려주므로 요일 객체는 그대로 두고 rulesOut 칸만 제자리에서
+    바꾼다."""
+    for d, new in zip(theme.get("days") or [], fill_rules_out(theme)["days"], strict=True):
+        d["rulesOut"] = new["rulesOut"]
+
+
+def register_problems(draft: Draft, names: list[str] | None = None) -> list[str]:
+    """테마 미션의 안내·생각 열기·예시 답이 해요체인지(REGISTER_*, 예시 답은 예시 답만 고쳐 씀).
+    친구를 부르는 부름말이 받침과 맞는지도 예시 답 사유로 짚음(VOCATIVE)."""
+    bad = []
+    if wrong := vocative_problems(names or [], draft.example_answer):
+        bad.append(f"EXAMPLE_REGISTER VOCATIVE 예시 답 부름말이 틀림({', '.join(wrong)})")
+    hints = [h for h in draft.hints or [] if not_polite(h)]
+    if hints or not_polite(draft.guide):
+        bad.append(
+            "REGISTER_HINT 안내·생각 열기 질문 말투가 해요체가 아님(예: '~떠올려 볼까요?', "
+            f"'~생각해 보세요') — {(hints or not_polite(draft.guide))[0]}"
+        )
+    if friend_note(draft.example_answer):
+        # 사용자 결정 2026-11-27(11-24 '편지도 해요체'를 바꿈): 친구를 '○○야,'로 부르는 쪽지는 반말
+        if polite := [p for p in sentences(draft.example_answer) if POLITE_END.search(p)]:
+            bad.append(
+                "EXAMPLE_REGISTER 친구를 '○○야,'로 부르는 쪽지가 해요체와 섞임 — 끝까지 반말로"
+                f"(어른에게 쓰면 '○○께,'로 부르고 해요체) — {polite[0]}"
+            )
+    elif rest := not_polite(draft.example_answer):
+        bad.append(
+            "EXAMPLE_REGISTER 예시 답 말투가 해요체가 아님(학생이 답하는 말로 '~라고 "
+            "생각해요·~예요·~했어요', 처음 생각처럼 지난 일은 지난 말로, 계산식 줄·'제목: …'·"
+            "'소제목: …' 이름표 줄은 그대로, 이름표 없는 "
+            f"제목 줄은 문제가 말한 대로 '제목: …'이나 '소제목: …'으로) — {rest[0]}"
+        )
+    return bad
+
+
+def ask_text(question: str, material: str) -> str:
+    """지문 밖 글 가운데 시키는 문장만(자료 — 사전 뜻 풀이·상황 설명 — 은 뺌)."""
+    rest = without_material(question, material)
+    parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+|\n+", rest) if p.strip()]
+    return " ".join(p for p in parts if ASK_END.search(p))
+
+
 def math_ahead(texts: list[str], grade: int) -> list[str]:
     """그 학년에서 아직 배우지 않은 수학 개념 이름(MATH_AHEAD)."""
     joined = "\n".join(texts)
     return [
         name for name, pattern, learned in MATH_AHEAD if grade < learned and pattern.search(joined)
     ]
+
+
+# #971 아침 재설계: 문제를 번호(①·②)로 나누면 한 문제에 활동이 둘 이상(20테마 측정 통과 문제
+# 35개 중 15개). 그래프 성취기준은 나타내기·해석하기를 함께 하는 규칙이라 뺌
+NUMBERED_ASK = re.compile(r"[②③]|^\s*2[.)]\s", re.M)
+
+
+UNREDUCED = re.compile(r"\s*(\d+)\s*/\s*(\d+)\s*")
 
 
 def check_mission(
@@ -3960,6 +4709,11 @@ def check_mission(
     ]
     if "LEAK ANSWER_KEY" in bad and not material_number_leak(theme, request, draft):
         bad = [r for r in bad if r != "LEAK ANSWER_KEY"]  # #782 설계 v8 지문의 수·분수 오탐
+    # r971-week4r wk2g5 목 '널빤지는 8/2개'(분수 곱셈 성취기준에 나눗셈 꼴 문제를 억지로
+    # 맞춤) — 저장 목요일 수학 176개 중 1, 멀쩡한 답 걸림 0. 미션 API(learning 계약)는 그대로
+    final = (draft.answer_key.final_answer or "") if draft.answer_key else ""
+    if (m := UNREDUCED.fullmatch(final)) and int(m[2]) and int(m[1]) % int(m[2]) == 0:
+        bad.append("ANSWER_FORM UNREDUCED")
     hints = len([h for h in draft.hints if h.strip()])
     if hints != HINTS[grade]:
         bad.append(f"HINT_COUNT 생각 열기 질문 {hints}개(초{grade}는 {HINTS[grade]}개)")
@@ -3986,9 +4740,25 @@ def check_mission(
     # 그날 단서 값은 정답 값으로 막지 않음(후보 이름은 그대로 막음)
     mday = {v: k for k, v in DAY_TYPE.items()}.get(request.thinking_type)
     said_ok = testimony_ok(theme, f"{mday}.missionMaterial") if mday else []
+    # 사용자 결정 2026-11-27: 예시 답은 그날 단서가 말하는 값(clue_says)을 써서 결론을 밝힘 — 학생은
+    # 답을 낸 뒤 예시 답을 보고 바로 그 단서를 받음. 막으면 '그 기록에 나온 재료'처럼 돌려 말함
+    # (무엇·어떤·재료를 묻는 날 76개 중 36개). 후보 이름·다른 값·문제 쪽 글은 그대로 막음
+    example_ok = clue_says(theme_day(theme, mday)) if mday else []
+    others = "\n".join(
+        [
+            draft.title,
+            draft.question,
+            draft.guide or "",
+            *draft.hints,
+            *[c.label for c in draft.choices or []],
+        ]
+    )
+    in_others = answer_fact_hits(theme, others)
+    in_example = [v for v in answer_fact_hits(theme, draft.example_answer) if v not in in_others]
     if story_type(theme).hide_candidates and (
         named := candidate_names(theme, joined)
-        + [v for v in answer_fact_hits(theme, joined) if v not in said_ok]
+        + [v for v in in_others if v not in said_ok]
+        + [v for v in in_example if v not in said_ok and v not in example_ok]
     ):
         name = story_type(theme).facts.name  # type: ignore[union-attr]
         bad.append(
@@ -4010,21 +4780,30 @@ def check_mission(
             f"EVENT_LATER 문제·예시 답이 아직 열리지 않은 행사를 이미 열린 것처럼 씀({hits}) — "
             "시작 이야기에서 앞으로 열릴 일이라 '~에 낼·준비·앞둔'처럼 앞일로만"
         )
-    # #782 설계 v3: 국어 부탁 날은 아이 답이 돕는 사람의 일에 쓰이는 곳을 질문에 밝힌다(2차
-    # 측정 억지
-    # 30일 중 9일 "답이 그 일에 안 쓰임")
-    # #782 설계 v10: 쓰임 낱말은 모델이 쓴 helperUse에서 뽑음(정해 둔 목록 아님), 예전 저장본은
-    # dayFrames 쓰임 낱말(day_use)
+    # #971 쓴 글을 읽을 사람 날: 아이가 쓴 글이 가는 곳(helperUse)을 문제 글에 밝힌다(그 글을 본
+    # 사람이 찾아와 단서를 알려 줌 — 가는 곳이 없으면 단서가 어디서 왔는지 이어지지 않음)
     day = {v: k for k, v in DAY_TYPE.items()}.get(request.thinking_type)
     use, words = day_use(theme, day) if day else ("", [])
-    if (
-        words
-        and mission_way(theme_day(theme, day)) == ASK
-        and not any(w in draft.question for w in words)
-    ):
+    if words and not any(w in draft.question for w in words):
         bad.append(
-            f"USE_MISSING 문제 글에 아이 답의 쓰임이 없음(돕는 사람이 '{use}'라고 한 뜻을 "
-            f"question에 씀, 낱말 {'·'.join(words)} 중 하나)"
+            f"USE_MISSING 문제 글에 아이가 쓴 글이 가는 곳이 없음('{use}'의 뜻을 question에 씀, "
+            f"낱말 {'·'.join(words)} 중 하나)"
+        )
+    codes = {st.code for st in request.standards}
+    if day and next_kind(theme_day(theme, day)):
+        ask = ask_text(draft.question, str(theme_day(theme, day).get("missionMaterial") or ""))
+        limit = ASK_MAX_GRAPH if codes & GRAPH_STANDARDS else ASK_MAX.get(grade, 80)
+        if len(ask.strip()) > limit:
+            bad.append(
+                f"ASK_LONG 시키는 문장 {len(ask.strip())}자 > {limit} — 성취기준 활동 하나에 "
+                "꼭 넣는 생각 둘만 한 문장으로('~하고 그 까닭도 써 보세요'), 들어가면 좋은 "
+                "생각·작은 "
+                "단계는 따로 시키지 않음"
+            )
+    if NUMBERED_ASK.search(draft.question) and not codes & GRAPH_STANDARDS:
+        bad.append(
+            "NUMBERED_ASK 문제를 번호로 나눔 — 시키는 말 한 문장에 활동 하나('~하고 그 까닭도 써 "
+            "보세요'처럼 한 문장 안에)"
         )
     if acts := mission_act_names(theme, request, draft):
         bad.append(
@@ -4040,10 +4819,14 @@ def check_mission(
                 f"GRADE_MATH 초{grade}에서 아직 배우지 않은 수학 개념({'·'.join(ahead)}). "
                 "그 학년이 배운 수·연산으로 문제·예시 답·확인 방법을 씀"
             )
-    limit, n = EXAMPLE_SENTENCES[grade], sentence_count(draft.example_answer)
+    # '소제목:' 줄은 문장이 아님(r971-week3o wk3g3: 제목 + 다섯 문장이 6문장으로 세져 EXAMPLE_LONG)
+    body = "\n".join(
+        x for x in (draft.example_answer or "").splitlines() if not HEADING_LINE.match(x.strip())
+    )
+    limit, n = EXAMPLE_SENTENCES[grade], sentence_count(body)
     # #782 설계 v8: 줄이 셋 이상인 예시 답(시·면담 대화)은 줄마다 한 문장으로 세져 6턴 면담·6행
     # 시가 늘 걸림 — 문장 수로 보지 않음
-    lines = [x for x in (draft.example_answer or "").splitlines() if x.strip()]
+    lines = [x for x in body.splitlines() if x.strip()]
     if request.input_type in EXAMPLE_LONG_TYPES and n > limit and len(lines) < 3:
         bad.append(
             f"EXAMPLE_LONG 예시 답 {n}문장(초{grade}는 {limit}문장까지). 그 학년 아이가 쓸 만한 "
@@ -4108,9 +4891,19 @@ def material_number_leak(theme: Theme, request: MissionDraftRequest, draft: Draf
     tokens = MATERIAL_NUMBER.findall(final)
     if not tokens or re.sub(r"[\d.,/\s]", "", final):
         return True
-    texts = [without_material(draft.question, day_material(theme, request)), draft.guide or ""]
-    texts += list(draft.hints)
-    return any(t in MATERIAL_NUMBER.findall(x) for x in texts for t in tokens)
+    # r971-s12: 자료를 글자로 지우면 '0.6m'의 '6'만 남아 답 6으로 보던 오탐(new6b) → 수를 소수·분수
+    # 덩어리로 읽고 자료의 수는 뺌(자료의 수가 그대로 답이면 MATERIAL_ANSWER가 따로 봄). 성취기준
+    # 문장의 '수+단위'(1t·1kg)도 뺌(auto3 '1t과 1kg의 관계'의 1을 답 1kg으로 봄)
+    material = set(MATERIAL_NUMBER.findall(day_material(theme, request)))
+    statement = " ".join(s.statement for s in request.standards)
+    unit_phrases = re.findall(r"\d+(?:\.\d+)?\s?(?:km|kg|cm|mm|mL|t|g|m|L)(?![a-zA-Z])", statement)
+    texts = [draft.question, draft.guide or "", *draft.hints]
+    shown = set()
+    for text in texts:
+        for phrase in unit_phrases:
+            text = text.replace(phrase, " ")
+        shown |= set(MATERIAL_NUMBER.findall(text)) - material
+    return any(t in shown for t in tokens)
 
 
 def mission_act_names(theme: Theme, request: MissionDraftRequest, draft: Draft) -> list[str]:
@@ -4147,6 +4940,16 @@ def material_problems(theme: Theme, request: MissionDraftRequest, draft: Draft) 
         ).strip()
         or material
     )
+    # #971 새 흐름: 줄거리가 짠 문제 초안을 그대로 써야 함(이야기와 문제를 한 번에 짠 것을 지킴)
+    draft_q = str(theme_day(theme, day).get("question") or "") if day else ""
+    if day and free_day(theme_day(theme, day)) and draft_q.strip():
+        if _covered(draft_q, draft.question) < MATERIAL_COVER:
+            bad.append(
+                "QUESTION_DRAFT 문제 글이 줄거리가 정한 오늘 문제와 다름(낱말을 바꾸지 않고 그대로 "
+                "쓰고 채점 칸만 채움)"
+            )
+    if day and free_day(theme_day(theme, day)):  # #971 테마 미션 말투(해요체)
+        bad += register_problems(draft, [c.get("name", "") for c in theme.get("characters") or []])
     if _covered(core, draft.question) < MATERIAL_COVER:
         bad.append(
             "MATERIAL_MISSING 문제 글에 줄거리가 정한 오늘 지문이 그대로 없음(지문을 question 안에 "
@@ -4155,9 +4958,13 @@ def material_problems(theme: Theme, request: MissionDraftRequest, draft: Draft) 
     final = (draft.answer_key.final_answer or "") if draft.answer_key else ""
     hit = [n for n in material_numbers(final) if n in material_numbers(material)]
     if hit:
+        # #971 작은 확인(snd6 '4구간은 방파제 순찰원' — 답 4): 이어 가기 날 지문의 수가 답이면
+        # 미션을 다시 만들어도 못 고쳐 지문 고쳐 쓰기('[지문]', 미션 노드 fix_material)로. 고를
+        # 범위 경계 수 예외(only_as_boundary)는 아침 재설계에서 범위 규칙을 없애며 뺌
+        tag = "[지문] " if next_kind(theme_day(theme, day) if day else {}) else ""
         bad.append(
-            f"MATERIAL_ANSWER 최종 답의 수 {hit}가 지문에 이미 있음(지문의 수로 계산해 새로 나오는 "
-            "값을 최종 답으로)"
+            f"MATERIAL_ANSWER {tag}최종 답의 수 {hit}가 지문에 이미 있음(지문의 수로 계산해 새로 "
+            "나오는 값을 최종 답으로)"
         )
     # #782 설계 v12: 수사 날 문제가 누가 본 일을 설명해 준다고 하고 그 말(단서 값)을 보여 주지 않음
     # (9차 new3 '가게 주인이 그때 본 일을 설명하고' — 저장 결과 수사 날 16개 중 1, 잘못 잡은 것 0)
@@ -4300,22 +5107,39 @@ def check_dialogue(
     # "뭉치 · {마지막 줄}"로 한 번 더 보여 줌(#807 오늘 장면, 08 세션 2026-11-19)
     if lines and lines[-1]["speaker"] != "뭉치":
         bad.append("LAST_SPEAKER 마지막 줄은 뭉치가 오늘 문제로 잇는 말")
+    # 사용자 결정 2026-11-27(#971 D4): '문제로 이어 가 볼까?'는 이야기 밖 말
+    # (3v·3w 대화 338개 중 4개, 넷 다 이야기 밖 말이라 잘못 걸린 줄 0)
+    if lines and "문제" in lines[-1]["text"]:
+        bad.append("LAST_META 마지막 줄에 '문제'라는 말 — 이야기 속 오늘 할 일로 이어 가는 말로")
+    # r971-week3l~3y: 소리 탐정 다시 쓴 대화에서 아이가 '전해 들었어·직접 못 들었어'를 끼워 말함
+    # (21줄, 작가 첫 대화 0줄, 다른 인물 줄은 보지 않음 — 저장 결과에서 잘못 걸린 줄 0)
+    child = first_speaker(theme)
+    if story_type(theme).code == "SOUND" and any(
+        x["speaker"] == child and HEARD_AGAIN.search(x["text"]) for x in lines
+    ):
+        bad.append(
+            f"HEARD_AGAIN {day} 아이('{child}')가 대화에서 소리를 들은 경위를 다시 말함 — 누구에게 "
+            "들었는지는 시작 이야기에서만"
+        )
     if day == "MON" and day1_time(theme, " ".join(x["text"] for x in lines)):
         bad.append("DAY1_TIME 첫날 대화에 '어제'(시작 이야기의 사건 직후, 어제 한 일이 없음)")
-    # #782 미션 방식: 부탁 날 보답 약속이 사건과 상관없으면(실측 '인사말 만들 때 살펴볼 점') 그날
-    # 다시
-    # #782 설계 v10: 예시 문장을 주면 한 주가 같은 약속이 되어(7차 같은 문장 53번) 뜻만 말하고,
-    # 약속 감각이 그날 단서와 맞는지도 봄(promise_sense)
-    if ask_promise_missing(d, lines):
-        bad.append(
-            f"ASK_PROMISE {day} 부탁 날 {d.get('helper')}이(가) 도와주면 그때 "
-            f"{promise_meaning(theme, d)} 알려 주겠다는 약속이 없음(조건은 오늘 일로 자기 말로)"
-        )
-    elif why := ask_promise_mismatch(theme, d, lines):
-        bad.append(
-            f"ASK_PROMISE {day} 약속이 그날 단서와 어긋남({why}): 도와주면 그때 "
-            f"{promise_meaning(theme, d)} 알려 주겠다는 뜻으로(언제·어디서 봤는지는 말하지 않음)"
-        )
+    # #971 이어 가기 날: 단서는 문제를 마친 뒤 다음 행동으로 간 곳에서 나오므로 그날 장소 사람이
+    # '도와주면 알려 줄게'처럼 보답을 약속하지 않는다(부탁 날 약속 줄 검사
+    # ASK_PROMISE·PROMISE_SAME은
+    # #971에서 뺌). 다음 행동은 지문 속에 나오므로 대화가 말해도 됨(아침 재설계)
+    if next_kind(d):
+        # r971-b5 new6b 금: 지문은 봉사자가 썼는데 대화는 다른 사람(캠핑장 관리인)이 꺼냄
+        if helper and not any(x["speaker"] == helper for x in lines):
+            bad.append(
+                f"HELPER_SILENT {day} 그날 장소 사람('{helper}')이 대화에서 말하지 않음 — 지문 "
+                f"글을 "
+                "가진 그 사람이 꺼냄"
+            )
+        if any(ASK_PROMISE_VERB.search(x["text"]) for x in lines[1:]):
+            bad.append(
+                f"NEXT_PROMISE {day} 대화에 '알려 줄게·보여 줄게' 같은 보답 약속 — 단서는 문제를 "
+                "푼 뒤 다음 행동으로 간 곳에서 나오므로 약속하지 않음"
+            )
     if any(is_target(theme, x["speaker"]) for x in lines):
         bad.append("TARGET_SPEAKS 찾는 대상이 종료 이야기 전에 말함")
     # #782 설계 v10 5절: 첫 등장인물의 대화 줄도 아이가 이미 아는 것을 말하지 않음(그 요일 대화
@@ -4326,7 +5150,10 @@ def check_dialogue(
         bad.append(f"{code} {day} 대화에서 {me}의 말 '{word}' {child_known_why(theme, code)}")
     if any(
         len(x["speaker"]) >= 2
-        and re.match(re.escape(x["speaker"]) + r"(는|은|가|이|도|의)", x["text"])
+        # #971: 줄 어디서든('내가 들려줄 시장 소식꾼의 말이 있어' — 20테마 측정)
+        and re.search(
+            r"(?<![가-힣])" + re.escape(x["speaker"]) + r"(는|은|가|이|도|의|에게|한테)", x["text"]
+        )
         for x in lines
     ):
         bad.append("SELF_NAME 말하는 사람이 자기 이름을 3인칭으로 부름")
@@ -4374,11 +5201,66 @@ def check_review(generated: dict, ids: tuple[str, ...]) -> tuple[list[dict], lis
     )
 
 
+# 사용자 2026-11-13 "까닭 말고 이유로 하면 더 좋을 거 같아"(11-29 다시 짚음 — 그때 화면 시안만
+# 바꾸고 생성 글은 그대로였음, 4c·4h 문제 글 80개에 '까닭' 61번). 학생 화면에 나가는 미션 글은
+# 응답 조립에서 코드가 바꿈(받침이 달라 조사도 함께, 긴 꼴부터)
+REASON_WORDS = (
+    ("까닭이에요", "이유예요"),
+    ("까닭입니다", "이유입니다"),
+    ("까닭이었", "이유였"),
+    ("까닭이라", "이유라"),
+    ("까닭이고", "이유이고"),
+    ("까닭이며", "이유이며"),
+    ("까닭이다", "이유이다"),
+    ("까닭으로", "이유로"),
+    ("까닭을", "이유를"),
+    ("까닭과", "이유와"),
+    ("까닭은", "이유는"),
+    ("까닭이", "이유가"),
+    ("까닭", "이유"),
+)
+
+
+def easy_reason(text: str | None) -> str | None:
+    """'까닭'을 '이유'로(조사 맞춤)."""
+    if not text or "까닭" not in text:
+        return text
+    for old, new in REASON_WORDS:
+        text = text.replace(old, new)
+    return text
+
+
+def easy_reason_draft(draft: Any) -> Any:
+    """학생 화면에 보이는 미션 글(제목·문제·안내·생각 열기·예시 답·선택지)과 채점 요소 이름·설명의
+    '까닭'을 '이유'로."""
+    if draft is None:
+        return draft
+    update: dict[str, Any] = {
+        "title": easy_reason(draft.title),
+        "question": easy_reason(draft.question),
+        "guide": easy_reason(draft.guide),
+        "example_answer": easy_reason(draft.example_answer),
+        "hints": [easy_reason(h) for h in draft.hints],
+        "elements": [
+            e.model_copy(
+                update={"label": easy_reason(e.label), "description": easy_reason(e.description)}
+            )
+            for e in draft.elements
+        ],
+    }
+    if draft.choices:
+        update["choices"] = [
+            c.model_copy(update={"label": easy_reason(c.label)}) for c in draft.choices
+        ]
+    return draft.model_copy(update=update)
+
+
 def public_theme(theme: Theme) -> dict:
     """응답 Theme에 넣는 칸만.
 
     후보 특징 표는 이름·후보별 값만(standardCode 빼고), 요일은 그날 단서가 쓰는 특징 이름
     clueFeature를 더함(#647). 증거 배정·단서 조건·증거·증거 발견 줄·수사 연결 문장·콘티는 내부 칸.
+    이어 가기 날 단서는 앞에 다음 행동 이름표를 붙인다(#971 labeled_clue, 응답 모양은 그대로).
     """
     keep = (
         "title",
@@ -4398,6 +5280,7 @@ def public_theme(theme: Theme) -> dict:
         "days": [
             {
                 **{k: d[k] for k in day_keep},
+                "clue": labeled_clue(d),  # #971 이어 가기 날은 다음 행동 이름표
                 "clueFeature": (d.get("condition") or {}).get("feature") or None,
             }
             for d in theme["days"]
@@ -4416,7 +5299,23 @@ def public_theme(theme: Theme) -> dict:
 # --- 그림·영상·움직임 (#437 그림 단계) ------------------------------------------------
 IMAGE_REVIEW_IDS = ("MUNGCHI", "ANSWER_HINT", "TEXT", "SAFETY", "SCENE_FIT")
 MISSION_IMAGE_REVIEW_IDS = (*IMAGE_REVIEW_IDS, "MISSION_FIT")
-VIDEO_REVIEW_IDS = ("MORPH", "ANSWER_HINT", "TEXT", "SAFETY", "CONTINUITY")
+FLOW_IMAGE_REVIEW_IDS = (*IMAGE_REVIEW_IDS, "FLOW")  # 앞 컷을 잇는 컷 그림(#779 B안)
+
+
+def image_review_ids(
+    base: tuple[str, ...], person: bool, follow: bool, frame: bool = False
+) -> tuple[str, ...]:
+    """그림 검토 항목: 기본 + 인물 기준 그림이 있으면 PEOPLE + 앞 컷을 이으면 FLOW + 구도 틀의
+    검토 핵심이 있으면 FRAME(#779)."""
+    return (
+        *base,
+        *(["PEOPLE"] if person else []),
+        *(["FLOW"] if follow else []),
+        *(["FRAME"] if frame else []),
+    )
+
+
+VIDEO_REVIEW_IDS = ("MORPH", "ANSWER_HINT", "TEXT", "SAFETY", "CONTINUITY", "MUNGCHI")
 
 # 움직임 상한(기준안, ai.md 17.1 움직임 행)
 ZOOM = (1.0, 1.4)

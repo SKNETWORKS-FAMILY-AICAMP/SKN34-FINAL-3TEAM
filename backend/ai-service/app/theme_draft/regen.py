@@ -18,14 +18,16 @@ from dataclasses import dataclass, field
 
 from langgraph.runtime import Runtime
 
-from app.theme_draft.checks import DAYS
+from app.theme_draft.checks import DAYS, FOLLOW, FREE, OLD_ASK, mission_way
+from app.theme_draft.cuts import NEW_CUTS, cut_key_of, extra_keys
 from app.theme_draft.models import REGEN_VERSION, ThemeWarning
 from app.theme_draft.nodes import ThemeContext, ThemeState
+from app.theme_draft.nodes.mission import REGEN_NEW_QUESTION
+from app.theme_draft.storage import CLIP_TAIL
 
 logger = logging.getLogger(__name__)
 
 CUT_SCENES = ("INTRO", "OUTRO")
-CUTS = (1, 2, 3, 4)
 SCENE_ORDER = ("INTRO", *DAYS, "OUTRO")
 TARGET_ORDER = (
     *(f"VIDEO:{s}" for s in CUT_SCENES),
@@ -33,21 +35,51 @@ TARGET_ORDER = (
     *(f"MISSION:{d}" for d in DAYS),
 )
 OUTSIDE_REASON = "PARTIAL 글 검토가 다시 만들 대상 밖을 고치라고 해서 멈춤"
+# #971: 부탁 날(예전 'ASK', 다음 행동 칸 없음) 미션은 새 이어 가기 규칙으로 다시 만들 수 없음 —
+# 새 미션 지문은 다음 행동을 가리켜야 하는데 그 칸과 그에 맞는 단서가 줄거리에 없다
+OLD_FOLLOW_REASON = (
+    "PARTIAL 미션 방식이 바뀌기 전(#971 전, 부탁 날) 초안이라 그 요일 미션을 다시 만들 수 없음 — "
+    "같은 입력으로 새 초안을 만듦"
+)
 
 
-def cut_keys(scene: str) -> list[str]:
-    return [f"{scene}{i}" for i in CUTS]
+def old_follow_days(theme: dict, days: list[str]) -> list[str]:
+    """days 중 예전 부탁 날(missionWay 'ASK', 다음 행동 종류 칸 없음)."""
+    return [
+        d.get("day")
+        for d in theme.get("days") or []
+        if d.get("day") in days
+        and d.get("missionWay") == OLD_ASK
+        and mission_way(d) == FOLLOW
+        and not d.get("nextKind")
+    ]
+
+
+def cut_keys(scene: str, n: int) -> list[str]:
+    """그 장면 컷 첫 그림 이름(#779: 새 테마 6컷, 예전 초안 4컷)."""
+    return [f"{scene}{i}" for i in range(1, n + 1)]
+
+
+def cut_counts(theme: dict | None) -> dict[str, int]:
+    """원래 테마의 장면별 컷 수(콘티가 없으면 새 틀)."""
+    theme = theme or {}
+    return {
+        s: len(theme.get("introCuts" if s == "INTRO" else "outroCuts") or []) or NEW_CUTS
+        for s in CUT_SCENES
+    }
 
 
 @dataclass
 class Plan:
     mission_days: list[str] = field(default_factory=list)
-    images: list[str] = field(default_factory=list)  # MON~FRI, INTRO1~4·OUTRO1~4
+    images: list[str] = field(default_factory=list)  # MON~FRI, INTRO1~n·OUTRO1~n
     videos: list[str] = field(default_factory=list)
     motions: list[str] = field(default_factory=list)
+    counts: dict[str, int] = field(default_factory=lambda: cut_counts(None))  # 장면별 컷 수
 
 
-def plan_of(targets: list[str]) -> Plan:
+def plan_of(targets: list[str], counts: dict[str, int] | None = None) -> Plan:
+    counts = counts or cut_counts(None)
     days: set[str] = set()
     images: set[str] = set()
     videos: set[str] = set()
@@ -61,23 +93,24 @@ def plan_of(targets: list[str]) -> Plan:
         elif kind == "IMAGE" and scene in DAYS:
             images.add(scene)
         elif kind == "IMAGE":
-            images.update(cut_keys(scene))
+            images.update(cut_keys(scene, counts[scene]))
             videos.add(scene)
         else:  # VIDEO
             videos.add(scene)
-    image_order = [*DAYS, *(k for s in CUT_SCENES for k in cut_keys(s))]
+    image_order = [*DAYS, *(k for s in CUT_SCENES for k in cut_keys(s, counts[s]))]
     return Plan(
         mission_days=[d for d in DAYS if d in days],
         images=[k for k in image_order if k in images],
         videos=[s for s in CUT_SCENES if s in videos],
         motions=[s for s in SCENE_ORDER if s in motions],
+        counts=dict(counts),
     )
 
 
 def keep_warnings(warnings: list[ThemeWarning], plan: Plan) -> list[dict]:
     """원래 경고 중 다시 만들지 않는 항목 것만 남긴다(다시 만든 항목은 새 경고로 바뀜)."""
     redrawn_scenes = {k for k in plan.images if k in DAYS} | {
-        s for s in CUT_SCENES if f"{s}4" in plan.images
+        s for s in CUT_SCENES if f"{s}{plan.counts[s]}" in plan.images
     }
 
     def redone(w: ThemeWarning) -> bool:
@@ -86,8 +119,13 @@ def keep_warnings(warnings: list[ThemeWarning], plan: Plan) -> list[dict]:
             return item in plan.mission_days
         if w.stage == "REVIEW":
             return bool(plan.mission_days)  # 글 검토를 다시 함
-        if w.stage == "IMAGE":
-            return item in plan.images or item in redrawn_scenes or (item == "ALL" and plan.images)
+        if w.stage == "IMAGE":  # 컷에 딸린 그림(INTRO5END·INTRO4RUNA)은 그 컷 그림과 함께 다시 그림
+            return (
+                item in plan.images
+                or cut_key_of(item) in plan.images
+                or item in redrawn_scenes
+                or (item == "ALL" and plan.images)
+            )
         if w.stage == "VIDEO":
             if item == "ALL":
                 return bool(plan.videos)
@@ -106,7 +144,17 @@ def needed_assets(plan: Plan, assets: dict[str, str]) -> dict[str, str]:
         need += ["OUTFIT", *(["PERSON"] if "PERSON" in assets else [])]
     for scene in plan.videos:
         if f"{scene}1" not in plan.images:  # 영상만 다시: 원래 컷 첫 그림으로 다시 찍음
-            need += cut_keys(scene)
+            need += cut_keys(scene, plan.counts[scene])
+            # 컷에 딸린 그림(#779 끝 표정·달리기 자세). 없는 결과는 그 컷만 움직이는 그림
+            need += [
+                x for k in cut_keys(scene, plan.counts[scene]) for x in extra_keys(k) if x in assets
+            ]
+            # 컷별 영상(2026-11-30): 잘 나온 컷은 이 영상을 그대로 씀. 없는 컷만 다시 찍음
+            need += [
+                f"{k}{CLIP_TAIL}"
+                for k in cut_keys(scene, plan.counts[scene])
+                if f"{k}{CLIP_TAIL}" in assets
+            ]
     return {name: assets[name] for name in dict.fromkeys(need)}
 
 
@@ -116,7 +164,7 @@ async def restore(state: ThemeState, runtime: Runtime[ThemeContext]) -> ThemeSta
     regenerate = ctx.request.regenerate
     assert regenerate is not None
     base, regen = regenerate.base, regenerate.base.regen
-    plan = plan_of(list(regenerate.targets))
+    plan = plan_of(list(regenerate.targets), cut_counts(regen.get("theme")))
     assets = dict(regen.get("assets") or {})
     out: ThemeState = {
         "partial": True,
@@ -136,6 +184,19 @@ async def restore(state: ThemeState, runtime: Runtime[ThemeContext]) -> ThemeSta
         "base_warnings": keep_warnings(base.warnings, plan),
         "person_image": None,
     }
+    # #971 새 흐름(자유) 요일 미션을 다시 만들면 같은 증거로 문제 초안부터 새로(mission 노드)
+    free = [
+        d
+        for d in plan.mission_days
+        if any(
+            x.get("day") == d and x.get("missionWay") == FREE
+            for x in regen["theme"].get("days") or []
+        )
+    ]
+    if free:
+        out["mission_seed"] = {d: [REGEN_NEW_QUESTION] for d in free}
+    if old := old_follow_days(regen["theme"], plan.mission_days):
+        return {**out, "failure": {"stage": "REVIEW", "reasons": [f"{OLD_FOLLOW_REASON} {old}"]}}
     need = needed_assets(plan, assets)
     if not need:
         return out
@@ -158,19 +219,19 @@ async def restore(state: ThemeState, runtime: Runtime[ThemeContext]) -> ThemeSta
     out["person_image"] = loaded.pop("PERSON", None)
     if "OUTFIT" in loaded:
         out["outfit_image"] = loaded.pop("OUTFIT")
+    out["cut_clips"] = {n: loaded.pop(n) for n in list(loaded) if n.endswith(CLIP_TAIL)}
     out["scene_images"] = loaded  # 영상만 다시 만들 장면의 컷 첫 그림
     return out
 
 
 def outside_targets(state: ThemeState, route: str, todo: list[str] | None = None) -> bool:
-    """부분 다시 생성에서 글 검토가 대상 밖을 고치려 하는지(줄거리·단서는 늘 대상 밖). 대화만 다시
-    (TALK, #782 설계 v12)는 미션 대상 요일이면 그 요일 미션과 함께 다시 만드는 대화라 대상 안."""
+    """부분 다시 생성에서 글 검토가 대상 밖을 고치려 하는지(줄거리·단서는 늘 대상 밖)."""
     if not state.get("partial"):
         return False
-    if route in ("PLAN", "CLUE", "HELPER"):  # HELPER: 줄거리 칸(돕는 사람·일)을 고침(#782 설계 v13)
+    if route in ("PLAN", "CLUE", "FOLLOW"):  # FOLLOW: 줄거리 칸(지문·다음 행동)을 고침(#971)
         return True
     days = {t.split(":")[1] for t in state.get("redo_targets") or [] if t.startswith("MISSION:")}
-    return route in ("DAYS", "TALK") and not set(todo or []) <= days
+    return route == "DAYS" and not set(todo or []) <= days
 
 
 def regenerable(state: ThemeState) -> list[str]:
@@ -185,7 +246,10 @@ def regenerable(state: ThemeState) -> list[str]:
         out += [f"MISSION:{d}" for d in DAYS]
     if "OUTFIT" in assets:
         out += [f"IMAGE:{s}" for s in SCENE_ORDER]
-        out += [f"VIDEO:{s}" for s in CUT_SCENES if all(k in assets for k in cut_keys(s))]
+        counts = cut_counts(state.get("theme"))
+        out += [
+            f"VIDEO:{s}" for s in CUT_SCENES if all(k in assets for k in cut_keys(s, counts[s]))
+        ]
     return [t for t in TARGET_ORDER if t in out]
 
 

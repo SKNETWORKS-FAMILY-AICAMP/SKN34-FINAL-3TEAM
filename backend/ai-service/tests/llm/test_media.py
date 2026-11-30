@@ -201,6 +201,31 @@ def test_veo_fixes_first_frame_only_with_negative_prompt() -> None:
     assert auth == ["Bearer t", "Bearer t"]  # 시작·대기 요청마다 토큰 공급자에서 받음
 
 
+def test_veo_generate_many_asks_sample_count_and_returns_every_video() -> None:
+    """#779: 후보 여러 개는 sampleCount 한 번 호출, 안전 필터로 빈 후보는 빼고 돌려줌."""
+    seen: list[dict] = []
+    usages: list[LlmUsage] = []
+    videos = [
+        {"bytesBase64Encoded": base64.b64encode(b"a").decode()},
+        {"raiFilteredReason": "x"},
+        {"bytesBase64Encoded": base64.b64encode(b"b").decode()},
+    ]
+    clips = asyncio.run(
+        veo_client(
+            seen, usages=usages, done={"done": True, "response": {"videos": videos}}
+        ).generate_many(
+            "동작",
+            tiny_png(1),
+            count=3,
+            seconds=6,
+            prompt_version="v",
+            deadline=time.monotonic() + 30,
+        )
+    )
+    assert clips == [b"a", b"b"]
+    assert seen[0]["parameters"]["sampleCount"] == 3 and len(usages) == 1  # 사용량은 호출 1건
+
+
 def test_veo_sends_last_frame_only_when_given() -> None:
     seen: list[dict] = []
     asyncio.run(
@@ -254,6 +279,53 @@ def test_veo_records_failed_cut(
     assert [(u.call_type, u.success, u.error_code) for u in usages] == [
         ("THEME_VIDEO", False, code)
     ]
+
+
+def veo_with(handler) -> VeoVideoClient:  # noqa: ANN001
+    client = veo_client([])
+    client._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    return client
+
+
+def veo_run(client: VeoVideoClient) -> bytes:
+    return asyncio.run(
+        client.generate(
+            "동작", tiny_png(1), seconds=4, prompt_version="v", deadline=time.monotonic() + 30
+        )
+    )
+
+
+def test_veo_keeps_polling_same_operation_when_a_check_fails_briefly() -> None:
+    """#779: 진행 확인이 503·연결 오류여도 새로 주문하지 않고 같은 작업을 계속 확인."""
+    starts: list[str] = []
+    checks = iter(["503", "connect", "done"])
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith(":predictLongRunning"):
+            starts.append(request.url.path)
+            return httpx.Response(200, json={"name": "op-1"})
+        step = next(checks)
+        if step == "503":
+            return httpx.Response(503)
+        if step == "connect":
+            raise httpx.ConnectError("끊김")
+        video = base64.b64encode(b"mp4-bytes").decode()
+        return httpx.Response(
+            200, json={"done": True, "response": {"videos": [{"bytesBase64Encoded": video}]}}
+        )
+
+    assert veo_run(veo_with(handler)) == b"mp4-bytes" and len(starts) == 1
+
+
+def test_veo_stops_polling_on_auth_failure() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith(":predictLongRunning"):
+            return httpx.Response(200, json={"name": "op-1"})
+        return httpx.Response(403)
+
+    with pytest.raises(LlmUnavailable) as caught:
+        veo_run(veo_with(handler))
+    assert caught.value.code == "LLM_AUTH_FAILED"
 
 
 def test_veo_deadline_passed_before_call_records_nothing() -> None:

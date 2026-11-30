@@ -250,7 +250,7 @@ function ThemeDraftDetail({ draftId, params, change, leave, choose, requestedNot
         <dl className="ad-draft-meta"><dt>생성 시도</dt><dd>{d.attempts} / {d.maxAttempts || '—'} {d.failureCode}</dd>
         <dt>주제</dt><dd>{d.input.topic??'자동'}</dd><dt>생성 버전</dt><dd>{[d.versions.prompt,d.versions.model].filter(Boolean).join(' · ')||'—'}</dd>
         <dt>초안 식별자</dt><dd>{draftId}</dd></dl>
-        {d.input.missions.map((m,i)=><p key={i}>{m.thinkingType?thinkingLabels[m.thinkingType]:'유형 미확인'} · {m.inputType?inputLabels[m.inputType]:'입력 방식 미확인'} · {m.standardCodes.join(', ')}</p>)}
+        {d.input.missions.map((m,i)=><p key={i}>{m.thinkingType?thinkingLabels[m.thinkingType]:'유형 미확인'} · {m.inputType?inputLabels[m.inputType]:'입력 방식 미확인'} · {m.candidate ? `성취기준 후보 ${m.standardCodes.join(', ')}` : m.standardCodes.join(', ')}</p>)}
         <button {...busyProps(detail.isFetching)} onClick={()=>void detail.refetch()}>다시 확인</button>
       </details>
     </details>

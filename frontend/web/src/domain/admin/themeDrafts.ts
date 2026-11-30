@@ -83,7 +83,8 @@ export interface ThemeDraft {
   maxAttempts: number
   input: {
     topic: string | null
-    missions: { thinkingType: ThinkingType | null; inputType: InputType | null; standardCodes: string[] }[]
+    // candidate(#971): 생성 중 자동 성취기준 후보(ai가 하나를 고르면 그 코드 하나로 바뀌고 false)
+    missions: { thinkingType: ThinkingType | null; inputType: InputType | null; standardCodes: string[]; candidate: boolean }[]
     /** 부분 다시 생성으로 만든 초안만(#537): 재료를 가진 원래 초안과 대상 */
     regenerate: { baseDraftId: string; targets: RegenTarget[] } | null
   }
@@ -161,7 +162,7 @@ export function themeDraftOf(raw: unknown): ThemeDraft {
       missions: arr(input.missions).map((x) => {
         const v = rec(x)
         return { thinkingType: thinking(v.thinkingType), inputType: Object.hasOwn(inputLabels, str(v.inputType)) ? (v.inputType as InputType) : null,
-          standardCodes: arr(v.standardCodes).filter((c): c is string => typeof c === 'string') }
+          standardCodes: arr(v.standardCodes).filter((c): c is string => typeof c === 'string'), candidate: v.candidate === true }
       }),
       regenerate: regenerateOf(input.regenerate),
     },

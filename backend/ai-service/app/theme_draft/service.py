@@ -25,7 +25,14 @@ from app.llm.base import LlmClient, LlmUnavailable
 from app.llm.media import ImageClient, VideoClient
 from app.mission_draft.service import MissionDraftService
 from app.prompt_versions.registry import ActiveVersions
-from app.theme_draft.checks import DAY_TYPE, DAYS, public_theme
+from app.theme_draft.checks import (
+    DAY_TYPE,
+    DAYS,
+    easy_reason,
+    easy_reason_draft,
+    helper_repeats,
+    public_theme,
+)
 from app.theme_draft.graph import build_graph
 from app.theme_draft.models import (
     ThemeDraftRequest,
@@ -33,12 +40,16 @@ from app.theme_draft.models import (
     ThemeFailureResult,
     ThemeWarning,
 )
-from app.theme_draft.nodes import ThemeContext, ThemeState
+from app.theme_draft.nodes import ThemeContext, ThemeState, plan_client
 from app.theme_draft.regen import bundle
 from app.theme_draft.storage import ThemeStorage, new_run_id
 
 DAY_PREFIX = re.compile(r"^(MON|TUE|WED|THU|FRI)\s+(.+)$")
-IMAGE_PREFIX = re.compile(r"^(MON|TUE|WED|THU|FRI|INTRO[1-4]|OUTRO[1-4])\s+(.+)$")
+# 컷에 딸린 그림(끝 표정 END·달리기 자세 POSE·RUNA·RUNB, #779)도 그림 이름. 예전 꼴은 INTRO5END를
+# 못 읽어 모든 그림에 넣었음
+IMAGE_PREFIX = re.compile(
+    r"^(MON|TUE|WED|THU|FRI|(?:INTRO|OUTRO)[1-6](?:END|POSE|RUNA|RUNB)?)\s+(.+)$"
+)
 # 기본 뭉치 그림(기준안, 앱 원본 솜뭉치 그림이 저장되면 바꿈)
 MUNGCHI_IMAGE = Path(__file__).parent / "assets" / "mungchi-2d.png"
 
@@ -68,8 +79,9 @@ def initial_state(request: ThemeDraftRequest) -> ThemeState:
     """previousFailures → 처음부터 넣을 사유. THEME·REVIEW는 줄거리, MISSION은 요일별 미션.
 
     MISSION 사유는 "<요일> <검사 코드> <자세히>"이고 요일이 없으면 다섯 요일 모두에 넣는다.
-    IMAGE 사유는 "<그림 이름> <검사 코드> <자세히>"(그림 이름 MON~FRI·INTRO1~4·OUTRO1~4)면 그
-    그림을 그릴 때마다, 이름이 없으면 모든 그림에 넣는다(설계 "IMAGE는 그림 단계에서 씀").
+    IMAGE 사유는 "<그림 이름> <검사 코드> <자세히>"(그림 이름 MON~FRI·INTRO1~n·OUTRO1~n·끝 표정
+    그림 INTRO5END 등·달리기 자세 그림 INTRO4RUNA 등)면 그 그림을 그릴 때마다, 이름이 없으면 모든
+    그림에 넣는다(설계 "IMAGE는 그림 단계에서 씀").
     """
     plan_feedback: list[tuple[str, list[str]]] = []
     seed: dict[str, list[str]] = {}
@@ -119,11 +131,40 @@ def warnings_of(state: ThemeState) -> list[ThemeWarning]:
                 stage="REVIEW", item=" ".join([item["id"], *days]), reason=item.get("reason") or ""
             )
         )
+    out += [ThemeWarning(**w) for w in state.get("plan_flags") or []]  # #971 설계 확인 필요
+    out += [ThemeWarning(**w) for w in state.get("day_flags") or []]  # #971 요일 확인 필요
     out += [ThemeWarning(**w) for w in state.get("media_warnings") or []]  # 그림·영상·움직임
     return out
 
 
-def assemble(state: ThemeState, model: str, prompt_version: str) -> ThemeDraftResponse:
+def unique_warnings(warnings: list[ThemeWarning]) -> list[ThemeWarning]:
+    seen: set[tuple[str, str, str]] = set()
+    out: list[ThemeWarning] = []
+    for w in warnings:
+        if (k := (w.stage, w.item, w.reason)) not in seen:
+            seen.add(k)
+            out.append(w)
+    return out
+
+
+def helper_warnings(theme: dict | None, request: ThemeDraftRequest | None) -> list[ThemeWarning]:
+    """같은 학년 최근 4주 테마와 같은 돕는 사람(#971 반복 막기, 다시 쓰지 않고 표시만)."""
+    if not theme or request is None:
+        return []
+    from app.theme_draft.prompts import recent_helpers
+
+    if hits := helper_repeats(theme, recent_helpers(request)):
+        reason = f"같은 학년 최근 4주 테마와 같은 돕는 사람 확인 필요: {', '.join(hits)}"
+        return [ThemeWarning(stage="REVIEW", item="HELPER_REPEAT", reason=reason)]
+    return []
+
+
+def assemble(
+    state: ThemeState,
+    model: str,
+    prompt_version: str,
+    request: ThemeDraftRequest | None = None,
+) -> ThemeDraftResponse:
     theme = state.get("theme")
     drafts = state.get("drafts") or {}
     dialogues = state.get("dialogues") or {}
@@ -131,17 +172,29 @@ def assemble(state: ThemeState, model: str, prompt_version: str) -> ThemeDraftRe
     payload: dict[str, Any] = {
         "theme": public_theme(theme) if theme else None,
         "missions": [
-            {"day": d, "thinkingType": DAY_TYPE[d], "draft": drafts[d]}
+            {
+                "day": d,
+                "thinkingType": DAY_TYPE[d],
+                "draft": easy_reason_draft(drafts[d]),  # 사용자 11-13 까닭 → 이유
+                # #971: 작가가 후보에서 고른 뒤 좁힌 요청(plan_theme이 ctx.request를 바꿈)의 코드
+                "standardCodes": [s.code for s in request.mission_for(DAY_TYPE[d]).standards]
+                if request
+                else [],
+            }
             for d in DAYS
             if theme and d in drafts
         ],
         "dialogues": [
-            {"day": d, "lines": dialogues[d]} for d in DAYS if theme and dialogues.get(d)
+            # 사용자 11-13 까닭 → 이유(대화도 학생 화면, 4l wk1g5 월 '흔적이 생긴 까닭')
+            {"day": d, "lines": [{**x, "text": easy_reason(x["text"])} for x in dialogues[d]]}
+            for d in DAYS
+            if theme and dialogues.get(d)
         ],
         "images": state.get("image_keys") or {},
         "videos": state.get("video_keys") or {},
         "motions": state.get("motions") or {},  # ThemeMotion으로 검증
-        "warnings": warnings_of(state),
+        # 부분 다시 생성은 원래 경고에 같은 호칭 경고가 있을 수 있어 같은 줄은 하나만
+        "warnings": unique_warnings([*warnings_of(state), *helper_warnings(theme, request)]),
         "failure": ThemeFailureResult(**failure) if failure else None,
         "versions": LlmVersions(model=model, prompt=prompt_version),
         "regen": bundle(state),
@@ -181,7 +234,13 @@ class ThemeDraftGraphRunner:
             settings=self._settings,
             llm=self._llm,
             review_llm=self._review_llm,
-            missions=MissionDraftService(self._llm, self._settings, self._versions),
+            # 사용자 결정 2026-11-27(#971): 미션 초안도 작가 모델(terra) — 같은 입력 비교에서
+            # 예시 답 결함 luna 28 → terra 16
+            missions=MissionDraftService(
+                plan_client(self._settings, self._llm, self._review_llm),
+                self._settings,
+                self._versions,
+            ),
             prompt=prompt,
             deadline=deadline,
             clock=time.monotonic,
@@ -206,7 +265,7 @@ class ThemeDraftGraphRunner:
                     502, "AI_BAD_RESPONSE", "테마 초안 형식 오류", retryable=True
                 ) from exc
             raise ApiError(503, "AI_UNAVAILABLE", "AI 처리 실패", retryable=exc.retryable) from exc
-        return assemble(state, self._llm.model, prompt.version)
+        return assemble(state, self._llm.model, prompt.version, context.request)
 
 
 class ThemeDraftService:

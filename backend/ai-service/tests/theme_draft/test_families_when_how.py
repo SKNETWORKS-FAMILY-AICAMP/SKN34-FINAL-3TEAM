@@ -108,6 +108,7 @@ def when_theme() -> dict[str, Any]:
     # 오후'는 정답 시각 후보와 어긋나거나 미리 알려 줌 — TIME_WORD)
     theme["intro"] = WHEN_INTRO
     theme["introStory"] = theme["intro"]
+    theme["outroCuts"][0]["caption"] = f"뭉치: 알았다! {theme['answer']}!"  # #779 종료 1컷은 정답
     return checks.compose_intro(theme)
 
 
@@ -171,6 +172,7 @@ def vehicle_theme() -> dict[str, Any]:
             ),
         ],
     }
+    theme["outroCuts"][0]["caption"] = f"뭉치: 알았다! {theme['answer']}!"  # #779 종료 1컷은 정답
     return theme
 
 
@@ -384,9 +386,38 @@ def test_vehicle_theme_passes_and_hides_vehicles() -> None:
     assert bad == ["CANDIDATE_NAME TUE.sceneNote에 후보 탈것 이름 ['기차'](엔딩 전 글)"]
     cut = prompts.cut_image_prompt(theme, "INTRO", 2, theme["introCuts"][1], [])
     assert "Do not draw any of these vehicles: 자전거, 킥보드, 버스, 기차." in cut
-    outro = prompts.cut_image_prompt(theme, "OUTRO", 2, theme["outroCuts"][1], [])
+    outro = prompts.cut_image_prompt(theme, "OUTRO", 3, theme["outroCuts"][2], [])
     assert "The answer, 버스, may appear" in outro
     assert not prompts.mission_shows_target(theme)
+
+
+def test_vehicle_first_cut_does_not_show_the_arriving_person() -> None:
+    """시작 1컷(평소 모습)에 온 사람이 나오면 2컷 '와 계시네!'(깜짝 방문)와 어긋남(1단계 실측
+    2026-11-23: 1컷에 짐을 정리하는 삼촌). 그 칸만 고쳐 씀(CUT_TARGET), 2컷부터는 나와도 됨."""
+    theme = vehicle_theme()
+    assert checks.arrival_person(theme) == "삼촌"
+    theme["introCuts"][0]["scene"] = (
+        "거실에서 아이는 소파 곁에 있고 삼촌은 창문 가까이 짐을 정리한다."
+    )
+    bad = [r for r in checks.check_theme(theme, 3) if r.startswith("CUT_TARGET")]
+    assert bad == [
+        "CUT_TARGET introCuts1.scene 시작 1컷(평소 모습)에 찾아올 사람 '삼촌'(2컷에서 처음 보임, "
+        "없다는 말도 쓰지 않음)"
+    ]
+    assert checks.FIX_REASON[2].match(bad[0])  # 칸 고쳐 쓰기 경로(CUT_TARGET)
+    theme = vehicle_theme()
+    theme["introCuts"][1]["scene"] = "현관 안쪽에서 삼촌과 아이의 어깨 위가 크게 보인다."
+    assert not [r for r in checks.check_theme(theme, 3) if r.startswith("CUT_TARGET")]
+    assert checks.arrival_person(valid_theme()) is None
+    # 그림 지시도: 컷 글에서 빼도 등장인물 목록을 보고 그려 넣었음(1단계 다시 그리기 2026-11-23)
+    first = prompts.cut_image_prompt(
+        vehicle_theme(), "INTRO", 1, vehicle_theme()["introCuts"][0], []
+    )
+    assert "삼촌 has not arrived yet" in first
+    second = prompts.cut_image_prompt(
+        vehicle_theme(), "INTRO", 2, vehicle_theme()["introCuts"][1], []
+    )
+    assert "has not arrived" not in second
 
 
 def test_vehicle_absent_value_clue_and_ferry_place() -> None:
@@ -475,3 +506,16 @@ def test_when_intro_must_not_say_daypart() -> None:
     bad = [r for r in checks.check_theme(theme, 3) if r.startswith("TIME_WORD intro")]
     assert bad and "'점심'" in bad[0] and list(checks.fix_targets(bad)) == ["intro"]
     assert not [r for r in checks.check_theme(when_theme(), 3) if r.startswith("TIME_WORD")]
+
+
+def test_no_object_types_use_person_close_for_intro_two() -> None:
+    """탈것·소리 탐정은 시작 2컷에 사건 물건이 없어 인물 클로즈업(1단계 실측 2026-11-23: '사건
+    물건을 크게'면 검토가 '탈것이 크게 안 보임'으로 세 번 떨어뜨리고, 그림은 물건을 지어냄)."""
+    from tests.theme_draft.test_families_sound import sound_theme
+
+    for theme in (vehicle_theme(), sound_theme()):
+        frame = prompts.cut_frame(theme, "INTRO", 2)
+        assert frame is not None and frame.id == "PERSON_CLOSE"
+        cut = prompts.cut_image_prompt(theme, "INTRO", 2, theme["introCuts"][1], [])
+        assert "no object needs to be large" in cut and "incident object or spot" not in cut
+    assert prompts.cut_frame(valid_theme(), "INTRO", 2).id == "OBJECT_CLOSE"
