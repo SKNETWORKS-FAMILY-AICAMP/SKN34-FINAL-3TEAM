@@ -169,7 +169,12 @@ export function ThemeClues({ child, onHome, onPick }: { child: Child; onHome: ()
                       </span>
                     ))}
                     {again.length > 0 && <span className="tw-effect">{again.map((c) => `${josa.topic(shortName(c))} 이미 제외`).join(' · ')}</span>}
-                    {fresh.length === 0 && again.length === 0 && <span className="tw-effect">제외된 후보 없음 · 정답 힌트</span>}
+                    {/* 좁은 칸(1280 엔딩 뒤 다섯 칸·768)에서 "정답 / 힌트"로 꺾이지 않게 두 줄로 나눔(가운데 점은 화면 읽기용으로만) */}
+                    {fresh.length === 0 && again.length === 0 && (
+                      <span className="tw-effect tw-effect-none">
+                        <span>제외된 후보 없음</span><span className="st-visually-hidden"> · </span><span>정답 힌트</span>
+                      </span>
+                    )}
                   </span>
                 )}
               </li>

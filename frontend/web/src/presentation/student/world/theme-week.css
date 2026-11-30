@@ -863,6 +863,10 @@
 #class-journal#class-journal .st-world .tw-clues .tw-cands > li[data-answer] { position: relative; border: 4px solid #e8b53a; background: #ffffff; }
 #class-journal .st-world .tw-answer-star { position: absolute; top: 12px; right: 16px; color: #e8b53a; font-size: 24px; line-height: 1; }
 #class-journal#class-journal .st-world .tw-clues .tw-stamp.tw-stamp-answer { position: static; align-self: flex-start; margin-top: 2px; border-color: #1f7a55; color: #1f7a55; animation: none; }
+/* 요일 칸 "제외된 후보 없음" / "정답 힌트" 두 줄(#1110: 다섯 칸 1280 엔딩 뒤·768에서 "정답 / 힌트"로 단어 중간이 꺾였음, 사용자 결정 2026-11-30).
+   글자 크기·알약 모양·칸 패딩은 그대로, 줄마다 줄바꿈 금지 */
+#class-journal#class-journal .st-world .tw-clues .tw-effect.tw-effect-none { flex-direction: column; align-items: flex-start; gap: 0; }
+#class-journal#class-journal .st-world .tw-clues .tw-effect.tw-effect-none > span:not(.st-visually-hidden) { white-space: nowrap; }
 
 /* ── 이번 주 시작(#1110 추가, 시안 story_v2) ──
    왼쪽 큰 그림(원래 비율, 오른쪽 아래 뭉치 얼굴 + 흰 말풍선) + 그림 아래 안내 세 칸 | 오른쪽 크림 수수께끼 묶음 + 노란 시작 단추.
