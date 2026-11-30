@@ -3,7 +3,7 @@ import { useSaveLook, useStudentLook } from '../../../data/studentLook/queries.t
 import { useLookItems, useMyPoints, usePurchaseDecor, useUnlock } from '../../../data/retention/queries.ts'
 import { ApiError } from '../../../data/apiClient.ts'
 import type { Child } from '../../../domain/classroom.ts'
-import { FRIENDS } from '../../../domain/studentLook.ts'
+import { FRIENDS, THEMES } from '../../../domain/studentLook.ts'
 import type { CompanionId, ThemeId } from '../../../domain/studentLook.ts'
 import { companionKey, DECOR_MAX_OWNED, isLookUnlocked, NO_EQUIPPED, themeKey, wornAssets } from '../../../domain/retention.ts'
 import type { Equipped, LookItem } from '../../../domain/retention.ts'
@@ -65,10 +65,15 @@ export const isNewItem = (item: LookItem, now = Date.now()) => {
   const at = Date.parse(item.createdAt)
   return Number.isFinite(at) && now - at >= 0 && now - at < NEW_ITEM_DAYS * 86_400_000
 }
-/** 서버 아이템 이름 대신 화면 이름을 쓴다: 동행 캐릭터는 뭉치 친구 이름(#648) */
+/**
+ * 서버 아이템 이름 대신 화면 이름을 쓴다: 동행 캐릭터는 뭉치 친구 이름(#648),
+ * 화면 테마는 카드 이름(THEMES title, 예: '생각 우주'). 서버 이름이 장소 이름(THEMES name '소행성')이면 확인 창이 카드와 달라 보였다(#미니룸이슈 46)
+ */
 export const itemName = (item: LookItem) => {
   const friend = item.slot === 'COMPANION' && FRIENDS.find((f) => companionKey(f.companion) === item.itemKey)
-  return friend ? friend.name : item.name
+  if (friend) return friend.name
+  const theme = item.slot === 'THEME' && Object.values(THEMES).find((t) => themeKey(t.id) === item.itemKey)
+  return theme ? theme.title : item.name
 }
 
 /**

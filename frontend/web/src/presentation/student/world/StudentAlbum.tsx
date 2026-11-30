@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ThinkingTag } from './ThinkingTag.tsx'
 import type { CSSProperties } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { useAlbum, useEpisode, useMarkFramesSeen, useWeeklyTheme } from '../../../data/retention/queries.ts'
@@ -70,7 +71,7 @@ export function StudentAlbum({ child, onOpen, onRoom }: {
         <button type="button" className="st-pill-back" onClick={onRoom}><ArrowLeft aria-hidden="true" /> 내 방</button>
         {data && <span className="st-album-count">기념 액자 {data.totalElements.toLocaleString('ko-KR')}개</span>}
       </nav>
-      <h1 className="st-album-title"><span>추억 </span><span>앨범</span></h1>
+      <h1 className="st-title-mix st-album-title">추억 앨범</h1>
       <MemorySearch child={child} onOpen={onOpen} />
       {album.isPending && <p role="status">앨범을 펼치고 있어요.</p>}
       <ErrorNotice error={album.error} retry={() => void album.refetch()} />
@@ -82,7 +83,7 @@ export function StudentAlbum({ child, onOpen, onRoom }: {
       )}
       {data && (
         <section className="st-album-shelf" aria-labelledby="album-frames-h">
-          <h2 id="album-frames-h"><span>받은 </span>기념 액자</h2>
+          <h2 id="album-frames-h">받은 기념 액자</h2>
           <ul className="st-album-grid" aria-label="보유한 기념 액자">
             {data.items.map((item, n) => {
               const isNew = freshKeys.has(episodeKey(item)) || !item.seen
@@ -180,7 +181,7 @@ export function StudentEpisode({ child, themeId, weekStart, onBack, onRoom, onAt
             </div>
             <div className="st-episode-title">
               <span className="st-episode-badge">{weekLabel(e.weekStart)} · 기념 액자</span>
-              <h1>{e.title || '이름 없는 테마'}</h1>
+              <h1 className="st-title-mix">{e.title || '이름 없는 테마'}</h1>
               <p>그 주 문제 다섯 개를 모두 마무리해서 {day(e.awardedAt)}에 받은 액자예요.</p>
               <section className="st-episode-ending" aria-label="그 주 이야기의 끝" data-seen={e.ending.seen || undefined}>
                 <h2>이야기의 끝</h2>
@@ -204,7 +205,7 @@ export function StudentEpisode({ child, themeId, weekStart, onBack, onRoom, onAt
                   <span className="st-episode-kind">
                     <i aria-hidden="true" />
                     <span className="st-day">{DAY_LABELS[m.day]}</span>
-                    {m.thinkingType && <small>· {studentThinkingLabels[m.thinkingType]}</small>}
+                    {m.thinkingType && <ThinkingTag as="small" type={m.thinkingType}>{studentThinkingLabels[m.thinkingType]}</ThinkingTag>}
                   </span>
                   <strong>{m.title || '문제'}</strong>
                   {m.attemptId ? (

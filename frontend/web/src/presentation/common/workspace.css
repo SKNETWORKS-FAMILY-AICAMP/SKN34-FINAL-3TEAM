@@ -153,6 +153,10 @@
   display: grid;
   gap: 7px;
 }
+#class-journal .parent-id-signup > label { width: 50%; }
+@media (max-width: 640px) {
+  #class-journal .parent-id-signup > label { width: 100%; }
+}
 #class-journal .ws-check {
   display: flex !important;
   align-items: start;
@@ -207,6 +211,17 @@
 }
 #class-journal .ws-main a {
   color: #3f694a;
+}
+#class-journal .ws-main a.cj-primary {
+  color: #fff;
+}
+#class-journal .ws-consent-content {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+}
+#class-journal .ws-consent-effective {
+  font-size: 14px;
 }
 #class-journal .ws-main :focus-visible,
 #class-journal .ws-nav :focus-visible {

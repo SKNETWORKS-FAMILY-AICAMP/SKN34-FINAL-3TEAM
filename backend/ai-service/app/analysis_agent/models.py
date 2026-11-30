@@ -187,12 +187,23 @@ class AnalysisResult(ApiModel):
     versions: LlmVersions
 
 
+class ClarificationOption(ApiModel):
+    """고를 수 있는 범위 하나. 권한이 아니라 제안이라 core가 자녀를 다시 확인함 (#1123)."""
+
+    label: str
+    scope: ResultScope
+
+
 class Clarification(ApiModel):
-    """범위 확인 요청. 보낸 뒤 스트림 종료, 사용자 선택을 scope에 담아 다시 질문 (API 3.3)."""
+    """범위 확인 요청. 보낸 뒤 스트림 종료, 사용자 선택을 scope에 담아 다시 질문 (API 3.3).
+
+    options는 질문한 기간을 날짜로 정할 수 있는 DIFFERENT_PERIOD에만 하나 넣음 (#1123).
+    """
 
     reason: Literal["OTHER_CHILD", "DIFFERENT_PERIOD", "UNCLEAR"]
     message: str
     current: ResultScope
+    options: list[ClarificationOption] = Field(default_factory=list)
 
 
 class StreamError(ApiModel):

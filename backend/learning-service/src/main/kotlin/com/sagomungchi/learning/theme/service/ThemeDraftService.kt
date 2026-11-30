@@ -75,6 +75,7 @@ class ThemeDraftService(
     private val semesters: StandardSemesters,
     private val planner: ThemeWeekPlanner,
     private val media: ThemeDraftMediaService,
+    private val seeds: ThemeTopicSeeds,
 ) {
     val maxAttempts: Int get() = properties.themeDraft.maxAttempts
 
@@ -355,8 +356,8 @@ class ThemeDraftService(
     private fun seedTopic(grade: ThemeGrade, weekStart: LocalDate): String {
         fun topics(weeks: Long) = repository.findInputs(grade, weekStart.minusWeeks(weeks), weekStart).mapNotNull { it.topic }
         val sameWeek = repository.findWeekInputs(weekStart).mapNotNull { it.topic }.toSet()
-        return ThemeTopicSeeds.choose(
-            weekStart, topics(ThemeTopicSeeds.RECENT_WEEKS), sameWeek, Random.Default,
+        return seeds.choose(
+            weekStart, topics(seeds.recentWeeks), sameWeek, Random.Default,
             lastWeekTopics = topics(1), roleTopics = topics(ThemeTopicSeeds.ROLE_WEEKS),
         )
     }

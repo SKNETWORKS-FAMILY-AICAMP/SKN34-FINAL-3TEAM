@@ -10,7 +10,7 @@
 - 비교: 채점자 1명 vs 나머지 2명 평균 (같은 평가 글에서)
 결과는 숫자만 출력·저장 (results/e545/). 학생 글은 출력하지 않음.
 
-실행 (RunPod): uv run python scripts/train_545.py
+실행: uv run python scripts/train_545.py
 """
 
 import argparse

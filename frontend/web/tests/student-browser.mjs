@@ -231,7 +231,9 @@ try {
       await open(p, title)
       await p.getByLabel('상태 시연').selectOption('partial')
       await p.getByRole('button', { name: '다 썼어요', exact: true }).click()
-      await p.getByText('ANSWER_INCOMPLETE', { exact: true }).waitFor()
+      // #1093 학생 화면 오류 상자에는 코드를 보이지 않는다: 빈 칸 안내만 보이고 ANSWER_INCOMPLETE 글자는 없어야 한다
+      await p.locator('.ux-error[role="alert"]').first().waitFor()
+      assert.equal(await p.getByText('ANSWER_INCOMPLETE').count(), 0)
       if (type === 'NARRATIVE')
         await p.getByLabel('내 생각과 이유').fill('그림과 글이 함께 있으면 이해하기 쉬워요.')
       if (type === 'SOLUTION_STEPS') {
@@ -256,7 +258,7 @@ try {
           ['내 주장', '만화책을 늘리면 좋겠어요.'],
           ['이유 1', '그림으로 이해할 수 있어요.'],
           ['이유 2', '책을 좋아하게 될 수 있어요.'],
-          ['다른 의견에 답하기', '글책도 함께 두면 좋겠어요.'],
+          ['반대 의견에 답하기', '글책도 함께 두면 좋겠어요.'],
         ])
           await p.getByLabel(label, { exact: true }).fill(text)
       await p.getByLabel('보호자가 아이의 말을 그대로 적었어요.').check()
@@ -327,7 +329,7 @@ try {
       if (scenario === 'held')
         await p.getByText('답을 잘 받았어요.', { exact: true }).waitFor()
       if (scenario === 'correct') {
-        await p.getByText('정답을 확인했어요.', { exact: true }).waitFor()
+        await p.getByText(/^(정답을 확인했어요\.|정답이야!)$/).waitFor()
         // 판정 신고 대상은 답변 ID가 아니라 판정 ID (#146)
         const report = await p.getByRole('link', { name: '결과가 이상해요' }).getAttribute('href')
         assert.ok(report.includes('targetType=JUDGMENT') && report.includes('-judgment'), report)

@@ -5,10 +5,10 @@ from fastapi.testclient import TestClient
 from app.bootstrap import create_app
 from app.clients.scoring_client import ScoringClient
 from app.config import get_settings
+from app.dependencies import get_llm
 from app.judgment.extractor import Extraction
 from app.judgment.router import get_scoring
 from app.llm.base import LlmError
-from app.llm.providers import get_llm
 from tests.fakes import FakeLlm
 
 HEADERS = {"X-Internal-Token": "test-token"}

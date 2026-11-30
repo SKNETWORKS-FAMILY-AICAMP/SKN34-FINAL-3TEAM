@@ -3,8 +3,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 
 from app.config import get_settings
+from app.dependencies import get_llm
 from app.llm.base import LlmClient
-from app.llm.providers import get_llm
 from app.word_help.models import WordHelpRequest, WordHelpResponse
 from app.word_help.service import WordHelpService
 

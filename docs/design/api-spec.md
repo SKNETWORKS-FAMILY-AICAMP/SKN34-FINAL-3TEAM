@@ -106,6 +106,7 @@
 | `AUTH_UNAVAILABLE` | 503 | 인증 상태 확인 실패(DB 장애 등) |
 | `CONSENT_REQUIRED` | 403 | 필수 계정 동의 또는 GUARDIAN 동의 전 접근 (5.3) |
 | `CONSENT_DOCUMENT_CHANGED` / `CONSENT_DOCUMENTS_UNAVAILABLE` | 409 / 503 | 제출한 동의 문서 버전이 현재와 다름 / 게시된 동의 문서 확인 실패 (5.3) |
+| `CONSENT_NOT_CURRENT` | 409 | 현재 시행 중인 문서의 가장 최근 기록이 아닌 동의를 철회하려 함 (5.3, #1102) |
 | `IDEMPOTENCY_IN_PROGRESS` / `IDEMPOTENCY_UNAVAILABLE` | 409 / 503 | 같은 키 처리 중(`Retry-After: 1`) / 멱등 기록 저장소 장애 (1.4) |
 | `LEARNING_UNAVAILABLE` / `LEARNING_TIMEOUT` / `LEARNING_CIRCUIT_OPEN` | 503 / 504 / 503 | core→learning 호출 실패 / 시간 초과 / 서킷 차단 (1.4) |
 | `LEARNING_CONTRACT_INVALID` | 502 | 대시보드 공급자의 JSON·학생 식별자·필수 조회 봉투 계약 위반. 기록 없음으로 대체하지 않음 (#40, 2.3) |
@@ -239,7 +240,7 @@
 | event | data | 용도 |
 |---|---|---|
 | `status` | `{state, message}` | 처리 중 단계 안내 |
-| `clarification` | `{question, options[]}` | 대상·기간 확인 요청 (FN-AGT-03) |
+| `clarification` | `{question, options[]}` | 대상·기간 확인 요청 (FN-AGT-03). 분석 대화는 `reason`·`current`도 포함. `options`는 질문한 기간을 날짜로 정한 `DIFFERENT_PERIOD`에만 그 기간 하나(같은 자녀), 그 밖에는 빈 배열이라 안내만 표시 (#1123) |
 | `delta` | `{text}` | 답변 스트리밍 조각 (대조 전 임시 표시) |
 | `result` | 엔드포인트별 최종 결과 | 대조 완료된 확정 결과 |
 | `error` | Problem Details + `retryable` | 처리 실패 |
@@ -279,7 +280,7 @@
 | GET | `/auth/google/reauth/callback` | 공개(재인증 상태 쿠키) | Google 재인증 callback → 완료 안내 HTML(원래 탭에 challengeId 알림 후 창 닫기) (5.6) | ACC-10 | 우선1 |
 | GET | `/me/consents` | 학부모 | 동의 이력(주체·문서 버전·시점·철회 상태) | ACC-02 | 제안 |
 | POST | `/me/consents` | 학부모 | 현재 문서의 동의 항목 저장 `{consents:[{documentId,version,agreed}], childId?}`. 계정은 TERMS·PRIVACY, 자녀는 GUARDIAN | ACC-02 | 제안 |
-| POST | `/me/consents/{consentId}/withdrawal` | 학부모 | 동의 철회. 필수 동의면 해당 자녀(또는 계정) 이용 차단 후 삭제·탈퇴 안내, 선택 동의면 해당 기능만 중단 (P09) | ACC-02 | 제안 |
+| POST | `/me/consents/{consentId}/withdrawal` | 학부모 | 동의 철회. 필수 동의면 해당 자녀(또는 계정) 이용 차단 후 삭제·탈퇴 안내, 선택 동의면 해당 기능만 중단 (P09). 현재 시행 문서의 최근 이력만 철회 가능, 그 밖은 409 `CONSENT_NOT_CURRENT` (#1102) | ACC-02 | 제안 |
 | GET | `/children` | 학부모 | 연결 자녀 목록(닉네임·학년·기록 유무, 5.3). PIN 상태 `pinSet`·`pinLocked`는 실제 저장 상태로 반환. 빈 목록이면 자녀 등록 안내 | ACC-07, ACC-14 | 제안 |
 | POST | `/children` | 학부모 | 자녀 프로필 등록 `{nickname, grade(3~6), birthYear}` + 법정대리인 동의(전원 만 14세 미만 간주). 3명 초과 시 409 (P01, P02, P03) | ACC-06, ACC-02 | 제안 |
 | PATCH | `/children/{childId}` | 학부모 | 닉네임·학년(3~9, 7~9는 중1~3) 수정 (학년은 이후 제공 문제에만 적용, 학년이 바뀌면 `grade_changed_at` 기록해 그 해 자동 진급 판단에 씀, P26 #432) | ACC-09 | 우선1 |
@@ -415,7 +416,7 @@ core는 학생 본인 확인 뒤 learning `POST /internal/attempts/{id}/word-hel
 | GET | `/reports/{reportId}/download?format=pdf\|md` | 학부모 | 권한 확인 후 `{url, expiresAt}`(단기 presigned URL) 반환, 웹이 해당 URL로 이동. Bearer 인증이라 302 대신 JSON (PDF·Markdown, P06) | RPT-13 | 핵심 |
 | POST | `/reports/{reportId}/regenerate` | 학부모·관리자(`SERVICE_OPS`) | 같은 기간 재생성(일일은 그날, 주간은 그 주) → `report.generate`, 새 판(`revision + 1`) 추가·기존 판 보존. 학부모 리포트당 1회(초과 409, 기간 종류·대상 기간별), 관리자는 `SERVICE_OPS` 권한만 무제한(그 밖의 관리자 403). 응답에 `periodType` (P06, P24) | RPT-12, RPT-15 | 핵심 |
 
-- 자동 생성(FN-RPT-01)은 core 스케줄러가 주가 끝난 일요일 자정(월요일 00:00 KST)에 직전 월~일(KST) 대상으로 수행하며 공개 API는 없음 (P06, 2026-11-09 결정)
+- 자동 생성(FN-RPT-01)은 core 스케줄러가 주가 끝난 일요일 자정(월요일 00:00 KST)에 직전 월~일(KST) 대상으로 수행하며 공개 API는 없음 (P06)
 - 생성 내용(FN-RPT-02~09)은 report-service가 계산하고, 그 결과를 상세 응답 스키마(3.4)로 제공
 - 기록 없는 주·표본 부족 주는 `COMPLETED` + `state: NO_RECORD|INSUFFICIENT_SAMPLE`로 표시하며, 생성 실패(`FAILED`)와 구분 (FN-RPT-11). `NO_RECORD`는 LLM 미호출 (P06)
 - 무료 플랜은 수치만 제공(`narrative: null`, 생각 유형 `summary` 없음) (P13)
@@ -448,7 +449,7 @@ core는 학생 본인 확인 뒤 learning `POST /internal/attempts/{id}/word-hel
 - 받기 오류: 없거나 다른 자녀의 그림책 404 `MEMORY_BOOK_NOT_FOUND`, 만드는 중 409 `MEMORY_BOOK_NOT_READY`, 실패 409 `MEMORY_BOOK_FAILED`(detail에 실패 코드), 학생 기록 삭제 중 409 `DELETION_IN_PROGRESS`, 보관 기간(30일)이 지났거나 파일 없음 410 `MEMORY_BOOK_EXPIRED`, report 장애 503 `REPORT_UNAVAILABLE`·모양 오류 502 `REPORT_CONTRACT_INVALID`
 - 구독이 끝나도 보관 기간 안의 파일은 받을 수 있다(C2). 새 발급만 유료다
 - 무료 책장(B6, 설계 #997, 구현 #999): 유료 판정은 발급과 같은 `ProductEntitlementService`의 `features.memoryBook` 규칙(값이 없으면 구독 중만)을 쓴다. 무료면 `weekStart ≥ 이번 주 월요일(KST) − 28일`인 회차만 반환한다(진행 중인 주는 원래 빠지므로 최대 4회차). `totalElements`·페이지는 노출 회차 기준, `lockedCount`는 무료라 숨긴 회차 수(유료 0), `canCreate`는 유료 판정 결과(하루 한도는 기존 오류 그대로). 숨긴 회차의 기록·PDF는 지우지 않고(P09, C1) 이미 만든 그림책은 발급 목록·받기에서 보관 기간 안 그대로 쓸 수 있다. 결제하면 다음 조회부터 전체가 보인다. 무료 발급은 403 `PREMIUM_REQUIRED` 그대로
-- 학생 경로는 없다(2026-11-23 결정). 학생 세션으로 위 경로를 부르면 403 `FORBIDDEN`
+- 학생 경로는 없다. 학생 세션으로 위 경로를 부르면 403 `FORBIDDEN`
 - 생성은 비동기: core `memorybook.generate` 명령 → report-worker가 learning 회차 조립(4.1.4)·core 프로필(4.5.1)·그림을 받아 PDF를 `reports/` 버킷에 저장 → `memorybook.completed` 이벤트로 core 작업을 READY·FAILED로 바꾸고 사용 예약을 마감([시퀀스 3.11](sequence-diagram.md))
 
 ### 2.6 결제·구독 (FN-PAY) — 토스페이먼츠 테스트 환경만
@@ -649,7 +650,7 @@ core 경로는 #388에서 구현해 OpenAPI(`contracts/openapi/core-service.yaml
 
 ### 2.10 포인트·꾸미기 (FN-RET-05·06, P21·P22)
 
-2026-11-06 결정. #389로 조회·해금·착용·관리자 아이템을 구현했다(OpenAPI `RewardPoints`·`LookCatalog`·`LookUnlockResult`·`StudentLook.equipped`). 적립 사건 연결(학습 완료·공유·반응·되돌아보기·완주)도 #387·#388 뒤 구현했다(공개 응답 모양 변화 없음). 꾸미기 설정 확장은 3.12. 저장은 [ERD 3.5.1](erd.md#351-포인트꾸미기생활공간-p21p22p27-389555).
+OpenAPI `RewardPoints`·`LookCatalog`·`LookUnlockResult`·`StudentLook.equipped`(#389). 적립 사건은 학습 완료·공유·반응·되돌아보기·완주. 꾸미기 설정 확장은 3.12. 저장은 [ERD 3.5.1](erd.md#351-포인트꾸미기생활공간-p21p22p27-389555).
 
 | Method | Path | 역할 | 설명 | FN | 우선순위 |
 |---|---|---|---|---|---|
@@ -665,8 +666,8 @@ core 경로는 #388에서 구현해 OpenAPI(`contracts/openapi/core-service.yaml
 - 적립은 별도 API가 없다. core `RewardService.earn(studentId, event, sourceKey)` 한 곳에서 처리하고(#389 구현, 자체 트랜잭션·예외 없이 결과 반환), core가 learning 응답을 프록시하는 경로에서 부른다(#389 구현): 돌아보기 저장 성공(학습 완료·미션당 최초 1회, 미션은 core가 learning 시도 상세로 확인), 공유 생성 성공(이미 있는 공유물 200 포함), 반응 남기기 성공(하루 상한, 취소는 적립 없음), 되돌아보기 열람(주 1회), 열람 응답 `completed`면 개근, 주간 테마 조회 응답의 개근·당일 풀이·주간 완주 칸(#485). 사건 키는 학습 완료 `missionId`, 공유 `postId`, 반응 `postId:reaction`, 되돌아보기·개근·주간 완주 그 주 월요일(KST), 당일 풀이 `weekStart:day`. 값·상한은 `reward_rule` 데이터(P21 초기값). 원장 사건 키 `source_key`로 멱등, 학습 응답 후 적립 저장이 실패하면 응답은 그대로 두고 같은 사건 재요청(돌아보기 재요청 `409 ATTEMPT_CLOSED` 포함, 같은 반응·열람 재요청)·`/students/me/weekly-theme` 조회(이번 주 학습 완료한 요일 문제) 때 보충. 적립 결과는 응답에 넣지 않고 `/students/me/points`로 조회
 - `itemKey`: 테마·캐릭터는 `THEME:forest`·`COMPANION:tori` 형식(해금값은 코드 상수), 아이템은 관리자가 등록한 `look_item.code`. `THEME:lake`·`COMPANION:mungchi`는 항상 해금, 나머지 테마 100·캐릭터 150 포인트(코드 상수). 잠금 적용 전 저장된 `look_theme`·`look_companion`은 마이그레이션에서 해금 행으로 옮긴다
 - 생활공간 가구 스킨(P22·P27, core #555 V47)은 슬롯 `DESK`(책상)·`WALL`(추억의 벽)·`WARDROBE`(옷장)의 `look_item`으로 등록하고(관리자 `POST /admin/look-items`의 `slot`, 목록 `slot` 거르기도 같음) 위 목록·해금 API와 `PUT /students/me/preferences`의 `equipped`(슬롯 키 추가)를 그대로 쓴다. 해금은 같은 원장 `UNLOCK`·잔액 차감·`Idempotency-Key`·잔액 행 잠금이라 차감·멱등·잠금 규칙이 캐릭터 아이템과 같다. 새 경로 없음
-  - 가구별 기본 스킨은 아이템·해금 행이 없다: `equipped`의 가구 슬롯 null이 기본 스킨이고 항상 고를 수 있다(테마 `lake`·기본 벽지와 같은 방식, 기준안 2026-11-12 확정). 관리자는 추가 스킨만 등록한다(가격 1 이상 그대로)
-  - `equipped`는 보낸 슬롯만 바꾼다(2026-11-12 결정): 기존 꾸미기 화면처럼 캐릭터 네 슬롯만 보내면 가구 스킨이 그대로 남고, 옷장 화면은 가구 슬롯만 보낼 수 있다. 기존 계약이 네 슬롯을 모두 요구했으므로 캐릭터 슬롯 동작은 바뀌지 않는다(OpenAPI 요청 `LookEquippedUpdate`, 응답 `LookEquipped` 일곱 슬롯)
+  - 가구별 기본 스킨은 아이템·해금 행이 없다: `equipped`의 가구 슬롯 null이 기본 스킨이고 항상 고를 수 있다(테마 `lake`·기본 벽지와 같은 방식). 관리자는 추가 스킨만 등록한다(가격 1 이상 그대로)
+  - `equipped`는 보낸 슬롯만 바꾼다: 기존 꾸미기 화면처럼 캐릭터 네 슬롯만 보내면 가구 스킨이 그대로 남고, 옷장 화면은 가구 슬롯만 보낼 수 있다. 기존 계약이 네 슬롯을 모두 요구했으므로 캐릭터 슬롯 동작은 바뀌지 않는다(OpenAPI 요청 `LookEquippedUpdate`, 응답 `LookEquipped` 일곱 슬롯)
   - 커뮤니티 작성자 `look.equipped`(2.9)는 캐릭터 네 슬롯만 담는다(가구는 본인 방에서만, OpenAPI `CharacterLookEquipped`)
 - 내 방 **바닥**(P22·P27, core #704 V50)은 슬롯 `FLOOR`의 `look_item`으로 등록하고 해금·착용 규칙이 가구 스킨과 같다(1회 해금, `equipped.FLOOR`, null이면 벽지 세트의 바닥이라 지금 화면이 바뀌지 않음). **방 소품**(화면 이름 "방 소품", 슬롯 `DECOR`)은 캐릭터 착용 칸 `ACCESSORY`("소품", 손에 드는 것)와 다른 칸이다. 착용 슬롯이 아니라 `purchase`로 여러 개 사고(아이템당 8개, 배치 개수 상한과 같음, #723에서도 유지) 2.12 `decor-spots`로 바닥·벽 기준 칸에 놓는다(#723). 사기는 해금과 같은 잠금 순서(학생 행 공유 → 잔액 행 배타)·원장 `UNLOCK`(CHECK 변경 없음)·`IdempotencyService`를 쓰고, 원장 사건 키만 `itemKey:Idempotency-Key`로 구매마다 다르다
 - 다른 학생 잔액·순위 API는 없다(1.3)
@@ -700,7 +701,7 @@ core 경로는 #387 구현·OpenAPI 반영(태그 `WeeklyTheme`, 시도 `Attempt
 
 ### 2.12 생활공간·추억 (FN-RET-09~13, P27)
 
-**구현 계약**(core #555·#560·#566, core OpenAPI `contracts/openapi/core-service.yaml`). 2026-11-12 리텐션 확장 결정([결정 기록](../report/retention-expansion.md)). 웹 화면은 내 방·앨범 PR #587(이슈 #556·#561), 검색·설명 화면은 #567 구현(PR #696, 앨범 화면 안 "기억으로 찾기"). 저장은 [ERD 3.5.2·4.6](erd.md). 회차 키는 `themeId`·`weekStart`(KST 월요일), 학생은 세션으로 정한다.
+core OpenAPI `contracts/openapi/core-service.yaml`(#555·#560·#566), 결정은 [retention-expansion](../report/retention-expansion.md). 검색·설명 화면은 앨범 화면 안 "기억으로 찾기". 저장은 [ERD 3.5.2·4.6](erd.md). 회차 키는 `themeId`·`weekStart`(KST 월요일), 학생은 세션으로 정한다.
 
 | Method | Path | 역할 | 설명 | FN | 우선순위 |
 |---|---|---|---|---|---|
@@ -714,19 +715,19 @@ core 경로는 #387 구현·OpenAPI 반영(태그 `WeeklyTheme`, 시도 `Attempt
 | POST | `/students/me/memories/search` | 학생 | body `{query}`(1~200자) → `{state, cards:[{themeId, weekStart, title, imageUrl, missions:[{missionId, title, attemptId, answerExcerpt}], score}]}`. `state`는 `RESULTS`·`NO_RESULTS`(관련도 기준 미달)·`NO_RECORDS`(보유 액자 없음), 카드 최대 3개(2026-11-13 확정, #567). 하루 한도 429 `USAGE_LIMIT_REACHED`, 임베딩 장애 또는 기간을 말한 질문의 질의 변환 실패(1회 재시도 뒤, #878) 503 `AI_UNAVAILABLE`, 형식 오류 400 `VALIDATION_FAILED`(사용량 미기록). 질의 변환·하이브리드 검색(#679)과 기간만 질문 경로(#879)는 응답 모양을 바꾸지 않음(4.1.4) | RET-12 | core #566·learning #563 구현 |
 | POST | `/students/me/memories/explanations` | 학생 | body `{query, attemptIds}`(검색 결과 카드의 시도, 1~3개) → 200 `{state, text, citations:[{no, themeId, weekStart, attemptId}]}`. `state`는 `GENERATED`·`INSUFFICIENT`(근거 부족, 생성 안 함)·`FAILED`(생성·검사 실패, `text` null). 본인 검색 문서가 아닌 `attemptId`는 422 `VALIDATION_FAILED`, 하루 한도 429 `USAGE_LIMIT_REACHED`, ai 장애로 설명을 만들지 못하면 503 `AI_UNAVAILABLE`(사용량 미기록, #592). 빈 배열·4개 이상·중복·UUID 아님은 core 400 `VALIDATION_FAILED`(사용량 미기록) | RET-13 | core #566·learning #564 구현 |
 
-- core는 검색·설명 요청마다 `memory_daily_usage`에 기록하고 KST 하루 건수가 상품 한도를 넘으면 롤백한 뒤 learning을 부르지 않고 429(ERD 3.4, #566). 무료·프리미엄 같은 값 20·10(2026-11-12 확정, P13). 키가 없는 기존 구독 스냅숏은 무료 상품 값을 쓴다
+- core는 검색·설명 요청마다 `memory_daily_usage`에 기록하고 KST 하루 건수가 상품 한도를 넘으면 롤백한 뒤 learning을 부르지 않고 429(ERD 3.4, #566). 무료·프리미엄 같은 값 20·10(P13). 키가 없는 기존 구독 스냅숏은 무료 상품 값을 쓴다
 - learning 5xx·시간 초과·연결 실패·서킷 차단이면 기록을 되돌린다(장애가 한도를 깎지 않음). 4xx와 설명 `FAILED`·`INSUFFICIENT`(200)는 센다. 설명의 ai 장애는 learning이 200 `FAILED`가 아니라 503 `AI_UNAVAILABLE`로 돌려주므로 되돌림 대상이다(4.1.4, #592)
-- core → learning은 4.1.4 경로를 프록시하고 본문은 core가 모양을 확인해 다시 만든 뒤 넘기며 응답·오류를 그대로 전달(`Cache-Control: no-store`). 검색·설명 모두 별도 회로 `learning-memory`(검색 응답 30초·설명 45초, 아키텍처 1.3). ai 장애로 생긴 learning 5xx가 일반 `learning-json`을 열지 않게 하려고 검색도 이 회로를 쓴다(2026-11-12 결정)
+- core → learning은 4.1.4 경로를 프록시하고 본문은 core가 모양을 확인해 다시 만든 뒤 넘기며 응답·오류를 그대로 전달(`Cache-Control: no-store`). 검색·설명 모두 별도 회로 `learning-memory`(검색 응답 30초·설명 45초, 아키텍처 1.3). ai 장애로 생긴 learning 5xx가 일반 `learning-json`을 열지 않게 하려고 검색도 이 회로를 쓴다
 - 검색 반영은 학습 완료 뒤 비동기라 방금 완료한 문제는 잠시 결과에 없을 수 있다(앨범에는 바로 보임). 질문·설명은 저장하지 않는다
 - 학생 이외 역할 경로 없음(학부모 화면 미제공). 학부모는 앨범 회차를 추억 그림책(2.5.1)으로만 받는다
-- **추억의 벽 #555 구현(core V47, 2026-11-12)**: 슬롯 수 6개(기준안 확정). 저장은 ① 요청 검사(learning 호출 전 422) ② learning `frames/ownership`(4.1.4)으로 보유 확인(보유로 돌아오지 않은 회차가 하나라도 있으면 404, 진행 중인 주 회차도 learning이 빼므로 404) ③ learning 앨범 목록에서 제목·그림 조회 ④ 한 트랜잭션에서 학생 행 잠금(`FOR NO KEY UPDATE`, 삭제 확정 학생 409 `STUDENT_UNAVAILABLE`) 뒤 슬롯 전체 삭제·삽입 순서다. ②·③이 실패하면 아무것도 저장하지 않아 화면이 편집 내용을 유지하고 다시 시도한다(P27). learning 응답 실패는 502 `LEARNING_UNAVAILABLE`·`LEARNING_CONTRACT_INVALID`, 연결 장애는 1.4 공통(503·504)
-  - 조회의 `title`·`imageUrl`은 core에 저장하지 않고 learning 앨범 목록(4.1.4, `size=100`으로 걸린 회차를 모두 찾을 때까지 앞쪽부터)에서 매번 채운다(그림은 만료되는 presigned URL, 2026-11-12 결정). 걸린 액자가 없으면 learning을 부르지 않는다. 앨범에 없는 회차는 응답에서 빠진다(액자는 지워지지 않으므로 보통 없음)
+- **추억의 벽(#555, core V47)**: 슬롯 수 6개. 저장은 ① 요청 검사(learning 호출 전 422) ② learning `frames/ownership`(4.1.4)으로 보유 확인(보유로 돌아오지 않은 회차가 하나라도 있으면 404, 진행 중인 주 회차도 learning이 빼므로 404) ③ learning 앨범 목록에서 제목·그림 조회 ④ 한 트랜잭션에서 학생 행 잠금(`FOR NO KEY UPDATE`, 삭제 확정 학생 409 `STUDENT_UNAVAILABLE`) 뒤 슬롯 전체 삭제·삽입 순서다. ②·③이 실패하면 아무것도 저장하지 않아 화면이 편집 내용을 유지하고 다시 시도한다(P27). learning 응답 실패는 502 `LEARNING_UNAVAILABLE`·`LEARNING_CONTRACT_INVALID`, 연결 장애는 1.4 공통(503·504)
+  - 조회의 `title`·`imageUrl`은 core에 저장하지 않고 learning 앨범 목록(4.1.4, `size=100`으로 걸린 회차를 모두 찾을 때까지 앞쪽부터)에서 매번 채운다(그림은 만료되는 presigned URL). 걸린 액자가 없으면 learning을 부르지 않는다. 앨범에 없는 회차는 응답에서 빠진다(액자는 지워지지 않으므로 보통 없음)
   - 보유 확인·앨범 조회는 ai를 부르지 않는 learning DB 조회라 일반 `learning-json` 서킷을 쓴다(추억 검색·설명의 `learning-memory`와 따로)
   - 학생 삭제 확정 때 꾸미기 정리와 같은 트랜잭션에서 `room_frame_slot`을 지운다(P09)
 - **놓은 방 소품 색 #758**: 요청 `color`는 선택·null 가능, 응답(GET·PUT·친구 방)은 항상 `color`를 포함한다. null은 소품 기본 색이다. 값은 `^[a-z0-9-]{1,20}$`만 허용하고 어기면 422 `VALIDATION_FAILED`로 전체 요청을 거절한다. 서버는 색 목록을 검사하지 않으며 웹은 모르는 색을 기본 색으로 그린다. 전체 교체 시 생략·null은 NULL로 저장한다. 기존 행은 V52에서 NULL 유지.
 
-- **방 소품 기준 칸 #723 구현(core V51, 2026-11-17)**: 바닥 17×13·뒷벽 16×6·왼쪽 벽 11×6, 최대 8개. 큰 소품은 col·row가 가장 작은 기준 칸만 저장하며 크기·겹침·허용 면·가구·이동 경로는 웹이 검사한다. 기존 가구는 고정이고 P27의 "배치 편집 없음"은 가구에만 남는다. 학생 삭제 확정 때 `student_room_decor`·`room_decor_spot`도 같은 트랜잭션에서 지운다(P09). 기존 배치 행이 있으면 V51은 삭제 없이 중단한다([결정 기록 21절](../report/retention-expansion.md#21-방-소품-자유-배치-723-2026-11-17))
-- **추억 앨범 #560 구현(core, 2026-11-12)**: 세 경로 모두 학생 본인 STUDENT 세션만(그 밖 403 `FORBIDDEN`, learning 미호출) learning 4.1.4 앨범 경로로 넘기고 응답·오류(400·404 `THEME_FRAME_NOT_FOUND`·5xx)를 그대로 전달한다(`Cache-Control: no-store`, 사용량 없음)
+- **방 소품 기준 칸 #723 구현(core V51)**: 바닥 17×13·뒷벽 16×6·왼쪽 벽 11×6, 최대 8개. 큰 소품은 col·row가 가장 작은 기준 칸만 저장하며 크기·겹침·허용 면·가구·이동 경로는 웹이 검사한다. 기존 가구는 고정이고 P27의 "배치 편집 없음"은 가구에만 남는다. 학생 삭제 확정 때 `student_room_decor`·`room_decor_spot`도 같은 트랜잭션에서 지운다(P09). 기존 배치 행이 있으면 V51은 삭제 없이 중단한다([결정 기록 21절](../report/retention-expansion.md#21-방-소품-자유-배치-723-2026-11-17))
+- **추억 앨범(#560)**: 세 경로 모두 학생 본인 STUDENT 세션만(그 밖 403 `FORBIDDEN`, learning 미호출) learning 4.1.4 앨범 경로로 넘기고 응답·오류(400·404 `THEME_FRAME_NOT_FOUND`·5xx)를 그대로 전달한다(`Cache-Control: no-store`, 사용량 없음)
   - 서킷: ai를 부르지 않는 learning DB 조회라 일반 `learning-json`(응답 30초)을 쓴다(검색·설명의 `learning-memory`와 따로)
   - 목록 쿼리는 `page`·`size`만 다시 만들어 넘기고 범위 검사는 learning이 한다. 정수가 아니거나 `themeId`·`weekStart` 형식이 틀리면 core 400 `VALIDATION_FAILED`, 월요일 검사는 learning
   - 목록 `displayed`: learning 200 각 항목의 `(themeId, weekStart)`가 core `room_frame_slot`(#555)에 있으면 true. 다른 칸은 바꾸지 않는다. 빈 목록이면 슬롯을 읽지 않는다. learning 200 본문이 앨범 모양이 아니면 502 `LEARNING_CONTRACT_INVALID`
@@ -881,7 +882,7 @@ learning 최소 연동(#48): `GET /internal/payment-usage/students/{studentId}?s
 
 결제 조회의 `refundRequests`는 본인 거래의 환불 상태 이력이며 취소 멱등키는 노출하지 않는다. GET 단건 조회는 승인된 환불의 불명확 PG 결과도 조회 복구한다. 빌링키 등록·변경은 ACTIVE와 유예 중 RENEWAL_FAILED에서 허용하며 유예/재청구 횟수를 초기화하지 않는다. 늦은 빌링 발급 결과는 subscription.revision 변경 시 거부한다. 같은 HTTP 멱등키로 받은 4xx 결과는 24시간 동일하게 반환하며 새 동의/등록 의도에는 새 키를 사용한다.
 
-2026-10-28 #48 사용자 확정·2026-10-29 #129 연결: 과거 리포트도 현재 상품 권한을 적용한다. 무료 전환 후 상세의 narrative/eveningQuestion은 null이며 수치는 유지한다. 다운로드는 상세 메타데이터가 식별한 동일 불변 revision reportId의 파일만 요청한다. 현재 서술 권한이 없으면 report가 생성한 같은 판의 free 파일을 요청한다. full 파일 URL을 요청한 뒤 반환 직전 권한이 없어졌으면 403 REPORT_PREMIUM_REQUIRED로 URL을 반환하지 않는다. 수치 전용 파일은 무료에서도 제공한다. PG/HTTP 호출 이후 파일 URL 반환 직전에 parent 잠금 안에서 현재 권한·프리미엄 사용 기록을 함께 확정하여 환불과 직렬화한다.
+과거 리포트도 현재 상품 권한을 적용한다. 무료 전환 후 상세의 narrative/eveningQuestion은 null이며 수치는 유지한다. 다운로드는 상세 메타데이터가 식별한 동일 불변 revision reportId의 파일만 요청한다. 현재 서술 권한이 없으면 report가 생성한 같은 판의 free 파일을 요청한다. full 파일 URL을 요청한 뒤 반환 직전 권한이 없어졌으면 403 REPORT_PREMIUM_REQUIRED로 URL을 반환하지 않는다. 수치 전용 파일은 무료에서도 제공한다. PG/HTTP 호출 이후 파일 URL 반환 직전에 parent 잠금 안에서 현재 권한·프리미엄 사용 기록을 함께 확정하여 환불과 직렬화한다.
 
 #45 복구 경계: 필수 동의 철회 후에도 본인 결제·구독 GET, 본인 환불 요청 POST, 자동 갱신 해지 DELETE만 허용한다. 거래 소유권·활성 계정·환불 증빙 검사는 유지한다. 신규 주문·승인·빌링 등록·해지 철회는 현재 동의와 자녀 연결을 요구한다. 자녀 연결 해제 후에도 본인 구독의 청구 중단은 가능하다. 이미 갱신 승인이 진행 중이면 그 결과를 복구하되 autoRenew=false는 보존하며, 미청구 만료 구독은 즉시 종료한다.
 
@@ -958,13 +959,13 @@ If-Match: "7"
   - 불일치 시 `pin_failed_count` 증가, 5회째 `pin_locked_at` 기록 후 `423 STUDENT_PIN_LOCKED`. 성공 시 실패 횟수 0, 기기 `last_used_at` 갱신
   - refresh token 미발급. PIN·동석 학생 모두 유효한 Bearer로 `POST /auth/student/renew`를 호출해 미사용 허용 시간(기본 30분)을 연장한다. 만료 후에는 PIN 재입력(저장된 초안 보존). 학생 토큰 권한은 동석 경로와 동일
 - PIN 설정 `PUT /children/{childId}/pin`
-  - 추가 재인증 없음(활성 보호자 세션·현재 자녀 권한만, 2026-11-10). 숫자 4~6자리, 동일 숫자 반복(`1111`)·연속(`1234`, `4321`) 거부 `422 VALIDATION_FAILED`
+  - 추가 재인증 없음(활성 보호자 세션·현재 자녀 권한만). 숫자 4~6자리, 동일 숫자 반복(`1111`)·연속(`1234`, `4321`) 거부 `422 VALIDATION_FAILED`
   - 해시 저장, 실패 횟수 0·잠금 해제. 잠긴 PIN의 해제 수단은 재설정뿐
 - 기기 해제 `DELETE /student-devices/{deviceId}`: `revoked_at` 기록, 기존 학생 access token은 만료까지 유효하나 해제 기기의 학생 세션 갱신은 거부
 - 학부모 화면의 실제 PIN 상태: `GET /children` 각 항목에 `pinSet`(설정 여부)·`pinLocked`(5회 실패 잠금 여부)를 반환한다. PIN 원문·해시·실패 횟수는 반환하지 않음
 - 기기 등록·해제·PIN 설정은 `audit_log` 기록 (FN-ACC-10). PIN 잠금 시 학부모 알림은 미정
 - 응답 형식: 프로필 `{items:[{childId,nickname,pinSet,pinLocked}]}`, 기기 목록 `{items:[{deviceId,label,children:[{childId,nickname}],createdAt,lastUsedAt,expiresAt}]}`(해제 기기 제외). PIN 설정·변경은 204(잠금 해제 포함), 별도 해제 API 없음
-- PIN 변경은 활성 보호자 세션·현재 자녀 권한으로 처리하며 추가 재인증 grant를 요구하지 않는다(2026-11-10 사용자 요청). 해시 변경·잠금 해제·감사는 같은 트랜잭션이다.
+- PIN 변경은 활성 보호자 세션·현재 자녀 권한으로 처리하며 추가 재인증 grant를 요구하지 않는다. 해시 변경·잠금 해제·감사는 같은 트랜잭션이다.
 - 한도: 등록은 IP별, 페어링 발급은 보호자별 10분간 20회(설정 가능). 초과 429 `RATE_LIMITED`, Redis 장애 503 `STUDENT_AUTH_UNAVAILABLE`. IP는 직전 연결이 사설 대역(신뢰 프록시)일 때만 X-Forwarded-For를 오른쪽부터 해석한 첫 비신뢰 주소로 판정 (운영 조건 [아키텍처](architecture.md) 4.3)
 - 코드 소비는 Redis 원자적 GET+DEL. 이후 DB 등록이 실패해도 코드는 복원하지 않음(새 코드 발급)
 - 기기·학생 검사는 계정 행 잠금과 함께 재검사. PIN 실패는 커밋 후 오류 응답
@@ -1048,9 +1049,9 @@ If-Match: "7"
 | GET · POST · PATCH · PUT | `/internal/admin/missions…` | core | 관리자 미션(2.8, #145). core가 `ADMIN` + `X-User-Id`(작성자·검토자 ID) + 빈 학생 범위로 넘김(CONTENT 검사는 core). 경로는 2.8 표와 1:1. 목록 `GET ?status&grade&thinkingType&page&size` → `{items: AdminMission[], page, size, totalElements, counts:[{status, count}]}`(`counts`는 페이지·status·grade·thinkingType 어느 필터와도 무관한 전체 상태별 건수), 상세 `GET /{id}` → `AdminMission`. 작성 `POST`(201)·수정 `PATCH /{id}` 본문 `{title, subject, gradeMin, gradeMax, thinkingType, inputType, question, guide?, sceneUri?, staticSceneUri?, achievementStandards[], choices?, categories?, answerUnit?, inputTemplate?, demoOnly}`, 기준표 `PUT /{id}/rubric` `{elements:[{code, label, description?, points, commonErrors[], goodThought, judgeVerified}], answerKey?, exampleAnswer?, forbiddenTerms[], keywords[], essayType?, hints[]}`(`keywords`·`essayType`은 M2 입력, 4.2.2. `essayType`은 논술 미션만)(`answerKey`는 입력 방식 모양 객체 `{choiceIds}`·`{assignments}`·`{finalAnswer}`), 검토 요청 `POST /{id}/review-request` `{missionVersion, rubricVersion}`, 검토 `POST /{id}/review` `{missionVersion, rubricVersion, result: APPROVED|CHANGES_REQUESTED, comment}`, 게시·중단 `POST /{id}/publish`·`/unpublish` `{}` → 모두 `AdminMission`. 미리보기 `GET /{id}/preview` → `{mission(4.1 학생 미션 상세 모양, 정답·예시 없음), missionVersion, rubricVersion}`. `AdminMission` = `{missionId, code, status, demoOnly, currentVersion, currentRubricVersion, publishedVersion, publishedRubricVersion, versions[], rubrics[], reviews:[{missionVersion, rubricVersion, result, comment, reviewerId, createdAt}]}`(생성·변경 응답의 `missionId`·버전 번호로 core가 감사 기록). 수정·기준표는 새 불변 버전(`current*`), 학생에게는 `published*` 버전(P07). 오류: 형식 `400 VALIDATION_FAILED`, 없는 미션 `404 NOT_FOUND`, 요청 버전이 현재와 다름 `409 MISSION_VERSION_CONFLICT`, 상태상 불가 전이 `409 CONFLICT`, 게시 필수 누락 `422 MISSION_PUBLISH_INCOMPLETE` + `missingFields`(영문 코드, class-diagram 4.1. 요소 code가 미션 유형·입력 방식에 맞지 않으면 `rubric.elements.code`, #262). 업로드 없음(URI 입력). #353(FN 1.5, ERD 4.1.1): 미션 본문 `achievementLevels?`(`{성취기준 코드: 단계 A~E}`, 저장 때는 모양만 400), 기준표 요소 `standardCode?`, `AdminMission.source`(`MANUAL`·`LLM_DRAFT`·`LLM_THEME`) 추가. 게시 누락 코드는 `achievementStandards`(성취기준 표에 없는 코드, 미션 학년 범위가 그 성취기준 학년군 밖인 경우 포함)·`achievementLevels`(미션 성취기준 밖 키 또는 그 성취기준 단계 수를 넘는 단계)·`rubric.elements.standardCode`(미션 성취기준 밖, 정답 요소에 값이 있음). 기존 `achievementStandards[]`는 문자열 배열 그대로 |
 | GET · POST | `/internal/admin/achievement-standards`, `/internal/admin/mission-drafts…` | core | 성취기준 표·미션 초안(2.8, #353, FN-ADM-20·21). 인증·권한 전달은 위 관리자 미션과 같음. 성취기준 `GET ?subject&gradeBand&q&page&size` → 1.1 봉투 `items:[{code, subject, gradeBand, area, statement, levelScale, levels(이용 조건 확인 전 null), curriculumVersion, source, note}]`(`q`는 코드·문장 부분 일치). 초안 요청 `POST` `{standardCodes[](1개 이상), achievementLevels?, thinkingType, gradeMin, gradeMax, inputType}` → `202 MissionDraft`(`status: GENERATING`, 생성은 learning 주기 작업, class-diagram 4.1.1). 목록 `GET ?status&page&size`(최근 요청 순)·상세 `GET /{draftId}` → `MissionDraft`. 채택 `POST /{draftId}/adopt` `{}` → `201 AdminMission`(초안으로 미션·첫 버전·기준표를 위 작성·기준표 경로와 같은 규칙으로 한 트랜잭션에 만들고 `source: LLM_DRAFT`, 요소 배점은 기준안 1). 버리기 `POST /{draftId}/discard` `{}` → `MissionDraft`. `MissionDraft` = `{draftId, status, attempts, maxAttempts, input{standardCodes, achievementLevels, thinkingType, gradeMin, gradeMax, inputType}, checkResults:[{attempt, failures:[{check, reason}]}](`check`는 ai `REQUIRED`·`QUESTION_LENGTH`·`LEAK`, learning `STANDARD_CODE`·`ELEMENT_CODE`·`SHAPE`, AI 호출 실패는 `AI_CALL` + `reason` 실패 코드), draft(4.2 `draft`, 없으면 null), failureCode, versions{prompt, model}, missionId, requestedBy, createdAt, updatedAt}`. 오류: 형식·없는 성취기준 코드·미션 학년이 성취기준 학년군 밖·학년·입력 방식 조합(논술 5~6)·성취수준 단계(고르지 않은 성취기준이거나 단계 수 밖) `400 VALIDATION_FAILED`, 없는 초안 `404 NOT_FOUND`, 채택은 `READY`만·버리기는 `READY`·`CHECK_FAILED`·`FAILED`만(아니면 `409 CONFLICT`) |
 | GET | `/internal/payment-usage/students/{studentId}?since` | core | SYSTEM + 해당 학생 scope. 결제 후 피드백 사용(DONE·RUNNING) 여부, 원문 미포함 (#48 환불 사용 확인) |
-| GET | `/internal/students/{studentId}/weekly-theme?grade&date&sundayTheme` | core | 학생 본인 `STUDENT`(#385, core 호출 #387): 이번 주 테마·요일 상태·되돌아보기 목록(2.11 모양). 그 학년의 그 주 게시본, 없으면 그 주 이전 최근 게시본(`reused`). 게시 테마가 없으면 `404`. #438: `grade`는 `G3`·`G4`·`G5`·`G6`(중학생 `G6`은 core가 정함). 전환 기간에는 `grade`가 없으면 `gradeBand`(`G3_4` → `G3`, `G5_6` → `G5`)로 읽고 core 반영 뒤 지움. 응답에 더하는 칸(기준안, 수동 테마는 null일 수 있음): `bigQuestion`·`candidates[]`, `days[]`에 `clue`·`rulesOut[]`(그 문제를 그 주에 학습 완료한 뒤에만, 아니면 null, #484), `introImageUrl`·`introVideoUrl`·`introMotion`·`introSeen`·`outroSeen`, 엔딩 상태일 때만 `outro`·`outroImageUrl`·`outroVideoUrl`·`outroMotion`·`answer`·`answerClue`(결정적 단서)(그 밖에는 null. 엔딩 조건은 state-diagram 3.2.2, learning #484). URL은 learning이 만든 단기 presigned URL. 기존 칸 이름(`days[].attemptStatus`·`missionId` 등)은 그대로. `intro`(글)는 #385의 '월요일만'에서 매일 채움으로 바꿈(시작 이야기를 그 주 처음 문제를 시작할 때 보여 주려고, #589 — 이전 '그 주 첫 진입'). 2026-11-10 개정(#483): 일요일 허용 값 `sundayTheme`(위 시도 시작과 같은 뜻, 열람 기록 2종에도 붙임)을 core #485가 넘기고, 응답에 2.11 추가 칸(learning #484). core는 이 응답의 `days[].completedOnDay`·`completed`(개근)·`finished`로 포인트를 보충한다 |
+| GET | `/internal/students/{studentId}/weekly-theme?grade&date&sundayTheme` | core | 학생 본인 `STUDENT`(#385, core 호출 #387): 이번 주 테마·요일 상태·되돌아보기 목록(2.11 모양). 그 학년의 그 주 게시본, 없으면 그 주 이전 최근 게시본(`reused`). 게시 테마가 없으면 `404`. #438: `grade`는 `G3`·`G4`·`G5`·`G6`(중학생 `G6`은 core가 정함). 전환 기간에는 `grade`가 없으면 `gradeBand`(`G3_4` → `G3`, `G5_6` → `G5`)로 읽고 core 반영 뒤 지움. 응답에 더하는 칸(기준안, 수동 테마는 null일 수 있음): `bigQuestion`·`candidates[]`, `days[]`에 `clue`·`rulesOut[]`(그 문제를 그 주에 학습 완료한 뒤에만, 아니면 null, #484), `introImageUrl`·`introVideoUrl`·`introMotion`·`introSeen`·`outroSeen`, 엔딩 상태일 때만 `outro`·`outroImageUrl`·`outroVideoUrl`·`outroMotion`·`answer`·`answerClue`(결정적 단서)(그 밖에는 null. 엔딩 조건은 state-diagram 3.2.2, learning #484). URL은 learning이 만든 단기 presigned URL. 기존 칸 이름(`days[].attemptStatus`·`missionId` 등)은 그대로. `intro`(글)는 매일 채운다(시작 이야기를 그 주 처음 문제를 시작할 때 보여 주려고, #589). #483: 일요일 허용 값 `sundayTheme`(위 시도 시작과 같은 뜻, 열람 기록 2종에도 붙임)을 core #485가 넘기고, 응답에 2.11 추가 칸(learning #484). core는 이 응답의 `days[].completedOnDay`·`completed`(개근)·`finished`로 포인트를 보충한다 |
 | POST | `/internal/students/{studentId}/weekly-theme/review-views` | core | 학생 본인 `STUDENT`(#385, core 호출 #387): `?grade&date&sundayTheme`(본문 없음, #438 전환 기간 `gradeBand`도 받음, `sundayTheme`은 core #485), 열람 기록(학생·주당 1행 멱등), `{firstViewThisWeek, completed}` 반환(포인트·개근 판정 근거). 평일 `409 THEME_REVIEW_NOT_ALLOWED` |
-| POST | `/internal/students/{studentId}/weekly-theme/story-views` | core | 학생 본인 `STUDENT`(learning #438, core 호출 #439): `?grade&date&sundayTheme`(전환 기간 `gradeBand`도 받음, `sundayTheme`은 core #485) + body `{kind: INTRO\|OUTRO}`. INTRO는 월~토·프리미엄 일요일(그 주 1번, 2026-11-10 사용자 결정으로 '월요일만'에서 바꿈, 웹은 그 주 처음 '오늘 문제 풀기' 때 보여 줌 #589)·OUTRO는 엔딩 상태이고 무료 일요일이 아닐 때(#484), 학생·주·kind당 1행 멱등(`theme_story_view`) → `200 {kind, firstViewThisWeek}`. 그 밖 `409 THEME_STORY_NOT_ALLOWED`, 게시 테마 없음 `404`, 다른 `kind`·필드 `400` |
+| POST | `/internal/students/{studentId}/weekly-theme/story-views` | core | 학생 본인 `STUDENT`(learning #438, core 호출 #439): `?grade&date&sundayTheme`(전환 기간 `gradeBand`도 받음, `sundayTheme`은 core #485) + body `{kind: INTRO\|OUTRO}`. INTRO는 월~토·프리미엄 일요일(그 주 1번, 웹은 그 주 처음 '오늘 문제 풀기' 때 보여 줌 #589)·OUTRO는 엔딩 상태이고 무료 일요일이 아닐 때(#484), 학생·주·kind당 1행 멱등(`theme_story_view`) → `200 {kind, firstViewThisWeek}`. 그 밖 `409 THEME_STORY_NOT_ALLOWED`, 게시 테마 없음 `404`, 다른 `kind`·필드 `400` |
 | POST | `/internal/students/{studentId}/weekly-theme/answer-picks` | core | 학생 본인 `STUDENT`(learning #484, core 호출 #550): `?grade&date&sundayTheme`(전환 기간 `gradeBand`도 받음) + body `{pick}`. 큰 질문 정답 고르기: 그 주 금요일 문제(`THEME_DAY`)를 마무리한 뒤 후보 중 하나, 학생·주당 1행(`theme_answer_pick`) → `200 {correct, ending, answer}`(`answer`는 `ENDED`일 때만). 맞히면 `ENDED`, 틀리면 `NOT_ENDED`이고 토요일(프리미엄 일요일) 금요일 문제 `THEME_REVIEW` 마무리 뒤 `ENDED`. `pick` 없음·빈 값·후보 밖 `400 VALIDATION_FAILED`, 큰 질문 없는 테마·금요일 문제 마무리 전·이미 고름·무료 일요일 `409 THEME_PICK_NOT_ALLOWED`, 게시 테마 없음 `404` |
 | GET | `/internal/students/{studentId}/weekly-theme/summary?weekStart` | report | #385(소비는 report #391): 역할 `PARENT`·`STUDENT`·`SYSTEM` + 대상 학생 scope. `{studentId, weekStart, state(OK·NO_RECORD), themeId, title, days:[{day, missionId, title, completed}], completed, reviewRetries:[{missionId, title, attemptId, comparison}]}`. 2026-11-10 개정(#483): `days[].completedInWeek`(그 주 테마 시도 안에 학습 완료, 일요일 포함)·`finished`(주간 완주)·`ending`(`NOT_ENDED`·`ENDED`) 추가(learning #484 구현, report #486은 선택 칸으로 소비해 새 칸이 없는 이전 응답도 받음. `finished`는 그 주 테마 시도로 토요일 23:59:59 KST까지 다섯 문제 학습 완료). 요약의 `days[].completed`는 이름·뜻(그 요일 KST 안에 학습 완료 = 주간 테마 조회의 `completedOnDay`) 그대로 두고 요약에는 `completedOnDay`를 따로 두지 않는다(#486 결정, #507). 비교는 #207 규칙을 재사용해 `{state, elements}`만 제공하며 마무리 전 `null`, 답변 원문은 제외. 그 주 테마 시도가 없으면 `NO_RECORD`, 월요일이 아니면 `400` |
 | POST | `/internal/community/posts` | core | 구현(learning #386, core 호출은 #388): `X-User-Role: SYSTEM`, scope = 그 학생. `{studentId, attemptId}` → 그 미션을 처음 학습 완료한 시도의 마지막 답변 공유(지금 표현 필터 통과, 학생·미션당 1개 멱등). `201 {postId, created:true, status}` 새 공유, `200 {postId, created:false, status}` 이미 있음(다시 푼 시도로 요청해도 같음). 새 공유물은 core가 마지막으로 알린 공개 여부가 끔이면 `HIDDEN_SETTING`. 그 밖: 없는·남의 시도 `404`, 공유 대상 아님 `409 COMMUNITY_NOT_SHAREABLE` → core는 공유 안 함으로 본다. `postId`는 포인트 사건 키(#389) |
@@ -1095,7 +1096,7 @@ P06·P08 계산에 쓰는 learning 공급 입력. 계산 규칙과 검증은 [�
 
 #### 4.1.2 교육과정 지식 내부 API (#463, 계약 #464 C5, 구현 #469)
 
-**C5 코드 조회(#469)**. 2026-11-12 #466·#470 합의와 PR #547에 따라 성취기준·생각 유형 코드 조회만 제공한다. 벡터 검색 API 3개와 전용 요청·응답·오류·사유는 제외한다. 저장 구조는 [ERD 4.5](erd.md#45-교육과정-지식-rag-463-계약-464-구현-466), 요청·응답은 learning OpenAPI, ai 모델은 `app/knowledge/contracts.py`, 시험 대역은 `app/knowledge/fake.py`를 따른다. 변경 시 이 절·양쪽 OpenAPI·ai 계약·대역·계약 시험을 함께 갱신한다.
+**C5 코드 조회(#469)**. 성취기준·생각 유형 코드 조회만 제공한다(벡터 검색 API 없음). 저장 구조는 [ERD 4.5](erd.md#45-교육과정-지식-rag-463-계약-464-구현-466), 요청·응답은 learning OpenAPI, ai 모델은 `app/knowledge/contracts.py`, 시험 대역은 `app/knowledge/fake.py`를 따른다. 변경 시 이 절·양쪽 OpenAPI·ai 계약·대역·계약 시험을 함께 갱신한다.
 
 | Method | Path | 호출자 | 요청 → 응답 |
 |---|---|---|---|
@@ -1103,7 +1104,7 @@ P06·P08 계산에 쓰는 learning 공급 입력. 계산 규칙과 검증은 [�
 | GET | `/internal/knowledge/thinking-types/{type}` | 없음(#470 진행 안 함, 허용 목록상 ops만) | → `{datasetVersion, guide:{type, name, basis[{framework, attribution}], elements[{code, label, description}], questionMust[], questionMustNot[], ref}, reason}`. 팀이 우리 말로 쓴 지침과 출처 표기만(블룸·VALUE 원문 없음) |
 
 - 인증: HTTP는 내부 토큰·`SYSTEM` 역할 필수. 학생 정보·학생 범위 헤더를 받지 않는다.
-- 호출처: 없음. learning 미션 초안의 `KnowledgeService` 직접 호출과 ai 테마의 HTTP 호출로 연결할 계획(#470)이었으나 2026-11-12 팀 회의로 에픽 #463을 중단해 #470을 진행하지 않는다. 미션 초안·테마 생성은 근거 칸을 비운 채 유지하고, `KnowledgeService`를 `knowledge/` 밖에서 부르는 코드는 없다(ai 테마 그래프의 `retrieve` 노드·`knowledge` 칸은 자리만). `KnowledgeService.standards(codes, grade, thinkingType)`·`thinkingType(type)`은 컨트롤러와 같은 `KnowledgeBundle`·입력 검사·읽기 트랜잭션·질의 예산을 쓰므로 나중에 같은 서비스 안에서 직접 부를 수 있다. learning 허용 목록(`InternalCallerPolicy`)상 `/internal/knowledge/**`는 `ops`만 받으므로 ai를 연결하려면 허용 목록에 ai 경로를 더해야 한다.
+- 호출처: 없음(에픽 #463 중단). 미션 초안·테마 생성은 근거 칸을 비운 채 유지하고, `KnowledgeService`를 `knowledge/` 밖에서 부르는 코드는 없다(ai 테마 그래프의 `retrieve` 노드·`knowledge` 칸은 자리만). `KnowledgeService.standards(codes, grade, thinkingType)`·`thinkingType(type)`은 컨트롤러와 같은 `KnowledgeBundle`·입력 검사·읽기 트랜잭션·질의 예산을 쓰므로 나중에 같은 서비스 안에서 직접 부를 수 있다. learning 허용 목록(`InternalCallerPolicy`)상 `/internal/knowledge/**`는 `ops`만 받으므로 ai를 연결하려면 허용 목록에 ai 경로를 더해야 한다.
 - 조회 판: `knowledge_dataset.status = ACTIVE` 한 판의 `version`으로 조각·관계를 조회한다. `LOADING`·`RETIRED`는 제외하며 요청 전체가 같은 읽기 스냅샷을 사용해 판 교체 중 근거가 섞이지 않는다.
 - 대체 사유(`reason`): `NO_ACTIVE_DATASET`(활성 판 없음)·`CODE_NOT_FOUND`(요청 코드가 하나도 없거나 유효한 유형의 지침이 없음). 정상적인 근거 없음은 HTTP 200, 일부 코드만 없으면 `missingCodes`에 기록하고 `reason`은 null이다.
 - 오류: 형식·상한 밖·알 수 없는 생각 유형은 `400 VALIDATION_FAILED`, 조회 실패·질의 시간 예산 초과는 `500 INTERNAL_ERROR`. 오류를 근거 없음으로 숨기지 않는다. 임베딩 비교·409 오류는 없다.
@@ -1111,17 +1112,17 @@ P06·P08 계산에 쓰는 learning 공급 입력. 계산 규칙과 검증은 [�
 - 관계: 사람이 확인한 같은 판의 `fits`·`covers`만 반환한다. 확인된 관계가 없으면 빈 배열이며 성취기준·해설·영역·교과·유형 지침 조회는 계속된다. 관계를 추정해 채우지 않는다.
 - 학년: 선택 `grade`는 초3~6이며 각 성취기준의 `gradeMatch`를 채운다. 불일치여도 해당 코드를 숨기지 않는다. 학년 미지정은 null, `thinkingType` 미지정은 유형 지침 null이다.
 - 상한: 코드 1~10개. learning 질의 예산은 기본 2초(각 SQL에 남은 시간 적용)이며 작업 이름·결과·지연만 기록한다. 연결 풀 대기 강제 취소와 응답 전송까지의 절대 2초 보장은 아니며 실측·한계는 [learning 보고서 33장](../report/learning.md#33-지식-코드-조회-내부-api-469-2026-11-12)에 기록한다. ai→learning 대기 시간은 연결할 때 정한다(#470 진행 안 함).
-- 배포: #466 V17까지 적용된 DB를 사용한다. #469는 테이블·마이그레이션을 중복 생성하지 않는다. 미션 생성 프롬프트·C7 연결은 #470 범위였으나 진행하지 않으며(2026-11-12) C6 임베딩 API는 별도 기능으로 유지한다.
+- 배포: #466 V17까지 적용된 DB를 사용한다. #469는 테이블·마이그레이션을 중복 생성하지 않는다. C7 연결은 하지 않고 C6 임베딩 API는 별도 기능으로 유지한다.
 
 #### 4.1.3 교육과정 지식 판 관리 (#466)
 
 판 적재·상태 조회·활성화·제거(계약 #464 C9, 저장 구조 [ERD 4.5](erd.md#45-교육과정-지식-rag-463-계약-464-구현-466)). learning OpenAPI `/admin/knowledge/datasets…`.
 
 - 부르는 쪽: 운영 스크립트 `scripts/knowledge/manage_datasets.py`가 learning에 직접(kind는 `kubectl -n app port-forward svc/learning-service 18081:8081`) ops 내부 토큰(4장 표) + `X-User-Role: SYSTEM`. core 프록시·관리자 화면·감사 기록 없음(동섭 결정 2026-11-11, 이슈 기준안). 다른 역할은 `403`
-- 적재는 동기(동섭 결정 2026-11-11). 실제 추출본(#465 `curriculum-v1`, 1,341건)이 kind에서 5초. 스크립트는 10분까지 기다린다. 실패하면 판은 `LOADING`으로 남는다(C9)
-- 임베딩 없음: 미션·테마 생성에 벡터 검색을 쓰지 않는 팀 결정(에픽 #463, 2026-11-11)에 따라 적재는 ai 임베딩(4.2.4)을 부르지 않고 활성화도 임베딩을 요구하지 않는다. 지식 표는 성취기준·생각 유형 코드 조회(4.1.2 `standards`·`thinking-types`, #469)용이다. learning V17이 임베딩 칸을 지웠다
+- 적재는 동기. 실제 추출본(#465 `curriculum-v1`, 1,341건)이 kind에서 5초. 스크립트는 10분까지 기다린다. 실패하면 판은 `LOADING`으로 남는다(C9)
+- 임베딩 없음: 미션·테마 생성에 벡터 검색을 쓰지 않으므로(에픽 #463 중단) 적재는 ai 임베딩(4.2.4)을 부르지 않고 활성화도 임베딩을 요구하지 않는다. 지식 표는 성취기준·생각 유형 코드 조회(4.1.2 `standards`·`thinking-types`, #469)용이다. learning V17이 임베딩 칸을 지웠다
 
-| 메서드 | 경로 | 내용 |
+| Method | Path | 내용 |
 |---|---|---|
 | GET | `/internal/admin/knowledge/datasets` | `{items:[KnowledgeDatasetView]}` 최근 판부터. `KnowledgeDatasetView = {version, status, source, chunkCount, relationCount, chunks:{종류: 수}, relations:{SEMESTER·FITS·PREREQUISITE·COVERS: 수}, createdAt, activatedAt}` |
 | POST | `/internal/admin/knowledge/datasets` | 본문 `{source, records:[C1], reviews:[C4 행]}`(reviews 선택) → `201 KnowledgeLoadResult {dataset, documents, previousVersion, carriedRelations, recheck:[C4 행]}`. 새 판 `kn-YYYYMMDD-NN`(KST) `LOADING`, `source.previousVersion`에 적재 때 활성 판 |
@@ -1138,7 +1139,7 @@ P06·P08 계산에 쓰는 learning 공급 입력. 계산 규칙과 검증은 [�
 
 **구현 계약**(learning OpenAPI `contracts/openapi/learning-service.yaml`). 2.12의 core 프록시 대상. 호출자는 core, `X-Student-Scope`에 `studentId`가 없으면 403(1.3). 저장은 [ERD 4.6](erd.md).
 
-| 메서드 | 경로 | 내용 |
+| Method | Path | 내용 |
 |---|---|---|
 | GET | `/internal/students/{studentId}/album?page&size` | 2.12 앨범 목록과 같은 모양(`displayed`는 core가 슬롯으로 채움, learning 응답에 없음). `page` 0부터·`size` 1~100(기본 20), 범위 밖 400 |
 | GET | `/internal/students/{studentId}/album/{themeId}/{weekStart}` | 2.12 회차 상세, 미보유 404 `THEME_FRAME_NOT_FOUND`, `weekStart`가 월요일이 아니면 400 |
@@ -1153,9 +1154,9 @@ P06·P08 계산에 쓰는 learning 공급 입력. 계산 규칙과 검증은 [�
 - 기간만 질문(#879, [결정 기록 16.9](../report/retention-expansion.md#169-기간-해석변환-실패기간만-질문-877878879-2026-11-22)): 변환이 성공하고 `keywords`가 비었고 보정한 기간이 있으면 위 RRF 대신 기간 안 회차를 `theme_week_start` 최신순으로 최대 3개 돌려준다(유사도 기준값·키워드 조건 없음). 이 경로의 기간 필터는 회차 주 월~금 중 기간 안 날이 1일 이상인 회차만이다(주말에만 겹친 주 제외). 기간에 평일이 하나도 없으면 하루라도 겹치는 회차로 찾는다. 하이브리드·원문 검색의 기간 필터(하루라도 겹치면)는 그대로다. 카드 `score`는 같은 정의(회차 최고 벡터 유사도, 모델이 다르면 0)라 질문 임베딩은 계속 부르고, 카드 안 문제는 점수 순이다. 기간 안 기록이 없으면 `NO_RESULTS`
 - 설명 기준(#564): 답변은 공백 제외 20자 이상인 것만 근거로 사용한다. 관련도 재확인은 질의 변환 없이 원문 질문 임베딩을 쓴다(#679 결정, 키워드로만 걸린 카드는 `INSUFFICIENT`가 될 수 있음). 유효 근거가 없거나 유효 근거의 최고 관련도가 0.35 미만이면 `INSUFFICIENT`다. 길이는 설명할 최소 서술을 확보하기 위한 초기값이며 점수·학습 수준 판정이 아니다. 두 값은 설정 가능하고 관련도 최종 평가는 #568에서 수행한다. 길이 미달은 외부 호출 없음, 관련도 미달은 질의 임베딩으로 재확인 후 설명 LLM 호출을 생략한다. 선택 ID의 범위를 AI 호출 전에 확인하고, 질의 임베딩 및 생성 이후에도 범위·근거 변경을 재확인한다. 질문·설명은 저장하지 않는다. 설명 처리 시작부터 35초 예산에서 프로필·질의 임베딩 시간을 빼고 남은 시간을 AI 생성 read timeout으로 전달한다. DB 조회·네트워크 취소 정리를 포함한 엄격한 전체 응답 상한은 아니다.
 - 설명: `attemptIds`가 위 범위의 문서인지 다시 확인(아니면 422 `VALIDATION_FAILED`) → 근거 부족 규칙(최고 관련도 기준 미달·답변 너무 짧음)이면 ai를 부르지 않고 `INSUFFICIENT` → ai 응답의 `citations`가 보낸 번호 안이고 따옴표 인용이 근거 원문의 부분 문자열일 때만 `GENERATED`, 아니면 `FAILED`(200)
-- 설명 실패 구분(#592, 2026-11-12 결정): 생성이 실제로 일어난 실패(ai 422 인용 거부·502 형식 밖 응답·계약 밖 본문, learning 인용 검사 실패, ai 응답 뒤 처리 예산 초과, 호출 중 근거 삭제·변경)는 200 `FAILED`로 core 하루 사용량에 들어간다. 생성 전 실패(프로필·질의 임베딩 실패, 생성 호출 전 35초 예산 소진)와 생성 호출의 ai 장애(503·502 밖 5xx·시간 초과·연결 실패·서킷 열림)는 503 `AI_UNAVAILABLE`이라 core가 사용량을 되돌린다(검색 임베딩 장애와 같음)
+- 설명 실패 구분(#592): 생성이 실제로 일어난 실패(ai 422 인용 거부·502 형식 밖 응답·계약 밖 본문, learning 인용 검사 실패, ai 응답 뒤 처리 예산 초과, 호출 중 근거 삭제·변경)는 200 `FAILED`로 core 하루 사용량에 들어간다. 생성 전 실패(프로필·질의 임베딩 실패, 생성 호출 전 35초 예산 소진)와 생성 호출의 ai 장애(503·502 밖 5xx·시간 초과·연결 실패·서킷 열림)는 503 `AI_UNAVAILABLE`이라 core가 사용량을 되돌린다(검색 임베딩 장애와 같음)
 - 학습 완료(돌아보기 저장) 트랜잭션의 액자·검색 문서 등록과 임베딩 주기 작업은 내부 API가 아니다([시퀀스 3.8·3.10](sequence-diagram.md), [상태 3.7](state-diagram.md))
-- **#559 구현(learning V19, 2026-11-12)**: 앨범 목록·회차 상세·확인·보유 확인 4개 경로는 구현(learning OpenAPI). 검색·설명 2개는 뒤이어 #563·#564에서 구현. 결정은 [결정 기록 9.2](../report/retention-expansion.md#92-learning-기념-액자앨범-559-2026-11-12)
+- **#559 구현(learning V19)**: 앨범 목록·회차 상세·확인·보유 확인 4개 경로는 구현(learning OpenAPI). 검색·설명 2개는 뒤이어 #563·#564에서 구현. 결정은 [결정 기록 9.2](../report/retention-expansion.md#92-learning-기념-액자앨범-559-2026-11-12)
   - 보유 = `theme_frame` 행 + `theme_week_start < 이번 주(KST 월요일)`. 4개 경로 모두 같은 기준이라 진행 중인 주 회차는 목록에 없고 상세·확인 404, 보유 확인에서 빠짐(추억의 벽에 앨범에 없는 액자가 걸리지 않음)
   - 범위 검사는 `X-Student-Scope`에 경로 학생이 있는지(1.2). core 프록시는 학생 본인 STUDENT 세션
   - 목록 `imageUrl`·상세 `imageUrl`은 액자를 받은 때 테마 버전의 시작 이야기 그림 presigned URL(종료 그림은 엔딩 내용이라 쓰지 않음), 없으면 null(화면이 `ThemeArt`로 그림). 제목도 그 버전 값
@@ -1166,7 +1167,7 @@ P06·P08 계산에 쓰는 learning 공급 입력. 계산 규칙과 검증은 [�
 
 저장은 [ERD 4.3.2](erd.md). 응답·로그에 학생 ID·답변 ID를 넣지 않는 것은 아래 두 표 모두 같다(검토 목록의 `id`는 `expression_review.id`).
 
-| 메서드 | 경로 | 호출자 | 내용 |
+| Method | Path | 호출자 | 내용 |
 |---|---|---|---|
 | GET | `/internal/admin/expression-reviews?labeled&source&page&size` | core 프록시(2.8) | `ADMIN` + `X-User-Id`, 빈 학생 범위. `labeled`(기본 `false`)·`source`(`GRAY_ZONE`·`COMMUNITY_REPORT`) 필터, 라벨 없는 것은 오래된 순·라벨 있는 것은 최근 라벨 순 → `{items:[{id, source, text, modelVersion, label, labeledAt, createdAt}], page, size, totalElements}`. `text`는 그 답변의 학생이 쓴 칸(`writtenTexts`)을 줄바꿈으로 이은 글. `page` 0부터·`size` 1~100(기본 20) |
 | PUT | `/internal/admin/expression-reviews/{reviewId}/label` | core 프록시(2.8) | `{label: OFFENSIVE\|CLEAN\|SKIP}` → 갱신된 항목. 같은 값 다시 보내기도 200(시각·라벨한 사람 갱신), 없는 ID 404 `EXPRESSION_REVIEW_NOT_FOUND`, 알 수 없는 값 400 |
@@ -1192,12 +1193,22 @@ P06·P08 계산에 쓰는 learning 공급 입력. 계산 규칙과 검증은 [�
 | GET | `/internal/versions` | core | 현재 호출에 사용하는 프롬프트 버전 `{prompts:{judgment,followup,analysis,reportNarrative,reportTemplate,missionDraft,reportExplanation,themeDraft,memoryExplanation,memoryQuery}}` (#280 `reportTemplate`, #354 `missionDraft`, #477 `reportExplanation`, #437 `themeDraft`, #565 `memoryExplanation` 추가, #679 `memoryQuery` 설계·#681 구현. core에 이 응답을 읽는 코드는 없음) |
 | POST | `/internal/analysis/report-template` | core | `{question, current}` → `{settings}` 또는 `{clarification}` 중 하나 (#209, 2.4). 미보유 활성 본문은 503 `AI_PROMPT_VERSION_UNAVAILABLE`(#280). core 호출은 별도 서킷 `ai-report-template`(아키텍처 1.3) |
 | POST | `/internal/mission-drafts` | learning | 미션 초안 1회 생성·검사 (#354, FN-ADM-20). `{standards:[{code, statement, level?:{grade, text}}], thinkingType, elementCodes:[{code, label, description}], gradeMin, gradeMax, inputType, previousFailures:[{check, reason}]}` → `{draft:{title, question, guide, sceneNote, choices?, categories?, answerKey?, exampleAnswer?, forbiddenTerms[], hints[], elements:[{code, label, description, goodThought, standardCode}]}, checks:{passed, failures:[{check, reason}]}, versions:{prompt, model}}`. `level`은 성취수준 문장이 있을 때만, `elementCodes`는 learning이 FN 1.5 표에서 그 유형 코드와 입력 방식에 맞는 정답 코드를 채움(코드 목록은 learning 소유). ai 검사 `check`: `REQUIRED`(필수 항목·입력 방식별 선택지·정답 키·예시 답), `QUESTION_LENGTH`(`TOO_LONG`, `gradeMin` 학년의 상한, 설정 `MISSION_DRAFT_QUESTION_MAX_CHARS` 기본 전 학년 200자, P19 확정 전 기준안), `LEAK`(질문·안내·생각 열기 질문 속 정답 키·금지어 노출과, 안내·생각 열기 질문 속 예시 답 노출(질문에 이미 있는 글은 빼고 비교, 질문은 예시 답과 비교하지 않음), `reason`은 되묻기 노출 검사 코드 `ANSWER_KEY`·`FORBIDDEN_TERM`·`EXAMPLE_ANSWER` 그대로. 정답 키 글은 고르기면 정답 선택지 이름, 풀이면 최종 답이고 숫자뿐인 답은 숫자 경계로 비교, 순서·분류는 비교하지 않음). 검사 실패도 `200`(`checks.passed=false`), 형식에 맞는 초안을 못 만들면 `502 AI_BAD_RESPONSE`, 그 밖 LLM 실패는 `503 AI_UNAVAILABLE`(둘 다 `retryable`). 호출 1번에 생성 1회이고 재생성 반복은 learning이 함. 시간은 P12 예외(#353): LLM 60초 1회(재시도 없음)·마감 63초, learning→ai 대기 70초. 주기 작업이라 기다리는 사람이 없고, 기본 모델 `gpt-6-luna`가 실제 성취기준으로 15~31.7초 걸림(ai.md 9.2). LLM 입력에 학생 정보 없음. 사용량 `callType = MISSION_DRAFT`(core #355가 받음. 그 전에 발행된 메시지는 core 소비자가 거부해 DLQ에 남아 있음). 근거 칸 `knowledge`·응답 `sources`는 4.2.5(#464 C7, 구현 전) |
-| POST | `/internal/theme-drafts` | learning | 주간 테마 초안 1회 생성 (#437, 에픽 #436, FN-ADM-22). `{gradeMin, gradeMax, weekStart, topic?, missions:[{thinkingType, inputType, standards:[{code, statement, level?:{grade, text}}], elementCodes:[{code, label, description}]}], previousFailures:[{stage, reasons[]}], regenerate?:{targets[], base}}` → `{theme:{title, world, characters, styleNote, outfit, intro, outro, bigQuestion, candidates[], answer, days:[{day, thinkingType, place, sceneNote, clue, rulesOut[], clueFeature?}], features?:[{name, values:[{candidate, value}]}]}, missions:[{day, thinkingType, draft}], dialogues:[{day, lines:[{speaker, text}]}], images:{장면: key}, videos:{INTRO|OUTRO: key}, motions:{장면: motion}, warnings:[{stage, item, reason}], failure:{stage, reasons[]} 또는 null, versions:{prompt, model}, regen?}`. `missions`는 유형 5개에 1개씩이고 성취기준·요소 code·입력 방식은 learning이 채움(코드 목록은 learning 소유). 학년별 테마(`G3`~`G6`, #438)라 `gradeMin = gradeMax`. 응답 `draft`는 위 `/internal/mission-drafts`의 `draft`와 같은 모양이고 같은 검사(`REQUIRED`·`QUESTION_LENGTH`·`LEAK`)를 거침. 단서 `days[].clue`는 학생이 그날 미션을 학습 완료한 뒤 보여 줄 글(learning #484 구현)이라 미션·대화에는 그날 단서 결론을 쓰지 않음: `dialogues[].lines`는 단서를 넣지 않은 문제 앞 대화(#782 테마 짜임부터 모델이 4~5줄 전부를 쓰고 마지막 줄은 뭉치가 오늘 문제로 잇는 말, 그날 단서 결론·앞 요일 단서 결과 없음. 전에는 끝 두 줄이 그날 증거 발견 줄과 뭉치의 수사 연결 문장), 금요일 `draft.guide`에 단서 목록을 넣지 않음(최종 후보 고르기는 화면, 사용자 결정 2026-11-11, 응답 모양은 그대로). 장면은 `INTRO`·`OUTRO`·`MON`~`FRI` 7개. 요일 배치는 ai가 기준안(월 `ANALYZE`·화 `EVALUATE`·수 `CREATE`·목 `SOLVE`·금 `REFLECT`, 에픽 확인 필요)대로 정해 `day`로 돌려주고 learning이 다시 검사. 큰 질문·정답: 후보 기준안 모든 학년 4개(사용자 결정 2026-11-10, 3개면 월~수에 1개만 뺄 수 있어 단서가 밋밋해짐), 정답은 후보 중 하나이고 요일별 단서 5개마다 빠지는 후보 `rulesOut`. `rulesOut`은 빈 배열일 수 있음(그때 남은 후보를 하나도 빼지 않는 힌트 단서. 남은 후보를 빼는 내용이면 빈 배열이 아니라 그 후보를 적음). `rulesOut`이 비지 않은 단서는 그때 남은 후보를 적어도 하나 새로 뺌(이미 빠진 후보만 다시 빼는 단서는 빈 배열), 그래서 `rulesOut`이 비지 않은 마지막 요일이 마지막 틀린 후보가 빠지는 날(learning 결정적 단서 계산, #438). 정답은 어떤 단서로도 빠지지 않고, 틀린 후보는 각각 적어도 한 단서에서 빠지며, 마지막 틀린 후보는 목요일 이후 단서에서 빠짐(기준안, 금요일 전에 답이 드러나지 않게). ai 코드 검사. #647 선택 칸: `theme.features`는 `rulesOut`을 계산한 후보 특징 표(특징마다 이름과 후보별 값, 특징의 성취기준 코드는 내부 칸이라 뺌), `days[].clueFeature`는 그날 단서가 쓰는 특징 이름. 없으면 null이고 learning은 예전처럼 읽음(learning Jackson이 모르는 칸을 무시해 배포 순서와 무관). learning은 채택 때 저장하고 학생에게는 얻은 요일 것만(2.11). 정답은 종료 이야기에만 쓰고 문제·대화·생각 열기 질문·예시 답에 나오면 유출. 그래프 안에서 실패한 부분만 다시 만들고(상한), 끝내 실패하면 `200`에 `failure.stage`(`THEME`·`MISSION`·`REVIEW`·`IMAGE`)와 사유를 담음(learning `CHECK_FAILED`). 실패해도 그때까지 만든 테마·미션·대화를 함께 돌려줌(줄거리 단계에서 끝내 실패하면 `theme`은 `null`), learning은 받은 결과를 `output`에 그대로 저장해 관리자 상세에서 보여 줌(미션 초안이 검사 실패에도 초안을 돌려주는 것과 같은 방식, 사용자 결정 2026-11-10). 대화·영상·움직임은 끝내 실패해도 그 항목만 빼고 성공으로 돌려주고 `warnings`에 남김(영상은 컷 하나가 끝내 검토를 통과하지 못하면 그 컷만 첫 그림을 천천히 확대하는 움직이는 그림 컷으로 대신하고 장면 영상은 남김, 2026-11-11). 검토 LLM(생성과 다른 모델, 기준안 생성 `gpt-6-luna`·검토 `gpt-6.1-terra`. 검토 제공자·모델은 설정이라 팀 키가 생기면 다른 제공자로 바꿀 수 있음)의 애매한 항목도 `warnings`. 형식 밖 LLM 응답은 `502 AI_BAD_RESPONSE`, 그 밖 실패·마감 초과는 `503 AI_UNAVAILABLE`(둘 다 `retryable`, learning `FAILED`). 다시 부를 때 learning이 이전 시도들의 `failure`를 그대로 `previousFailures`에 넣음. `previousFailures[].stage`는 `THEME`·`MISSION`·`REVIEW`·`IMAGE`만(그 밖 `422`). learning 검사 실패는 요일·유형 배치·정답 논리면 `THEME`, 미션 게시 규칙이면 `MISSION`으로 바꿔 넣고 AI 호출 실패는 넣지 않음. `MISSION` 사유는 `"<요일> <검사 코드> <자세히>"`(요일 `MON`~`FRI`)로 시작(사용자 결정 2026-11-10, #438과 맞춤). `IMAGE` 사유는 ai가 돌려준 그대로이며 그림 이름(`MON`~`FRI`·`INTRO1`~`INTRO4`·`OUTRO1`~`OUTRO4`)으로 시작하면 그 그림에만, 아니면 모든 그림에 넣음(2026-11-11). 이미지·영상은 ai가 S3에 올리고 키만 돌려줌(경로 `theme-drafts/{ai가 만든 실행 ID}/{장면}.png`·`.mp4`, 버킷·쓰기 권한은 인프라 확인). 그림은 장면 7장(`MON`~`FRI`는 그날 미션 그림, `INTRO`·`OUTRO`는 영상 4번째 컷 첫 그림, 2D 만화풍, 앱 솜뭉치 모양 기본 뭉치를 고정 참조). 영상은 시작·종료(`INTRO`·`OUTRO`)만이고 장면마다 컷 4개(4·6·8·6초, 컷 첫 그림만 고정, 컷마다 장소·각도 다름)를 0.5초 녹아드는 전환으로 이은 22.5초(요일 문제 전 영상 없음, 사용자 결정 2026-11-11). 그림 설정(버킷·키)이 없으면 그림·영상·움직임을 건너뛰고 `warnings`에 `IMAGE`(`item` `ALL`) 하나, 영상 설정이 꺼져 있으면 `VIDEO`(`item` `ALL`) 하나. 그림 대역(`IMAGE_PROVIDER=fake`, 시험·측정용 단색 그림)이면 그림 검토 LLM을 부르지 않고 통과로 보고 `warnings`에 `IMAGE`(`item` `ALL`, 사유 `그림 대역이라 검토를 건너뜀`) 하나, 영상 대역(`VIDEO_PROVIDER=fake`)이면 영상 컷 검토 LLM을 부르지 않고(멈춤 확인은 그대로) `VIDEO`(`item` `ALL`, 사유 `영상 대역이라 검토를 건너뜀`) 하나. 대역을 검토 모델에 보내면 결함이 아닌 대역 모양 때문에 실패·다시 생성이 생겨 시험·측정 비용·시간·결과가 왜곡되기 때문(#716, 2026-11-17). 움직임은 장면마다 JSON 형식 v1 `{version, transition:{kind, seconds}, camera:{from:{x, y, zoom}, to, seconds} 또는 null, speakers:{이름: {x, y, zoom}}, effects:[{shape, color, count, size, direction, speed, opacity}], captions:[{start, end, text}], spots:[{x, y, label, line, evidence}]}`(좌표는 그림 너비·높이 %, `spots`는 요일 장면 살펴보기로 문제 전에 누르는 그림 속 물건 2~3개(증거 물건 1개, 이름 10자·한마디 30자 기준안, 단서 결론·후보·정답 이름 금지, 시작·종료는 빈 배열, 2026-11-11 추가 선택 칸이라 version 1 유지), `captions`는 시작·종료 영상 위에 웹이 띄우는 컷 문구로 컷 경계는 겹치는 구간 한가운데, 영상 속 글자 없음). learning은 받은 그대로 저장·전달. 시간: ai 마감 15분, learning→ai 대기 16분(기준안, 에픽 9분·10분에서 변경, 실측 후 조정). 주기 작업이라 기다리는 사람이 없음. LLM 입력에 학생 정보 없음. 사용량 `callType` `THEME_DRAFT`(글 생성·검토)·`THEME_IMAGE`·`THEME_VIDEO`. `THEME_VIDEO`는 영상 컷 호출 1번마다 1건(실패 포함, 토큰 null이라 core `costUsd` null), core #543(V45)에 들어간 뒤 #546부터 보냄(enum보다 먼저 보내면 core 소비자가 거부해 DLQ에 남음, `MISSION_DRAFT` 선례). 부분 다시 생성(#537, 사용자 결정 2026-11-17, 선택 칸): 요청 `regenerate = {targets, base}`(`base`는 learning이 저장한 원래 초안 `output` 그대로)이면 줄거리를 만들지 않고 고른 대상만 다시 만들어 나머지는 `base` 값 그대로 응답한다. 영상은 그 영상·움직임, 요일 그림은 그 그림·움직임, 시작·종료 그림은 컷 첫 그림 4장·영상·움직임, 미션은 그 요일 미션·수사 연결 문장·대화 → 글 검토 → 그 요일 그림 → 움직임. 글 검토가 줄거리·단서·대상 밖 요일을 고치라고 하면 전체 생성으로 넘어가지 않고 `failure.stage = REVIEW`. 대상이 `base.regen.targets` 밖이거나 `regen` 형식이 다르면 `400`. 응답 `regen`은 `{version:1, targets, …ai 전용 재료}`(줄거리 내부 칸·재료 그림 S3 키·컷 길이)이고 learning은 `targets`만 읽고 나머지는 열어 보지 않고 저장·전달. 글 단계(THEME·MISSION·REVIEW)에서 실패하면 null. 재료 그림은 테마 옷 뭉치 `OUTFIT.png`와 컷 첫 그림 `INTRO1~4.png`·`OUTRO1~4.png`를 같은 실행 폴더에 더 올리고 부분 다시 생성 때 다시 읽음(ai 역할 `s3:GetObject`, 보관 기간 없음) |
+| POST | `/internal/theme-drafts` | learning | 주간 테마 초안 1회 생성 (#437, 에픽 #436, FN-ADM-22). `{gradeMin, gradeMax, weekStart, topic?, missions:[{thinkingType, inputType, standards:[{code, statement, level?:{grade, text}}], elementCodes:[{code, label, description}]}], previousFailures:[{stage, reasons[]}], regenerate?:{targets[], base}}` → `{theme:{title, world, characters, styleNote, outfit, intro, outro, bigQuestion, candidates[], answer, days:[{day, thinkingType, place, sceneNote, clue, rulesOut[], clueFeature?}], features?:[{name, values:[{candidate, value}]}]}, missions:[{day, thinkingType, draft}], dialogues:[{day, lines:[{speaker, text}]}], images:{장면: key}, videos:{INTRO|OUTRO: key}, motions:{장면: motion}, warnings:[{stage, item, reason}], failure:{stage, reasons[]} 또는 null, versions:{prompt, model}, regen?}`. `missions`는 유형 5개에 1개씩이고 성취기준·요소 code·입력 방식은 learning이 채움(코드 목록은 learning 소유). 학년별 테마(`G3`~`G6`, #438)라 `gradeMin = gradeMax`. 응답 `draft`는 위 `/internal/mission-drafts`의 `draft`와 같은 모양이고 같은 검사(`REQUIRED`·`QUESTION_LENGTH`·`LEAK`)를 거침. 단서 `days[].clue`는 학생이 그날 미션을 학습 완료한 뒤 보여 줄 글(learning #484 구현)이라 미션·대화에는 그날 단서 결론을 쓰지 않음: `dialogues[].lines`는 단서를 넣지 않은 문제 앞 대화(#782 테마 짜임부터 모델이 4~5줄 전부를 쓰고 마지막 줄은 뭉치가 오늘 문제로 잇는 말, 그날 단서 결론·앞 요일 단서 결과 없음. 전에는 끝 두 줄이 그날 증거 발견 줄과 뭉치의 수사 연결 문장), 금요일 `draft.guide`에 단서 목록을 넣지 않음(최종 후보 고르기는 화면, 사용자 결정 2026-11-11, 응답 모양은 그대로). 장면은 `INTRO`·`OUTRO`·`MON`~`FRI` 7개. 요일 배치는 ai가 기준안(월 `ANALYZE`·화 `EVALUATE`·수 `CREATE`·목 `SOLVE`·금 `REFLECT`, 에픽 확인 필요)대로 정해 `day`로 돌려주고 learning이 다시 검사. 큰 질문·정답: 후보 기준안 모든 학년 4개(사용자 결정 2026-11-10, 3개면 월~수에 1개만 뺄 수 있어 단서가 밋밋해짐), 정답은 후보 중 하나이고 요일별 단서 5개마다 빠지는 후보 `rulesOut`. `rulesOut`은 빈 배열일 수 있음(그때 남은 후보를 하나도 빼지 않는 힌트 단서. 남은 후보를 빼는 내용이면 빈 배열이 아니라 그 후보를 적음). `rulesOut`이 비지 않은 단서는 그때 남은 후보를 적어도 하나 새로 뺌(이미 빠진 후보만 다시 빼는 단서는 빈 배열), 그래서 `rulesOut`이 비지 않은 마지막 요일이 마지막 틀린 후보가 빠지는 날(learning 결정적 단서 계산, #438). 정답은 어떤 단서로도 빠지지 않고, 틀린 후보는 각각 적어도 한 단서에서 빠지며, 마지막 틀린 후보는 목요일 이후 단서에서 빠짐(기준안, 금요일 전에 답이 드러나지 않게). ai 코드 검사. #647 선택 칸: `theme.features`는 `rulesOut`을 계산한 후보 특징 표(특징마다 이름과 후보별 값, 특징의 성취기준 코드는 내부 칸이라 뺌), `days[].clueFeature`는 그날 단서가 쓰는 특징 이름. 없으면 null이고 learning은 예전처럼 읽음(learning Jackson이 모르는 칸을 무시해 배포 순서와 무관). learning은 채택 때 저장하고 학생에게는 얻은 요일 것만(2.11). 정답은 종료 이야기에만 쓰고 문제·대화·생각 열기 질문·예시 답에 나오면 유출. 그래프 안에서 실패한 부분만 다시 만들고(상한), 끝내 실패하면 `200`에 `failure.stage`(`THEME`·`MISSION`·`REVIEW`·`IMAGE`)와 사유를 담음(learning `CHECK_FAILED`). 실패해도 그때까지 만든 테마·미션·대화를 함께 돌려줌(줄거리 단계에서 끝내 실패하면 `theme`은 `null`), learning은 받은 결과를 `output`에 그대로 저장해 관리자 상세에서 보여 줌(미션 초안이 검사 실패에도 초안을 돌려주는 것과 같은 방식, 사용자 결정 2026-11-10). 대화·영상·움직임은 끝내 실패해도 그 항목만 빼고 성공으로 돌려주고 `warnings`에 남김(영상은 컷 하나가 끝내 검토를 통과하지 못하면 그 컷만 첫 그림을 천천히 확대하는 움직이는 그림 컷으로 대신하고 장면 영상은 남김). 검토 LLM(생성과 다른 모델, 기준안 생성 `gpt-6-luna`·검토 `gpt-6.1-terra`. 검토 제공자·모델은 설정이라 팀 키가 생기면 다른 제공자로 바꿀 수 있음)의 애매한 항목도 `warnings`. 형식 밖 LLM 응답은 `502 AI_BAD_RESPONSE`, 그 밖 실패·마감 초과는 `503 AI_UNAVAILABLE`(둘 다 `retryable`, learning `FAILED`). 다시 부를 때 learning이 이전 시도들의 `failure`를 그대로 `previousFailures`에 넣음. `previousFailures[].stage`는 `THEME`·`MISSION`·`REVIEW`·`IMAGE`만(그 밖 `422`). learning 검사 실패는 요일·유형 배치·정답 논리면 `THEME`, 미션 게시 규칙이면 `MISSION`으로 바꿔 넣고 AI 호출 실패는 넣지 않음. `MISSION` 사유는 `"<요일> <검사 코드> <자세히>"`(요일 `MON`~`FRI`)로 시작(사용자 결정 2026-11-10, #438과 맞춤). `IMAGE` 사유는 ai가 돌려준 그대로이며 그림 이름(`MON`~`FRI`·`INTRO1`~`INTRO4`·`OUTRO1`~`OUTRO4`)으로 시작하면 그 그림에만, 아니면 모든 그림에 넣음. 이미지·영상은 ai가 S3에 올리고 키만 돌려줌(경로 `theme-drafts/{ai가 만든 실행 ID}/{장면}.png`·`.mp4`, 버킷·쓰기 권한은 인프라 확인). 그림은 장면 7장(`MON`~`FRI`는 그날 미션 그림, `INTRO`·`OUTRO`는 영상 4번째 컷 첫 그림, 2D 만화풍, 앱 솜뭉치 모양 기본 뭉치를 고정 참조). 영상은 시작·종료(`INTRO`·`OUTRO`)만이고 장면마다 컷 4개(4·6·8·6초, 컷 첫 그림만 고정, 컷마다 장소·각도 다름)를 0.5초 녹아드는 전환으로 이은 22.5초(요일 문제 전 영상 없음, 사용자 결정 2026-11-11). 그림 설정(버킷·키)이 없으면 그림·영상·움직임을 건너뛰고 `warnings`에 `IMAGE`(`item` `ALL`) 하나, 영상 설정이 꺼져 있으면 `VIDEO`(`item` `ALL`) 하나. 그림 대역(`IMAGE_PROVIDER=fake`, 시험·측정용 단색 그림)이면 그림 검토 LLM을 부르지 않고 통과로 보고 `warnings`에 `IMAGE`(`item` `ALL`, 사유 `그림 대역이라 검토를 건너뜀`) 하나, 영상 대역(`VIDEO_PROVIDER=fake`)이면 영상 컷 검토 LLM을 부르지 않고(멈춤 확인은 그대로) `VIDEO`(`item` `ALL`, 사유 `영상 대역이라 검토를 건너뜀`) 하나. 대역을 검토 모델에 보내면 결함이 아닌 대역 모양 때문에 실패·다시 생성이 생겨 시험·측정 비용·시간·결과가 왜곡되기 때문(#716). 움직임은 장면마다 JSON 형식 v1 `{version, transition:{kind, seconds}, camera:{from:{x, y, zoom}, to, seconds} 또는 null, speakers:{이름: {x, y, zoom}}, effects:[{shape, color, count, size, direction, speed, opacity}], captions:[{start, end, text}], spots:[{x, y, label, line, evidence}]}`(좌표는 그림 너비·높이 %, `spots`는 요일 장면 살펴보기로 문제 전에 누르는 그림 속 물건 2~3개(증거 물건 1개, 이름 10자·한마디 30자 기준안, 단서 결론·후보·정답 이름 금지, 시작·종료는 빈 배열, 2026-11-11 추가 선택 칸이라 version 1 유지), `captions`는 시작·종료 영상 위에 웹이 띄우는 컷 문구로 컷 경계는 겹치는 구간 한가운데, 영상 속 글자 없음). learning은 받은 그대로 저장·전달. 시간: ai 마감 15분, learning→ai 대기 16분(기준안, 에픽 9분·10분에서 변경, 실측 후 조정). 주기 작업이라 기다리는 사람이 없음. LLM 입력에 학생 정보 없음. 사용량 `callType` `THEME_DRAFT`(글 생성·검토)·`THEME_IMAGE`·`THEME_VIDEO`. `THEME_VIDEO`는 영상 컷 호출 1번마다 1건(실패 포함, 토큰 null이라 core `costUsd` null), core #543(V45)에 들어간 뒤 #546부터 보냄(enum보다 먼저 보내면 core 소비자가 거부해 DLQ에 남음, `MISSION_DRAFT` 선례). 부분 다시 생성(#537, 사용자 결정 2026-11-17, 선택 칸): 요청 `regenerate = {targets, base}`(`base`는 learning이 저장한 원래 초안 `output` 그대로)이면 줄거리를 만들지 않고 고른 대상만 다시 만들어 나머지는 `base` 값 그대로 응답한다. 영상은 그 영상·움직임, 요일 그림은 그 그림·움직임, 시작·종료 그림은 컷 첫 그림 4장·영상·움직임, 미션은 그 요일 미션·수사 연결 문장·대화 → 글 검토 → 그 요일 그림 → 움직임. 글 검토가 줄거리·단서·대상 밖 요일을 고치라고 하면 전체 생성으로 넘어가지 않고 `failure.stage = REVIEW`. 대상이 `base.regen.targets` 밖이거나 `regen` 형식이 다르면 `400`. 응답 `regen`은 `{version:1, targets, …ai 전용 재료}`(줄거리 내부 칸·재료 그림 S3 키·컷 길이)이고 learning은 `targets`만 읽고 나머지는 열어 보지 않고 저장·전달. 글 단계(THEME·MISSION·REVIEW)에서 실패하면 null. 재료 그림은 테마 옷 뭉치 `OUTFIT.png`와 컷 첫 그림 `INTRO1~4.png`·`OUTRO1~4.png`를 같은 실행 폴더에 더 올리고 부분 다시 생성 때 다시 읽음(ai 역할 `s3:GetObject`, 보관 기간 없음) |
 | POST | `/internal/embeddings` | learning(추억 검색, P27), 스크립트(관계 후보), ai 내부(검색 질의) | 교육과정 지식 본문·질의, 추억 검색 문서·질문 임베딩(#463, 계약 #464 C6, 구현 #467·#565). `{texts[], purpose?}` → `{model, dimensions, vectors[]}`, 4.2.4 |
 | POST | `/internal/memory-explanations` | learning | 추억 설명 1회 생성(P27, 구현 #565). `{query, evidence:[{no, themeTitle, missionQuestion, answerExcerpt, weekLabel}]}` → `{text, citations:[no], versions}`, 4.2.6 |
 | POST | `/internal/memory-queries` | learning | 추억 검색 질의 변환 1회(P27, #679 설계·#681 구현). `{query, today}` → `{keywords:[≤5], period:{from,to}\|null, searchText, versions}`, 4.2.7 |
 
 - #68 프롬프트 레지스트리의 `PROMPT name`은 위 응답의 열 키와 같다(`memoryQuery`는 #681 구현). 승인 scope는 차례대로 `ai/judgment`·`ai/followup`·`ai/analysis`·`ai/report-narrative`·`ai/report-template`·`ai/mission-draft`(#354 `missionDraft`)·`ai/report-explanation`(#477 `reportExplanation`)·`ai/theme-draft`(#437 `themeDraft`)·`ai/memory-explanation`(#565 `memoryExplanation`)·`ai/memory-query`(#679 `memoryQuery`)이며 요청 범위 밖 이벤트는 적용하지 않는다. core에 해당 활성 항목이 없으면 ai 이미지에 포함된 기존 본문·버전을 사용한다. 활성화된 버전의 실제 본문이 이미지에 없으면 해당 기능의 새 요청과 `/internal/versions`는 `503 AI_PROMPT_VERSION_UNAVAILABLE`로 실패하고 `/health/ready`의 `versions`는 DOWN이다. 기존 본문을 새 버전명으로 보고하지 않는다. 진행 중인 요청은 시작 때 선택한 본문·버전으로 완료한다.
+
+#### 4.2.1 report 서술 요청·응답
+
+- 요청 항목은 report 계산 결과(3.4 `metrics`·`thinkingTypes`·`changes`·`reflections`·`quotes`)를 그대로 보낸다. `quotes[]`는 인용 후보 `{attemptId, answerId, answerVersion, text}`이며 `answerVersion`은 해당 답변 근거의 버전이다(3.4 상세 `quotes`에는 없음). 대조 전 값인 `verified`는 ai가 무시한다. 다섯 배열은 필수(빈 배열 허용)다.
+- ai는 인용을 후보 번호와 원문 구절로 고르고, 구절이 그 후보 `text`의 부분 문자열이 아니면 `citedQuotes`에서 제외한다. `attemptId`·`answerId`·`answerVersion`은 후보 입력값을 쓴다. LLM 실패·키 미설정·빈 서술이나 빈 저녁 질문은 503 `AI_UNAVAILABLE`(+`retryable`)이다.
+- 응답은 `{narrative:{text,source:"LLM",modelExplanation:null},eveningQuestion,citedQuotes:[{attemptId,answerId,answerVersion,quote}],versions:{prompt,model}}`로 정의한다. 원문 인용은 citedQuotes에 명시하며 답변 버전과 연결한다. ai는 숫자를 새로 계산하거나 수치 레벨·등급·사고력 향상을 단정하지 않는다.
+- report는 learning evidence의 같은 answer ID·version·원문과 인용을 대조하고, 서술·저녁 질문의 숫자가 계산 결과에 포함되는지 검사한다. 지원하지 않는 한글 수사 표현은 검증 통과로 간주하지 않는다. 검증 메타데이터는 `numbersMatched`, `quotesMatched`, `contentAllowed`다.
+- 대조 실패만 코드 기반 템플릿 요약으로 전환한다. AI 시간 초과·5xx·응답 스키마 오류·learning 원문 조회 실패는 `FAILED`로 처리한다.
+- #747 시간·모델: ai는 SageMaker 실시간 엔드포인트의 LoRA 인퍼런스 컴포넌트를 1회 부른다(읽기 70초, 서술 마감 `NARRATIVE_DEADLINE` 75초, `max_tokens` 1024, 재시도 없음). report→ai 대기는 `REPORT_NARRATIVE_TIMEOUT_SECONDS` 80초. 가동 창(일 23:30~월 02:00 KST) 밖이면 엔드포인트 사본이 0이라 바로 503 `AI_UNAVAILABLE`(`retryable:false`)이고, 위 규칙대로 리포트는 `FAILED`다([AI 보고서 24절](../report/ai.md#24-리포트-gemma-sagemaker-호출-전환-747-2026-11-18)). 학생 이름·닉네임 필드는 요청에 넣지 않으며, 알려진 닉네임이 본문에 포함된 경우 전송 전에 가린다.
+- LLM 요청에는 학생 이름·식별정보를 넣지 않음. 학생·시도·답변 ID도 넣지 않으므로 가명 토큰이 필요 없음(원문은 요청 안 번호로만 지칭) (NFR-SEC-03)
 
 #### 4.2.2 판정 모델 교차 확인 (#69, 2026-11-03)
 
@@ -1211,16 +1222,6 @@ P06·P08 계산에 쓰는 learning 공급 입력. 계산 규칙과 검증은 [�
 - 장애(#305): scoring 실패는 `503`으로 바꾸지 않고 교차 확인을 생략한 채 LLM 판정 결과를 200으로 돌려준다. `modelScores`는 `{m2:null, m1:null, skipped}`이고 `versions.model`은 LLM 모델 ID다. `skipped`는 5xx·시간 초과·연결 실패·남은 시간 부족이면 `SCORING_UNAVAILABLE`, 400 등 4xx(M2 입력 토큰 한도 초과 포함)·계약 밖 응답이면 `SCORING_REJECTED`다. `{active:false}`(비활성)와는 구분해 기록한다. ai는 경고 로그를 남긴다. 판정 응답이 200이므로 learning `ai` 서킷(판정·되묻기 공용)에 scoring 장애가 실패로 집계되지 않는다(아키텍처 1.3). 서비스 간 재시도는 없다. 한계: learning 관리자 기준표는 keywords 100개·각 200자를 허용하지만 scoring M2 토큰 한도를 넘으면 그 미션의 판정은 매번 `SCORING_REJECTED`로 교차 확인이 생략된다(입력 제한 조정은 이번 범위 밖).
 - 시간 예산(P12): 판정 전체 마감은 `JUDGE_DEADLINE=33`초다. M2·M1을 부를 입력이 있으면 LLM 근거 추출은 마감에서 scoring 몫 `SCORING_RESERVE=3`초를 뺀 30초 안에서만 요청·재시도한다(LLM 1회 15초 + 대기 1초 + 재시도는 남은 14초로 줄어듦). 입력이 없으면 LLM이 33초 전체를 쓴다. scoring 호출 한도는 `SCORING_TIMEOUT=10`초와 남은 시간 중 작은 값이라 LLM이 최악 경로를 가도 3초 이상 남는다. 남은 시간이 1초 미만이면 scoring을 부르지 않고 `skipped: SCORING_UNAVAILABLE`로 LLM 판정만 쓴다. 최악 33초로 learning→ai 35초보다 2초 짧다.
 
-#### 4.2.1 report 서술 요청·응답
-
-- 요청 항목은 report 계산 결과(3.4 `metrics`·`thinkingTypes`·`changes`·`reflections`·`quotes`)를 그대로 보낸다. `quotes[]`는 인용 후보 `{attemptId, answerId, answerVersion, text}`이며 `answerVersion`은 해당 답변 근거의 버전이다(3.4 상세 `quotes`에는 없음). 대조 전 값인 `verified`는 ai가 무시한다. 다섯 배열은 필수(빈 배열 허용)다.
-- ai는 인용을 후보 번호와 원문 구절로 고르고, 구절이 그 후보 `text`의 부분 문자열이 아니면 `citedQuotes`에서 제외한다. `attemptId`·`answerId`·`answerVersion`은 후보 입력값을 쓴다. LLM 실패·키 미설정·빈 서술이나 빈 저녁 질문은 503 `AI_UNAVAILABLE`(+`retryable`)이다.
-- 응답은 `{narrative:{text,source:"LLM",modelExplanation:null},eveningQuestion,citedQuotes:[{attemptId,answerId,answerVersion,quote}],versions:{prompt,model}}`로 정의한다. 원문 인용은 citedQuotes에 명시하며 답변 버전과 연결한다. ai는 숫자를 새로 계산하거나 수치 레벨·등급·사고력 향상을 단정하지 않는다.
-- report는 learning evidence의 같은 answer ID·version·원문과 인용을 대조하고, 서술·저녁 질문의 숫자가 계산 결과에 포함되는지 검사한다. 지원하지 않는 한글 수사 표현은 검증 통과로 간주하지 않는다. 검증 메타데이터는 `numbersMatched`, `quotesMatched`, `contentAllowed`다.
-- 대조 실패만 코드 기반 템플릿 요약으로 전환한다. AI 시간 초과·5xx·응답 스키마 오류·learning 원문 조회 실패는 `FAILED`로 처리한다.
-- #747 시간·모델: ai는 SageMaker 실시간 엔드포인트의 LoRA 인퍼런스 컴포넌트를 1회 부른다(읽기 70초, 서술 마감 `NARRATIVE_DEADLINE` 75초, `max_tokens` 1024, 재시도 없음). report→ai 대기는 `REPORT_NARRATIVE_TIMEOUT_SECONDS` 80초. 가동 창(일 23:30~월 02:00 KST) 밖이면 엔드포인트 사본이 0이라 바로 503 `AI_UNAVAILABLE`(`retryable:false`)이고, 위 규칙대로 리포트는 `FAILED`다([AI 보고서 24절](../report/ai.md#24-리포트-gemma-sagemaker-호출-전환-747-2026-11-18)). 학생 이름·닉네임 필드는 요청에 넣지 않으며, 알려진 닉네임이 본문에 포함된 경우 전송 전에 가린다.
-- LLM 요청에는 학생 이름·식별정보를 넣지 않음. 학생·시도·답변 ID도 넣지 않으므로 가명 토큰이 필요 없음(원문은 요청 안 번호로만 지칭) (NFR-SEC-03)
-
 #### 4.2.3 report 설명 요청·응답 (FN-RPT-09, #477)
 
 - `POST /internal/report-explanations`, 호출자 report. 대표 답변 1개당 1회 호출한다(학생·주당 최대 3회)
@@ -1229,8 +1230,7 @@ P06·P08 계산에 쓰는 learning 공급 입력. 계산 규칙과 검증은 [�
 - 상세 분석과 보완·개선 문단을 별도 호출로 생성한다. 보완은 저장된 필수 항목의 미충족 지점 한 곳을 다룬다. 필수 항목을 모두 충족했다면 잘 쓴 항목 한 곳을 골라 생각을 확장할 방법을 설명한다. 개선 방안에 질문이 빠지면 질문 후보를 별도로 생성한다. 학부모 질문은 학생이 이미 답했는지 확인해 아직 답하지 않은 질문 하나만 남긴다. 근거가 부족하거나 보완 호출이 실패하면 상세 분석을 제공한다. 프롬프트 `report-explanation@6`, 분량 목표 공백 포함 약 1,000~1,400자, 본문 생성 호출의 기본 출력 상한 1,536토큰.
 - 응답 `{active:true, explanation:{text, quote}, versions:{model, prompt}}`. `text`는 소제목이 포함된 본문이다. `quote`는 본문과 낱말(앞 두 글자 기준)이 가장 많이 겹치는 학생 글 문장(2개 이상), 없으면 null이다. `versions.model`은 레지스트리의 `이름@버전`이다.
 - 오류: 설명 엔드포인트(`REPORT_LLM_ENDPOINT`·`REPORT_LLM_COMPONENT`) 미설정·호출 실패·마감 초과는 `503 AI_UNAVAILABLE`(+`retryable`). 시간 초과·5xx·422는 리포트 생성 실패로 바꾸지 않는다. report는 해당 설명만 빼고 `explanations.state = NOT_INCLUDED`로 저장한다(P16)
-- 이력: #475 CPU 실측 전 임시 기준안(항목 1회 60초·요청 마감 125초, report→ai 호출당 130초·단계 400초)은 #747에서 아래 값으로 바뀌었다(P12 예외: 주 1회 배치라 기다리는 사람이 없음)
-- #747 시간·오류(현재 값, P12 예외): SageMaker 실시간 엔드포인트의 LoRA 인퍼런스 컴포넌트 호출당 60초 응답 제한(boto3 읽기 70초). 분석·보완·질문 확인은 전체 요청 마감 `EXPLANATION_DEADLINE=75`초를 공유한다. 형식 오류나 출력 반복 시 분석·보완 구역마다 마감 내에 반복 억제를 한 번 적용할 수 있다. report→ai 대기 `REPORT_EXPLANATION_TIMEOUT_SECONDS=80`초, 설명 단계 전체 `REPORT_EXPLANATION_BUDGET_SECONDS=300`초. 가동 창 밖(사본 0)·출력 잘림(`finish_reason=length`)·시간 초과는 `503 AI_UNAVAILABLE`, 문장이 끊긴 칸만 남아 상세 분석이 비면 `422 AI_EXPLANATION_REJECTED`. 어느 쪽이든 그 설명만 빠진다(`NOT_INCLUDED`). 다른 모델로 대체하지 않는다(#733)
+- #747 시간·오류(P12 예외: 주 1회 배치라 기다리는 사람이 없음): SageMaker 실시간 엔드포인트의 LoRA 인퍼런스 컴포넌트 호출당 60초 응답 제한(boto3 읽기 70초). 분석·보완·질문 확인은 전체 요청 마감 `EXPLANATION_DEADLINE=75`초를 공유한다. 형식 오류나 출력 반복 시 분석·보완 구역마다 마감 내에 반복 억제를 한 번 적용할 수 있다. report→ai 대기 `REPORT_EXPLANATION_TIMEOUT_SECONDS=80`초, 설명 단계 전체 `REPORT_EXPLANATION_BUDGET_SECONDS=300`초. 가동 창 밖(사본 0)·출력 잘림(`finish_reason=length`)·시간 초과는 `503 AI_UNAVAILABLE`, 문장이 끊긴 칸만 남아 상세 분석이 비면 `422 AI_EXPLANATION_REJECTED`. 어느 쪽이든 그 설명만 빠진다(`NOT_INCLUDED`). 다른 모델로 대체하지 않는다(#733)
 
 - #479 연동 기준(PR #489·#491): report는 SYSTEM 범위로 기록 목록에 `includeModelScores=true`를 붙이고 `modelScores.m2.scores`를 설명 요청의 `scores`로 전달한다. core의 기존 SYSTEM 전용 학생 프로필에 `grade`(저장 학년 3~9)를 추가한다. 학년 누락·지원 범위 밖이면 설명만 제외하며 임의 학년을 만들지 않는다. 저장 학년 7~9(중학생)는 learning과 같이 초6(6)으로 맞춰 범위를 판정하고 설명 요청 `grade`에도 6을 보낸다(P03·P26, core `StudentGrade.learning`, #830).
 - #479의 인용은 PR #491과 같이 nullable이다. `quote=null`이면 인용 영역을 생략하고, 값이 있으면 해당 답변·버전의 실제 원문 부분 문자열인지 다시 검사한다. 설명 문장에 숫자·점수·등급·금지 표현이 있으면 그 설명만 제외한다. 상세 `explanations.items[].quote`도 null을 허용한다.
@@ -1239,7 +1239,7 @@ P06·P08 계산에 쓰는 learning 공급 입력. 계산 규칙과 검증은 [�
 
 #### 4.2.4 지식 임베딩 (#463, 계약 #464 C6, 구현 #467)
 
-**#467에서 구현**. 교육과정 지식 적재는 에픽 #463 중단(2026-11-12)으로 쓰지 않으며, 지금 호출처는 learning 추억 검색(`purpose=MEMORY`, 4.1.4·5.20)뿐이다. ai OpenAPI `/embeddings`, 모델 `contracts.py` `EmbeddingRequest`·`EmbeddingResponse`, 라우터 `app/embedding/`, 제공자 `app/llm/embeddings.py`.
+**#467에서 구현**. 교육과정 지식 적재는 쓰지 않으며(에픽 #463 중단), 지금 호출처는 learning 추억 검색(`purpose=MEMORY`, 4.1.4·5.20)뿐이다. ai OpenAPI `/embeddings`, 모델 `contracts.py` `EmbeddingRequest`·`EmbeddingResponse`, 라우터 `app/embedding/`, 제공자 `app/llm/embeddings.py`.
 
 - `POST /internal/embeddings` `{texts:[string], purpose?}` → `200 {model, dimensions, vectors:[[number]]}`. `vectors`는 `texts`와 같은 순서·같은 개수. 내부 토큰만 확인한다(4.2 다른 경로와 같음)
 - 입력은 교육과정 지식 본문(C2 조각 본문)과 검색 질의 문장만. 학생 정보·학생 답은 받지 않는다(FN-ADM-20 원칙)
@@ -1253,7 +1253,7 @@ P06·P08 계산에 쓰는 learning 공급 입력. 계산 규칙과 검증은 [�
 
 #### 4.2.5 미션 초안 근거 칸 (#463, 계약 #464 C7, 보류 #470)
 
-**구현 전 계약(기준안, 팀 확인 전)**. 2026-11-12 팀 회의로 에픽 #463을 중단해 #470을 진행하지 않으므로 연결하지 않은 보류 계약이다(미션 초안·테마 생성은 근거 칸을 비운 채 유지). 미션 초안 요청·응답(4.2 `/internal/mission-drafts`)에 칸을 더한다. ai OpenAPI `MissionDraftRequest.knowledge`·`MissionDraftResponse.sources`(`x-implementation-status: planned-issue-470`).
+**보류 계약(미구현)**. 에픽 #463 중단으로 연결하지 않는다(미션 초안·테마 생성은 근거 칸을 비운 채 유지). 미션 초안 요청·응답(4.2 `/internal/mission-drafts`)에 칸을 더한다. ai OpenAPI `MissionDraftRequest.knowledge`·`MissionDraftResponse.sources`(`x-implementation-status: planned-issue-470`).
 
 - 요청 `knowledge`(선택, null 허용): learning 미션 초안 작업이 요청 성취기준 코드·생각 유형·`gradeMin`으로 4.1.2 `GET /internal/knowledge/standards?codes&grade&thinkingType`를 조회해 **응답 본문 그대로** 넣는다. 조회 실패·`reason` 있음이면 칸을 비우고 진행한다(기존 동작 보존)
 - 응답 `sources:[{kind, id, datasetVersion}]`: ai가 프롬프트에 넣은 근거 조각 표시(`contracts.sources_of`: 성취기준·영역·내용 요소·교과 지침·유형 지침 순서, 중복 제거). 근거 없이 생성했으면 빈 배열
@@ -1263,7 +1263,7 @@ P06·P08 계산에 쓰는 learning 공급 입력. 계산 규칙과 검증은 [�
 
 #### 4.2.6 추억 설명 (P27, 구현 #565)
 
-**#565에서 구현**. 2026-11-12 리텐션 확장 결정([결정 기록](../report/retention-expansion.md#93-ai-추억-임베딩-구분추억-설명-api-565-2026-11-12)). 호출자 learning(4.1.4 설명). ai OpenAPI `/memory-explanations`, 모듈 `app/memory_explanation/`.
+**#565에서 구현**. 결정은 [retention-expansion 9.3](../report/retention-expansion.md#93-ai-추억-임베딩-구분추억-설명-api-565-2026-11-12). 호출자 learning(4.1.4 설명). ai OpenAPI `/memory-explanations`, 모듈 `app/memory_explanation/`.
 
 - `POST /internal/memory-explanations` `{query, evidence:[{no(1~3), themeTitle, missionQuestion, answerExcerpt, weekLabel}]}` → `200 {text, citations:[no], versions:{prompt, model}}`
 - 입력: 학생 질문(1~200자)과 근거 1~3개(번호는 요청 안에서 겹치지 않음). 근거 칸 상한(기준안 #565): `themeTitle` 200자, `missionQuestion`·`answerExcerpt` 2,000자, `weekLabel` 50자. 공백만인 글·정의 밖 칸은 `400 VALIDATION_FAILED`라 학생·시도·답변 ID를 실수로 넣어도 LLM까지 가지 않는다. 근거는 요청 안 번호로만 지칭하고 학생 이름·ID를 넣지 않는다. 알려진 닉네임은 learning이 보내기 전에 가린다(NFR-SEC-03, 4.2.1과 같은 방식)
@@ -1276,14 +1276,14 @@ P06·P08 계산에 쓰는 learning 공급 입력. 계산 규칙과 검증은 [�
 
 #### 4.2.7 추억 질의 변환 (P27, #679 설계, 구현 #681)
 
-2026-11-16 멘토 피드백 결정([결정 기록 16](../report/retention-expansion.md#16-추억-검색-질의-변환하이브리드-679-2026-11-16)). 호출자 learning(4.1.4 검색). 모듈 `app/memory_query/`(4.2.6과 같은 구성).
+결정은 [retention-expansion 16](../report/retention-expansion.md#16-추억-검색-질의-변환하이브리드-679-2026-11-16). 호출자 learning(4.1.4 검색). 모듈 `app/memory_query/`(4.2.6과 같은 구성).
 
 - `POST /internal/memory-queries` `{query, today}` → `200 {keywords:[string], period:{from, to}|null, searchText, versions:{prompt, model}}`
 - 입력: `query` 1~200자(learning이 닉네임을 가린 뒤 보냄, 학생 이름·ID 없음, NFR-SEC-03), `today`는 KST 날짜 `yyyy-MM-dd`("지난주" 같은 상대 기간 계산 기준, 숫자·시각 포함 글은 받지 않음). 공백만인 글·날짜 형식 오류·정의 밖 칸은 `400 VALIDATION_FAILED`
 - 프롬프트(#681): 질문은 `<질문>…</질문>` 구분자 안에만 넣고 질문 속 꺾쇠(`<`·`>`)는 전각으로 바꿔 구분자를 흉내 내지 못하게 한다. 질문 안 지시는 따르지 않는다. 상대 기간 계산용으로 오늘의 요일·이번 주 월요일·이번 달 1일을 함께 준다(주는 월요일 시작)
 - 출력: `keywords` 0~5개(각 1~20자, 중복 없음, 요청 표현 "찾아줘" 등 제외), `period`는 질문에 기간 표현이 있을 때만 반열림 구간 `[from, to)`(`yyyy-MM-dd`, `from < to`), 없거나 뜻이 분명하지 않으면 null(502 아님, 2026-11-16 확정 #681. "예전에"·"얼마 전"·"방학 때"·계절·"~쯤 전"처럼 날짜를 하나로 정할 수 없는 말은 짐작하지 않고 null). `searchText`는 요청 표현을 뺀 검색용 문장 1~200자. 기간만 있고 찾을 소재가 없으면 `keywords`는 빈 목록, `searchText`는 질문 그대로 쓰게 프롬프트에 적는다(#879). 기간 보정(이번 주 이후 자르기)은 learning이 함. ai는 키워드 앞뒤 공백 제거·같은 낱말 중복 제거만 고쳐 주고 나머지 규칙 위반(빈 키워드·빈 검색 문장 포함)은 502로 돌려준다
 - 몇째 주(#877, [결정 기록 16.9](../report/retention-expansion.md#169-기간-해석변환-실패기간만-질문-877878879-2026-11-22)): "N월 첫째·둘째·셋째·넷째·다섯째·마지막 주"·"N주차"(달은 "N월"·지난달·이번 달, 앞에 작년·올해 가능)는 LLM이 계산하지 않고 ai 코드(`weeks.py`)가 칸 검사 뒤 계산해 `period`를 덮어쓰고 그 표현 조각("10월"·"첫째"·"주" 등)을 `keywords`에서 뺀다. 첫째 주 = 그달 1일 ~ 첫 월요일이 든 주 끝(1일이 월요일이면 그 주), k째 주 = k번째 월요일 주, 마지막 주 = 월~금 중 3일 이상이 그달에 든 마지막 월요일 주(기준안). 둘째 주부터와 마지막 주는 다음 달 1일에서 자른다. 연도는 "○월" 규칙과 같다(이번 달보다 뒤면 작년). 그달에 없는 주("10월 다섯째 주")·주 표현이 두 개 이상이면 `period = null`. 오늘보다 뒤인 주도 그대로 내고 자르기는 learning이 함
-- 생성: ai 기본 LLM 설정(`LLM_PROVIDER`)으로 구조화 출력 1회, 출력 상한 512토큰, 호출별 시간 7초·재시도 없음(learning→ai 8초 안에 끝나게 함)(2026-11-16 실제 gpt-6-luna 지연 2.3~4.0초·출력 140~256토큰 실측으로 4초·256토큰에서 변경, #681)
+- 생성: ai 기본 LLM 설정(`LLM_PROVIDER`)으로 구조화 출력 1회, 출력 상한 512토큰, 호출별 시간 7초·재시도 없음(learning→ai 8초 안에 끝나게 함, 근거 #681)
 - 오류: 구조화 출력 실패·칸 규칙 위반 `502 AI_BAD_RESPONSE`, LLM 실패·미설정·시간 초과 `503 AI_UNAVAILABLE`. learning은 재시도 가능한 실패(5xx·시간 초과·연결 실패, 503 `retryable:false` 제외)를 한 번 더 부르고, 끝내 실패하면 기간 낱말이 있는 질문은 503 `AI_UNAVAILABLE`, 없으면 원문 대체로 처리한다(4.1.4, #878)
 - 사용량 `callType = MEMORY_QUERY`(core 허용 목록 확장 #680 병합 뒤에만 보냄), 프롬프트 이름 `memoryQuery`·scope `ai/memory-query`, 내장 버전 `memory-query@2`(#877·#879 몇째 주·기간만 규칙을 더해 `@1`에서 올림. core 활성 항목을 `@1`로 지정한 환경은 새 이미지에서 503 `AI_PROMPT_VERSION_UNAVAILABLE`). 요청·응답 원문은 저장·로그하지 않는다(NFR-SEC-05)
 - 가짜 구현(개발용): `MEMORY_QUERY_PROVIDER=fake`면 LLM 없이 질문을 공백으로 나눈 앞 5개(1~20자로 자름, 중복 제거)를 `keywords`로, `period = null`(몇째 주 계산도 하지 않음), `searchText` = 원문. 모델 `fake-memory-query-v1`, 사용량 없음
@@ -1308,7 +1308,7 @@ P06·P08 계산에 쓰는 learning 공급 입력. 계산 규칙과 검증은 [�
 
 ### 4.3 scoring-service (호출: ai, learning, core)
 
-#### 4.3.1 #228 M2 확정 계약 (2026-11-02 담당자 답변 반영)
+#### 4.3.1 M2 계약 (#228)
 
 - `POST /internal/m2/scores`: `{prompt:string, text:string, grade:integer(3~6), inputType:"NARRATIVE"|"ESSAY", keywords:string[], essayType?:string}`. keywords 생략은 빈 배열. ESSAY에는 essayType(설명글·글짓기·주장·찬성반대·대안제시)이 필수다. prompt는 기존 요청 호환을 위해 유지하지만 새 모델 입력에는 넣지 않는다. prompt 10,000자, text 50,000자, keywords 100개·각 200자이며 공백만 있는 문자열은 거부한다.
 - 서술 `m2-klue-narrative` 3.0은 초5·6, 논술 `m2-klue-essay` 3.1은 초4·5·6을 지원한다(scoring 검사 범위). 논술 미션은 초5·6만 게시되므로(ERD 4.1 게시 검사) 서비스의 실제 논술 호출은 초5·6이다(FN 1.5). 지원 학년 밖·미활성·승인 scope 밖·핵심어 없는 서술은 200 `{active:false}`. 논술은 핵심어를 사용하지 않는다.
@@ -1322,7 +1322,7 @@ P06·P08 계산에 쓰는 learning 공급 입력. 계산 규칙과 검증은 [�
 
 구현 계약은 [scoring OpenAPI](../../contracts/openapi/scoring-service.yaml), 변경·검증 기록은 [#228](../report/ai.md#41-서술-30논술-31-서비스-호환-228)을 따른다.
 
-##### 서술 content_3 선택 보정 (2026-11-03, 규칙 v1.0.0)
+##### 서술 content_3 선택 보정 (규칙 v1.0.0)
 
 - `M2_CONTENT3_RULE_ENABLED`는 기본 `false`다. 미설정·false이면 위 #228의 모든 원점수·정수 점수와 모델 입력을 그대로 유지한다. true라도 활성 모델이 정확히 `m2-klue-narrative@3.0`이고 NARRATIVE 초5·6 승인 scope일 때만 적용한다. 기존 비활성·검증 오류·장애 처리는 유지한다.
 - 적용 시에만 `mixed = clip(0.9724 + 0.197 * 모델 content_3 원점수 + 2.8891 * 핵심어 포함 비율, 1, 5)`로 계산한다. `rawScores.content_3 = round(mixed, 4)`, `scores.content_3 = floor(mixed + 0.5)`다. 정수는 소수 4자리로 반올림하기 전 mixed로 계산하며 score_cuts.json의 content_3 경계를 사용하지 않는다. 나머지 서술 8개 항목·논술·다른 모델 버전은 기존 계약을 유지한다.
@@ -1345,7 +1345,7 @@ P06·P08 계산에 쓰는 learning 공급 입력. 계산 규칙과 검증은 [�
 | POST | `/internal/models/preflight` | 모델 파일 사전 검사. 호출은 core 관리자 중계만 (#368, 5.2.1) |
 | GET | `/internal/versions` | 로딩 완료한 활성 모델 `{items:[{name,version,revision}]}`. name 순 정렬, 없으면 `{items:[]}`. 내부 토큰 필수 |
 
-#### 4.3.3 #85 scoring 모델 조회·로딩 기준 (2026-10-28)
+#### 4.3.3 scoring 모델 조회·로딩 기준 (#85)
 
 - core의 활성 snapshot에서 `kind=MODEL`, 이름이 `m2-`·`m1-`·`tox-`로 시작하는 항목만 처리한다. `artifactUri`의 S3 디렉터리를 내려받아 로컬 파일로만 로딩하며 외부 모델 저장소로 대체하지 않는다.
 - `/internal/versions`는 core가 요구한 버전이 아니라 **실제로 로딩 완료한 버전**을 반환한다. 초기 조회·로딩 전에는 빈 목록이며 준비 여부는 `/health/ready`의 `models` 항목으로 구분한다. S3 경로·평가 자료·비밀 값은 반환하지 않는다.
@@ -1436,19 +1436,19 @@ report 연결은 별도 담당 범위다. 조회한 nickname을 생성 명령의
 
 - 학부모·관리자: Google core 콜백 → refresh 쿠키 → web `/oauth/complete` → refresh → `/me`. access는 HS256, 기본 15분·메모리 보관. refresh는 256비트 난수·SHA-256 해시 저장, 최초 로그인부터 최대 7일이며 회전으로 연장하지 않는다. 재사용 시 해당 세션과 그 세션에서 동석으로 진입한 학생 세션을 함께 폐기한다.
 - 관리자·학부모 비밀번호 로그인은 클라이언트 IP별 한도를 공유한다. 비밀번호 검증 전에 Redis에서 한 자리를 확보하고 성공하면 돌려준다. 기본 15분(`AUTH_LOGIN_LIMIT_WINDOW`) 동안 실패·처리 중 요청이 4개(`AUTH_LOGIN_LIMIT_PER_IP`)에 이르면 추가 요청은 429이며 계정 실패 횟수에는 포함되지 않는다.
-- 관리자 ID·비밀번호(#369, 2026-11-09): `POST /auth/admin/login {loginId,password}`는 `user_account.login_id`가 같고 `role=ADMIN`·`status=ACTIVE`이며 `admin_credential` 행이 있는 계정만 받는다. 가입 API는 없고 운영자가 `scripts/admin_account_sql.py`로 행을 만들거나 비밀번호 재설정·비활성화한다. 비밀번호는 PBKDF2-SHA256(60만 회, 보호자 비밀번호와 같은 해시)으로만 저장한다. 없는 ID·틀린 비밀번호·비관리자·비활성 계정은 같은 401 `INVALID_CREDENTIALS`(없는 ID도 해시 검사를 한 번 해 응답 시간 차이를 줄임), 연속 5회째 실패부터 15분간 423 `ADMIN_LOGIN_LOCKED`이며 실패 횟수는 오류 응답 전에 커밋한다. 성공하면 실패 횟수를 지우고 `audit_log`에 `ADMIN_PASSWORD_LOGIN`을 남긴 뒤 Google 로그인과 같은 ADMIN 세션·refresh 쿠키를 발급한다(이전 refresh 쿠키의 세션은 폐기). 정확한 web Origin·`X-Requested-With` 검사를 받는다. web은 `/admin/login`에서만 이 폼을 보여 주고 사용자 화면에는 관리자 로그인 링크·문구를 두지 않는다. 기존 Google 관리자 로그인은 유지한다.
-- 학부모 ID·비밀번호(#415, 2026-11-09): 학부모는 Google 또는 ID·비밀번호 중 한 가지로 가입·로그인한다. 두 방법은 자동 연결하지 않으며(같은 사람이라도 별개 계정, `ACCOUNT_EXISTS` 원칙 유지) 한 계정은 한 가지 로그인 수단만 쓴다. `POST /auth/parent/signup {loginId,password,name}`은 아이디(영문·숫자 4~30자, 앞뒤 공백 제거 후 소문자로 저장·비교, `@` 불가라 Google 계정의 이메일 login_id와 겹치지 않음)·비밀번호(8~128자)·이름(1~80자)을 검사해 400 `VALIDATION_FAILED`, 이미 쓰는 아이디는 409 `LOGIN_ID_TAKEN`이다. 같은 IP는 Redis 고정 창으로 기본 10분 5회(`AUTH_SIGNUP_LIMIT_PER_IP`·`AUTH_SIGNUP_LIMIT_WINDOW`)까지이며 넘으면 429 `SIGNUP_RATE_LIMITED`, Redis 장애는 503 `SIGNUP_UNAVAILABLE`이다. 중복 아이디 거절은 횟수에 넣지 않는다. 성공하면 `user_account`(PARENT·ACTIVE, `login_id`=아이디, `oauth_provider`·`oauth_subject`·레거시 `password_hash` NULL, `AUTH_NEW_ACCOUNT_DEMO=true`면 `is_demo`)와 `parent_credential`(PBKDF2 해시)을 만들고 `audit_log`에 `PARENT_PASSWORD_SIGNUP`을 남긴 뒤 Google 신규 가입과 같은 세션·refresh 쿠키를 발급한다(이전 refresh 쿠키의 세션은 폐기, `nextAction: CONSENT_REQUIRED`, `startPath: /parent/onboarding`). `POST /auth/parent/login {loginId,password}`는 관리자 로그인과 같은 규칙이다. 없는 ID·틀린 비밀번호·Google 계정·관리자·비활성 계정은 같은 401 `INVALID_CREDENTIALS`(없는 ID도 더미 해시 검사), 연속 5회째 실패부터 15분간 423 `LOGIN_LOCKED`이고 잠금 뒤 횟수는 0으로 되돌린다. 실패 횟수는 오류 응답 전에 커밋하며 비밀번호 재확인(5.6) 실패와 함께 센다. 성공 감사는 `PARENT_PASSWORD_LOGIN`. 두 경로 모두 정확한 web Origin·`X-Requested-With` 검사를 받는다. 비밀번호 찾기·로그인 상태의 비밀번호 변경 API는 없다.
+- 관리자 ID·비밀번호(#369): `POST /auth/admin/login {loginId,password}`는 `user_account.login_id`가 같고 `role=ADMIN`·`status=ACTIVE`이며 `admin_credential` 행이 있는 계정만 받는다. 가입 API는 없고 운영자가 `scripts/admin_account_sql.py`로 행을 만들거나 비밀번호 재설정·비활성화한다. 비밀번호는 PBKDF2-SHA256(60만 회, 보호자 비밀번호와 같은 해시)으로만 저장한다. 없는 ID·틀린 비밀번호·비관리자·비활성 계정은 같은 401 `INVALID_CREDENTIALS`(없는 ID도 해시 검사를 한 번 해 응답 시간 차이를 줄임), 연속 5회째 실패부터 15분간 423 `ADMIN_LOGIN_LOCKED`이며 실패 횟수는 오류 응답 전에 커밋한다. 성공하면 실패 횟수를 지우고 `audit_log`에 `ADMIN_PASSWORD_LOGIN`을 남긴 뒤 Google 로그인과 같은 ADMIN 세션·refresh 쿠키를 발급한다(이전 refresh 쿠키의 세션은 폐기). 정확한 web Origin·`X-Requested-With` 검사를 받는다. web은 `/admin/login`에서만 이 폼을 보여 주고 사용자 화면에는 관리자 로그인 링크·문구를 두지 않는다. 기존 Google 관리자 로그인은 유지한다.
+- 학부모 ID·비밀번호(#415): 학부모는 Google 또는 ID·비밀번호 중 한 가지로 가입·로그인한다. 두 방법은 자동 연결하지 않으며(같은 사람이라도 별개 계정, `ACCOUNT_EXISTS` 원칙 유지) 한 계정은 한 가지 로그인 수단만 쓴다. `POST /auth/parent/signup {loginId,password,name}`은 아이디(영문·숫자 4~30자, 앞뒤 공백 제거 후 소문자로 저장·비교, `@` 불가라 Google 계정의 이메일 login_id와 겹치지 않음)·비밀번호(8~128자)·이름(1~80자)을 검사해 400 `VALIDATION_FAILED`, 이미 쓰는 아이디는 409 `LOGIN_ID_TAKEN`이다. 같은 IP는 Redis 고정 창으로 기본 10분 5회(`AUTH_SIGNUP_LIMIT_PER_IP`·`AUTH_SIGNUP_LIMIT_WINDOW`)까지이며 넘으면 429 `SIGNUP_RATE_LIMITED`, Redis 장애는 503 `SIGNUP_UNAVAILABLE`이다. 중복 아이디 거절은 횟수에 넣지 않는다. 성공하면 `user_account`(PARENT·ACTIVE, `login_id`=아이디, `oauth_provider`·`oauth_subject`·레거시 `password_hash` NULL, `AUTH_NEW_ACCOUNT_DEMO=true`면 `is_demo`)와 `parent_credential`(PBKDF2 해시)을 만들고 `audit_log`에 `PARENT_PASSWORD_SIGNUP`을 남긴 뒤 Google 신규 가입과 같은 세션·refresh 쿠키를 발급한다(이전 refresh 쿠키의 세션은 폐기, `nextAction: CONSENT_REQUIRED`, `startPath: /parent/onboarding`). `POST /auth/parent/login {loginId,password}`는 관리자 로그인과 같은 규칙이다. 없는 ID·틀린 비밀번호·Google 계정·관리자·비활성 계정은 같은 401 `INVALID_CREDENTIALS`(없는 ID도 더미 해시 검사), 연속 5회째 실패부터 15분간 423 `LOGIN_LOCKED`이고 잠금 뒤 횟수는 0으로 되돌린다. 실패 횟수는 오류 응답 전에 커밋하며 비밀번호 재확인(5.6) 실패와 함께 센다. 성공 감사는 `PARENT_PASSWORD_LOGIN`. 두 경로 모두 정확한 web Origin·`X-Requested-With` 검사를 받는다. 비밀번호 찾기·로그인 상태의 비밀번호 변경 API는 없다.
 - 학생(동석·단독 공통): access 전용, refresh 미발급. 동석 `/auth/student-sessions`는 별도 학생 auth_session(`parent_session_id` = 학부모 세션)을 만들고, 학부모 세션은 `locked_at`을 기록하고 version을 올려 잠근다. 학부모 refresh 쿠키는 지우지 않는다. 잠긴 세션의 `/auth/refresh`는 refresh 토큰을 소비하지 않고 401 `PARENT_SESSION_LOCKED`이며 기존 부모 access는 `SESSION_CHANGED`로 거부한다. 단독 PIN 로그인은 별도 학생 auth_session을 생성하며 기존 부모 세션을 변경하지 않는다.
-- 학부모 복귀(보호자 비밀번호, 2026-11-03): `POST /auth/parent-unlock {password}`는 refresh 쿠키의 잠긴 학부모 세션과 계정의 보호자 비밀번호를 확인한다. 성공하면 잠금을 풀고 version을 올리며, 그 세션에서 들어간 학생 세션을 폐기하고, refresh를 회전해 refresh 응답과 같은 본문·쿠키를 준다. 실패는 비밀번호 실패 횟수를 커밋한 뒤 401 `GUARDIAN_PASSWORD_INVALID`(`remainingAttempts`), 5회째와 이후는 423 `GUARDIAN_PASSWORD_LOCKED`, 미설정은 409 `GUARDIAN_PASSWORD_NOT_SET`이다. 이때는 Google 로그인으로 돌아오며, 새 로그인은 이전(잠긴) 세션과 그 학생 세션을 폐기한다. 잠기지 않은 세션은 refresh와 같이 처리한다.
+- 학부모 복귀(보호자 비밀번호): `POST /auth/parent-unlock {password}`는 refresh 쿠키의 잠긴 학부모 세션과 계정의 보호자 비밀번호를 확인한다. 성공하면 잠금을 풀고 version을 올리며, 그 세션에서 들어간 학생 세션을 폐기하고, refresh를 회전해 refresh 응답과 같은 본문·쿠키를 준다. 실패는 비밀번호 실패 횟수를 커밋한 뒤 401 `GUARDIAN_PASSWORD_INVALID`(`remainingAttempts`), 5회째와 이후는 423 `GUARDIAN_PASSWORD_LOCKED`, 미설정은 409 `GUARDIAN_PASSWORD_NOT_SET`이다. 이때는 Google 로그인으로 돌아오며, 새 로그인은 이전(잠긴) 세션과 그 학생 세션을 폐기한다. 잠기지 않은 세션은 refresh와 같이 처리한다.
 - 보호자 비밀번호는 `guardian_password`(계정당 1행)에 PBKDF2 해시·실패 횟수·잠금 시각만 저장한다. 설정·변경은 `PUT /me/guardian-password`에서 `GUARDIAN_PASSWORD` 재인증 grant(5.6)를 같은 트랜잭션에서 1회 소비하며, 성공 시 실패 횟수·잠금을 초기화한다. 탈퇴 요청 시 삭제한다.
 - JWT에는 `sub`(계정 UUID), `sid`, `ver`, `role`, `studentId`(학생만), `iss`, `aud`, `iat`, `exp`, `jti`를 넣는다. 매 요청에서 세션·현재 계정·자녀 연결·동의를 확인한다. 기기 해제 시 기존 학생 access를 즉시 폐기하는 별도 정책은 추가하지 않는다.
-- 학부모·관리자 access 기본 15분과 최초 로그인부터 최대 7일 refresh는 유지한다. 학생 `AUTH_STUDENT_ACCESS_TTL`은 미사용 허용 시간(기본 30분)이며 총 로그인 시간 상한은 없다 (#995, 2026-11-24).
+- 학부모·관리자 access 기본 15분과 최초 로그인부터 최대 7일 refresh는 유지한다. 학생 `AUTH_STUDENT_ACCESS_TTL`은 미사용 허용 시간(기본 30분)이며 총 로그인 시간 상한은 없다 (#995).
 - `POST /auth/student/renew`: 유효한 학생 Bearer·정확한 Origin·X-Requested-With를 요구한다. 세션 행 잠금 후 현재 권한·미폐기·미만료를 다시 검사하고 `expires_at = now + TTL`로 연장해 `{accessToken, expiresIn}`을 반환한다(200, no-store, Set-Cookie 없음). 학생 외 역할은 403, 만료·폐기·잘못된 Bearer는 401. PIN 기기 세션은 서명된 토큰의 deviceId에 해당하는 기기의 미해제·미만료·자녀 등록도 확인한다. 기존 deviceId 없는 PIN 토큰은 갱신을 거부하고 PIN 재입력을 요구한다. 동석 학생은 보호자 복귀 시 기존처럼 폐기한다.
 - web은 학생 토큰만 탭별 sessionStorage에 저장해 새로고침·탭 복제 시 유지한다. 복제 탭은 같은 세션으로 취급하고 갱신 토큰·명시적 로그아웃을 같은 세션 탭에 동기화한다. 다른 학생 세션에는 전파하지 않는다. 로그아웃 버튼은 서버 세션을 폐기한다. 탭 닫기만으로 서버의 즉시 로그아웃을 보장하지 않으며, 브라우저 복원 시에도 서버 만료·폐기 검사가 기준이다.
 - 갱신은 화면의 실제 pointerdown·keydown 조작으로 시작하며 60초 간격 제한·동시 요청 합치기를 적용한다. 일반 API 성공·자동 조회·폴링·새로고침만으로는 연장하지 않는다. 만료 기준은 서버의 마지막 갱신 시각이라 마지막 조작과 최대 60초 차이가 날 수 있다. 만료 후 다음 요청은 학생 진입 화면으로 보낸다. 토큰 갱신 중 계정 전환·로그아웃이 발생하면 늦은 응답을 버린다.
 - sessionStorage도 JavaScript가 읽을 수 있으므로 XSS에 노출되며, 복제 탭에도 자격증명이 복사된다. 토큰 1개의 수명은 기본 30분이지만 유효할 때 갱신하면 연장 가능하므로 탈취 위험이 총 30분으로 제한된다고 보장하지 않는다.
 - 부모 refresh 응답 `{accessToken,expiresIn,role,child:null,nextAction,startPath}` + 회전 쿠키. 동석 응답 `{accessToken,expiresIn,role:STUDENT,child,nextAction:READY,startPath:/student/home}`, Set-Cookie 없음(잠긴 학부모 refresh 유지). child는 `{id,nickname,grade,birthYear}`(기존 #7 소비자 계약)이다. 단독 PIN 로그인 응답(3.11)은 `child.childId`를 쓰므로 프론트 경계에서 정규화한다.
-- `GET /me`는 부모/관리자에게 `{userId,name,email,loginId,authMethod,role,permissions,child:null,nextAction,startPath}`, 학생에게 `{role,child,nextAction,startPath}`만 반환한다. `authMethod`는 Google subject가 있으면 `GOOGLE`, 없으면 `PASSWORD`(#415)다. `loginId`는 학부모에게만 주며 비밀번호 학부모는 아이디, Google 학부모는 최근 Google 로그인에서 검증한 이메일이다(#683, 2026-11-16). 관리자·학생은 null이다. 비밀번호 학부모의 `email`은 null이다. 학생에게 부모 개인정보·권한을 반환하지 않는다. 학생은 `/me/consents` 등 부모 계정 관리 API를 사용할 수 없다.
+- `GET /me`는 부모/관리자에게 `{userId,name,email,loginId,authMethod,role,permissions,child:null,nextAction,startPath}`, 학생에게 `{role,child,nextAction,startPath}`만 반환한다. `authMethod`는 Google subject가 있으면 `GOOGLE`, 없으면 `PASSWORD`(#415)다. `loginId`는 학부모에게만 주며 비밀번호 학부모는 아이디, Google 학부모는 최근 Google 로그인에서 검증한 이메일이다(#683). 관리자·학생은 null이다. 비밀번호 학부모의 `email`은 null이다. 학생에게 부모 개인정보·권한을 반환하지 않는다. 학생은 `/me/consents` 등 부모 계정 관리 API를 사용할 수 없다.
 - 로그아웃은 현재 쿠키의 부모 세션 또는 Bearer로 전달된 학생 세션을 종료하고 refresh 쿠키를 삭제한다. 다른 기기는 유지한다. 쿠키 API는 정확한 web Origin과 `X-Requested-With: XMLHttpRequest`를 요구한다.
 - web/API 동일 origin. refresh 쿠키 `sagomungchi_refresh`: HttpOnly·Secure·SameSite=Strict·Path=/api/v1/auth. OAuth 상태 쿠키 `sagomungchi_oauth`: HttpOnly·Secure·SameSite=Lax·Path=/api/v1/auth/google, 10분. 로컬 HTTP만 Secure=false.
 - Google state·nonce·PKCE S256 및 ID 토큰 JWKS 서명·iss·aud·exp·nonce 검증. 서비스 토큰을 URL에 넣지 않는다. callback 성공은 `/oauth/complete`, 실패는 `/login?oauthError=<고정 코드>`.
@@ -1514,7 +1514,7 @@ report 연결은 별도 담당 범위다. 조회한 nickname을 생성 명령의
 
 - 문서 조회·저장·철회·자녀 등록의 정식 스키마는 core OpenAPI를 따른다. GET /consent-documents는 3종 현재 문서를 목록 봉투로 반환한다. 현재=KST 시행일 이하에서 effective_from·created_at·id 내림차순 첫 문서. 게시 문서가 없거나 불완전하면 503 CONSENT_DOCUMENTS_UNAVAILABLE이며 가짜 본문을 생성하지 않는다. 1.0 문서 3종(공식 원문 기반, 시연용·법률 검토 없음)은 core V25 마이그레이션이 게시한다(#235, 출처는 auth-account 보고서). 개정은 기존 행을 고치지 않고 새 version 행을 추가한다.
 - POST /me/consents: `{consents:[{documentId,version,agreed}],childId?}`. childId 없음=TERMS·PRIVACY, 있음=소유한 자녀 GUARDIAN 재동의. 필요한 범위의 모든 현재 항목을 정확히 1개씩 보낸다. 필수 거부/누락은 400 VALIDATION_FAILED, 오래된 문서/범위 불일치는 409 CONSENT_DOCUMENT_CHANGED. 200은 해당 범위 동의 목록 봉투다. 재전송은 현재 선택과 같으면 행을 중복 생성하지 않는다.
-- GET /me/consents: 주체·문서 메타데이터·studentId·agreed·status·agreedAt·withdrawnAt의 전체 이력(최대 항목 제한 없이 1개 목록 봉투). POST /me/consents/{consentId}/withdrawal: 본인 이력만 철회, 반복 요청은 같은 행 반환. 타인/없는 ID는 403 FORBIDDEN. 필수 철회 후에는 계정/해당 자녀의 현재 동의 검사로 접근을 차단한다. 삭제·탈퇴는 #45에서 별도 요청하며 자동 삭제하지 않는다.
+- GET /me/consents: 주체·문서 메타데이터·studentId·agreed·status·agreedAt·withdrawnAt의 전체 이력(최대 항목 제한 없이 1개 목록 봉투). POST /me/consents/{consentId}/withdrawal: 본인 이력만 철회, 반복 요청은 같은 행 반환. 타인/없는 ID는 403 FORBIDDEN. 철회할 수 있는 것은 현재 시행 중인 문서의, 같은 대상(계정 또는 자녀)의 가장 최근 이력뿐이다(권한 판정이 보는 이력과 같음). 개정 전 문서의 이력이나 더 최근 이력이 있는 옛 이력은 409 CONSENT_NOT_CURRENT("현재 시행 중인 문서의 동의만 철회할 수 있습니다.")로 거절하고 이력·이용 상태를 바꾸지 않는다(#1102). 이미 철회한 이력은 버전과 관계없이 지금처럼 같은 행을 돌려준다. 필수 철회 후에는 계정/해당 자녀의 현재 동의 검사로 접근을 차단한다. 삭제·탈퇴는 #45에서 별도 요청하며 자동 삭제하지 않는다.
 - 권한 판정은 같은 문서·주체·자녀의 최신 이력만 사용한다. 필수 계정 동의 전에는 본인 조회·로그아웃·동의 관리만 허용한다. 현재 계정 동의가 있어야 POST /children을 사용한다. /me nextAction은 CONSENT_REQUIRED → CHILD_REGISTRATION_REQUIRED → READY다. 연결은 있으나 GUARDIAN 철회인 자녀는 목록에 guardianConsentRequired=true로 남기고 재동의를 안내한다.
 - POST /children: `{nickname,grade,birthYear,consents}` → 201 `{id,nickname,grade,birthYear}`. 학년 3~6, 별명 1~40자(앞뒤 공백 제거), 출생연도 1900~현재 KST 연도. 필수 GUARDIAN 동의와 학생·연결을 원자 저장한다. 보호자 행 잠금 후 LINKED 연결 수를 검사해 동시 요청도 최대 3명, 초과 409 CHILD_LIMIT_REACHED다.
 - GET /children: 목록 봉투 items=`{id,nickname,grade,birthYear,guardianConsentRequired,hasRecords:boolean|null,recordState:AVAILABLE|UNAVAILABLE|CONSENT_REQUIRED,pinSet:boolean,pinLocked:boolean}`. 기존 프론트 id 계약을 유지한다. 실제 learning `/internal/records/students/{studentId}/exists`의 hasRecords로 기록 유무를 전달한다. 공급자 미구현·실패는 UNAVAILABLE/null로 명시하며 기록 없음으로 바꾸지 않는다. 동의 없는 자녀는 CONSENT_REQUIRED/null이며 기록 조회·동석 진입을 막는다. pinSet·pinLocked는 #58에서 실제 PIN 저장 상태를 반환한다. plan은 이 API에서 임의 생성하지 않는다.
@@ -1533,7 +1533,7 @@ report 연결은 별도 담당 범위다. 조회한 nickname을 생성 명령의
 
 ### 5.5 #42 주간 리포트 구현 계약
 
-- 자동 생성은 직전 KST 월~일, 주가 끝난 일요일 자정(월요일 00:00)이다(2026-11-09 결정). 부모 REGENERATE 한도는 자녀·주 계열 전체 1회(새 판을 기준으로 재요청해도 409 REPORT_REGENERATION_LIMIT). SERVICE_OPS 관리자는 같은 POST 경로에서 ADMIN_RETRY 작업을 무제한 생성한다. 생성 중 작업이 있으면 409 REPORT_GENERATION_IN_PROGRESS이다.
+- 자동 생성은 직전 KST 월~일, 주가 끝난 일요일 자정(월요일 00:00)이다. 부모 REGENERATE 한도는 자녀·주 계열 전체 1회(새 판을 기준으로 재요청해도 409 REPORT_REGENERATION_LIMIT). SERVICE_OPS 관리자는 같은 POST 경로에서 ADMIN_RETRY 작업을 무제한 생성한다. 생성 중 작업이 있으면 409 REPORT_GENERATION_IN_PROGRESS이다.
 - 재생성 202는 `{jobId, childId, period:{from,to}, status:"QUEUED"}`다. 이전 reportId는 보존되고 report가 revision을 배정한다. 상품·구독 권한은 payment의 ProductEntitlementService에서 확인한다. 상품 설정 불완전·권한 조회 실패는 명시적인 오류로 처리하고 job/Outbox를 생성하지 않는다.
 - reportId 조회의 자녀 연결·현재 필수/법정대리인 동의를 확인한 뒤 단일 학생 scope로 report-api를 호출한다. 없는 core reportId는 404 REPORT_NOT_FOUND다. 목록은 `{items:[3.4의 식별·기간·status·state·revision·generatedAt 필드]}`다. core는 report 목록을 `page=0`부터 `size=100`으로 짧은 페이지가 나올 때까지 조회해 합치며 각 페이지에 같은 계약 검사를 적용한다. 50페이지를 넘으면 502 REPORT_CONTRACT_INVALID다(#500). 목록 `status` 필터는 `RUNNING`·`COMPLETED`·`FAILED`만 허용한다. `QUEUED`는 아직 리포트가 없는 작업 상태로 목록 필터에 제공하지 않으며 요청하면 400 `VALIDATION_FAILED`다(#518). 상세는 3.4, 근거는 report-api JSON을 그대로 전달하고 다운로드는 pdf/md의 `{url,expiresAt}`다. report 장애는 503 REPORT_UNAVAILABLE, JSON 계약 위반은 502 REPORT_CONTRACT_INVALID다. 성공 상세의 실제 반환 reportId로 열람 기록을 남긴다.
 - v1 이벤트 스키마·봉투·생산자·소비자는 [report-messages.md](../../contracts/events/report-messages.md). 결정 근거는 [리포트 보고서](../report/report.md).
@@ -1599,7 +1599,7 @@ learning 구현 명세는 4.1 표와 learning OpenAPI다(정정 #80, 대상·원
 - #244 표시: 리포트 상세와 대화 답변 응답의 `correctionNotice`(boolean)가 true면 화면에 정정 안내를 표시한다. 리포트·답변 내용은 바꾸지 않고 재생성하지 않는다. 재생성한 새 판은 리포트 ID가 달라 표시되지 않는다. `impact`는 관리자 응답에만 제공하고 신고자(학생·학부모) 응답에서는 `null`이다.
 - `/support/targets/...`(신고 대상 확인·최초 정정 전 조회)와 `/support/attempts/...`(관리자 원문 조회)는 #146에서 구현했다.
 
-#### 5.7.2 #163 지원 GET 공개 오류 매핑 (2026-10-30 사용자 승인)
+#### 5.7.2 지원 GET 공개 오류 매핑 (#163)
 
 대상 GET과 원문 GET에만 적용한다. 정상 오류는 Content-Type `application/problem+json`(매개변수 허용)의 JSON 객체이며 HTTP 상태와 정수 `status`, 문자열 `code`가 아래 쌍과 정확히 일치해야 한다. 공급자의 title/detail/instance/traceId·추가 필드와 임의 code는 공개하지 않고 core가 고정 문구의 Problem Details를 만든다.
 
@@ -1689,21 +1689,16 @@ SERVICE_OPS는 실패 message ID에 UUID Idempotency-Key로 재처리를 접수�
 
 #163·#47 통합: 검증된 미션 404는 GET/쓰기 모두 고정 문구의 404 NOT_FOUND를 반환한다. 쓰기는 요청 감사와 REJECTED 결과 감사 및 X-Admin-Operation-Id를 보존한다. 불명확한 404·405·501은 503이며 쓰기 결과 감사는 UNKNOWN이다.
 
-### 5.15 2026-11-01 확정 변경: #206·#207
+### 5.15 학생 원문 제공·직전 시도 비교 (#1064·#207)
 
-> **2026-11-26 변경 메모(#1064·#1058)**: 아래 #206 학생 전역 원문 공개 설정과 비공개 차단은 없앴다. 원문은 연결 + 현재 법정대리인 동의(법정대리인 동의서 1.2, 2026-11-27 시행)로 제공하고, 학생에게는 첫 사용 안내에서 알린다. 아래 #206 세 줄(공개 설정 API, 비공개 403, 내부 프로필 칸)은 당시 기록이며 현재 계약이 아니다. 삭제하는 것: 학생·학부모 공개 설정 API, 403 오류 코드, 내부 프로필과 리포트 상세의 공개 칸(자세한 내용은 [auth-account 20절](../report/auth-account.md#20-원문-제공-법정대리인-필수-동의-1064)). #207은 그대로다.
-
-- ~~`GET /api/v1/students/me/sharing-preferences`와 `PUT /api/v1/students/me/sharing-preferences`는 학생 세션의 단일 학생만 대상으로 합니다. PUT 본문은 `{parentSharingEnabled: boolean}`, 응답은 `{studentId, parentSharingEnabled}`이며 누락/null은 400입니다. 기본값은 false입니다. 학부모는 `GET /api/v1/children/{childId}/sharing-preferences`로 연결된 자녀의 상태만 조회할 수 있습니다.~~ (#1064로 없앰)
-- ~~비공개 상태에서 학부모의 답변 목록·상세·분석 대화·근거·기존 다운로드 URL 재발급은 `403 STUDENT_RECORDS_PRIVATE`입니다. 요약·유형 집계와 리포트의 수치는 유지합니다. 리포트 상세의 답변·돌아보기·인용·파생 문구는 제거하며, 기존 원문 포함 파일은 비공개 중 재발급하지 않습니다. 이미 전달된 파일은 회수할 수 없습니다.~~ (#1064로 없앰)
-- ~~내부 학생 프로필에 `parentSharingEnabled`를 추가합니다. report는 생성 시 현재 값을 조회하고 false 또는 누락이면 원문·근거 링크·원문 기반 AI 문구를 생성/파일 렌더링 전에 제거합니다. 기존 리포트의 조회도 core에서 현재 설정을 다시 확인합니다.~~ (#1064로 없앰)
+- 학부모에게 자녀 답변·돌아보기 원문은 연결 + 현재 법정대리인 동의(법정대리인 동의서 1.2)로 제공한다. 학생별 공개 설정·비공개 차단·`403 STUDENT_RECORDS_PRIVATE`·내부 프로필 공개 칸은 없다([auth-account 20절](../report/auth-account.md#20-원문-제공-법정대리인-필수-동의-1064))
 
 - #207 조회 경로: core `GET /api/v1/attempts/{attemptId}/comparison` → learning `GET /internal/attempts/{attemptId}/comparison`. 응답 상태는 `NO_PREVIOUS | COMPARABLE | CRITERIA_CHANGED`, 각 스냅샷에 고정 문항·제출 답변·마지막 판정·기준표를 포함합니다.
-- #207 사용자 확정: 같은 학생·미션의 **직전 마무리 시도**를 비교 기준으로 삼는다. 기준은 현재 시도 시작 이전에 마무리한 시도 중 finishedAt 내림차순(동률은 startedAt·ID 순) 첫 건이다. 이전 답변·판정·피드백을 덮어쓰지 않는다. 현재 시도의 마무리 이후에만 비교를 공개한다. 기준표 버전이 다르면 요소 충족 변화는 직접 비교하지 않고 기준 변경을 안내한다. 이전 시도가 없으면 명시적으로 비교 기록 없음이다.
+- #207: 같은 학생·미션의 **직전 마무리 시도**를 비교 기준으로 삼는다. 기준은 현재 시도 시작 이전에 마무리한 시도 중 finishedAt 내림차순(동률은 startedAt·ID 순) 첫 건이다. 이전 답변·판정·피드백을 덮어쓰지 않는다. 현재 시도의 마무리 이후에만 비교를 공개한다. 기준표 버전이 다르면 요소 충족 변화는 직접 비교하지 않고 기준 변경을 안내한다. 이전 시도가 없으면 명시적으로 비교 기록 없음이다.
 
 ### 5.16 #209 학부모 리포트 템플릿 설정 (로컬 구현 계약)
 
-2026-11-02 사용자 전달 승인: 원문 공개는 #206 학생 전역 설정만 사용(학생 본인 변경,
-기본 비공개), 메모 제외. (2026-11-26 변경 메모: 원문은 법정대리인 동의서 1.2로 제공하고 #206 설정은 없앰, #1064) 섹션 숨김은 승인하지 않음. 기존 권한·숫자·인용 대조 유지.
+메모·섹션 숨김은 지원하지 않는다. 기존 권한·숫자·인용 대조 유지.
 설정은 학부모별이며 자녀 전반의 다음 생성에 사용. 기존 리포트 판은 변경하지 않는다.
 
 - `sectionOrder`: `thinkingTypes, changes, reflections, quotes, narrative, eveningQuestion`의
@@ -1732,7 +1727,7 @@ report-worker는 생성 시작 시 한 번 조회하여 command에 고정한다.
 생성 결과 `versions.template`에 `{settings,revision}`을 보존하여 과거 판을 재해석하지 않는다.
 서술 요청에 `tone`을 추가하며 생략 시 DEFAULT. 무료·NO_RECORD AI 생략, 대조 실패 처리 유지.
 
-원문 제공은 연결·법정대리인 동의를 따른다(5.15 변경 메모, #1064).
+원문 제공은 연결·법정대리인 동의를 따른다(5.15).
 
 화면 동작은 [기능명세서](functional-spec.md) 2.6.1.
 
@@ -1770,6 +1765,8 @@ report-worker는 생성 시작 시 한 번 조회하여 command에 고정한다.
 
 - report 내부 목록 `GET /internal/reports`는 선택 `periodType=DAILY|WEEKLY`를 받는다. 미지정은 두 종류 모두이며 `(studentId,periodType,periodFrom)`별 최신 판이다. 상세·목록에 periodType을 반환하고 상세 problems는 일일, themeSummary는 주간에 사용한다. 구체적인 중첩 필드는 report OpenAPI를 따른다. core 공개 프록시는 #390에서 연결한다.
 - 일일 항목은 PROBLEM으로 저장한다. `mission.id`, `feedback.followup.question`, 판정·요소와 제출 답변을 기존 learning 응답에서 읽는다. `context`는 learning 기록 응답 값을 그대로 쓰며 임의로 추정하지 않는다. 일일은 비율·서술·저녁 질문을 생성하지 않는다.
+- 일일 기록 입력과 `problems[]`의 선택 칸 `theme`는 `{themeId, versionId, title, storyType?}` 또는 null이다. THEME_DAY·THEME_REVIEW 시도에 고정된 테마 버전의 제목을 사용하며, 현재 게시본·현재 주간 요약·문제 제목으로 소속을 추측하지 않는다. EXTRA와 고정 버전 없는 이전 기록은 null, 이전 저장 리포트에서 생략된 칸도 null로 읽는다. HTML·PDF·Markdown에도 테마 제목을 표시한다. 기존 저장 리포트에 새 정보를 넣으려면 정상 재생성이 필요하다.
+- `theme.storyType`은 해당 테마를 만든 ADOPTED 초안의 `input.topic`을 기존 `ThemeTopicSeeds.parse`로 읽은 생성 당시 이야기 종류다. 초안 생성 시각은 시도에 고정된 테마 버전 생성 시각 이전이어야 한다. 사람이 묶은 테마·자유 글·알 수 없는 종류에는 null을 제공한다. 팝업은 StoryType의 11종류를 항상 같은 순서로 보여주고 오른쪽에 해당 일일 리포트의 문제 수를 표시한다. 0개는 비활성화하며 필터에서도 종류를 숨기지 않는다. 분류가 없는 기록은 ‘테마 미분류 기록’, EXTRA는 ‘추가 문제’로 별도 제공한다.
 - learning `GET /internal/records/students/{studentId}/daily-attempts?from&to&page&size`는 같은 KST 날짜의 **완료 시각**으로 조회한다. 기존 P08의 제출일 조회와 분리하며 응답은 RecordPage와 같다. 전날 제출·오늘 완료도 포함한다. 학생 scope·삭제 검사와 페이지 제한은 기존 기록 조회와 같다. `scheduledDay`는 선택·nullable 칸(MON~FRI)이며 THEME_DAY·THEME_REVIEW의 시도에 저장된 테마·주·미션에 해당하는 예정 요일이다. EXTRA·값 없는 이전 응답/저장본은 null. 완료일 기준 집계는 유지하고 다른 요일에 풀었으면 상세·PDF·Markdown에 "화요일 문제 · 목요일에 풀었어요"를 표시한다. 당일 풀이는 기존 표시를 유지한다(#845).
 - learning 주간 테마 summary API는 #385에서 구현했다(내부 API 표 `GET /internal/students/{studentId}/weekly-theme/summary`). report 소비 계약은 `{studentId,weekStart,state,themeId,title,days:[{day(MON~FRI),missionId,title?,completed,completedInWeek?}],completed,reviewRetries:[{missionId,title?,comparison?{state,elements:[{label,previousSatisfied,currentSatisfied}]}}],finished?,ending?}`이다(`?` 칸은 #486 선택 칸). 날짜·학생 범위를 검증하며 NO_RECORD는 themeId/title=null, 배열=[], completed=false다. HTTP 오류·형식 오류를 NO_RECORD로 숨기지 않는다.
 - 복구 요청 `POST /internal/report-jobs/{jobId}/reconcile`도 periodType을 받는다. 미지정 WEEKLY, DAILY는 하루만 허용한다. 응답은 기존 7개 필드를 유지하며 periodType을 추가하지 않는다. #846에서 선택 `noRecord`(기록 없는 COMPLETED만 `true`, 그 밖은 생략)를 더했다(5.9).

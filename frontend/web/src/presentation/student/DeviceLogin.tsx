@@ -59,7 +59,7 @@ export function DeviceLogin() {
           ) : profiles.error instanceof ApiError && profiles.error.problem.status === 404 ? (
             // 백엔드에 기기·PIN API(명세 3.11)가 아직 없을 때. 원시 404 대신 동석 진입을 안내한다.
             <div className="sl-center">
-              <h1 className="sl-plain-title">자녀 기기 로그인은 준비 중이에요</h1>
+              <h1 className="st-title-mix sl-plain-title">자녀 기기 로그인은 준비 중이에요</h1>
               <p className="sl-lead">지금은 보호자가 로그인한 뒤 자녀를 골라 함께 시작할 수 있어요.</p>
             </div>
           ) : profiles.error ? (
@@ -175,7 +175,7 @@ function ProfileAndPin({ profiles, justRegistered }: { profiles: StudentProfile[
   if (!profiles.length)
     return (
       <div className="sl-center">
-        <h1 className="sl-plain-title">이 기기에 등록된 친구가 없어요</h1>
+        <h1 className="st-title-mix sl-plain-title">이 기기에 등록된 친구가 없어요</h1>
         <p className="sl-lead">보호자에게 기기를 다시 등록해 달라고 해 주세요.</p>
       </div>
     )

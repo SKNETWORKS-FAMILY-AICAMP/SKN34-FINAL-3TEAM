@@ -64,8 +64,13 @@ class AnalysisResult internal constructor(private val node: ObjectNode, val scop
 
 /** ai `clarification` 이벤트 본문(#824). [AiClient]가 모양을 검사하고, 자녀 권한·범위 대조는 service가 한다. */
 sealed interface AnalysisClarification {
-    /** 현재 범위 확인 알림. 다른 자녀·기간을 지어내지 않는다. */
-    data class ScopeNotice(val reason: String, val message: String, val current: AnalysisResult.Scope) : AnalysisClarification
+    /**
+     * 현재 범위 확인 알림. [options]는 ai가 질문한 기간을 날짜로 정한 DIFFERENT_PERIOD에만 오는 제안(#1123)이고,
+     * 자녀가 [current]와 같은지는 service가 확인한다.
+     */
+    data class ScopeNotice(val reason: String, val message: String, val current: AnalysisResult.Scope,
+        val options: List<Option> = emptyList()) : AnalysisClarification
+    data class Option(val label: String, val scope: AnalysisScope)
     /** 선택지 제안. 공개 본문은 ai 원문 그대로이고, 선택지는 권한이 아니라 제안일 뿐이다. */
     class Options internal constructor(val body: JsonNode, val options: List<AnalysisScope>) : AnalysisClarification
 

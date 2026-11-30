@@ -1,6 +1,6 @@
 # #915 학부모 접근성 serious 4종 수정 뒤 실서버 재점검 (NFR-UX-02, 2026-11-23)
 
-#885 실서버 UX 점검에서 남은 학부모·학부모 로그인 axe serious 위반(`color-contrast`·`target-size`·`aria-prohibited-attr`·`link-in-text-block`)을 고친 뒤([frontend 52](../../frontend.md#52-학부모-화면-접근성-serious-4종-수정-nfr-ux-02-915-2026-11-23)), #885와 같은 점검 스크립트로 다시 잰 결과. 판정은 [testing-ci 9.3](../../testing-ci.md#93-근거표) UX-02 줄.
+#885 실서버 UX 점검에서 남은 학부모·학부모 로그인 axe serious 위반(`color-contrast`·`target-size`·`aria-prohibited-attr`·`link-in-text-block`)을 고친 뒤([frontend 53](../../frontend.md#53-학부모-화면-접근성-serious-4종-수정-nfr-ux-02-915-2026-11-23)), #885와 같은 점검 스크립트로 다시 잰 결과. 판정은 [testing-ci 9.3](../../testing-ci.md#93-근거표) UX-02 줄.
 
 ## 환경
 

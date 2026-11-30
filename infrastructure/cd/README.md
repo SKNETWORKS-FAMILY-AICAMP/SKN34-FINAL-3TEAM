@@ -28,6 +28,7 @@
 | `scripts/cd_record.py` | (비상용 Helm 경로) 수행자·승인·시점·버전·결과 이력 |
 | `infrastructure/gitops/environments/prod/redeploy-app.ps1` | release 하나 dry-run/적용. 설정 파일 `<release>.json` + `images/<release>.json`을 함께 넘기고 앱 release에는 `migration.enabled=false`. `-ImageDigest`·`-Revision`은 images 파일의 임시 사본만 바꾼다. `-Migration`이면 앱 대신 migration Job만 다룬다(아래 DB migration 절). `-AllowInstall`이면 release가 없을 때 처음 설치한다(아래 빈 클러스터 첫 배포 절) |
 | `infrastructure/gitops/migrations/{core,learning}.Dockerfile` | core·learning Flyway migration 이미지. report는 앱 이미지의 Alembic을 쓴다 |
+| `.github/workflows/cd-web.yml`, `infrastructure/aws/iam/github-cd-web-role.*` | 웹 S3 업로드·CloudFront 무효화와 그 OIDC 역할(아래 [웹 배포](#웹-배포-cd-web-s3cloudfront)) |
 
 ## 1회 설정
 
@@ -71,13 +72,13 @@ aws iam put-role-policy --profile $profile --role-name sagomungchi-demo-github-c
 
 ### B2. digest PR 저장소 설정 (#858, 관리자 손 작업, #1004)
 
-**아직 적용하지 않았다**(저장소 관리자 권한 필요, 2026-11-24 기준). 그래서 11/24 A 확인의 digest PR #991이 GitHub 승인(Approve) 기록 0건으로 병합됐다. 지금은 "digest PR 승인 = 배포 승인"이 사람 약속일 뿐 강제되지 않으므로, 적용 전까지는 아래 승인 규칙(PR을 연 사람과 다른 code owner 1명)을 지켜 승인 기록을 남긴 뒤 병합한다. 적용과 확인은 #1004에서 한다(필요 승인 수는 팀장 확인 값). develop → main 릴리스가 병합된 **뒤에** 적용한다(먼저 켜면 릴리스 PR에도 승인 규칙이 걸린다. 아래 표 참고). 화면 이름은 2026-11 GitHub 기준이다.
+**2026-11-26 적용 완료**(#1004). repository ruleset `main-protection-1004`(id 28138960)로 아래 1을 켰고, 필요 승인 수 1명은 팀장 확정 값이다. 적용 전에는 강제되지 않아 11/24 A 확인의 digest PR #991이 GitHub 승인(Approve) 기록 0건으로 병합됐다. 이제 main 대상 PR은 develop → main 릴리스 PR을 포함해 모두 아래 승인 규칙(PR을 연 사람과 다른 1명, images 폴더는 code owner)을 거쳐야 병합된다. 화면 이름은 2026-11 GitHub 기준이다. 되돌리기: `gh api -X DELETE repos/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-3TEAM/rulesets/28138960`.
 
 | 순서 | 위치 | 값 | 이유 |
 |---|---|---|---|
-| 1 | Settings → Branches → Add branch ruleset(또는 classic branch protection) → 대상 `main` | Require a pull request before merging: 켬 / Required approvals: **1** / Require review from Code Owners: 켬 / Dismiss stale approvals when new commits are pushed: 켬 / Require status checks: 끔(아래) / Block force pushes·Restrict deletions: 켬 / Bypass list: 비움(관리자 우회 없음) | digest PR 승인 = 배포 승인. 승인자 수는 #760 승인자 수 결정(1명 기본안, 팀장 확인 전)과 같다. 바뀌면 이 값만 고친다 |
+| 1 | Settings → Branches → Add branch ruleset(또는 classic branch protection) → 대상 `main` | Require a pull request before merging: 켬 / Required approvals: **1** / Require review from Code Owners: 켬 / Dismiss stale approvals when new commits are pushed: 켬 / Require status checks: 끔(아래) / Block force pushes·Restrict deletions: 켬 / Bypass list: 비움(관리자 우회 없음) | digest PR 승인 = 배포 승인. 승인자 수는 #760 승인자 수 결정(1명, 2026-11-26 팀장 확정)과 같다. 바뀌면 이 값만 고친다 |
 | 2 | 저장소 파일 `.github/CODEOWNERS` | `/infrastructure/gitops/environments/prod/images/ @20220348-kim @kty2001` (11/24 릴리스로 main에 들어감) | 1의 Code Owners 설정이 있어야 강제된다 |
-| 3 | 확인 | main에 직접 push가 거부되는지(`git push --dry-run`은 판정하지 않으므로 빈 브랜치 PR로 확인), 다음에 연 digest PR에 "Review required"·Code owner 표시가 뜨고 다른 code owner 승인 1명 뒤에만 병합되는지 | |
+| 3 | 확인 | main에 직접 push가 거부되는지(`git push --dry-run`은 판정하지 않으므로 빈 브랜치 PR로 확인), 다음에 연 digest PR에 "Review required"·Code owner 표시가 뜨고 다른 code owner 승인 1명 뒤에만 병합되는지 | 11/26 확인 PR #1081(CODEOWNERS 주석 한 줄, 병합 안 함): Review required·code owner 리뷰 요청이 뜨고, 관리자 계정의 병합도 "base branch policy prohibits the merge"로 거부됨(infra 9.34) |
 
 예전 1단계("Allow GitHub Actions to create and approve pull requests")는 조직 정책이 막아 저장소에서 켤 수 없고, 2026-11-24부터 필요 없다(아래 PR 생성 토큰 표, #986).
 
@@ -333,12 +334,91 @@ digest PR 방식의 되돌리기는 위 "digest PR 되돌리기"(revert)다. 아
 
 이전 digest는 이전 배포 이력(`history.json`의 images)이나 `helm history <release> -n app`에서 찾는다. 현재 DB 스키마와 호환된다는 근거가 없으면 실행되지 않으며, 그때는 수정 버전 배포나 별도 데이터 복구 계획을 승인받는다.
 
+## 웹 배포 (cd-web, S3·CloudFront)
+
+2026-11-30 추가. `.github/workflows/cd-web.yml`이 [B 런북 11단계](../aws/README.md#순서)의 손 작업(빌드 → S3 업로드 → 무효화)을 자동으로 한다. Argo CD는 S3를 다루지 않으므로 웹은 이 workflow가 맡는다. **GitHub·AWS에서 아직 실행하지 않았다.** 확인은 actionlint·YAML 검사·로컬 `npm run build`까지다.
+
+```
+트리거(main push: frontend/web/** 또는 prod images/**, 또는 수동 실행)
+  → prepare : main 확인, 빌드할 main SHA 정하기, SHA가 main 이력인지                         (GitHub 호스팅)
+  → deploy  : prod 승인 대기 → npm ci·build(env 없음) → 지금 index.html 버전 기록
+              → assets(긴 캐시) → 그 밖 정적 파일 → index.html(no-cache) 마지막 → 무효화 "/*" 완료 대기
+              → 운영 주소의 index.html·assets sha256이 빌드와 같은지 → 기록(요약·artifact)      (GitHub 호스팅, OIDC)
+  → verify  : (선택) verify_cd_deployment.py 경로 확인                                          (작업자 PC cd-prod)
+```
+
+- **빌드 SHA**: images 변경 push(digest PR 병합)면 그 커밋 제목의 `main-<SHA 12자리>`(병합 커밋이면 브랜치 이름 `cd/prod-images-main-<12>-…`)로 빌드한다. 화면과 API가 같은 main SHA가 된다. 이번 push에서 `migration.revision`이 바뀐 images 파일은 그 태그와 같아야 하고, 다르면 멈춘다. images revert가 들어 있으면 SHA를 정하지 않고 멈춘다(아래 되돌리기로 맞춘다). `frontend/web` 변경 push는 main HEAD, 수동 실행은 입력 `sha`(비우면 main HEAD)다.
+- **승인**: deploy job이 Environment `prod`(김동섭·김태윤 중 1명)를 쓴다. develop → main 릴리스 병합으로 `frontend/web`이 바뀌면 그 push로도 실행이 생긴다. API(digest PR)보다 웹이 먼저 나가면 안 되는 릴리스면 그 실행을 **거절**하고 digest PR 병합으로 생기는 images 실행을 승인한다.
+- **동시 실행**: concurrency `cd-web-prod`(백엔드 `cd-prod`와 별개). 진행 중인 실행은 취소하지 않고, 대기 중인 실행은 가장 새 것 하나만 남는다.
+- **캐시**: `assets/`는 `public, max-age=31536000, immutable`(파일 이름에 해시), `index.html`은 `no-cache`, 그 밖 정적 파일(`public/` 복사본)은 손 런북과 같이 헤더를 주지 않는다. 이전 해시 assets는 지우지 않는다(aws README "배포·복구 유의 사항").
+- **기록**: 실행 요약과 artifact `cd-web-<run id>`(`record.json`, 90일)에 결과·방식·main SHA·이전/새 `index.html` S3 버전 ID·무효화 ID·실행자·시각을 남긴다. 버킷 이름은 남기지 않는다. 버킷 버전 관리가 꺼져 있으면(`head-object`에 버전 ID 없음) 업로드 전에 멈춘다.
+
+### 1회 설정 (B 계정, 손 작업)
+
+역할은 `demo_stack.py`가 관리하지 않는다. 정책에 CloudFront 배포 ID가 들어가는데, 배포는 B 런북 4단계에서야 생기기 때문이다(OIDC 제공자와 같이 손으로 만든다). 계정 번호는 다른 `iam/*.json`처럼 A 값으로 적어 두고 `aws_account_switch.py`가 B로 바꾼다. 배포 ID 자리는 `__WEB_DISTRIBUTION_ID__`이고, 만들 때 저장소 밖 임시 파일에서만 채운다.
+
+1. 선행: B 런북 1단계(OIDC 제공자, 웹 버킷 `sagomungchi-demo-<B 계정>-web`, 버전 관리 Enabled), 4단계(CloudFront), 계정 번호 교체 PR이 끝나 있다.
+2. 역할 만들기(B 프로필):
+
+```powershell
+$profile = '<B 프로필>'
+$distribution = '<B CloudFront 배포 ID>'
+$policy = Join-Path $env:TEMP 'cd-web-policy.json'
+(Get-Content -Raw infrastructure/aws/iam/github-cd-web-role.inline.web-deploy.json) -replace '__WEB_DISTRIBUTION_ID__', $distribution |
+  Set-Content -LiteralPath $policy -Encoding utf8NoBOM
+aws iam create-role --profile $profile --role-name sagomungchi-demo-github-cd-web `
+  --assume-role-policy-document file://infrastructure/aws/iam/github-cd-web-role.trust.json
+aws iam put-role-policy --profile $profile --role-name sagomungchi-demo-github-cd-web `
+  --policy-name web-deploy --policy-document "file://$policy"
+Remove-Item -LiteralPath $policy
+```
+
+3. GitHub 저장소 변수(Settings → Secrets and variables → Actions → Variables, Repository): `CD_WEB_ROLE_ARN` = `arn:aws:iam::<B 계정>:role/sagomungchi-demo-github-cd-web`, `WEB_BUCKET` = `sagomungchi-demo-<B 계정>-web`(이름만), `WEB_DISTRIBUTION_ID` = B 배포 ID. `CD_AWS_REGION`(Repository)과 `CD_BASE_URL`(Environment `prod`)은 cd-release 것을 같이 쓴다. 선택: `CD_WEB_SMOKE_ON_PUSH` = `true`면 push 실행도 경로 확인을 한다(기본 끔).
+
+- 권한: 웹 버킷 `s3:ListBucket`, `s3:PutObject`(버킷 전체 객체), `s3:GetObject`·`s3:GetObjectVersion`(`index.html`만, 버전 기록과 되돌리기), CloudFront `CreateInvalidation`·`GetInvalidation`(그 배포만). 삭제 권한은 없다. 버킷이 SSE-S3라 KMS 권한은 필요 없다.
+- trust: deploy job이 `environment: prod`를 쓰므로 OIDC `sub`의 context가 `ref:refs/heads/main`이 아니라 `environment:prod`다. 그래서 cd-release 역할 trust를 그대로 쓰지 않고 `…:environment:prod:job_workflow_ref:…/cd-web.yml@refs/heads/main`을 맞춘다. Environment `prod`의 Deployment branches가 `main`만이라 main 제한도 유지된다. 저장소 OIDC subject 설정은 바꾸지 않는다.
+- 변수가 하나라도 비면 deploy job이 AWS를 부르기 전에 멈춘다.
+
+### 실행
+
+- 자동: main에 `frontend/web/**` 또는 `infrastructure/gitops/environments/prod/images/**`가 바뀌면 실행되고 prod 승인을 기다린다.
+- 수동: Actions → cd-web → Run workflow(branch `main`). `sha`를 비우면 main HEAD, `smoke`(기본 켬)면 verify job이 작업자 PC에서 돈다.
+
+```powershell
+gh workflow run cd-web.yml --ref main -f sha=<main SHA>
+```
+
+### 배포 후 경로 확인
+
+verify job은 cd-release 비상용 경로와 같은 self-hosted runner(`cd-prod`)에서 `python scripts/verify_cd_deployment.py --base-url <CD_BASE_URL> --fixture $env:CD_SMOKE_FIXTURE_FILE --output <RUNNER_TEMP>/cd-web/smoke.json`을 실행하고 결과를 artifact `cd-web-smoke-<run id>`로 남긴다. fixture는 작업자 PC에만 있어(위 D) GitHub 호스팅 runner에서는 돌릴 수 없다. 실패해도 웹은 이미 바뀐 상태다(자동으로 되돌리지 않는다).
+
+fixture가 운영에서 맞지 않을 때(refresh 쿠키 7일 만료, 새 도메인에서 학생 기기 미등록, 현행 동의 전 `CHILD_NOT_LINKED`, 고를 테마 문제 없음, 작업자 PC 꺼짐):
+
+1. deploy job의 sha256 확인(운영 주소의 `index.html`과 참조 assets가 빌드와 같음)이 웹 배포의 판정이다. 이것은 fixture 없이 항상 돈다.
+2. 수동 실행을 `smoke=false`로 하고, fixture를 갱신한 뒤(위 D, B 런북 15단계) 작업자 PC에서 같은 명령을 직접 실행한다: `python scripts/verify_cd_deployment.py --base-url https://www.sagomungchi.co.kr --fixture <파일> --output <파일>`.
+3. 그것도 안 되면 브라우저로 `https://www.sagomungchi.co.kr`에서 학부모 로그인 → 학생 화면 열기 → 콘솔 오류 0을 보고 결과를 실행 요약 링크와 함께 남긴다(B 런북 11단계 확인 기준).
+
+### 되돌리기
+
+이전 해시 assets가 남아 있으므로 `index.html`만 이전 버전으로 다시 올리면 이전 화면이 된다.
+
+1. 되돌릴 실행의 요약(또는 artifact `record.json`)에서 **이전 index.html 버전** `previousIndexVersion`을 찾는다.
+2. 수동 실행: `rollbackIndexVersion`에 그 값을 넣는다(`sha`는 비움). 빌드 없이 prod 승인 → 그 버전을 받아 `index.html`로 다시 올림(no-cache, 새 버전 ID가 생김) → 무효화 → 운영 index.html sha256 확인 → 기록.
+
+```powershell
+gh workflow run cd-web.yml --ref main -f rollbackIndexVersion=<이전 index.html 버전 ID>
+```
+
+- images digest PR을 revert하면 API가 이전 SHA로 돌아간다. 이때 images push 실행은 일부러 멈추므로, 웹도 위 방법으로 되돌리거나 `sha`에 이전 main SHA를 넣어 다시 빌드한다.
+- `index.html` 밖의 정적 파일(`public/` 복사본)은 되돌리지 않는다. 바뀐 파일이 있으면 이전 SHA로 다시 빌드·배포한다.
+- 손으로(workflow를 못 쓸 때): `aws s3api get-object --bucket <web 버킷> --key index.html --version-id <버전> <임시 파일>` → `aws s3api put-object --bucket <web 버킷> --key index.html --body <임시 파일> --cache-control no-cache --content-type "text/html; charset=utf-8"` → `aws cloudfront create-invalidation --distribution-id <ID> --paths "/*"`(Git Bash면 `MSYS_NO_PATHCONV=1`).
+
 ## 한계
 
 - 실제 승인·게시·적용과 scoring 롤백 리허설은 2026-11-04·05에 실행했다([infra 7.4](../../docs/report/infra.md#74-운영-실행에서-얻은-주의점)).
 - migration 단계(2026-11-17)는 AWS에서 아직 실행하지 않았다. 로컬 확인은 시험(`scripts/tests/test_cd_*.py`, 가짜 aws·kubectl과 실제 helm 렌더링)과 kind의 server dry-run·Job 상태 읽기까지다. 첫 실행은 재가동 때 publish 역할 정책 갱신(위 A) 뒤에 한다.
 - 적용 단계는 작업자 PC가 켜져 있어야 한다. 노드 여유가 작으므로 dry-run의 Pod 변경을 보고 승인한다(#185 노드그룹 분리 기록).
-- 웹(S3/CloudFront) 배포, RDS 초기화(`rds-bootstrap`), 운영 데이터 seed(성취기준 표 등 일회성 Job)는 이 workflow 범위 밖이다.
+- 웹(S3/CloudFront) 배포는 cd-release가 아니라 `cd-web.yml`이 한다(위 [웹 배포](#웹-배포-cd-web-s3cloudfront)). RDS 초기화(`rds-bootstrap`), 운영 데이터 seed(성취기준 표 등 일회성 Job)는 workflow 범위 밖이다.
 - 빈 클러스터 첫 배포(2026-11-18)는 AWS에서 아직 실행하지 않았다. 확인은 시험(가짜 aws·kubectl·helm)과 일회용 kind 빈 클러스터의 migration·앱 server dry-run까지다.
 - 계정 `347161580747`·클러스터 `sagomungchi-demo-eks`가 `redeploy-app.ps1`·values·IAM 정책에 고정돼 있다. B 계정(시연용)에서 쓰려면 이 값들을 함께 바꿔야 한다.
 - digest PR 방식(2026-11-20, 11/24 사람이 PR 열기로 변경)은 GitHub·AWS에서 끝까지 실행하지 않았다. 11/24 첫 실행은 `gh pr create`에서 조직 정책으로 멈췄다. 확인은 시험(`scripts/tests/test_cd_digest_pr.py`, `test_cd_deployment.py`)까지다. 링크로 연 PR의 제목·본문 채움, `pull_request` ci-gitops, 승인 규칙, Argo CD 동기화는 11/25 A에서 처음 확인한다(위 절차).

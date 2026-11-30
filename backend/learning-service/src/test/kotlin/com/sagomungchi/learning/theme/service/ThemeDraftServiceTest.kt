@@ -71,6 +71,7 @@ class ThemeDraftServiceTest : PostgresRepositoryTest() {
     @Autowired lateinit var semesters: StandardSemesters
     @Autowired lateinit var planner: ThemeWeekPlanner
     @Autowired lateinit var media: ThemeDraftMediaService
+    @Autowired lateinit var seeds: ThemeTopicSeeds
     @MockitoBean lateinit var ai: ThemeDraftAiClient
 
     private val admin = UUID.randomUUID()
@@ -194,7 +195,7 @@ class ThemeDraftServiceTest : PostgresRepositoryTest() {
     fun `주제 씨앗은 같은 학년 최근 장소를 피하고(다른 학년·기간 밖은 상관없음) 관리자가 쓴 주제는 그대로`() {
         val week = nextWeek
         val season = Season.of(week)
-        val data = ThemeTopicSeeds.PLACES
+        val data = seeds.places
         fun topicOf(place: ThemePlace): String {
             val event = place.eventsIn(season).first()
             val branch = data.branchesOf(place.type, event).first()
@@ -205,7 +206,7 @@ class ThemeDraftServiceTest : PostgresRepositoryTest() {
         // 4주 역할 금지·직전 주 종류에 걸리지 않게 5주 전부터
         (inSeason - rest.toSet()).forEachIndexed { index, place -> seedTopic(ThemeGrade.G4, week.minusWeeks(index % 20 + 5L), topicOf(place)) }
         rest.forEach {
-            seedTopic(ThemeGrade.G4, week.minusWeeks(ThemeTopicSeeds.RECENT_WEEKS + 1), topicOf(it)) // 기간 밖
+            seedTopic(ThemeGrade.G4, week.minusWeeks(seeds.recentWeeks + 1), topicOf(it)) // 기간 밖
             seedTopic(ThemeGrade.G5, week.minusWeeks(1), topicOf(it)) // 다른 학년
         }
 
@@ -220,7 +221,7 @@ class ThemeDraftServiceTest : PostgresRepositoryTest() {
     @Test
     fun `주제 씨앗은 같은 학년 직전 주 줄거리 종류와 최근 4주 역할을 피함 (#634)`() {
         val week = nextWeek
-        val data = ThemeTopicSeeds.PLACES
+        val data = seeds.places
         fun topicOf(type: StoryType, roleName: String? = null): String {
             val place = data.places.first { it.type == type && it.eventsIn(Season.of(week)).isNotEmpty() }
             val event = place.eventsIn(Season.of(week)).first()
@@ -455,7 +456,7 @@ class ThemeDraftServiceTest : PostgresRepositoryTest() {
         val all = service.list(null, null, 0, 20).items
         assertEquals(all.sortedByDescending { it.createdAt }.map { it.draftId }, all.map { it.draftId })
 
-        val view = ThemeDraftService(drafts, ai, missions, themes, properties, clock, TestAssets.urls, semesters, planner, media).view(drafts.findById(ready.id)!!)
+        val view = ThemeDraftService(drafts, ai, missions, themes, properties, clock, TestAssets.urls, semesters, planner, media, seeds).view(drafts.findById(ready.id)!!)
         assertEquals(ThemeDraftRules.SCENES, view.scenes.map { it.scene })
         view.scenes.forEach {
             assertTrue(it.imageUrl!!.startsWith(TestAssets.BASE + ThemeDraftFixtures.key(it.scene) + "?"), it.imageUrl)

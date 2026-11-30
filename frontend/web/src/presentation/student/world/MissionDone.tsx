@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { useNavigate } from 'react-router'
 import { useFetchWeeklyTheme } from '../../../data/retention/queries.ts'
 import type { Attempt } from '../../../domain/classroom.ts'
@@ -48,10 +49,14 @@ export function MissionDone({ attempt, childId, onEnding }: { attempt: Attempt; 
   return (
     <div className="sw-done-dim">
       <section className="sw-done-card" role="dialog" aria-modal="true" aria-labelledby="sw-done-title">
-        <span className="sw-done-face" aria-hidden="true"><Companion kind={companion} size={130} worn={worn} decorative /></span>
+        {/* 열릴 때 한 번 퍼지는 색종이(#1110 v3, CSS만·1.2초·반복 없음, 움직임 줄이기면 그리지 않음) */}
+        <span className="sw-confetti" aria-hidden="true">
+          {CONFETTI.map((c, i) => <i key={i} style={c} />)}
+        </span>
+        <span className="sw-done-face" aria-hidden="true"><Companion kind={companion} size={160} worn={worn} decorative mood="happy" /></span>
         <h2 id="sw-done-title" ref={head} tabIndex={-1}>미션 완료!</h2>
-        <span className="sw-done-badge">미션 학습 완료</span>
-        <p className="sw-done-note">이번 답은 내 공책에 남았어요.</p>
+        <p className="sw-done-mission">“{attempt.mission.title}”</p>
+        <p className="sw-done-note"><span className="sw-done-badge">미션 학습 완료</span>이번 답은 내 공책에 남았어요.</p>
         {clue && day && (
           <div className="sw-done-clue">
             <strong>{friday ? '마지막 단서가 열렸어요!' : `${DAY_LABELS[day.day]}요일 단서가 열렸어요!`}</strong>
@@ -61,6 +66,8 @@ export function MissionDone({ attempt, childId, onEnding }: { attempt: Attempt; 
             </button>
           </div>
         )}
+        {/* 받은 포인트는 화면이 실제 값을 알 수 없어 넣지 않는다(위 주석). 주 단추는 홈으로 하나 */}
+        <button type="button" className="sw-done-home" onClick={() => navigate('/student/home')}>홈으로<span aria-hidden="true"> →</span></button>
         <div className="sw-done-actions">
           <button type="button" className="sw-done-sub" onClick={() => navigate('/student/journal')}>내 공책 보기</button>
           {community && (
@@ -68,9 +75,21 @@ export function MissionDone({ attempt, childId, onEnding }: { attempt: Attempt; 
               같은 미션 친구 생각 보기
             </button>
           )}
-          <button type="button" className="sw-done-home" onClick={() => navigate('/student/home')}>홈으로</button>
         </div>
       </section>
     </div>
   )
 }
+
+/** 색종이 24조각: 노랑·하늘·크림·초록, 방향·거리·모양을 정해 둔 값(그릴 때마다 같음) */
+const CONFETTI_COLORS = ['#ffda76', '#9fd0f0', '#fff0c9', '#2f7a4f']
+const CONFETTI = Array.from({ length: 24 }, (_, i) => ({
+  '--a': `${i * 15 + (i % 2 ? 6 : -4)}deg`,
+  '--d': `${150 + (i % 4) * 34}px`,
+  '--r': `${(i % 5) * 70 + 90}deg`,
+  '--c': CONFETTI_COLORS[i % 4],
+  '--w': i % 3 === 0 ? '8px' : '10px',
+  '--h': i % 3 === 0 ? '8px' : i % 3 === 1 ? '14px' : '6px',
+  '--br': i % 3 === 0 ? '50%' : '2px',
+}) as CSSProperties)
+

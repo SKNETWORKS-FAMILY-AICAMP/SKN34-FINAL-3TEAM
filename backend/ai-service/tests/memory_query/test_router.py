@@ -8,8 +8,8 @@ from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
 
 from app.bootstrap import create_app
+from app.dependencies import get_llm
 from app.llm.base import LlmError
-from app.llm.providers import get_llm
 from app.security import caller_permits
 from tests.fakes import FakeLlm
 from tests.memory_query.test_service import BODY, GOOD, make

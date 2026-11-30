@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ThinkingTag } from './ThinkingTag.tsx'
 import type { CSSProperties } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { displayPeriods, periodName, useLearningActions, useRecords } from '../../../data/classroom/useClassroom.ts'
@@ -11,8 +12,11 @@ import { journalTab } from '../../../domain/retention.ts'
 import type { JournalTab, ThemeDay } from '../../../domain/retention.ts'
 import { QueryStateNotice } from '../../common/QueryStateNotice.tsx'
 import { ErrorNotice } from '../../shared/ClassroomParts.tsx'
+import { StartError } from '../startBlock.tsx'
+import { startBlockedMessage } from '../../../domain/studentStart.ts'
 import { difficultyLabel, feedbackHeadline, followupLabel } from './missionSteps.ts'
 import { useRetryPlan } from './useRetryPlan.ts'
+import { EmptyMungchi } from './EmptyMungchi.tsx'
 
 const { recentPeriod, previousWeek, thisWeek } = displayPeriods
 const DAYS = ['일', '월', '화', '수', '목', '금', '토']
@@ -103,13 +107,10 @@ export function StudentJournal({ child, onDetail, onContinue, onMissions }: {
         {records.isSuccess && all.length > 0 && rows.length === 0 && (
           <QueryStateNotice state="NO_RECORD">{periodName(period)} 동안 {TABS.find((t) => t.id === tab)!.empty}</QueryStateNotice>
         )}
+        {/* 빈 공책: 가운데 연하늘 묶음(#1110 fix_journal) */}
         {records.isSuccess && all.length === 0 && (
-          <QueryStateNotice state="NO_RECORD">
-            {periodName(period)} 동안 쓴 답이 없어요.
-            <button type="button" className="cj-primary" onClick={onMissions}>
-              미션 고르기
-            </button>
-          </QueryStateNotice>
+          <EmptyMungchi title={`${periodName(period)} 동안 쓴 답이 없어요`} line="미션을 풀면 내 답이 여기 차곡차곡 모여."
+            action="미션 고르기" onAction={onMissions} />
         )}
         {weeks.map((w) => (
           <section key={w.monday} className="st-journal-week" aria-labelledby={`journal-${w.monday}`}>
@@ -122,7 +123,7 @@ export function StudentJournal({ child, onDetail, onContinue, onMissions }: {
                     <span className="st-journal-date">{lastAt(r) ? label(lastAt(r)) : ''}</span>
                     <span className="st-journal-title">
                       <strong>{r.mission.title}</strong>
-                      <small>{studentThinkingLabels[r.mission.thinkingType]}</small>
+                      <ThinkingTag as="small" type={r.mission.thinkingType}>{studentThinkingLabels[r.mission.thinkingType]}</ThinkingTag>
                     </span>
                     <span className="st-journal-status" data-done={r.status === 'COMPLETED' || undefined}>{statusOf(r)}</span>
                   </button>
@@ -169,7 +170,7 @@ function AnswerBody({ answer, mission }: { answer: Answer; mission: LearningMiss
       [mission.inputTemplate?.[0] || '내 주장', str(essay.claim)],
       [mission.inputTemplate?.[1] || '이유 1', str(reasons[0])],
       [mission.inputTemplate?.[2] || '이유 2', str(reasons[1])],
-      [mission.inputTemplate?.[3] || '다른 의견에 답하기', str(essay.rebuttal)],
+      [mission.inputTemplate?.[3] || '반대 의견에 답하기', str(essay.rebuttal)],
     ]
     return (
       <dl className="st-jd-essay">
@@ -231,9 +232,9 @@ export function StudentJournalEntry({ record, child, onBack, onWork, onScene }: 
       <header className="st-jd-head">
         {scene && /^(https?:\/\/|\/[^/])/.test(scene) && <img className="st-jd-scene" src={scene} alt="" />}
         <div className="st-jd-title">
-          <span className="st-jd-tag">
+          <ThinkingTag type={mission.thinkingType} className="st-jd-tag">
             {studentThinkingLabels[mission.thinkingType]}{at ? ` · ${readableDay(at)}` : ''}
-          </span>
+          </ThinkingTag>
           <h1 ref={title} tabIndex={-1} className="st-title-mix">
             {head}{head ? <span>{tail}</span> : tail}
           </h1>
@@ -288,13 +289,13 @@ export function StudentJournalEntry({ record, child, onBack, onWork, onScene }: 
             ) : (
               <>
                 <p>다시 풀고 마무리하면 이번 답이 '저번엔'으로 함께 보여요. 이번 답은 공책에 그대로 남아요.</p>
-                <button type="button" className="st-pill-link" disabled={learning.start.isPending}
+                <button type="button" className="st-pill-link" disabled={learning.start.isPending || !!startBlockedMessage(learning.start.error)}
                   onClick={() => (retry.kind === 'SCENE' ? onScene(retry.day) : void restart())}>
                   다시 풀기
                 </button>
               </>
             )}
-            <ErrorNotice error={learning.start.error} />
+            <StartError error={learning.start.error} />
           </div>
         )}
       </section>

@@ -101,11 +101,11 @@ def summarize(name: str, rows: list[dict], secs: list[float]) -> None:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--adapter", default="/workspace/outputs/explain-lora/adapter")
-    p.add_argument("--data", type=Path, default=Path("/workspace/data/jsonl/valid.jsonl"))
+    p.add_argument("--adapter", default="outputs/explain-lora/adapter")
+    p.add_argument("--data", type=Path, default=Path("data/jsonl/valid.jsonl"))
     p.add_argument("--n", type=int, default=50)
     p.add_argument("--max-new", type=int, default=800)
-    p.add_argument("--samples-out", type=Path, default=Path("/workspace/outputs/eval_samples.jsonl"))
+    p.add_argument("--samples-out", type=Path, default=Path("outputs/eval_samples.jsonl"))
     p.add_argument("--skip-base", action="store_true", help="원래 모델 생성은 건너뜀")
     args = p.parse_args()
 
@@ -152,7 +152,7 @@ def main() -> None:
     for name, label in (("base", "학습 전 Gemma"), ("lora", "학습 후 LoRA")):
         if results[name][0]:
             summarize(label, *results[name])
-    print(f"\n사람 검토용 원문: {args.samples_out} (Pod 안에서만 보기)")
+    print(f"\n사람 검토용 원문: {args.samples_out} (학습 환경 안에서만 보기)")
 
 
 if __name__ == "__main__":

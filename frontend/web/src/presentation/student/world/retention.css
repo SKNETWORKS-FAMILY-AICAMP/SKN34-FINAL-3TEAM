@@ -2,8 +2,8 @@
 
 #class-journal .st-community h2,
 #class-journal .st-points-page h2 {
-  font-family: 'Black Han Sans', sans-serif;
-  font-weight: 400;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: var(--st-fs-md, 22px);
   margin: 12px 0 6px;
 }
@@ -56,8 +56,8 @@
   background: #fff;
 }
 #class-journal .st-reaction[aria-pressed='true'] {
-  border-color: var(--st-accent);
-  background: #fff3df;
+  border-color: var(--st-yellow-lip);
+  background: var(--st-cream);
 }
 #class-journal .st-link {
   border: 0;
@@ -86,7 +86,7 @@
   font-size: var(--st-fs-md, 22px);
 }
 #class-journal .st-balance strong {
-  font-family: 'Black Han Sans', sans-serif;
+  font-family: var(--st-display);
   font-size: var(--st-fs-2xl, 40px);
   font-weight: 400;
 }
@@ -115,7 +115,7 @@
 /* 뭉치 친구들(#648): 친구 색 바탕 */
 #class-journal .st-pick-friend .st-companion {
   border-radius: 50%;
-  background: var(--st-friend-tint, transparent);
+  background: transparent;
 }
 #class-journal .st-lock {
   display: inline-flex;

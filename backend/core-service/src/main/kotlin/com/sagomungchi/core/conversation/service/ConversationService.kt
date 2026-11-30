@@ -286,11 +286,15 @@ class ConversationService(private val repository: ConversationRepository, privat
     }
     /** The clarification shape is checked by `AiClient` (#824); this matches the current scope and re-authorizes each option. */
     fun validateClarification(ticket: AnalysisTicket, input: AnalysisClarification): JsonNode = when (input) {
-        // Current AI emits a scope-confirmation notice rather than inventing alternative children/dates.
+        // AI never invents other children. For DIFFERENT_PERIOD it may suggest the asked period of the same child (#1123).
         is AnalysisClarification.ScopeNotice -> {
             if (input.current.childId != ticket.scope.childId.toString() || input.current.from != ticket.scope.from.toString() ||
                 input.current.to != ticket.scope.to.toString()) invalidAi()
-            json.valueToTree(mapOf("question" to input.message, "options" to emptyList<Any>(), "reason" to input.reason, "current" to ticket.scope))
+            if (input.options.any { it.scope.childId != ticket.scope.childId } ||
+                input.options.isNotEmpty() && input.reason != "DIFFERENT_PERIOD") invalidAi()
+            val options = input.options.map { mapOf("label" to it.label,
+                "scope" to mapOf("childId" to it.scope.childId, "from" to it.scope.from, "to" to it.scope.to)) }
+            json.valueToTree(mapOf("question" to input.message, "options" to options, "reason" to input.reason, "current" to ticket.scope))
         }
         is AnalysisClarification.Options -> {
             // Options are suggestions, not authorization. The next request must explicitly confirm and reauthorize them.

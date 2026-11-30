@@ -11,6 +11,9 @@ import { MotionEffects } from '../../common/MotionEffects.tsx'
 import { QueryStateNotice } from '../../common/QueryStateNotice.tsx'
 import { useReducedMotion } from '../../common/useReducedMotion.ts'
 import { ErrorNotice } from '../../shared/ClassroomParts.tsx'
+import { companionLabel } from '../../../domain/studentLook.ts'
+import { Companion } from './Companion.tsx'
+import { useLook } from './lookContext.ts'
 import './today-scene.css'
 
 /** 그림 주소로 쓸 수 있는 값만(절대 주소·사이트 안 경로). 나머지는 그림 없음 */
@@ -37,6 +40,7 @@ export function TodayScene({ child, day, onHome, onProblem }: {
   const themeQuery = useWeeklyTheme(child.id)
   const learning = useLearningActions()
   const reduce = useReducedMotion()
+  const { companion, worn } = useLook()
   const theme = themeQuery.error ? null : (themeQuery.data ?? null)
   const today = theme?.days.find((d) => d.day === day) ?? null
   const open = !!today && today.state === 'OPEN'
@@ -173,10 +177,10 @@ export function TodayScene({ child, day, onHome, onProblem }: {
 
   return (
     <main className="ts-stage ts-scene" aria-label="오늘 장면">
-      {image && <img className="ts-bg" src={image} alt="" aria-hidden="true" />}
       <div className="ts-top">
-        <button type="button" className="ts-chip" onClick={onHome}>← 홈</button>
-        <h1 className="ts-chip ts-title"><span>{label}</span>{title}</h1>
+        {/* 리허설 다듬기(#1110 fix2_scene): 어두운 바탕·흐린 그림 대신 흰 종이 위, 돌아가기는 보조 단추, 제목은 이름표 없이 글자만 */}
+        <button type="button" className="ts-back st-pill-back" onClick={onHome}>← 홈</button>
+        <h1 className="ts-title"><span>{label}</span>{title}</h1>
       </div>
       <div className="ts-col">
         <div ref={frame} className="ts-frame">
@@ -199,7 +203,11 @@ export function TodayScene({ child, day, onHome, onProblem }: {
           )}
           <button type="button" className="ts-advance" onClick={next} aria-label={step < last ? '다음 대사' : '문제로 넘어가기'} />
         </div>
-        <div ref={talk} className={reduce ? 'ts-talk' : 'ts-talk ts-rise'}>
+        {/* 대사 칸 왼쪽에 뭉치 자리(#1110: 이름표가 "뭉치"인데 그림이 없었음). 자리는 늘 두고 뭉치가 말할 때만 그린다(대사마다 칸이 흔들리지 않게) */}
+        <div ref={talk} className={reduce ? 'ts-talk' : 'ts-talk ts-rise'} data-face>
+          <span className="ts-face" aria-hidden="true">
+            {(current.speaker === '뭉치' || current.speaker === companionLabel(companion)) && <Companion kind={companion} size={56} worn={worn} decorative />}
+          </span>
           {tail && speakerX !== undefined && (
             // 두 변만 선(끝이 상자 테두리 선 한가운데 y 29.5에서 이어짐), 안쪽은 상자 윗 테두리(y 28~31)까지 상자 색으로 덮음
             <svg className="ts-tail" aria-hidden="true" viewBox="-40 0 80 32" style={{ left: `${tail.left}px` }}>

@@ -37,7 +37,8 @@ import {
 import { guard, mockLatestAttempt, mockStudent, mockStudentHome, respond } from './student.ts'
 import { mockThemeNone } from '../fixtures/themeState.ts'
 import { fixtureStore } from '../fixtures/student.ts'
-import { consentRows, docs, fixtureConsent, parentChild } from './parent.ts'
+import { consentRows, docs, fixtureConsent, parentChild, withdrawalConflict } from './parent.ts'
+import { communityConsentDocument } from '../fixtures/accounts.ts'
 import { allow } from './admin.ts'
 import { ALL_ITEM_SLOTS, DECOR_COLOR_RE, DECOR_SPOT_LIMIT, inDecorGrid, isDecorSurface, THEME_DAYS } from '../../domain/retention.ts'
 import type { ItemSlot, ThemeDay } from '../../domain/retention.ts'
@@ -502,9 +503,11 @@ export const retentionHandlers = [
     })
   }),
   // 철회는 기존 목업이 처리하고, COMMUNITY면 공개 설정도 함께 끈다(P09 선택 동의).
+  // 서버처럼 실제로 철회되는 요청에서만 끈다. 이미 철회한 기록·409 CONSENT_NOT_CURRENT로 거절될 기록은 그대로 둔다(#1115).
   http.post('/api/v1/me/consents/:consentId/withdrawal', async ({ params }) => {
-    const entry = (await consentRows()).find((c) => c.consentId === params.consentId)
-    if (entry?.document.kind === 'COMMUNITY' && entry.studentId) {
+    const rows = await consentRows()
+    const entry = rows.find((c) => c.consentId === params.consentId)
+    if (entry?.document.kind === 'COMMUNITY' && entry.studentId && entry.status !== 'WITHDRAWN' && !withdrawalConflict(rows, entry)) {
       setConsent(entry.studentId, false)
       persistRetention()
     }
@@ -714,15 +717,8 @@ export const retentionHandlers = [
   ),
 ]
 
-export const COMMUNITY_DOCUMENT: ConsentDocument = {
-  documentId: 'community-v1',
-  kind: 'COMMUNITY',
-  version: '1.0',
-  title: '풀이 공유 커뮤니티 이용 동의(선택)',
-  content:
-    '자녀가 마무리한 미션 답을 같은 미션을 마무리한 다른 학생에게 별명으로 보여 줍니다. 반응은 정해진 문구만 쓰고 순위·인기순은 없습니다. 언제든 철회할 수 있고, 철회하면 공유물은 바로 비공개가 됩니다. 개발 시연 문구입니다.',
-  required: false,
-}
+/** 문서 정의는 철회 판정(parent 목업)과 함께 쓰려고 fixtures/accounts.ts로 옮겼다(#1115). */
+export const COMMUNITY_DOCUMENT: ConsentDocument = communityConsentDocument
 
 function isPlanMonday(date:string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(date) && new Date(date+'T00:00:00Z').getUTCDay()===1

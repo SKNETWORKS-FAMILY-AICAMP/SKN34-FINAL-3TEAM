@@ -61,7 +61,6 @@ SEED_KEY_COLUMNS = {"reward_rule": "event_type"}
 
 # Student-owned visibility switches start off for every new student (ERD 3.1).
 PRIVATE_BY_DEFAULT_COLUMNS = {
-    ("student", "parent_sharing_enabled"),
     ("student", "community_enabled"),
 }
 

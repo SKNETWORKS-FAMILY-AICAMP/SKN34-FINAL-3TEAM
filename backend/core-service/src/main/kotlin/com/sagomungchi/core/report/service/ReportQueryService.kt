@@ -41,8 +41,6 @@ class ReportQueryService(private val repository: ReportJobRepository, private va
         if (job.periodType == ReportPeriodType.DAILY && !entitlements.dailyDetailEnabled(job.studentId))
             report.withoutProblemOriginals()
         val body = report.body
-        // #1064: always true (originals follow GUARDIAN consent); kept until web #1062 stops reading it.
-        body.put("parentSharingEnabled", true)
         body.put("periodType", job.periodType.name)
         body.put("correctionNotice", corrections.report(report.reportId))
         return body

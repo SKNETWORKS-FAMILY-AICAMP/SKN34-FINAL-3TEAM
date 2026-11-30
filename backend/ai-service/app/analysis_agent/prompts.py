@@ -5,6 +5,7 @@ LLM 호출은 두 번: 질문 분류·범위 확인(classify), 계산 결과를 
 answer는 일반 텍스트: 아이 글은 큰따옴표로 옮기고, 출처는 대조 단계가 따옴표 구간으로 찾음.
 일일 리포트 고정 대화(#392)는 core가 넘긴 리포트 요약(개수·판정)을 [고정 리포트]로 덧붙임.
 분류에는 요청 시각 기준 한국 날짜를 [오늘]로 넣어 "오늘·어제"를 실제 날짜로 바꿔 비교함(#454).
+DIFFERENT_PERIOD면 질문한 기간도 날짜로 받아 되묻기 선택지로 씀(#1123).
 """
 
 import json
@@ -20,7 +21,7 @@ from app.analysis_agent.models import (
 )
 from app.judgment.models import ApiModel
 
-PROMPT_VERSION = "analysis@5"
+PROMPT_VERSION = "analysis@6"
 HISTORY_TURNS = 6  # 맥락 파악에 쓰는 최근 이전 대화 수
 WEEKDAYS = "월화수목금토일"
 # 웹 학부모 일일 리포트와 같은 표시 문구 (ParentReports.tsx)
@@ -40,6 +41,9 @@ CONTEXT_LABELS = {
 class Classification(ApiModel):
     intent: Intent
     scope_issue: ScopeIssue
+    # DIFFERENT_PERIOD일 때 질문한 기간. 날짜로 정할 수 없으면 null (#1123)
+    asked_from: date | None = None
+    asked_to: date | None = None
 
 
 CLASSIFY_SYSTEM = """\
@@ -69,6 +73,12 @@ scope_issue:
   예: 오늘이 2026-11-10이고 골라 둔 범위가 2026-11-10 ~ 2026-11-10이면 "오늘"은 NONE,
   "어제"는 DIFFERENT_PERIOD다. 골라 둔 범위가 2026-11-09 ~ 2026-11-09이면 "어제"가 NONE이다.
 - 바꾼 날짜 범위가 골라 둔 범위와 다르면 DIFFERENT_PERIOD이다.
+
+asked_from·asked_to:
+- DIFFERENT_PERIOD이면 질문한 기간의 첫날과 마지막 날을 YYYY-MM-DD로 쓴다.
+  예: 오늘이 2026-11-26(목)이면 "이번 주"는 2026-11-23 ~ 2026-11-29,
+  "지난달"은 2026-10-01 ~ 2026-10-31이다.
+- 날짜로 정할 수 없거나 DIFFERENT_PERIOD가 아니면 둘 다 null이다.
 """
 
 ANSWER_SYSTEM = """\

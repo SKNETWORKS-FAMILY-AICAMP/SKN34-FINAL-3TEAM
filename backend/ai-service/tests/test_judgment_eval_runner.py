@@ -9,9 +9,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.bootstrap import create_app
+from app.dependencies import get_llm
 from app.judgment.extractor import Extraction
 from app.llm.base import LlmError
-from app.llm.providers import get_llm
 from tests.fakes import FakeLlm
 
 ROOT = Path(__file__).resolve().parents[3]
