@@ -126,7 +126,7 @@ class ThemeDraftConcurrencyTest {
         val release = CountDownLatch(1)
         given(ai.generate(anyRequest())).willAnswer {
             calling.countDown()
-            release.await(30, TimeUnit.SECONDS) // 실제로는 최대 16분
+            release.await(30, TimeUnit.SECONDS) // 실제로는 최대 27분
             ThemeDraftFixtures.response(ThemeDraftFixtures.output(input))
         }
         val worker = Executors.newSingleThreadExecutor()

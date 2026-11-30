@@ -11,6 +11,7 @@ import com.sagomungchi.learning.mission.domain.InputType
 import com.sagomungchi.learning.mission.domain.MissionSource
 import com.sagomungchi.learning.mission.domain.MissionView
 import com.sagomungchi.learning.mission.service.MissionService
+import com.sagomungchi.learning.theme.client.AiRecentTheme
 import com.sagomungchi.learning.theme.client.AiThemeDraftRequest
 import com.sagomungchi.learning.theme.client.AiThemeElementCode
 import com.sagomungchi.learning.theme.client.AiThemeMission
@@ -224,7 +225,7 @@ class ThemeDraftService(
     }
 
     /**
-     * 생성 1회 (state-diagram 3.5.1): 점유할 초안이 없으면 false. 점유는 문장 하나로 커밋하고 ai 호출은 트랜잭션 밖(16분 동안 DB 연결을
+     * 생성 1회 (state-diagram 3.5.1): 점유할 초안이 없으면 false. 점유는 문장 하나로 커밋하고 ai 호출은 트랜잭션 밖(27분 동안 DB 연결을
      * 잡지 않음), 저장은 점유한 리스가 그대로일 때만(작업이 중간에 죽으면 리스가 지나 다른 레플리카가 다시 맡고 그 시도는 세지 않음)
      */
     fun generateNext(now: Instant): Boolean {
@@ -289,13 +290,21 @@ class ThemeDraftService(
             log.warn("theme draft {} ai call failed: {}", draft.id, error.failureCode)
             return ThemeDraftAttempt.AiFailed(error.failureCode)
         }
-        val output = response.output()
-        response.failure?.let { return ThemeDraftAttempt.CheckFailed(output, listOf(it), response.versions) }
-        val reasons = ThemeDraftRules.learningFailures(output, draft.input, draft.grade, standards)
-        return if (reasons.isEmpty()) {
-            ThemeDraftAttempt.Passed(output, response.versions)
-        } else {
-            ThemeDraftAttempt.CheckFailed(output, listOf(ThemeFailure(ThemeDraft.LEARNING, reasons)), response.versions)
+        // 응답 처리 중 예상 밖 예외(목록 안 null 등)도 시도로 센다: 안 세면 GENERATING으로 남아 리스마다 유료 호출을 끝없이 반복
+        return try {
+            val output = response.output()
+            response.failure?.let { return ThemeDraftAttempt.CheckFailed(output, listOf(it), response.versions) }
+            // #971: 성취기준 후보는 ai가 고른 코드 하나로(검사·채택은 고른 코드로, 성공하면 입력도 바꿔 저장)
+            val chosen = ThemeDraftRules.chosenInput(draft.input, output)
+            val reasons = ThemeDraftRules.learningFailures(output, chosen, draft.grade, standards)
+            if (reasons.isEmpty()) {
+                ThemeDraftAttempt.Passed(output, response.versions, chosen)
+            } else {
+                ThemeDraftAttempt.CheckFailed(output, listOf(ThemeFailure(ThemeDraft.LEARNING, reasons)), response.versions)
+            }
+        } catch (error: RuntimeException) {
+            log.warn("theme draft {} ai response handling failed: {}", draft.id, error.javaClass.simpleName)
+            ThemeDraftAttempt.AiFailed("AI_BAD_RESPONSE")
         }
     }
 
@@ -314,11 +323,28 @@ class ThemeDraftService(
                 inputType = mission.inputType,
                 standards = mission.standardCodes.map { AiThemeStandard(it, standards.getValue(it).statement) },
                 elementCodes = DraftRules.elementCodes(mission.thinkingType, mission.inputType).map { AiThemeElementCode(it.code, it.label, it.description) },
+                chooseStandard = mission.candidate,
             )
         },
         previousFailures = draft.previousFailures,
         regenerate = regenerate,
+        // 부분 다시 생성은 원래 테마를 그대로 써서 보내지 않음
+        recentThemes = if (regenerate == null) recentThemes(draft) else emptyList(),
     )
+
+    /**
+     * 같은 학년 지난 26주 테마(#971 반복 막기, 사용자 결정 2026-11-26): 주마다 초안 하나(채택 먼저), 주제·정답·
+     * 돕는 사람 호칭. 호칭 칸은 ai 안에서만 써 저장 결과에 없어 대화에서 말한 사람 중 등장인물·뭉치를 뺀 이름으로 씀
+     */
+    private fun recentThemes(draft: ThemeDraft): List<AiRecentTheme> =
+        repository.findRecentOutputs(draft.grade, draft.weekStart.minusWeeks(RECENT_THEME_WEEKS), draft.weekStart)
+            .mapNotNull { past ->
+                val output = past.output ?: return@mapNotNull null
+                val cast = output.theme?.characters.orEmpty().map { it.name }.toSet() + MUNGCHI
+                val helpers = output.dialogues.flatMap { it.lines }.map { it.speaker.trim() }
+                    .filter { it.isNotEmpty() && it !in cast }.distinct().take(MAX_HELPERS)
+                AiRecentTheme(past.weekStart, past.input.topic, output.theme?.answer, helpers)
+            }
 
     /**
      * 유형 5개 입력: 고른 유형은 그대로, 비운 유형은 자동 규칙(그 학년·학기 후보 풀, 그 학년 최근 4주 초안 코드는 피함). 고를 수 없으면 null.
@@ -346,7 +372,10 @@ class ThemeDraftService(
         } else {
             emptyList()
         }
-        return ThemeDraftRules.autoStandards(grade, requested, recent, pools, Random.Default)?.let { ThemeDraftInput(chosenTopic, it) }
+        // #971(사용자 결정 2026-11-25): 자동으로 고른 유형은 같은 규칙으로 후보를 더 붙여 ai 작가가 테마에 맞는 하나를 고름
+        return ThemeDraftRules.autoStandards(grade, requested, recent, pools, Random.Default)
+            ?.let { ThemeDraftRules.withCandidates(it, requested, recent, pools, Random.Default) }
+            ?.let { ThemeDraftInput(chosenTopic, it) }
     }
 
     /**
@@ -359,6 +388,7 @@ class ThemeDraftService(
         return seeds.choose(
             weekStart, topics(seeds.recentWeeks), sameWeek, Random.Default,
             lastWeekTopics = topics(1), roleTopics = topics(ThemeTopicSeeds.ROLE_WEEKS),
+            placeNameTopics = topics(ThemeTopicSeeds.PLACE_NAME_WEEKS),
         )
     }
 
@@ -379,5 +409,12 @@ class ThemeDraftService(
 
         /** 주제 길이 상한 (기준안, learning.md #438 절) */
         const val MAX_TOPIC = 100
+
+        /** ai에 넘기는 지난 테마 범위(#971): 같은 종류가 대개 4주 넘어 돌아와 4주로는 정답 반복을 못 막음 */
+        const val RECENT_THEME_WEEKS = 26L
+
+        /** 지난 테마 하나에서 넘기는 호칭 상한(ai 칸 상한 20) */
+        const val MAX_HELPERS = 20
+        private const val MUNGCHI = "뭉치"
     }
 }

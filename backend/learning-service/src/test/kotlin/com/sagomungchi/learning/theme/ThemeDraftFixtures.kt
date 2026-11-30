@@ -131,7 +131,7 @@ object ThemeDraftFixtures {
             ),
             missions = ThemeDraftRules.DAY_TYPES.map { (day, type) ->
                 val mission = input.missions.single { it.thinkingType == type }
-                GeneratedThemeMission(day, type, draft(type, mission.inputType, mission.standardCodes.first()))
+                GeneratedThemeMission(day, type, draft(type, mission.inputType, mission.standardCodes.first()), standardCodes = mission.standardCodes.take(1)) // 실제 ai처럼 고른 코드 하나(#971)
             },
             dialogues = listOf(GeneratedDialogue(ThemeDay.MON, listOf(DialogueLine("뭉치", "어디 갔지?"), DialogueLine("토리", "같이 찾자!")))),
             images = ThemeDraftRules.SCENES.associateWith { key(it) },

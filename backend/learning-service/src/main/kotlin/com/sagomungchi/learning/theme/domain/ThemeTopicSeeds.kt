@@ -193,6 +193,7 @@ class ThemeTopicSeeds(val places: ThemePlaces) {
         random: Random,
         lastWeekTopics: List<String> = emptyList(),
         roleTopics: List<String> = emptyList(),
+        placeNameTopics: List<String> = emptyList(),
     ): String {
         val season = Season.of(weekStart)
         val inSeason = places.places.filter { it.eventsIn(season).isNotEmpty() }
@@ -206,7 +207,11 @@ class ThemeTopicSeeds(val places: ThemePlaces) {
 
         val placeUse = recent.withIndex().associate { (index, p) -> (p.type to p.place) to index }
         val candidates = inSeason.filter { it.type == type }
-        val place = fresh(candidates.filter { it.open().isNotEmpty() }.ifEmpty { candidates }, random) { placeUse[it.type to it.place] }
+        // #971(사용자 결정 2026-11-26): 같은 장소 이름이 최근 PLACE_NAME_WEEKS주 안에 다른 종류로 쓰였으면 피함(마을 떡집이
+        // 장난꾸러기 다음 주 비밀 재료로 나오던 것). 남는 곳이 없으면 그대로(가장 오래전 곳)
+        val recentNames = placeNameTopics.mapNotNull { parse(it)?.place }.toSet()
+        val openPlaces = candidates.filter { it.open().isNotEmpty() }.ifEmpty { candidates }
+        val place = fresh(openPlaces.filter { it.place !in recentNames }.ifEmpty { openPlaces }, random) { placeUse[it.type to it.place] }
 
         val eventUse = recent.withIndex().associate { (index, p) -> p.key to index }
         val event = fresh(place.open().ifEmpty { place.eventsIn(season) }, random) { eventUse[Triple(type, place.place, it.target)] }
@@ -224,6 +229,9 @@ class ThemeTopicSeeds(val places: ThemePlaces) {
     companion object {
         /** 같은 학년에서 쓴 역할을 다시 쓰지 않는 기간(주, 기준안 #634: 탐정 쏠림 #437 실측 19건 중 13건) */
         const val ROLE_WEEKS: Long = 4
+
+        /** 장소 이름을 다른 종류에서도 피하는 주(#971 기준안, 계산: 4주 안 같은 장소 10% → 2%) */
+        const val PLACE_NAME_WEEKS: Long = 8
 
         // 끝 칸 갈래·성격은 선택(#782 기준안, 확인 전): "… / 대상 칸: 대상 / 갈래: 값 / 성격: 값·값". ai families.parse_topic과 같은 꼴
         private val NEW = Regex(

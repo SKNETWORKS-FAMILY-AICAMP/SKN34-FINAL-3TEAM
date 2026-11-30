@@ -85,6 +85,7 @@ interface ThemeDraftMapper {
         @Param("hideDiscarded") hideDiscarded: Boolean, @Param("comparisonPending") comparisonPending: Boolean): Long
     fun findInputs(@Param("grade") grade: ThemeGrade, @Param("from") from: LocalDate, @Param("until") until: LocalDate): List<ThemeDraftInput>
     fun findWeekInputs(@Param("weekStart") weekStart: LocalDate): List<ThemeDraftInput>
+    fun findRecentOutputs(@Param("grade") grade: ThemeGrade, @Param("from") from: LocalDate, @Param("until") until: LocalDate): List<ThemeDraftRow>
     fun claimNext(@Param("now") now: Instant, @Param("leaseUntil") leaseUntil: Instant): ThemeDraftRow?
     fun saveAttempt(@Param("d") draft: ThemeDraft, @Param("claimedLease") claimedLease: Instant): Int
     fun updateState(@Param("d") draft: ThemeDraft): Int
@@ -123,6 +124,10 @@ class ThemeDraftRepository(private val mapper: ThemeDraftMapper) {
 
     /** 그 학년의 적용 주가 [from, until)인 초안 입력 (자동 성취기준이 최근 코드를 피함) */
     fun findInputs(grade: ThemeGrade, from: LocalDate, until: LocalDate): List<ThemeDraftInput> = mapper.findInputs(grade, from, until)
+
+    /** 그 학년 [from, until) 주마다 결과가 있는 초안 하나(채택 먼저, 최근 주부터) — ai 반복 막기 칸(#971) */
+    fun findRecentOutputs(grade: ThemeGrade, from: LocalDate, until: LocalDate): List<ThemeDraft> =
+        mapper.findRecentOutputs(grade, from, until).map { it.draft() }
 
     /** 그 주 모든 학년 초안 입력(주제 씨앗을 같은 주 다른 초안과 겹치지 않게 고를 때) */
     fun findWeekInputs(weekStart: LocalDate): List<ThemeDraftInput> = mapper.findWeekInputs(weekStart)
