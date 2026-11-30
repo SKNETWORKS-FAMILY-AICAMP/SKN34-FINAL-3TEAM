@@ -968,3 +968,14 @@
   line-height: 1.45;
   box-shadow: none;
 }
+/* 낱말 도우미 출처(#1110): 말풍선마다 붙이지 않고 입력 칸 바로 위에 작은 회색 한 줄, "출처 보기"를 누르면 이번 대화에 나온 사전 목록 */
+#class-journal .st-word-cites { margin: 0; color: #5d6b68; font-size: 13px; }
+#class-journal .st-word-cites summary { display: inline; list-style: none; cursor: pointer; }
+#class-journal .st-word-cites summary::-webkit-details-marker { display: none; }
+#class-journal .st-word-cites-open { text-decoration: underline; text-underline-offset: 3px; }
+#class-journal .st-word-cites summary:focus-visible { outline: 3px solid var(--st-ink); outline-offset: 2px; border-radius: 4px; }
+#class-journal .st-word-cites ul { display: grid; gap: 4px; margin: 6px 0 0; padding-left: 18px; }
+#class-journal .st-word-cites .st-word-cite { color: #4a4a45; font-size: 13px; }
+/* 말풍선 안 "사전에 적힌 뜻 보기"는 작은 글 단추 */
+#class-journal .st-word-answer .st-word-source summary { display: inline; font-family: var(--st-body); font-weight: 400; font-size: 13px; color: #4a4a45; text-decoration: underline; text-underline-offset: 3px; list-style: none; }
+#class-journal .st-word-answer .st-word-source summary::-webkit-details-marker { display: none; }

@@ -41,9 +41,17 @@ test('답변 작성 화면의 동행 캐릭터를 눌러 낱말을 물으면 쉬
   expect((await sent).postDataJSON()).toEqual({ question: '경험이 뭐야?' })
   await expect(panel.getByText('경험은 내가 직접 해 보거나 겪어 본 일이야.', { exact: true })).toBeVisible()
   await expect(panel.getByText('예: 캠핑은 재미있는 경험이었어.', { exact: true })).toBeVisible()
+  // 출처는 말풍선마다 붙이지 않고 입력 칸 위 한 줄로 한 번만(#1110). "출처 보기"를 누르면 이번 대화에 나온 사전 이름·라이선스 링크
+  await expect(panel.locator('.st-word-answer .st-word-cite')).toHaveCount(0)
+  const cites = panel.locator('.st-word-cites')
+  await expect(cites).toHaveCount(1)
+  await expect(cites.locator('summary')).toHaveText('뜻은 국립국어원 사전에서 가져와 쉬운 말로 바꿨어요 · 출처 보기')
+  await expect(panel.getByRole('link', { name: '표준국어대사전' })).toBeHidden()
+  await cites.locator('summary').click()
   await expect(panel.getByRole('link', { name: '표준국어대사전' })).toHaveAttribute('href', 'https://kdict.korean.go.kr/standard')
   await expect(panel.getByRole('link', { name: 'CC BY-SA 2.0 KR' })).toHaveAttribute('href', 'https://creativecommons.org/licenses/by-sa/2.0/kr/')
-  await expect(panel.getByText('쉬운 말로 바꿈', { exact: false })).toBeVisible()
+  // 말풍선 안 "사전에 적힌 뜻 보기"는 그대로
+  await expect(panel.locator('.st-word-answer summary', { hasText: '사전에 적힌 뜻 보기' })).toHaveCount(1)
   await expect(input).toHaveValue('')
 
   await input.fill('이 문제 답 알려 줘')
