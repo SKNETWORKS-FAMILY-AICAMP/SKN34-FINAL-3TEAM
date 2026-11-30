@@ -324,7 +324,7 @@ Karpenter는 트래픽을 보지 않고 Pending Pod가 생길 때만 노드를 �
 
 ## 9. AWS 데모 부하 시험 1차 (#361)
 
-2026-11-05, k6로 CloudFront → ALB → core에 단계별 부하. Karpenter·HPA 적용 전. 2차(#384)는 [9.14](#914-aws-데모-부하-시험-2차-hpakarpenter-확장축소-384-2026-11-18).
+2026-11-05, k6로 CloudFront → ALB → core에 단계별 부하. Karpenter·HPA 적용 전. 2차(#384)는 [9.14](#914-aws-데모-부하-시험-2차-hpakarpenter-확장축소-384-2026-11-18). learning 인덱스 뒤 3차(#1140)는 [9.39](#939-aws-데모-부하-시험-3차-learning-인덱스-뒤-재측정-1140-2026-12-01).
 
 조건: core replica 1(CPU limit 1, Hikari 풀 10), RDS db.t4g.small, LLM은 클러스터 안 스텁(지연 2.5~4초), 시험 계정 1개(자녀 3명). 시나리오 `evaluation/load/core-load.js`(browse 55%·learn 20%·notify 15%·analyze 10%).
 
@@ -2710,6 +2710,90 @@ B 이전이 12/2 이후로 밀려(#809) 2026-11-26부터 확인 계정을 **A**�
 **같은 확인에서 나온 것**
 
 - OPS-04 시험의 `llm-budget-80` DatasourceNoData는 `noDataState`가 경보로 설정돼 있어 지표 수집이 끊긴 동안 울린 것이고, 실제 비용 80% 초과가 아니다. 2차 릴리스에서 #1088로 LLM 경보 6개의 `noDataState`를 `OK`로 바꿨다([9.36](#936-2차-릴리스-a-배포와-보호-규칙-첫-digest-pr-1084-2026-11-2627))
+
+## 9.39 AWS 데모 부하 시험 3차: learning 인덱스 뒤 재측정 (#1140, 2026-12-01)
+
+9.14(#384)에서 DB 부하의 약 82%였던 learning 쿼리 두 개에 인덱스 3개(#775, learning V22)를 넣은 뒤, A 계정에서 같은 조건으로 다시 쟀다. 인덱스 효과는 그동안 kind 실행 계획(3,300 → 13ms, [learning 41절](learning.md#41-학습-기록되묻기-조회-인덱스-775-2026-11-18))으로만 확인했었다. 측정은 2026-12-01 01:28~01:57 KST.
+
+### 9.39.1 조건
+
+| 항목 | 2차(11-18) | 3차(12-01) |
+|---|---|---|
+| 진입 주소 | CloudFront 기본 도메인 | `https://www.sagomungchi.co.kr` (같은 CloudFront → ALB → core) |
+| 시나리오 | `core-load.js` browse 55%·learn 20%·notify 15%·analyze 10%, 30초 증가 + 5분 유지 | 같음 |
+| 단계 | 50~1000 VU | 200·300·400·600 VU. 400·600은 2차와 같이 `P95_API_MS=10000`·`MAX_API_ERROR_RATE=0.05` |
+| 시험 계정 | `load21`~`load214`(초5 자녀 3명씩 42명) | `load31`~`load314`(같은 구성). 자녀마다 결제 없는 시험 구독(7일, 분석 하루 5,000회)·보호자 공유 켬 |
+| LLM | 클러스터 안 스텁(2.5~4초), ai `OPENAI_BASE_URL`만 스텁 | 같음 |
+| RDS | `db.t4g.small` | 같음. learning V22 인덱스 적용(`followup`·`hint_usage` 인덱스 존재를 `pg_indexes`로 확인) |
+| HPA·풀 | core·learning·ai 최소 1·최대 3·CPU 70%, Hikari 10 | 같음(바꾸지 않음) |
+| 시작 전 | — | RDS CPU 5~6%, CPU 크레딧 576(상한) |
+
+### 9.39.2 단계별 결과
+
+괄호는 2차(9.14.2) 같은 단계 값이다.
+
+| 항목 | 200 | 300 | 400 | 600 |
+|---|---|---|---|---|
+| RDS CPU 최대 (%) | 32 (58) | **52** (72) | **68** (98) | 91 (98) |
+| API p95 (ms) | 233 (238) | **322** (1,042) | **331** (1,984) | 1,363 (4,935) |
+| API 오류 | 6/22,156 | 14/32,791 | 4/43,772 | 28/57,296 |
+| 판정 SSE p95 (초) | 7.8 (7.7) | 7.8 (9.6) | 7.8 (13.2) | 9.9 (22.7) |
+| 학습 성공 | 1,170/1,170 | 1,764/1,764 | 2,347/2,347 | 2,920/2,920 |
+| 분석 성공 | 135/135 | 198/198 | 266/266 | 392/393 |
+| 전체 요청 | 23,661 | 34,983 | 46,645 | 60,929 |
+| DB 풀 대기 최대 core/learning | 0/0 | 0/0 (—/18) | 0/14 (—/36) | 21/48 |
+| RDS 연결 최대 | 67 | 68 | 68 | 68 |
+
+- 300명 RDS CPU가 72 → 52%, API p95가 1,042 → 322ms로 줄었다. 2차에서 포화였던 400명이 68%로 내려갔다.
+- 2차는 400명과 600명의 요청 수가 약 3.8만으로 같았다(처리량 한계, 9.14.2). 3차는 인원에 비례해 4.7만 → 6.1만으로 늘었다.
+- 600명은 동작하지만(오류 0.05%, 학습 100%) RDS CPU가 5분 내내 90~91%였고 API p95가 1초 기준을 넘었다. 200~400명의 CPU 증가가 거의 직선이라 80% 안쪽 여유는 대략 450~500명이다.
+- CPU 크레딧은 최저 560, `CPUSurplusCreditsCharged`는 0이었다. 600명 부하가 몇 시간 이어지면 t4g 기준선(20%)으로 크레딧이 줄어든다.
+- 판정 p95 7.8초는 스텁 지연 두 번(판정·되묻기)이 포함된 값이라 DB 영향이 아니다.
+
+### 9.39.3 Performance Insights (01:30~01:55, 5분 평균 / 최대 AAS)
+
+| 구분 | 값 |
+|---|---|
+| 사용자 | core_app 0.69 / 1.88, learning_app 0.63 / 1.98. 2차는 learning이 대부분(9.14.6) |
+| 대기 | CPU 0.69 / 2.15, `Client:ClientRead` 0.24, `Lock:transactionid` 0.15 / 0.57, `IO:WalSync` 0.14, `LWLock:WALWrite` 0.10 |
+| 상위 SQL 1 | learning 학습 기록 목록(`attempt` + 미션 제목 + EXISTS 하위 쿼리) 0.28 / 1.18 |
+| 상위 SQL 2 | core `user_account … FOR UPDATE`(`AccountAccessService.lockParent`) 0.18 / 0.69 |
+| 상위 SQL 3 | `COMMIT` 0.15 |
+| 상위 SQL 4·5 | core 현재 동의서 조회(`ConsentAccessMapper`의 `current_documents`·`current_guardian`) 0.13 + 0.08 |
+
+- 인덱스 뒤에도 학습 기록 목록은 1위지만, DB 부하가 core·learning으로 고르게 나뉘었다.
+- 보호자 행 잠금 경합은 시험 계정 14개에 VU가 몰린 구조라 실제보다 크게 나왔을 수 있다.
+- 추가 개선 후보와 검토는 #1141.
+- PI 원자료는 7일 보존이라 측정 직후 JSON으로 저장했다(작업자 PC 결과 폴더).
+
+### 9.39.4 시험 도구에서 고친 것
+
+| 문제 | 조치 |
+|---|---|
+| `collect_metrics.py` Prometheus 조회가 모두 `CalledProcessError`. Prometheus Pod에 `kube-state-metrics` 사이드카가 붙어 `kubectl exec`의 기본 컨테이너가 바뀜 | `-c prometheus` 지정. 수정본으로 A 클러스터 600명 구간 조회 확인(JVM·DB 풀 지표 수집, 오류 0) |
+| `core-load.js` `setupTimeout` 60초가 계정 14개(보호자 14 + 학생 PIN 42 로그인 + 미션 조회)에 부족해 첫 실행이 시작되지 못함 | 기본 300초, `SETUP_TIMEOUT`으로 변경 가능 |
+| Argo CD selfHeal이 `kubectl set env`를 되돌림(#859 이후) | README에 ApplicationSet·루트·앱 자동 동기화 정지·복구 절차 추가 |
+
+### 9.39.5 운영 변경과 원복
+
+| 변경 | 원복·정리 | 확인 |
+|---|---|---|
+| ApplicationSet `applicationsSync: create-delete`, 루트·`prod-ai-service` 자동 동기화 해제(01:05) | 필드 제거·`automated` 복구(02:00) | 앱 18개 Synced/Healthy |
+| `llm-stub` Deployment·Service·NetworkPolicy 2개(01:07) | 같은 파일로 delete | `part-of=load-test` 자원 0 |
+| ai `OPENAI_BASE_URL`=스텁(01:08) | `OPENAI_BASE_URL-` | 값 없음, rollout 완료 |
+| 시험 구독 42건(`product_snapshot.demoAccount=load-20261201`) | 해지·이용 기간 당일 종료 | CANCELED 42 |
+| 시험 계정 `load31`~`load314`(자녀 42명) | **남겨 둠**(재측정용, `is_demo`라 집계 제외) | — |
+| 일회용 DB Pod·ConfigMap | 실행마다 delete | 0 |
+
+- 바꾸지 않은 것: HPA·Hikari·NodePool 값, RDS 사양. 부하로 Karpenter 노드 1대와 HPA 3개까지 늘었고 이후 자동 축소에 맡겼다.
+- 비용: 단가 기준 약 $1~1.5(A 종료 지연 고정비가 대부분, 추가 노드 약 $0.06, 요청 요금 $0.2~0.5, RDS 초과 크레딧 0).
+
+### 9.39.6 한계
+
+- 가상 사용자는 1~3초마다 요청해 실제 학생보다 훨씬 무겁다. "600명"은 실사용자 600명이 아니다.
+- LLM은 스텁이라 실제 LLM 지연·비용은 빠졌다. 임베딩은 실제 OpenAI를 불렀다(소량).
+- 2단계(`db.t4g.medium` 비교)는 400명이 68%라 하지 않았다.
+- 시험 계정이 14개라 보호자 단위 잠금·이용 기록 경합은 실제보다 크다.
 
 ## 10. 근거 링크
 

@@ -49,7 +49,8 @@ const NAMES = ['me', 'reports', 'report_detail', 'notifications', 'conversations
 const observe = Object.fromEntries(NAMES.map((name) => [`http_req_duration{name:${name}}`, ['max>=0']]))
 export const options = {
   scenarios,
-  setupTimeout: '60s',
+  // 계정 14개면 보호자·학생 로그인 56건과 미션 조회로 60초를 넘는다(#1140). SETUP_TIMEOUT으로 바꿀 수 있다.
+  setupTimeout: __ENV.SETUP_TIMEOUT || '300s',
   summaryTrendStats: ['avg', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
   thresholds: {
     ...observe,
