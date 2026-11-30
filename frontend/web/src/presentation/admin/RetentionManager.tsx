@@ -111,7 +111,9 @@ function ThemeEditor({
     : []
   const linkedMissions = useAdminQuery(['missions', 'theme-picker-linked', ...unlisted],
     (s) => Promise.all(unlisted.map((id) => adminApi.mission(id, s))), unlisted.length > 0)
-  const linkedChoices = (linkedMissions.error ? [] : (linkedMissions.data ?? [])).map(missionChoice)
+  // 보조 표시라 형식이 다른 응답은 버리고 기본 문구로 둔다(편집 화면 전체를 깨지 않게)
+  const linkedChoices = (linkedMissions.error ? [] : (linkedMissions.data ?? []))
+    .filter((m) => Array.isArray(m?.versions)).map(missionChoice)
   const unlistedLabel = (id: string) => {
     const c = linkedChoices.find((x) => x.id === id)
     if (!c) return '연결된 미션 · 미션 관리에서 게시 상태 확인'
