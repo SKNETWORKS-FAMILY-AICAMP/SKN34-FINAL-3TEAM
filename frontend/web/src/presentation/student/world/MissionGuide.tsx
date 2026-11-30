@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ThinkingTag } from './ThinkingTag.tsx'
 import { Volume2 } from 'lucide-react'
 import { ApiError } from '../../../data/apiClient.ts'
 import { isDemo, useMission } from '../../../data/classroom/useClassroom.ts'
@@ -111,7 +112,7 @@ export function MissionGuide({
         <PointCoin childId={child.id} />
       </div>
       {/* 말판(#1110 polish 2-2): 문제 푸는 흐름 공통 부품, 안내는 1칸. 단서 상자는 이번 주 테마 문제(THEME_DAY)일 때만 */}
-      <MissionBoard current={1} clue={context === 'THEME_DAY'} />
+      <MissionBoard current={1} clue={context === 'THEME_DAY'} type={m?.thinkingType} />
       {query.isPending && <p role="status">미션을 불러오고 있어요.</p>}
       <ErrorNotice error={query.error} retry={() => void query.refetch()} />
       {m && (
@@ -120,9 +121,9 @@ export function MissionGuide({
             <GuideArt mission={m} />
           </figure>
           <section className="mg-side">
-            <span className="mg-tag">
+            <ThinkingTag type={m.thinkingType} className="mg-tag">
               {studentThinkingLabels[m.thinkingType]} · {m.subject} · 초{m.grade}
-            </span>
+            </ThinkingTag>
             <h1 id="mg-title" className="st-title-mix mg-title" ref={title} tabIndex={-1}>
               {m.title}
             </h1>

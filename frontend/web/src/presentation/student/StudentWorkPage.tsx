@@ -1,4 +1,5 @@
 import type { LearningMission } from '../../domain/learning.ts'
+import { ThinkingTag } from './world/ThinkingTag.tsx'
 import { Volume2 } from 'lucide-react'
 import { comparisonAnswerText } from '../../domain/learning.ts'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -609,7 +610,7 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
           <PointCoin childId={session?.child?.id} />
         </div>
       </header>
-      <MissionBoard current={boardStep} clue={clueReward} />
+      <MissionBoard current={boardStep} clue={clueReward} type={a.mission.thinkingType} />
       <div className="sw-flow" data-step={boardStep}>
       {writing && draft ? (
         // 쓰기(#1110 add2 10' 뭉치와 주고받기): 왼쪽 뭉치 + 뭉치 말풍선(문제 그림·문제·읽어 주기·생각 열기·낱말 물어보기),
@@ -620,7 +621,7 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
               <MissionScene mission={a.mission} pause />
               <div className="sw-qbox">
                 <span className="sw-qtag st-visually-hidden" aria-hidden="true">{a.themeScene ? '오늘의 문제' : '문제'}</span>
-                <p className="sw-qcard-tag">{a.mission.subject} · {studentThinkingLabels[a.mission.thinkingType]}{isDemo ? ' · 화면 시연' : ''}</p>
+                <ThinkingTag as="p" type={a.mission.thinkingType} className="sw-qcard-tag">{a.mission.subject} · {studentThinkingLabels[a.mission.thinkingType]}{isDemo ? ' · 화면 시연' : ''}</ThinkingTag>
                 {/* 테마 문제는 그날 대화 마지막 줄(뭉치가 오늘 문제로 잇는 말)을 함께(#807) */}
                 {hook && <p className="sw-hook">{hook.speaker} · {hook.text}</p>}
                 <h2 className="sw-question">
@@ -1512,7 +1513,7 @@ function MissionHead({ mission }: { mission: Attempt['mission'] }) {
         </span>
       )}
       <div className="sw-mhead-text">
-        <p className="sw-mhead-kicker">{mission.subject} · {studentThinkingLabels[mission.thinkingType]}{isDemo ? ' · 화면 시연' : ''}</p>
+        <ThinkingTag as="p" type={mission.thinkingType} className="sw-mhead-kicker">{mission.subject} · {studentThinkingLabels[mission.thinkingType]}{isDemo ? ' · 화면 시연' : ''}</ThinkingTag>
         <p className="sw-mhead-q">{sentenceLines(mission.question)}</p>
       </div>
     </section>

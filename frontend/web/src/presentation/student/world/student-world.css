@@ -949,3 +949,22 @@
   #class-journal .cj-app-student .st-world .st-empty-face .st-companion { width: 110px; }
   #class-journal .cj-app-student .st-world .st-empty-title { font-size: 22px; }
 }
+
+/* 생각 유형 태그(#1110 polish B, ThinkingTag): 연한 유형 색 바탕 + 같은 계열 진한 글자(대비 7:1 넘음). 읽기 전용이라 테두리 없음.
+   유형 이름을 보여 주던 줄(미션 고르기 카드·미션 안내·흐름 문제 카드·공책·친구 생각·추억 앨범·주말 되돌아보기·생각 활동)만 */
+#class-journal#class-journal .st-world .st-type-tag {
+  display: inline-block;
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: 0;
+  padding: 3px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--st-type-bg);
+  color: var(--st-type-ink);
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
+  line-height: 1.45;
+  box-shadow: none;
+}

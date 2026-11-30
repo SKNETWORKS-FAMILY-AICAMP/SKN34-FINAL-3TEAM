@@ -1,4 +1,7 @@
+import type { CSSProperties } from 'react'
 import { useMyPoints } from '../../../data/retention/queries.ts'
+import type { ThinkingType } from '../../../domain/classroom.ts'
+import { thinkingHue } from '../../../domain/studentLook.ts'
 import { Companion } from './Companion.tsx'
 import { useLook } from './lookContext.ts'
 import { STEPS } from './missionSteps.ts'
@@ -8,11 +11,12 @@ import { STEPS } from './missionSteps.ts'
  * 칸 이름은 STEPS 그대로. 지난 칸 ✓(크림), 지금 칸 노랑 위 뭉치, 다음 칸 번호(흰 바탕). 화면 읽기는 "5단계 중 2단계, 답변 쓰기".
  * 길 끝 보상 상자는 단계가 아니라 "이 문제를 마치면 받는 것": 이번 주 테마 문제를 처음 풀 때만 단서 1개.
  * 포인트 숫자는 넣지 않는다(MissionDone과 같은 까닭: 화면은 실제로 쌓인 포인트를 알 수 없음).
+ * 지금 칸 바깥 4px 테두리는 이 미션의 생각 유형 색(thinkingHue, #1110 polish B). 유형을 모르면(안내를 불러오는 중) 테두리 없음
  */
-export function MissionBoard({ current, clue }: { current: number; clue: boolean }) {
+export function MissionBoard({ current, clue, type }: { current: number; clue: boolean; type?: ThinkingType }) {
   const { companion, worn } = useLook()
   return (
-    <div className="sw-board">
+    <div className="sw-board" style={type ? ({ '--sw-board-type': thinkingHue[type] } as CSSProperties) : undefined}>
       <ol className="sw-board-path" aria-label="미션 단계">
         {STEPS.map((name, i) => {
           const n = i + 1

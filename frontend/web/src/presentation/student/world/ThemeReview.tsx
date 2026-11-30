@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { ThinkingTag } from './ThinkingTag.tsx'
 import { useRecordReviewView, useWeeklyTheme } from '../../../data/retention/queries.ts'
 import type { Child } from '../../../domain/classroom.ts'
 import { studentThinkingLabels } from '../../../domain/classroom.ts'
@@ -101,7 +102,7 @@ export function ThemeReview({ child, onJournal, onEnding, onHome, onStartTheme }
                   <button type="button" className="tw-review-card" aria-label={`${dayName(d.day)} ${title} ${act}`}
                     onClick={() => open(d.missionId, done ? 'THEME_REVIEW' : 'THEME_DAY')}>
                     {src ? <img src={src} alt="" /> : <span className="tw-row-art" aria-hidden="true"><ReviewClueIcon /></span>}
-                    <span className="tw-review-meta">{dayName(d.day)} · {studentThinkingLabels[d.thinkingType]}</span>
+                    <ThinkingTag type={d.thinkingType} className="tw-review-meta">{dayName(d.day)} · {studentThinkingLabels[d.thinkingType]}</ThinkingTag>
                     <strong>{title}</strong>
                     <span className="tw-review-state" data-state={done ? 'done' : doing ? 'doing' : 'todo'}>
                       <i aria-hidden="true" />{done ? '마무리했어요' : doing ? '푸는 중이에요' : '아직 안 풀었어요'}

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ThinkingTag } from './ThinkingTag.tsx'
 import { displayPeriods, useMissions } from '../../../data/classroom/useClassroom.ts'
 import { ThinkingActivityList } from './ThinkingActivities.tsx'
 import type { Child, Mission, ThinkingType } from '../../../domain/classroom.ts'
@@ -87,9 +88,9 @@ export function StudentMissions({
                 <SceneArt mission={m} decorative />
               )}
             </figure>
-            <p className="st-kicker">
+            <ThinkingTag as="p" type={m.thinkingType} className="st-kicker">
               {m.subject} · {studentThinkingLabels[m.thinkingType]}
-            </p>
+            </ThinkingTag>
             <h2>{m.title}</h2>
             <p className="st-question">{m.question}</p>
             {/* 카드 전체를 누른다(#1110 v3 A4): 진짜 단추 "열기 →"의 누르는 칸을 카드 전체로 넓힌다(제목 h2는 그대로) */}
