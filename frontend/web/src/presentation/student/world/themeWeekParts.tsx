@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { candidateFacts } from '../../../domain/retention.ts'
+import { candidateFace } from './candidateFace.ts'
 import type { WeeklyTheme, WeeklyThemeDay } from '../../../domain/retention.ts'
 import { Companion } from './Companion.tsx'
 import { useLook } from './lookContext.ts'
@@ -31,11 +32,25 @@ export function CandidateFacts({ theme, candidate }: { theme: WeeklyTheme; candi
     <ul className="tw-known" aria-label={`${candidate}에 대해 알아낸 것`}>
       {facts.map((f) => (
         <li key={f.feature} data-revealed={!f.learned || undefined}>
-          {f.feature} · <b>{f.value}</b>
+          {/* 단서 모음은 두 칸(왼쪽 질문 회색 · 오른쪽 값 굵게), 가운데 점은 화면 읽기용(#1110 clues) */}
+          <span className="tw-known-q">{f.feature}</span><span className="tw-known-dot"> · </span><b>{f.value}</b>
           {!f.learned && <small className="tw-known-tag"> 엔딩 뒤 공개</small>}
         </li>
       ))}
     </ul>
+  )
+}
+
+/**
+ * 후보 얼굴 동그라미(#1110 clues 수사 보드): 목업 테마 후보는 얼굴 그림(candidateFace), 그 밖에는 이름 첫 글자.
+ * 이름은 옆 글이 알려 주므로 그림은 화면 읽기에서 숨긴다.
+ */
+export function CandidateFace({ name, size }: { name: string; size: number }) {
+  const src = candidateFace(name)
+  return (
+    <span className="tw-face" style={{ width: size, height: size }} data-letter={src ? undefined : true} aria-hidden="true">
+      {src ? <img src={src} alt="" /> : name.trim().slice(0, 1)}
+    </span>
   )
 }
 

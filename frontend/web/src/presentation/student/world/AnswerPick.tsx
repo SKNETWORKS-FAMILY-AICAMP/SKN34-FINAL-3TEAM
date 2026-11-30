@@ -13,7 +13,7 @@ import './theme-week.css'
 
 const TILTS = ['-1.5deg', '1deg', '1.5deg', '-1deg']
 
-/** 왼쪽 "이번 주 단서" 줄 목록(시안 AnswerPick): 그날 미션 그림·단서·빠진 후보(줄 긋기) 또는 "빠지는 후보 없음 · 힌트". */
+/** 왼쪽 "이번 주 단서" 줄 목록(시안 AnswerPick): 그날 미션 그림·단서·제외된 후보(줄 긋기) 또는 "제외된 후보 없음 · 힌트". */
 function ClueRows({ theme, image }: { theme: WeeklyTheme; image: (missionId: string) => string | null }) {
   return (
     <ol className="tw-clue-rows">
@@ -27,8 +27,8 @@ function ClueRows({ theme, image }: { theme: WeeklyTheme; image: (missionId: str
               <span className="tw-row-text">{d.clue ?? `${dayName(d.day)} 문제를 마치면 열려요.`}</span>
               {d.clue && (
                 <span className="tw-row-outs">
-                  {(d.rulesOut ?? []).map((c) => <s key={c}>{c} 빠짐</s>)}
-                  {d.rulesOut?.length === 0 && <i>빠지는 후보 없음 · 힌트</i>}
+                  {(d.rulesOut ?? []).map((c) => <s key={c}>{c} 제외</s>)}
+                  {d.rulesOut?.length === 0 && <i>제외된 후보 없음 · 힌트</i>}
                 </span>
               )}
             </div>
@@ -40,7 +40,7 @@ function ClueRows({ theme, image }: { theme: WeeklyTheme; image: (missionId: str
 }
 
 /**
- * 큰 질문 정답 고르기(#487·#590 시안 AnswerPick). 한 주에 한 번, 단서로 빠진 후보도 고를 수 있다.
+ * 큰 질문 정답 고르기(#487·#590 시안 AnswerPick). 한 주에 한 번, 단서로 제외된 후보도 고를 수 있다.
  * 맞히면 그 자리에서 "이야기의 끝 보기", 틀리면 토요일(프리미엄 일요일)에 금요일 문제를 다시 풀어 마무리하면 엔딩(#484).
  * 단계 판정은 domain pickStage(금요일 문제 학습 완료부터, 사용자 결정 2026-11-12).
  */
@@ -117,8 +117,8 @@ export function AnswerPick({ child, onHome, onEnding, onJournal, onStartTheme }:
                     data-out={out || undefined} style={{ rotate: TILTS[i % TILTS.length] }}
                     onClick={() => { setSel(c); setTried(false) }}>
                     <strong>{c}</strong>
-                    <span className="tw-pill">{out ? '단서로 빠졌어요' : '남은 후보'}</span>
-                    {/* 알아낸 것은 남은 후보만(빠진 후보는 "단서로 빠졌어요"로 충분, 한 화면에 담기게) */}
+                    <span className="tw-pill">{out ? '단서로 제외' : '남은 후보'}</span>
+                    {/* 알아낸 것은 남은 후보만(제외된 후보는 "단서로 제외"로 충분, 한 화면에 담기게) */}
                     {!out && <CandidateFacts theme={theme} candidate={c} />}
                   </button>
                 )
@@ -128,7 +128,7 @@ export function AnswerPick({ child, onHome, onEnding, onJournal, onStartTheme }:
 
           {stage === 'READY' && !confirm && !result && (
             <div className="tw-pick-decide">
-              <p>단서로 빠진 후보도 고를 수는 있어요. 정답 고르기는 <b>한 주에 한 번</b>이라 고르면 바꿀 수 없어요.</p>
+              <p>단서로 제외된 후보도 고를 수는 있어요. 정답 고르기는 <b>한 주에 한 번</b>이라 고르면 바꿀 수 없어요.</p>
               {tried && !sel && <p role="alert" className="tw-warn">후보를 하나 골라 주세요.</p>}
               <button type="button" className="tw-go tw-go-big" disabled={pick.isPending}
                 onClick={() => (sel ? setConfirm(true) : setTried(true))}>
