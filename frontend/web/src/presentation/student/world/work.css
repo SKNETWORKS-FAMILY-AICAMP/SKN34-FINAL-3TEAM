@@ -2171,7 +2171,8 @@
   top: calc(var(--sw-board-dot) / 2 - 2px);
   right: calc(100% + 8px);
   width: calc(var(--sw-board-gap) - 16px);
-  border-top: 4px dashed #b9d8ec;
+  /* 아직 안 간 길: 흰 점선(바탕 #bfdff6과 #b9d8ec가 거의 같아 안 보였음). 지나온 길은 아래 #f0d9a6 */
+  border-top: 4px dashed #ffffff;
 }
 #class-journal .st-world .sw-board-path > li[data-state="done"] + li::before { border-top-color: #f0d9a6; }
 #class-journal .st-world .sw-board-dot {
