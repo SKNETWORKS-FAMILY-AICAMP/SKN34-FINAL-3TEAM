@@ -12,7 +12,9 @@ import { setMockSubscription } from '../src/mocks/fixtures/payments.ts'
 import { ApiError } from '../src/data/apiClient.ts'
 import { toMemoryBookApiError } from '../src/data/memoryBook/api.ts'
 import { memoryBookLabel } from '../src/domain/payment.ts'
+import { existsSync } from 'node:fs'
 import {
+  MEMORY_BOOK_SAMPLE_PDF,
   MemoryBookError,
   memoryBookFailedReason,
   memoryBookFailure,
@@ -27,6 +29,11 @@ import {
 } from '../src/domain/memoryBook.ts'
 
 // 추억 그림책 (docs/proposals/memory-book.md): 학부모만 발급. 응답 읽기·오류 문구와 목업 계약. 가상 값만 쓴다.
+
+test('#1131 예시 그림책 링크는 public/demo에 실제로 있는 PDF를 가리킨다', () => {
+  assert.equal(MEMORY_BOOK_SAMPLE_PDF, '/demo/memory-book-sample.pdf')
+  assert.ok(existsSync(new URL(`../public${MEMORY_BOOK_SAMPLE_PDF}`, import.meta.url)))
+})
 
 const book = (over: Record<string, unknown> = {}) => ({
   bookId: 'b1', status: 'READY', failureCode: null, rounds: [{ themeId: 't1', weekStart: '2026-11-02' }],

@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { openDownload } from '../../data/memoryBook/api.ts'
 import { useCreateMemoryBook, useMemoryBookDownload, useMemoryBookRounds, useReadTogether } from '../../data/memoryBook/queries.ts'
 import type { Child } from '../../domain/classroom.ts'
-import { memoryBookFailedReason, memoryBookFailure, memoryBookLockedNotice, memoryBookShelfLocked, readTogetherLabel } from '../../domain/memoryBook.ts'
+import { MEMORY_BOOK_SAMPLE_PDF, memoryBookFailedReason, memoryBookFailure, memoryBookLockedNotice, memoryBookShelfLocked, readTogetherLabel } from '../../domain/memoryBook.ts'
 import type { MemoryBookRoundItem } from '../../domain/memoryBook.ts'
 import { weekLabel } from '../../domain/retention.ts'
 
@@ -13,6 +13,13 @@ const SHELF_COLUMNS = 4
 
 /** 무료·프리미엄 비교표 자리(#998, 이용권·결제 화면 섹션 id). 책장 잠금 안내가 여기로 간다(user-flow #997) */
 const comparePath = (childId: string) => `/parent/billing?childId=${encodeURIComponent(childId)}#plan-compare`
+
+/** 예시 그림책(PDF, #1131): 책을 아직 못 만드는 부모가 생김새를 미리 본다. 새 탭, 화면 읽기에는 지어낸 예시임을 함께 읽는다 */
+function SampleBookLink() {
+  return <a className="cj-secondary premium-compare-link" href={MEMORY_BOOK_SAMPLE_PDF} target="_blank" rel="noopener noreferrer">
+    예시 그림책 보기<span className="memory-shelf-sr"> (PDF, 지어낸 예시)</span>
+  </a>
+}
 
 /** Use the supplied image, or a readable title cover when no illustration exists. */
 function Cover({ round, lockedIssue }: { round: MemoryBookRoundItem; lockedIssue: boolean }) {
@@ -113,7 +120,8 @@ export function ParentMemoryBooks({ child }: { child: Child }) {
           회차 목록을 불러오지 못했습니다. <button type="button" disabled={rounds.isFetching} onClick={() => void rounds.refetch()}>다시 불러오기</button>
         </p>
       )}
-      {shelf && items.length === 0 && lockedCount === 0 && <p className="muted">아직 받은 기념 액자가 없습니다. 한 주 테마 다섯 문제를 모두 마치면 생깁니다.</p>}
+      {/* 유료 빈 책장은 예시 그림책 링크를 문장 뒤에(무료는 아래 안내 줄에 있음) */}
+      {shelf && items.length === 0 && lockedCount === 0 && <p className="muted">아직 받은 기념 액자가 없습니다. 한 주 테마 다섯 문제를 모두 마치면 생깁니다.{!locked && <> <SampleBookLink /></>}</p>}
       {shelf && items.length === 0 && lockedCount > 0 && <p className="muted">최근 4주에는 새로 받은 액자가 없어요. 이전 회차의 액자 {lockedCount}개는 아래 잠긴 책으로 표시됩니다.</p>}
       {shelf && (items.length > 0 || lockedCount > 0) && (
         <ul className="memory-shelf" aria-label={locked ? '최근 4주 그림책 표지' : '그림책을 발급할 수 있는 회차'}>
@@ -144,7 +152,7 @@ export function ParentMemoryBooks({ child }: { child: Child }) {
       </nav>}
       {shelf && locked && (
         <p className="memory-shelf-notice" role="note">
-          <span>{memoryBookLockedNotice(lockedCount)}</span><Link className="cj-secondary premium-compare-link" to={comparePath(child.id)}>프리미엄 혜택보기 <ArrowRight size={16} aria-hidden="true" /></Link>
+          <span>{memoryBookLockedNotice(lockedCount)}</span><Link className="cj-secondary premium-compare-link" to={comparePath(child.id)}>프리미엄 혜택보기 <ArrowRight size={16} aria-hidden="true" /></Link><SampleBookLink />
         </p>
       )}
       {notice && <p role="alert">{notice}</p>}
