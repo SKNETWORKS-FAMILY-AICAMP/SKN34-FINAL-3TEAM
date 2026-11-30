@@ -611,7 +611,7 @@ async function expectComparison(page: Page) {
   await expect(rows.filter({ hasText: '대표 답변 설명' })).toHaveCount(1)
   await expect(rows.filter({ hasText: '추억 그림책' })).toContainText('한 주를 엮은 그림책')
   await expect(rows.filter({ hasText: '추억 그림책' })).toContainText('전체 보기 + 발급 하루 3권')
-  await expect(rows.filter({ hasText: '추억 그림책' })).toContainText('최근 4주 표지 보기')
+  await expect(rows.filter({ hasText: '추억 그림책' })).toContainText('표지만 · 최근 4주')
   await expect(rows.filter({ hasText: '기록에 물어보기' })).toContainText('하루 30회')
   await expect(rows.filter({ hasText: '주간 테마' })).toContainText('월~일')
   await expect(compare).toContainText('월 14,900원')

@@ -140,27 +140,43 @@ def memory_book_view(book: dict) -> dict:
                     for line in day.get("dialogue") or []
                 ],
                 "attempt": attempt,
-                # 넓은 쪽(#1047): 오른쪽 칸에 카드 1개뿐인 날·안내 문장뿐인 날(문제가 바뀜)
-                "wide": attempt is None or len(attempt["steps"]) <= 1,
                 "highlight": day["day"] == grown,
             }
         )
-    # 목차: 표지가 1쪽, 요일·끝·저녁 질문은 각자 새 쪽에서 시작한다(템플릿 break-before).
+    # 목차 첫 계산: 표지가 1쪽, 요일·끝·저녁 질문은 각자 새 쪽에서 시작한다(템플릿 break-before).
     # 엔딩 전이면 끝 쪽 없이 안내 한 줄과 저녁 질문이 한 쪽에 들어간다.
+    # 한 날이 넘쳐 쪽이 늘면 renderer가 PDF에서 실제 쪽(anchor)을 읽어 고친다(#1131).
     toc = [
         {
             "label": day["dayLabel"],
             "title": day["title"],
             "page": 2 + index,
             "highlight": day["highlight"],
+            "anchor": f"day-{day['day']}",
         }
         for index, day in enumerate(days)
     ]
     next_page = 2 + len(days)
     if seen:
-        toc.append({"label": "끝", "title": "이야기의 끝", "page": next_page, "highlight": False})
+        toc.append(
+            {
+                "label": "끝",
+                "title": "이야기의 끝",
+                "page": next_page,
+                "highlight": False,
+                "anchor": "ending",
+            }
+        )
         next_page += 1
-    toc.append({"label": "함께", "title": EVENING_TITLE, "page": next_page, "highlight": False})
+    toc.append(
+        {
+            "label": "함께",
+            "title": EVENING_TITLE,
+            "page": next_page,
+            "highlight": False,
+            "anchor": "closing",
+        }
+    )
     return {
         "toc": toc,
         "title": book["title"],
