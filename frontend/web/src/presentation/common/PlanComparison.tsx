@@ -40,7 +40,7 @@ export function PlanComparison({ id, heading: Heading = 'h2' }: { id?: string; h
       </tbody>)}
     </table>}
     {/* 예시 그림책(#1131): 표가 있을 때만. 실제 아이 책이 아님을 글과 화면 읽기로 알린다 */}
-    {table && <p className="plan-compare-sample">추억 그림책은 이렇게 생겼어요 · <a href={MEMORY_BOOK_SAMPLE_PDF} target="_blank" rel="noopener noreferrer">예시 그림책 보기(PDF)<span className="plan-compare-hidden"> (지어낸 예시)</span></a></p>}
+    {table && <p className="plan-compare-sample">추억 그림책은 이렇게 생겼어요<a className="cj-secondary premium-compare-link" href={MEMORY_BOOK_SAMPLE_PDF} target="_blank" rel="noopener noreferrer">예시 그림책 보기(PDF)<span className="plan-compare-hidden"> (지어낸 예시)</span></a></p>}
   </section>
 }
 

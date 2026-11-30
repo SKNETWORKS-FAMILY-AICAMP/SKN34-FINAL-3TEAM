@@ -2,7 +2,7 @@
 .plan-compare { background:white; border:1px solid #dce2dd; border-radius:8px; padding:24px; margin:0 0 24px; min-width:0; scroll-margin-top:24px; }
 .plan-compare > h2, .plan-compare > h3 { margin:0 0 16px; font-size:17px; font-weight:600; }
 .plan-compare > p { margin:0; color:#536057; }
-.plan-compare > .plan-compare-sample { margin-top:12px; }
+.plan-compare > .plan-compare-sample { margin-top:12px; display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
 .plan-compare-table { width:100%; border-collapse:collapse; table-layout:fixed; font-size:15px; line-height:1.5; color:#202522; }
 .plan-compare-table th, .plan-compare-table td { padding:10px 12px; border-bottom:1px solid #e7ebe8; text-align:left; vertical-align:top; overflow-wrap:anywhere; }
 .plan-compare-table thead th { width:28%; border-bottom:2px solid #252c28; font-weight:600; }

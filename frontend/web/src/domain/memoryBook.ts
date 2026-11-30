@@ -134,8 +134,8 @@ export function memoryBookLockedNotice(lockedCount: number): string {
     : '그림책 만들기와 지난 그림책 모아 보기는 프리미엄에서 할 수 있어요.'
 }
 
-/** 예시 그림책 PDF(실제 아이 책이 아님, #1131). 무료 책장·비교표에서 그림책 생김새를 미리 보여 준다 */
-export const MEMORY_BOOK_SAMPLE_PDF = '/demo/memory-book-sample.pdf'
+/** 예시 그림책 PDF(실제 아이 책이 아님, #1131). 무료 책장·비교표에서 그림책 생김새를 미리 보여 준다. 브라우저 PDF 보기가 1쪽(표지)부터 열도록 `#page=1` */
+export const MEMORY_BOOK_SAMPLE_PDF = '/demo/memory-book-sample.pdf#page=1'
 
 /** 만드는 중이면 몇 초마다 다시 본다 */
 export const MEMORY_BOOK_POLL_MS = 3000

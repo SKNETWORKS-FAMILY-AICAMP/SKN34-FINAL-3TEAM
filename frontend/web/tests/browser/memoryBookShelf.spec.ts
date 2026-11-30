@@ -10,7 +10,7 @@ async function login(page: Page) {
 }
 /** 예시 그림책(#1131): 데모 PDF를 새 탭으로, 앞 창에 손대지 못하게 */
 async function expectSampleLink(link: Locator) {
-  await expect(link).toHaveAttribute('href', '/demo/memory-book-sample.pdf')
+  await expect(link).toHaveAttribute('href', '/demo/memory-book-sample.pdf#page=1')
   await expect(link).toHaveAttribute('target', '_blank')
   await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
 }
