@@ -64,9 +64,8 @@ function createDeck(title) {
   const paper = (fill = S.paper, radius = 0.16, line) => ({
     text: { text: "", options: { shape: pres.shapes.ROUNDED_RECTANGLE, x: F, y: F, w: W - 2 * F, h: H - 2 * F, fill: { color: fill }, rectRadius: radius, line: line || { type: "none" } } },
   });
-  const footerLogo = () => ({ image: { path: asset(LOGO_FILE), x: W - X - 0.95, y: H - F - 0.5, w: 0.95, h: 0.95 * LOGO.h / LOGO.w } });
   const slideNo = (color, fontFace) => ({ x: X, y: H - F - 0.48, w: 0.8, h: 0.3, fontSize: 11, color, fontFace });
-  const titlePh = (opts) => ({ placeholder: { options: { name: "title", type: "title", x: X, y: 0.62, w: CW - 1.2, h: 0.85, fontSize: 34, color: S.ink, align: "left", valign: "middle", margin: 0, ...opts }, text: "" } });
+  const titlePh = (opts) => ({ placeholder: { options: { name: "title", type: "title", x: X, y: 0.41, w: CW - 1.2, h: 0.85, fontSize: 34, color: S.ink, align: "left", valign: "middle", margin: 0, ...opts }, text: "" } });
 
   pres.defineSlideMaster({
     title: "COVER", background: { color: S.frame },
@@ -86,14 +85,13 @@ function createDeck(title) {
   });
   pres.defineSlideMaster({
     title: "CONTENT", background: { color: S.frame },
-    objects: [paper(), footerLogo(), titlePh()],
+    objects: [paper(), titlePh()],
     slideNumber: slideNo(S.sub, S.body),
   });
   pres.defineSlideMaster({
     title: "SCREEN_PARENT", background: { color: TOKENS.parent.bg },
     objects: [
       paper(TOKENS.parent.panel, 0.08, { color: TOKENS.parent.line, width: 1 }),
-      footerLogo(),
       titlePh({ fontFace: TOKENS.parent.font, bold: true, fontSize: 30, color: TOKENS.parent.ink }),
     ],
     slideNumber: slideNo(TOKENS.parent.muted, TOKENS.parent.font),
@@ -102,7 +100,6 @@ function createDeck(title) {
     title: "SCREEN_ADMIN", background: { color: TOKENS.admin.side },
     objects: [
       paper(TOKENS.admin.bg, 0.08),
-      footerLogo(),
       titlePh({ fontFace: TOKENS.admin.font, bold: true, fontSize: 30, color: TOKENS.admin.ink }),
     ],
     slideNumber: slideNo(TOKENS.admin.muted, TOKENS.admin.font),

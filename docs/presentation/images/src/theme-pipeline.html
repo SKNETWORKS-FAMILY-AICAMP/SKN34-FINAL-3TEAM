@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>주간 테마 파이프라인</title>
+<!-- 26번 슬라이드 "사람이 반복 확인할 일을 코드로" 그림 자리(7.3×4.75in 카드, 안쪽 6.98×4.43in, 가로:세로 1.57) -->
+<!-- 원천: backend/ai-service/app/theme_draft/graph.py, docs/report/ai.md 17.1·17.6·23.2·23.5 -->
+<!-- 색·글꼴: docs/presentation/theme-design.md 1절(학생 "맑은 하늘"). 주황은 코드 검사 단계에만 씀 -->
+<!-- PNG 출력(2배 해상도):
+  chrome --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=2 --virtual-time-budget=3000 \
+    --window-size=1160,740 --screenshot=../theme-pipeline.png file:///<절대경로>/theme-pipeline.html -->
+<style>
+  :root { --ink:#0F3B36; --sub:#3F5A66; --line:#1F4E6B; --soft:#EEF7FF; --accent:#FF8A1F; --yellow:#FFD84D; --sky:#3EAFED; --sh:0 4px 0 rgba(31,78,107,.18); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: var(--ink); font-family: 'Gowun Dodum', 'Malgun Gothic', sans-serif; }
+  #c { position: relative; width: 1160px; height: 740px; overflow: hidden; }
+  .abs { position: absolute; }
+  .t { font-family: 'Black Han Sans', 'Malgun Gothic', sans-serif; font-weight: 400; }
+  .frame { left: 8px; top: 8px; width: 1144px; height: 724px; border: 3px solid var(--line); border-radius: 18px; background: #FBFDFF; }
+  .st { border: 2.5px solid var(--line); border-radius: 14px; background: #fff; box-shadow: var(--sh); padding: 14px 14px 0; }
+  .st.code { border-color: #C2410C; background: #FFF4E8; border-width: 3px; }
+  .st.human { border-style: dashed; box-shadow: none; background: #F6FBFF; }
+  .st .no { position: absolute; left: -12px; top: -14px; width: 32px; height: 32px; border-radius: 50%; background: var(--line); color: #fff; font-size: 18px; display: flex; align-items: center; justify-content: center; }
+  .st.code .no { background: var(--accent); color: var(--ink); }
+  .st .name { font-size: 27px; line-height: 1.1; }
+  .st .name small { font-family: 'Gowun Dodum', 'Malgun Gothic', sans-serif; font-size: 17px; color: var(--sub); margin-left: 4px; }
+  .st .node { font-family: Consolas, monospace; font-size: 14px; color: #6E8796; margin-top: 3px; }
+  .st ul { margin: 10px 0 0; padding: 0; list-style: none; }
+  .st li { font-size: 17px; line-height: 1.32; margin-bottom: 7px; padding-left: 13px; position: relative; letter-spacing: -.3px; word-break: keep-all; }
+  .st li::before { content: ''; position: absolute; left: 0; top: 9px; width: 6px; height: 6px; border-radius: 50%; background: var(--sky); }
+  .st.code li::before { background: var(--accent); }
+  .st li b { font-weight: 700; }
+  .chip { display: inline-block; border-radius: 999px; padding: 2px 11px; font-size: 15px; font-weight: 700; white-space: nowrap; }
+  .who { position: absolute; right: 10px; top: 12px; }
+  .llm { background: var(--soft); color: var(--line); border: 2px solid #CFE3F2; }
+  .rev { background: var(--yellow); color: var(--ink); }
+  .cd { background: var(--accent); color: var(--ink); }
+  .ppl { background: #fff; color: var(--ink); border: 2px dashed var(--line); }
+  .loop { background: #fff; color: #1F6E99; border: 2px solid var(--sky); font-size: 15px; }
+</style>
+</head>
+<body>
+<div id="c">
+  <div class="abs frame"></div>
+  <div class="abs t" style="left:28px;top:20px;font-size:29px">주간 테마 초안 그래프</div>
+  <div class="abs chip llm" style="left:310px;top:25px;font-size:16px">LangGraph · 요청 1번 = 그래프 1회</div>
+  <div class="abs" style="right:28px;top:25px;display:flex;gap:8px">
+    <span class="chip llm">LLM 생성</span><span class="chip rev">다른 모델 검토</span><span class="chip cd">코드 검사</span>
+  </div>
+</div>
+<script>
+const c = document.getElementById('c');
+function add(html) { c.insertAdjacentHTML('beforeend', html); }
+function stage(n, x, y, w, h, name, node, who, items, o = {}) {
+  const chips = { llm: '<span class="chip llm">LLM</span>', rev: '<span class="chip rev">검토 모델</span>', cd: '<span class="chip cd">코드</span>', ppl: '<span class="chip ppl">사람</span>' };
+  add(`<div class="abs st ${o.cls || ''}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">
+    <div class="no t">${n}</div><div class="who">${chips[who]}</div>
+    <div class="t name">${name}</div><div class="node">${node}</div>
+    <ul>${items.map(i => `<li>${i}</li>`).join('')}</ul></div>`);
+}
+
+// 1줄: 글 단계(계획 → 검사 → 미션×5 → 대화×5 → 검토). 카드 폭 196, 사이 30
+const R1 = 164, H1 = 262, W1 = 196, X1 = [30, 256, 482, 708, 934];
+stage(1, X1[0], R1, W1, H1, '계획', 'plan_theme', 'llm', [
+  '줄거리·후보 4개', '요일별 단서 조건(후보 특징 표)', '증거 종류는 코드가 배정']);
+stage(2, X1[1], R1, W1, H1, '검사', 'check_theme', 'cd', [
+  '<b>단서 논리</b>: 특징 표로 판정, 정답만 남는지', '<b>금지 컷</b>: 대상이 나오면 안 되는 컷에 그 이름', '단서마다 빠지는 후보도 코드가 계산'], { cls: 'code' });
+stage(3, X1[2], R1, W1, H1, '미션<small>×5</small>', 'generate_mission', 'llm', [
+  '요일마다 병렬', '생성 → 검사 → 검토', '수사 연결 문장을 문제 소재에 맞게 고쳐 씀']);
+stage(4, X1[3], R1, W1, H1, '대화<small>×5</small>', 'generate_dialogue', 'llm', [
+  '요일마다 병렬', '끝 두 줄(증거 발견·수사 연결)은 코드가 붙임']);
+stage(5, X1[4], R1, W1, H1, '검토', 'review_story', 'rev', [
+  '생성과 다른 모델', '이야기·단서·문제 확인', '사유에 따라 그 요일만 되돌림']);
+
+// 2줄: 그림·영상 단계 + 그래프 밖 사람. 카드 폭 252, 사이 30
+const R2 = 490, H2 = 186, W2 = 252, X2 = [30, 312, 594, 876];
+stage(6, X2[0], R2, W2, H2, '그림', 'generate_images', 'llm', [
+  '14장, 그림마다 검토', '실패한 그림만 다시']);
+stage(7, X2[1], R2, W2, H2, '영상', 'generate_videos', 'llm', [
+  '시작·종료 22.5초, 컷마다 검토', '멈춤은 코드가 판정']);
+stage(8, X2[2], R2, W2, H2, '움직임', 'generate_motion', 'llm', [
+  '자막·카메라 JSON', '범위 밖 숫자는 코드가 맞춤']);
+stage('✓', X2[3], R2, W2, H2, '관리자', '<span style="font-family:Gowun Dodum,Malgun Gothic;font-size:15px">그래프 밖 · 관리자 화면</span>', 'ppl', [
+  '초안 고르기·편성·게시', '경고는 상세 화면에서 확인'], { cls: 'human' });
+
+// 화살표: 본 흐름(진한 선), 다시 하기(하늘색 점선)
+const ax = [];
+X1.slice(0, 4).forEach(x => ax.push(`<path d="M${x + W1 + 3} ${R1 + H1 / 2} L${x + W1 + 26} ${R1 + H1 / 2}" class="m"/>`));
+X2.slice(0, 2).forEach(x => ax.push(`<path d="M${x + W2 + 3} ${R2 + H2 / 2} L${x + W2 + 26} ${R2 + H2 / 2}" class="m"/>`));
+ax.push(`<path d="M${X2[2] + W2 + 3} ${R2 + H2 / 2} L${X2[3] - 4} ${R2 + H2 / 2}" class="m" stroke-dasharray="7 5"/>`);
+// 검토 PASS → 그림
+const cx5 = X1[4] + W1 / 2, cx6 = X2[0] + W2 / 2;
+ax.push(`<path d="M${cx5} ${R1 + H1 + 5} L${cx5} 458 L${cx6} 458 L${cx6} ${R2 - 6}" class="m" fill="none"/>`);
+// 검사 → 계획(줄거리 다시), 검사 자기 고리(걸린 칸만), 검토 → 미션(그 요일만)
+const y0 = R1 - 4;
+ax.push(`<path d="M${X1[1] + 60} ${y0} C${X1[1] + 40} 104, ${X1[0] + 150} 104, ${X1[0] + 130} ${y0 - 2}" class="r"/>`);
+ax.push(`<path d="M${X1[1] + 160} ${y0} C${X1[1] + 190} 112, ${X1[1] + 110} 108, ${X1[1] + 128} ${y0 - 2}" class="r"/>`);
+ax.push(`<path d="M${X1[4] + 98} ${y0} C${X1[4] + 60} 84, ${X1[2] + 150} 84, ${X1[2] + 110} ${y0 - 2}" class="r"/>`);
+add(`<svg class="abs" style="left:0;top:0" width="1160" height="740">
+  <defs>
+    <marker id="am" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1F4E6B"/></marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#3EAFED"/></marker>
+  </defs>
+  <style>.m{stroke:#1F4E6B;stroke-width:3.5;fill:none;marker-end:url(#am)} .r{stroke:#3EAFED;stroke-width:3;fill:none;stroke-dasharray:8 6;marker-end:url(#ar)}</style>
+  ${ax.join('\n')}
+</svg>`);
+
+// 고리 이름표
+add(`<div class="abs chip loop" style="left:86px;top:84px">줄거리 다시</div>`);
+add(`<div class="abs chip loop" style="left:316px;top:84px">걸린 칸만 고쳐 씀</div>`);
+add(`<div class="abs chip loop" style="left:680px;top:64px">틀린 요일만 다시</div>`);
+add(`<div class="abs chip" style="left:${cx5 - 250}px;top:444px;background:#fff;color:var(--ink);border:2px solid var(--line);font-size:16px">통과 → 그림·영상 단계</div>`);
+add(`<div class="abs" style="left:30px;top:694px;font-size:16px;color:var(--sub)">실패한 부분만 사유를 넣어 다시 만듦(단계마다 상한 2회). 끝내 실패하면 실패 단계와 사유를 돌려주고 learning이 다시 요청</div>`);
+</script>
+</body>
+</html>

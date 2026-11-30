@@ -37,9 +37,6 @@ function notes(s, lines) {
 }
 function content(eb, title, master = "CONTENT") {
   const s = pres.addSlide({ masterName: master });
-  const font = master === "SCREEN_PARENT" ? P.font : master === "SCREEN_ADMIN" ? A.font : S.body;
-  const color = master === "SCREEN_PARENT" ? P.muted : master === "SCREEN_ADMIN" ? A.muted : S.sub;
-  eyebrow(s, eb, color, font);
   const size = master === "CONTENT" ? (title.length > 21 ? 30 : 34) : (title.length > 24 ? 26 : 30);
   s.addText(title, { placeholder: "title", fontSize: size });
   return s;
