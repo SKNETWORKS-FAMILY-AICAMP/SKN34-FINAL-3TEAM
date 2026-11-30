@@ -121,7 +121,7 @@ B에서는 런북 1·3·6단계(역할 14개, `app/internal` 7개, Pod Identity 
 
 초기 입력·설치 순서·미완료 선행 조건은 [prod 초기 배포 절차](../gitops/environments/prod/README.md#초기-배포-재현-절차-185), 단기 중단·데이터 보존·비용·재개 계획은 [EKS 데모 종료·축소안](../eks/README.md#데모-종료축소재개-실행안-185)을 따른다. 두 문서는 절차이며 신규 환경 재현이나 실제 축소 실행 결과가 아니다.
 
-웹 배포는 assets를 먼저 업로드하고 index.html을 마지막에 교체한다. 현재는 no-cache 응답이며 API 캐시는 비활성이다. 이전 해시 assets는 즉시 삭제하지 않는다. 코드 SHA·빌드 설정·S3 버전 및 이미지 digest를 함께 기록한다. 현재 core와 웹의 이용권 수정은 미커밋 상태이므로 소스 재현성 후속 작업이 필요하다.
+웹 배포는 assets를 먼저 업로드하고 index.html을 마지막에 교체한다. 2026-11-30부터 `.github/workflows/cd-web.yml`이 이 순서로 자동 배포한다([CD README 웹 배포](../cd/README.md#웹-배포-cd-web-s3cloudfront)). 현재는 no-cache 응답이며 API 캐시는 비활성이다. 이전 해시 assets는 즉시 삭제하지 않는다. 코드 SHA·빌드 설정·S3 버전 및 이미지 digest를 함께 기록한다. 현재 core와 웹의 이용권 수정은 미커밋 상태이므로 소스 재현성 후속 작업이 필요하다.
 
 Google OAuth의 승인된 origin은 위 HTTPS 주소, redirect URI는 `/api/v1/auth/google/callback`, `/api/v1/auth/google/reauth/callback`이다. Client secret은 `sagomungchi/demo/app/google`에만 두고 Git에 넣지 않는다.
 
@@ -299,7 +299,7 @@ Google OAuth의 승인된 origin은 위 HTTPS 주소, redirect URI는 `/api/v1/a
 
 1. #760(계획 `currentRelease: "none"`, `redeploy-app.ps1 -AllowInstall`, scoring·report SA를 chart가 만듦)이 develop에 병합돼 있다. 없으면 11/17처럼 첫 배포가 `release: not found`로 멈춘다.
 2. 계정 번호 교체 PR(아래 "A 계정 값 교체")을 develop에 병합한다. cd-release는 main SHA만 배포하고 `redeploy-app.ps1`이 계정 번호를 확인하므로, 이 교체와 6a단계 값 교체가 main에 들어가야 B에 배포된다(develop → main 릴리스, #623 시연 고정 버전).
-3. GitHub 변수(손으로, A 종료 뒤): Repository `CD_AWS_ROLE_ARN`·`CD_ECR_REGISTRY`·`CD_AWS_REGION`, Environment `prod` `CD_BASE_URL`(도메인이 같아 `https://www.sagomungchi.co.kr` 그대로, [CD README](../cd/README.md)). OIDC subject 설정은 저장소 단위라 바꾸지 않는다. Argo CD(#858) 방식이면 `CD_BASE_URL`은 비상용 Helm 경로만 쓰고, 경로 확인은 작업자 PC에서 `https://www.sagomungchi.co.kr`을 직접 준다. digest PR 저장소 설정(main 보호·CODEOWNERS, [CD README B2](../cd/README.md#b2-digest-pr-저장소-설정-858-관리자-손-작업-1004))은 11/26에 이미 적용돼 있어야 하며 계정과 무관해 다시 하지 않는다. main의 `images/<release>.json` 저장소 주소는 A 레지스트리로 남아 있으므로 B 첫 digest PR은 서비스 5개 전부와 `"jobs": ["tox-retrain"]`(재학습 이미지 파일도 A 주소, #985)을 넣고 `allowRepositoryChange=true`로 실행한다(16단계).
+3. GitHub 변수(손으로, A 종료 뒤): Repository `CD_AWS_ROLE_ARN`·`CD_ECR_REGISTRY`·`CD_AWS_REGION`(웹 배포 `CD_WEB_ROLE_ARN`·`WEB_BUCKET`·`WEB_DISTRIBUTION_ID`는 CloudFront가 생긴 뒤 11단계 전에), Environment `prod` `CD_BASE_URL`(도메인이 같아 `https://www.sagomungchi.co.kr` 그대로, [CD README](../cd/README.md)). OIDC subject 설정은 저장소 단위라 바꾸지 않는다. Argo CD(#858) 방식이면 `CD_BASE_URL`은 비상용 Helm 경로만 쓰고, 경로 확인은 작업자 PC에서 `https://www.sagomungchi.co.kr`을 직접 준다. digest PR 저장소 설정(main 보호·CODEOWNERS, [CD README B2](../cd/README.md#b2-digest-pr-저장소-설정-858-관리자-손-작업-1004))은 11/26에 이미 적용돼 있어야 하며 계정과 무관해 다시 하지 않는다. main의 `images/<release>.json` 저장소 주소는 A 레지스트리로 남아 있으므로 B 첫 digest PR은 서비스 5개 전부와 `"jobs": ["tox-retrain"]`(재학습 이미지 파일도 A 주소, #985)을 넣고 `allowRepositoryChange=true`로 실행한다(16단계).
 
 ### 선행 (A 계정, 11/25 A 종료 직전)
 
@@ -376,7 +376,7 @@ aws rds describe-db-snapshot-attributes --db-snapshot-identifier sagomungchi-dem
 | 8★ | DB 확인·모델 경로 | `demo_stack.py rds-bootstrap --kubeconfig <파일> --execute`(복원 DB라 DB·계정·`vector` 확장은 확인만, 멱등) → demo-db-oneoff로 `model_version` 활성 행과 `artifactUri` 조회 → **scoring 모델 경로 전환**(아래) | 활성 scoring 모델의 경로가 B 버킷에서 읽힘 | 30분 | 같음(master secret을 쓰므로 손으로, 훅으로 옮기지 않음). 경로 전환 전이면 `prod-scoring-service`만 Degraded로 남고 다른 앱 동기화는 막히지 않는다 |
 | 9★ | 첫 배포 | Argo CD(#857): root app이 ApplicationSet `sagomungchi-prod-apps`(wave 10, 플랫폼 뒤)를 만들고 Application `prod-<앱>` 6개가 main의 `<앱>.json` + `images/<앱>.json`으로 자동 동기화. core·learning·report-api는 PreSync로 NetworkPolicy `<앱>-migration` → Job `<앱>-migrate-<revision>` 뒤 앱. `kubectl -n argocd get applications`, `kubectl -n app get jobs` | migration Job 3개 Complete(복원 DB라 새 migration만 적용), Application 6개 Synced/Healthy(scoring은 8단계 결정에 따라). 경로 확인은 fixture 쿠키 때문에 실패할 수 있다(15단계) | 30~40분 | (이 행이 Argo CD 기준) 막히면 비상용 Helm: 해당 Application 자동 동기화를 끄고 cd-release 계획 `currentRelease: "none"`, `services` 5개, 승인 1명(`redeploy-app.ps1 -AllowInstall`, [prod README](../gitops/environments/prod/README.md#argo-cd-배포-857-2026-11-20)) |
 | 10 | 권한 정리 | 9단계 migration Job 3개 Complete 뒤 `rds-bootstrap --execute` 한 번 더(손으로) | 새 테이블 app 권한, 이력 테이블 app 권한 회수 | 5분 | 같음(master secret을 쓰므로 PostSync 훅으로 옮기지 않음, #857) |
-| 11 | 웹 | 9단계와 같은 main SHA로 `frontend/web`에서 `npm ci && npm run build`(11/19처럼 env 없음) → `aws s3 cp dist/assets s3://<web 버킷>/assets --recursive` → 그 밖 정적 파일 → `index.html`을 `--cache-control no-cache`로 마지막 → `aws cloudfront create-invalidation --distribution-id <ID> --paths "/*"`(Git Bash면 `MSYS_NO_PATHCONV=1`) | CloudFront index의 해시 파일이 로컬 빌드와 같은 sha256, 콘솔 오류 0 | 15분 | 같음(Argo CD는 S3를 다루지 않음) |
+| 11 | 웹 | **자동(cd-web, 2026-11-30)**: 먼저 웹 역할 `sagomungchi-demo-github-cd-web`을 만들고(`iam/github-cd-web-role.*`, 배포 ID는 4단계 값) 저장소 변수 `CD_WEB_ROLE_ARN`·`WEB_BUCKET`·`WEB_DISTRIBUTION_ID`를 넣는다([CD README 웹 배포 1회 설정](../cd/README.md#1회-설정-b-계정-손-작업)). 그다음 `gh workflow run cd-web.yml --ref main -f sha=<9단계 main SHA>` → prod 승인 → 빌드·업로드·무효화·sha256 확인을 workflow가 하고, 요약에 이전/새 `index.html` 버전·무효화 ID를 남긴다. 이후 digest PR 병합(images push)마다 같은 SHA로 자동 실행된다. **손으로(workflow를 못 쓸 때)**: 9단계와 같은 main SHA로 `frontend/web`에서 `npm ci && npm run build`(11/19처럼 env 없음) → `aws s3 cp dist/assets s3://<web 버킷>/assets --recursive` → 그 밖 정적 파일 → `index.html`을 `--cache-control no-cache`로 마지막 → `aws cloudfront create-invalidation --distribution-id <ID> --paths "/*"`(Git Bash면 `MSYS_NO_PATHCONV=1`). 되돌리기는 [CD README 웹 되돌리기](../cd/README.md#되돌리기) | CloudFront index의 해시 파일이 로컬 빌드와 같은 sha256(workflow는 자동 확인), 콘솔 오류 0 | 역할·변수 15분 + 실행 10분 | 같음(Argo CD는 S3를 다루지 않음) |
 | 12★ | ALB·API origin | `core-alb-network.json`은 플랫폼 Application wave 9 `prod-app-network`가 이미 적용했다(확인만). 검토한 core Ingress는 손으로(origin 헤더 실제 값은 Git 밖, Argo CD 대상 아님) → 새 ALB DNS로 CloudFront `/api/*` origin·behavior 추가(Google OAuth는 도메인이 같아 그대로) | `prod-app-network` Synced, prefix list만 허용, idle 120·XFF preserve, `/api/*` 응답 | 20분(11/17 실측 4분) | NetworkPolicy는 Application(#856), Ingress·CloudFront·OAuth는 손으로 |
 | 13★ | SageMaker | [위 절](#리포트-gemma-sagemaker-엔드포인트-746-2026-11-18)의 새 계정 순서: SG `sagomungchi-demo-sagemaker-explanation-sg`(ingress 없음, egress 443) → `sagemaker_explanation.py --profile <B> verify` → `apply --confirm-account <B 계정>` → `schedule` → 확인 뒤 `copies 0`. `manifest.json`은 2단계에서 같은 sha256으로 복사했으므로 `manifest --upload`는 하지 않는다(같은 키면 `PreconditionFailed`). #777 검사 이미지는 미정: 쓰기로 하면 ECR 저장소 추가·이미지 게시 뒤 apply, 아니면 지금처럼 AWS DLC | 엔드포인트 InService, ai Pod에서 호출 200(infra 9.13.9), IC 0대로 내림 | 40분(IC 9분 + 인스턴스) | 같음 |
 | 14 | 운영 데이터 | 스냅샷에 관리자·동의 문서·FREE 상품·모델 버전·성취기준 표·시연 학부모가 있다. 관리자 로그인, 모델 활성 상태·로딩(관리자 화면), 테마 그림 URL(learning presigned, B 버킷), 리포트 다운로드 | 모두 B 버킷에서 열림 | 20분 | 같음 |
@@ -450,13 +450,14 @@ scoring은 기동할 때 core의 활성 모델 목록을 받아 각 `artifactUri
 | 관측 Secret 2개(chart는 Application) | 7a(root app 전) | [관측 chart README](../gitops/charts/observability/README.md) | Secret만 손으로, chart·수집 정책은 Application(#856) |
 | `rds-bootstrap` 앞뒤 | 8·10 | RDS master secret을 쓰므로 workflow에 넣지 않음(#760) | 훅 후보 |
 | scoring 모델 경로 | 8 | 위 결정 | 같음 |
-| 웹 빌드·S3 업로드·무효화 | 11 | prod README "main 기준 core·웹 재배포" | 같음 |
+| 웹 역할 생성·저장소 변수 3개(배포 ID 필요) | 11 전(4단계 뒤) | [CD README 웹 배포](../cd/README.md#웹-배포-cd-web-s3cloudfront) | 같음 |
+| 웹 빌드·S3 업로드·무효화 | 11 | `cd-web.yml`(prod 승인). workflow를 못 쓰면 prod README "main 기준 core·웹 재배포" | 같음 |
 | ALB Ingress와 origin 헤더(Git 밖 실제 값, CloudFront와 양쪽 같게) | 12 | `core-ingress.redacted.json` | Ingress는 손으로 유지(헤더 실제 값이 Git 밖), `core-alb-network.json`은 Application(#856) |
 | CloudFront `/api/*` origin·behavior | 12 | 위 "외부 요청 흐름" | 같음 |
 | Google OAuth 승인 origin·redirect URI 2개 | 12 | 위 "배포·복구 유의 사항" | 같음 |
 | SageMaker SG·엔드포인트·예약 | 13 | 위 SageMaker 절 | 같음 |
 | fixture 쿠키·기기, 시연 주차 테마 | 15 | [CD README D](../cd/README.md#d-배포-후-경로-확인-fixture-작업자-pc에만) | 같음 |
-| GitHub 변수 4개 | 선행 3 | CD README | 일부는 Argo CD 저장소 연결로 바뀜 |
+| GitHub 변수 4개(+웹 3개) | 선행 3(웹 3개는 11단계 전) | CD README | 일부는 Argo CD 저장소 연결로 바뀜 |
 | EKS 공개 접근 CIDR에 작업자 IP | 6, IP가 바뀔 때마다 | 11/19 A 재배포에서 IP가 바뀌어 다시 추가함 | 같음 |
 
 ### A 계정 값 교체
