@@ -2322,7 +2322,7 @@
 }
 #class-journal#class-journal .st-world .sw-flow .sw-version > small { color: #7a5a1c; font-size: 15px; }
 #class-journal#class-journal .st-world .sw-flow .sw-version .cj-quote { padding: 0; border: 0; background: none; box-shadow: none; color: #0f3b36; font-size: 20px; font-weight: 400; line-height: 1.6; }
-#class-journal#class-journal .st-world .sw-flow .sw-feedback-panel { gap: 16px; padding: 0; border: 0; background: none; box-shadow: none; }
+#class-journal#class-journal .st-world .sw-flow .sw-feedback-panel { gap: 16px; padding: 0; border: 0 solid transparent; background: none; box-shadow: none; }
 /* 피드백 묶음: 뭉치는 말풍선 왼쪽 밖, 말풍선은 흰 바탕 + 부드러운 그림자 */
 #class-journal#class-journal .st-world .sw-flow .sw-feedback:not([data-waiting]) {
   position: relative;
@@ -2356,6 +2356,11 @@
 #class-journal#class-journal .st-world .sw-flow .sw-feedback .sw-trial { margin-left: auto; color: #4f6b78; font-size: 14px; white-space: nowrap; }
 #class-journal#class-journal .st-world .sw-flow .sw-feedback .sw-ask { margin: 0; padding: 0; border: 0; background: none; }
 #class-journal#class-journal .st-world .sw-flow .sw-feedback .sw-ask-text { margin: 0; color: #0f3b36; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: clamp(22px, 1.9vw, 28px); line-height: 1.5; word-break: keep-all; }
+/* 결과 전구("?"가 켜짐, 0.5초)는 말풍선 왼쪽 밖 뭉치 머리 위에(말풍선 제목·"AI 채점(시범)"·단추를 가리지 않게) */
+#class-journal#class-journal .st-world .sw-flow .sw-body-feedback .sw-found { top: -8px; bottom: auto; left: 88px; padding: 0; border: 0; background: none; }
+@media (max-width: 900px) {
+  #class-journal#class-journal .st-world .sw-flow .sw-body-feedback .sw-found { top: -10px; left: 58px; }
+}
 #class-journal .st-world .sw-fb-ribbon {
   position: absolute;
   top: -16px;
