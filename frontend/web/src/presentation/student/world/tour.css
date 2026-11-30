@@ -54,7 +54,7 @@
 }
 /* 초점 표시는 대사 말풍선 둘레에(#1093): 대화창 전체에 그리면 위로 튀어나온 얼굴·"그만 볼래" 위를 주황 선이 가로질렀다 */
 #class-journal .st-tour .st-tour-box:focus-visible { outline: none; }
-#class-journal .st-tour .st-tour-box:focus-visible .st-tour-bubble { outline: 4px solid var(--sk-accent); outline-offset: 4px; }
+#class-journal .st-tour .st-tour-box:focus-visible .st-tour-bubble { outline: 4px solid var(--st-ink); outline-offset: 4px; }
 /* 캐릭터 자리: 얼굴이 띠 위로 올라오고 이름표가 그 아래 */
 #class-journal .st-tour .st-tour-who {
   display: grid;
@@ -137,7 +137,7 @@
   cursor: pointer;
 }
 #class-journal .st-tour .st-tour-skip:hover { background: var(--sk-soft); }
-#class-journal .st-tour .st-tour-skip:focus-visible { outline: 4px solid var(--sk-accent); outline-offset: 2px; }
+#class-journal .st-tour .st-tour-skip:focus-visible { outline: 4px solid var(--st-ink); outline-offset: 2px; }
 #class-journal .st-tour-dock-top .st-tour-skip { top: auto; bottom: -26px; }
 @keyframes st-tour-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) {

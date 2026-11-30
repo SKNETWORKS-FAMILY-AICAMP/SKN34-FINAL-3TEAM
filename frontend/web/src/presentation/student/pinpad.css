@@ -1,6 +1,6 @@
 /* 학생 기기 로그인·PIN 키패드 (#59). 저학년 터치 기준: 버튼 56px 이상(PC 68px), 숫자 글자 24px 이상.
    새 디자인(#648, 설계 캔버스 Login·LoginSingle = SC-02-001~003): 밝은 하늘 틀 + 흰 종이, 크림 카드(#FFF1D6)·남청 선 3px·
-   아래로 떨어지는 옅은 그림자, 주황 주 버튼(위 글자는 진한 색). 제목은 학생 화면 공통 .st-title-mix(굵은 글꼴 + 바탕체 0.8배).
+   아래로 떨어지는 옅은 그림자, 주황 주 버튼(위 글자는 진한 색). 제목은 학생 화면 공통 .st-title-mix(BHS 40px, #1110 v2).
    화면 안 스크롤 없이 1440×900·768×1024·390×844 한 화면에 들어가게 한다(사용자 의견 2026-11-16).
    로고·서비스 문구는 두지 않는다(SC-02-001 Check Point). */
 
@@ -59,13 +59,8 @@
   max-width: 640px;
   text-align: center;
 }
-#class-journal .device-login .sl-plain-title {
-  margin: 0;
-  font-family: var(--st-display);
-  font-weight: 400;
-  font-size: clamp(30px, 3.4vw, 44px);
-  line-height: 1.15;
-}
+/* 글꼴·크기는 공통 큰 제목(.st-title-mix, BHS 40px, #1110 v2) */
+#class-journal .device-login .sl-plain-title { margin: 0; }
 #class-journal .sl-lead {
   margin: 0;
   max-width: 560px;
@@ -83,16 +78,16 @@
   box-sizing: border-box;
   border: 3px solid var(--sk-line);
   border-radius: 26px;
-  background: #fff1d6;
+  background: var(--st-cream);
   box-shadow: 0 6px 0 rgb(31 78 107 / 0.18);
 }
 /* 틀린 PIN·잠금·미설정·코드 형식 안내. 글로 상태를 알리고 진한 주황 테두리로 한 번 더 */
 #class-journal .sl-alert {
   margin: 0;
   padding: 8px 14px;
-  border: 2px solid #c2410c;
+  border: 2px solid var(--st-yellow-lip);
   border-radius: 12px;
-  background: #ffe3d3;
+  background: var(--st-cream);
   color: var(--sk-ink);
   font-weight: 700;
   font-size: 16px;
@@ -156,7 +151,6 @@
   width: 100%;
   text-align: center;
 }
-#class-journal .cj-app-student .st-world .device-login .st-title-mix { font-size: 60px; line-height: 1.05; }
 #class-journal .sl-register-form {
   width: min(420px, 100%);
   display: flex;
@@ -194,7 +188,7 @@
 }
 #class-journal .sl-register-form .device-code::placeholder { letter-spacing: 1px; font-size: 20px; }
 /* 기기 이름(필수, #683): 코드 아래에서도 눈에 띄게 주황 외곽선·연한 바탕, 비우고 보내면 빨간 테두리(develop #683 스타일을 새 디자인 폼에 옮김) */
-#class-journal .sl-register-form .device-name { border-color: #e07a3a; background: #fffaf5; }
+#class-journal .sl-register-form .device-name { border-color: var(--st-field); background: var(--st-cream); }
 #class-journal .sl-register-form .device-name::placeholder { color: #8a6a55; }
 #class-journal .sl-register-form .device-name[aria-invalid='true'] { border-color: #b3261e; background: #fff4f2; }
 
@@ -207,7 +201,6 @@
   width: 100%;
   text-align: center;
 }
-#class-journal .cj-app-student .st-world .device-login .sl-choose .st-title-mix { font-size: 84px; letter-spacing: -2px; }
 #class-journal .sl-profiles {
   list-style: none;
   margin: 0;
@@ -222,7 +215,7 @@
   padding: 26px 18px 20px;
   border: 3px solid var(--sk-line);
   border-radius: 28px;
-  background: #fff1d6;
+  background: var(--st-cream);
   box-shadow: 0 6px 0 rgb(31 78 107 / 0.18);
   color: var(--sk-ink);
   display: flex;
@@ -280,7 +273,6 @@
   min-width: 0;
   text-align: center;
 }
-#class-journal .cj-app-student .st-world .device-login .sl-hello .st-title-mix { font-size: 56px; }
 #class-journal .sl-buddy {
   width: 300px;
   height: 300px;
@@ -384,7 +376,7 @@
   min-height: 64px;
   border: 3px solid var(--sk-ink, #0f3b36);
   border-radius: 999px;
-  background: var(--sk-accent, #ff8a1f);
+  background: var(--st-yellow);
   color: var(--sk-ink, #0f3b36); /* 주황 위 글자는 진한 색(대비 5.2:1). 흰 글자는 2.36:1로 미달(#648) */
   font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   font-size: 26px;
@@ -407,9 +399,6 @@
   #class-journal .device-login { min-height: calc(100dvh - 20px); padding: 18px 20px 22px; border-radius: 26px; }
   #class-journal .sl-typing { gap: 24px 32px; }
   #class-journal .sl-buddy { width: 220px; height: 220px; }
-  #class-journal .cj-app-student .st-world .device-login .sl-hello .st-title-mix { font-size: 44px; }
-  #class-journal .cj-app-student .st-world .device-login .st-title-mix { font-size: 48px; }
-  #class-journal .cj-app-student .st-world .device-login .sl-choose .st-title-mix { font-size: 64px; }
   #class-journal .sl-profiles { gap: 20px; }
   #class-journal .device-login .sl-profile { width: 200px; }
 }
@@ -420,13 +409,11 @@
   #class-journal .sl-demo { padding: 4px 8px; gap: 4px 10px; font-size: 13px; }
   #class-journal .sl-demo-button, #class-journal .sl-demo-state select { min-height: 32px; padding: 0 10px; }
   #class-journal .sl-lead { font-size: 16px; line-height: 1.5; }
-  #class-journal .cj-app-student .st-world .device-login .st-title-mix { font-size: 34px; }
   #class-journal .sl-register { gap: 12px; }
   #class-journal .sl-register-form { padding: 16px; gap: 10px; }
   #class-journal .device-login .sl-go { min-height: 54px; font-size: 21px; }
 
   #class-journal .sl-choose { gap: 18px; }
-  #class-journal .cj-app-student .st-world .device-login .sl-choose .st-title-mix { font-size: 44px; letter-spacing: -1px; }
   #class-journal .sl-profiles { flex-direction: column; flex-wrap: nowrap; gap: 12px; width: 100%; }
   #class-journal .device-login .sl-profile {
     width: 100%;
@@ -456,7 +443,6 @@
   }
   #class-journal .sl-typing .sl-buddy { grid-row: span 3; width: 76px; height: 76px; border-width: 2px; }
   #class-journal .sl-buddy .st-companion { animation: none; }
-  #class-journal .cj-app-student .st-world .device-login .sl-hello .st-title-mix { font-size: 30px; }
   #class-journal .sl-typing .sl-note { font-size: 14px; }
   #class-journal .sl-typing .sl-pill { min-height: 40px; padding: 0 14px; font-size: 15px; }
   #class-journal .sl-pin { width: 100%; padding: 14px 16px; gap: 10px; border-radius: 24px; }
@@ -498,3 +484,9 @@
   border-radius: 12px;
   background: #fff;
 }
+
+/* ── PIN 화면 질감(#1110 v3): 뭉치는 동그라미 틀 없이, 알약 단추는 보조 단추, 확인은 주 단추(노랑+금색 아랫단) ── */
+#class-journal .st-world .sl-buddy { border: 0; border-radius: 0; background: none; }
+#class-journal .st-world .device-login .sl-pill { border: 2px solid var(--st-line); border-radius: 14px; background: #ffffff; box-shadow: 0 4px 0 var(--st-line); }
+#class-journal .st-world .device-login .sl-pill:hover { background: var(--st-sky); }
+#class-journal .st-world .device-login .pin-keys .pin-ok:not(:disabled) { border: 0; background: var(--st-yellow); box-shadow: 0 7px 0 var(--st-yellow-lip); }

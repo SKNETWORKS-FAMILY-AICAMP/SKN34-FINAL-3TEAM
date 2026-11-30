@@ -92,10 +92,11 @@ export function StudentMissions({
             </p>
             <h2>{m.title}</h2>
             <p className="st-question">{m.question}</p>
+            {/* 카드 전체를 누른다(#1110 v3 A4): 진짜 단추 "열기 →"의 누르는 칸을 카드 전체로 넓힌다(제목 h2는 그대로) */}
             <div className="st-card-foot">
-              <span className="st-status">{statusLabel(m)}</span>
-              <button type="button" className="st-button st-primary" data-open-mission={m.id} onClick={() => onOpen(m)}>
-                미션 열기
+              <span className="st-status" data-state={m.status ?? 'NOT_STARTED'}><i aria-hidden="true" />{statusLabel(m)}</span>
+              <button type="button" className="st-card-open" data-open-mission={m.id} onClick={() => onOpen(m)} aria-label={`${m.title} 미션 열기`}>
+                열기<span aria-hidden="true"> →</span>
               </button>
             </div>
           </article>

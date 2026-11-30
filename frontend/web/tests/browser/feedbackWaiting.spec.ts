@@ -62,7 +62,7 @@ const box = (page: Page) => page.locator('.ux-feedback[role=status]')
 const anim = (page: Page, sel: string) => page.locator(sel).first().evaluate(e => getComputedStyle(e).animationName)
 /**
  * 결과가 올 때까지 시험 시계를 멈추고 0.2초씩 넘긴다. 멈춘 채 한 번에 크게 넘기면 그 뒤에 목업이 거는 타이머(결과 보내기)가 안 돌고,
- * 그냥 흐르게 두면 "찾았다!"(0.55초)가 확인 전에 사라질 수 있어서
+ * 그냥 흐르게 두면 결과 전구(0.55초, #1110 v2에서 "찾았다!" 글자는 뺌)가 확인 전에 사라질 수 있어서
  */
 async function untilResult(page: Page, maxMs = 15_000) {
   await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 1_000)
@@ -70,7 +70,7 @@ async function untilResult(page: Page, maxMs = 15_000) {
 }
 const bubble = (page: Page) => page.locator('.sw-wait-bubble')
 
-test('40초 늦는 피드백: 문구가 차례로 바뀌고 결과가 오면 바로 피드백 상자, "찾았다!"는 잠깐만', async ({ page }) => {
+test('40초 늦는 피드백: 문구가 차례로 바뀌고 결과가 오면 바로 피드백 상자, 결과 전구는 잠깐만', async ({ page }) => {
   await page.clock.install()
   await login(page)
   const attemptId = await openAttempt(page)
@@ -155,7 +155,7 @@ test('40초 늦는 피드백: 문구가 차례로 바뀌고 결과가 오면 바
   await expect(page.locator('.sw-wait-heart')).toHaveCount(0)
   await expect(bubble(page)).toHaveText('조금 오래 걸리네. 답은 벌써 저장했어!')
   expect(await statusText()).toBe(before)
-  // 40초가 되면 결과: 대기 표시는 사라지고 같은 상자에 결과, 그 위에 "찾았다!"가 잠깐
+  // 40초가 되면 결과: 대기 표시는 사라지고 같은 상자에 결과, 그 위에 결과 전구가 잠깐
   await untilResult(page)
   await expect(wait).toHaveCount(0)
   await expect(box(page).locator('h2')).not.toHaveText('피드백을 만드는 중이에요')
@@ -285,7 +285,7 @@ test('돋보기 소품을 입으면 그려 넣는 돋보기는 빼고(하나만 
   await expect.poll(animation).toBe('none')
 })
 
-test('움직임 줄이기: 멈춘 그림 + 문구, 눌러도 뛰지 않고 말만 바뀜, "찾았다!" 없음', async ({ page }) => {
+test('움직임 줄이기: 멈춘 그림 + 문구, 눌러도 뛰지 않고 말만 바뀜, 결과 전구 움직임 없음', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.clock.install()
   await login(page)
@@ -360,6 +360,9 @@ const measure = (page: Page) => page.evaluate(() => {
   const content = [q('.sw-wait-friend'), q('.sw-wait-bubble'), q('.sw-wait-motion')].filter(Boolean).map(e => e!.getBoundingClientRect().bottom)
   return {
     title: lines(q('.sw-feedback-head h2')), bubble: lines(q('.sw-wait-bubble p')),
+    // #1110 add2: 대기 제목은 눈에서 숨기고 화면 읽기용으로만(뭉치 말풍선이 같은 말을 함)
+    titleHidden: !!q('.sw-feedback-head h2')?.classList.contains('st-visually-hidden'),
+    titleText: q('.sw-feedback-head h2')?.textContent ?? '',
     below: Math.round(panel.getBoundingClientRect().bottom - Math.max(...content)),
     border: ps.borderTopColor, background: ps.backgroundColor, shadow: ps.boxShadow, height: Math.round(panel.getBoundingClientRect().height),
     decorHitsBubble: (() => {
@@ -374,7 +377,7 @@ const measure = (page: Page) => page.evaluate(() => {
   }
 })
 
-test('대기 모양: 상자 테두리·바탕 없음, 390px 제목 한 줄, 문구마다 말풍선 2줄 이하, 아래 빈 공간, 결과가 오면 같은 상자', async ({ page }) => {
+test('대기 모양: 상자 테두리·바탕 없음, 제목은 화면 읽기용, 문구마다 말풍선 2줄 이하, 아래 빈 공간, 결과가 오면 같은 상자', async ({ page }) => {
   test.skip(test.info().project.name !== 'laptop', '창 크기를 시험 안에서 바꾸므로 한 프로젝트에서만')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.clock.install()
@@ -395,7 +398,8 @@ test('대기 모양: 상자 테두리·바탕 없음, 390px 제목 한 줄, 문�
       report.push(`${step}s ${width}px 제목 ${m.title}줄 말풍선 ${m.bubble}줄 아래 ${m.below}px 높이 ${m.height}px`)
       expect(m.bubble, `${step}s ${width}px 말풍선 줄 수`).toBeLessThanOrEqual(2)
       expect(m.decorHitsBubble, `${step}s ${width}px 구름·풀 덩이가 말풍선과 겹침`).toBe(false)
-      if (width === 390) expect(m.title, '390px 제목 한 줄').toBe(1)
+      expect(m.titleHidden, '대기 제목은 화면 읽기용으로만').toBe(true)
+      expect(m.titleText).toBe('피드백을 만드는 중이에요')
       expect(m.border, '대기 중 테두리 없음').toBe('rgba(0, 0, 0, 0)')
       expect(m.background, '대기 중 바탕 없음').toBe('rgba(0, 0, 0, 0)')
       expect(m.shadow).toBe('none')
@@ -413,7 +417,7 @@ test('대기 모양: 상자 테두리·바탕 없음, 390px 제목 한 줄, 문�
   await untilResult(page)
   await expect(page.locator('.sw-wait')).toHaveCount(0)
   await expect(page.locator('.ux-feedback[role=status]')).toHaveCount(1)
-  // "찾았다!"(시계를 멈춰 둔 채)가 "AI 채점(시범)"(FN-JDG-03)·제목·버튼·링크를 가리지 않는다
+  // 결과 전구(시계를 멈춰 둔 채)가 "AI 채점(시범)"(FN-JDG-03)·제목·버튼·링크를 가리지 않는다
   await expect(page.locator('.sw-found')).toBeVisible()
   await expect(page.locator('.sw-trial')).toBeVisible()
   for (const [width, height] of [[1440, 900], [768, 1024], [390, 844]]) {
@@ -426,12 +430,13 @@ test('대기 모양: 상자 테두리·바탕 없음, 390px 제목 한 줄, 문�
       return targets.filter(e => { const t = box(e); return found.l < t.r - 1 && t.l < found.r - 1 && found.t < t.b - 1 && t.t < found.b - 1 })
         .map(e => (e.textContent ?? '').trim().slice(0, 20))
     })
-    expect(covered, `${width}px "찾았다!"가 가리는 것`).toEqual([])
+    expect(covered, `${width}px 결과 전구가 가리는 것`).toEqual([])
   }
   await page.setViewportSize({ width: 1440, height: 900 })
   const done = await measure(page)
-  expect(done.border).not.toBe('rgba(0, 0, 0, 0)')
-  expect(done.background).not.toBe('rgba(0, 0, 0, 0)')
+  // #1110 v3: 결과의 바탕은 패널이 아니라 안쪽 뭉치 묶음(.ux-feedback, 연한 하늘). 패널은 대기·결과 모두 테두리·바탕 없음
+  const group = await page.locator('.ux-feedback[role=status]').evaluate(e => getComputedStyle(e).backgroundColor)
+  expect(group).not.toBe('rgba(0, 0, 0, 0)')
   report.push(`결과 1440px 높이 ${done.height}px (대기 30초 ${waitingHeight}px, 차이 ${done.height - waitingHeight}px)`)
   await page.locator('.sw-feedback-panel').screenshot({ path: path.join(shots, '847-result-1440.png') })
   test.info().annotations.push({ type: 'measure', description: report.join('\n') })
@@ -556,7 +561,7 @@ test('캡처: 1440·768·390px 단계별(0·5·15·30초)·누르기 반응 3가
   await toggle.check()
   await shoot3('reduced')
   await toggle.uncheck()
-  // 결과 직후 전구: 시계가 멈춰 있어 "찾았다!"가 사라지기 전에 찍는다
+  // 결과 직후 전구: 시계가 멈춰 있어 결과 전구가 사라지기 전에 찍는다
   await untilResult(page)
   await expect(page.locator('.sw-found .sw-found-bulb')).toBeVisible()
   await freeze(280)

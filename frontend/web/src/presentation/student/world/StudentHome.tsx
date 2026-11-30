@@ -1,10 +1,9 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { needsOnboarding, useOnboarding } from '../../../data/onboarding/queries.ts'
 import { useMyPoints, useWeeklyTheme } from '../../../data/retention/queries.ts'
 import type { Child } from '../../../domain/classroom.ts'
-import { studentThinkingLabels } from '../../../domain/classroom.ts'
-import { DAY_LABELS, clueCount, dayAction, onTimeCount, pickStage, remainingCandidates, storyToShow, themeClosed, todayThemeDay } from '../../../domain/retention.ts'
+import { DAY_LABELS, POINT_RULES, clueCount, dayAction, onTimeCount, pickStage, remainingCandidates, storyToShow, themeClosed, todayThemeDay } from '../../../domain/retention.ts'
 import type { AttemptContext, StoryKind, WeeklyTheme, WeeklyThemeDay } from '../../../domain/retention.ts'
 import { ErrorNotice } from '../../shared/ClassroomParts.tsx'
 import { QueryStateNotice } from '../../common/QueryStateNotice.tsx'
@@ -16,6 +15,8 @@ import './home.css'
 
 /** 이 탭에서 이미 자동으로 띄운 이야기(열람 기록이 실패해도 같은 세션에서 다시 띄우지 않음) */
 const autoShown = new Set<string>()
+/** 개근 보상(월~금 모두 그날 끝내면). 단서 수는 늦게 푼 날도 세서 개근 수와 다를 수 있다 */
+const STREAK_BONUS = POINT_RULES.find((r) => r.type === 'THEME_COMPLETED')?.amount
 
 type ChipState = 'done' | 'late' | 'missed' | 'closed' | 'today' | 'doing' | 'later'
 
@@ -31,7 +32,6 @@ function chipState(d: WeeklyThemeDay, today: WeeklyThemeDay | null): ChipState {
   if (d.state === 'CLOSED') return 'closed'
   return 'missed'
 }
-const CHIP_MARK: Record<ChipState, string> = { done: '✓', late: '✓', missed: '✗', closed: '✗', today: '오늘', doing: '푸는 중', later: '' }
 /**
  * 칩 설명(화면 읽기). 안 푼 문제를 풀 수 있는 마지막 날: 평일은 토요일, 토요일·프리미엄 일요일(되돌아보기 열림)은 오늘(#487 45행,
  * 응답만으로는 토요일과 프리미엄 일요일을 가를 수 없어 둘 다 "오늘까지")
@@ -131,6 +131,11 @@ export function StudentHome({
   const todayTitle = today ? (today.title ?? byId.get(today.missionId)?.title ?? '오늘의 문제') : null
   const left = theme ? remainingCandidates(theme) : []
   const stage = theme ? pickStage(theme) : null
+  // 시작 이야기 카드 그림(#1110 v3): 포스터 필드가 없어 시작 이야기 그림을 쓴다. 없거나 못 불러오면 카드 대신 아래 글자 링크
+  const [introBroken, setIntroBroken] = useState<string | null>(null)
+  const introCard = !!theme?.intro && !!theme.introImageUrl && introBroken !== theme.introImageUrl
+  /** 단서 칸 아래 한 줄: 요일 순서로 가장 뒤에 열린 단서 문장 */
+  const latestClue = theme ? ([...theme.days].reverse().find((d) => d.clue)?.clue ?? null) : null
   // 엔딩 뒤 아직 안 봤으면 이야기의 끝을 먼저 띄운다(시안 Home ended "엔딩 뒤 처음 들어오면 끝 영상이 먼저"). 시작 이야기는 홈에서 자동으로 띄우지 않고
   // 그 주 처음 문제를 열 때(open) 보여 준다(user-flow 사용자 결정 2026-11-13·14)
   const story = theme && storyToShow(theme) === 'OUTRO' ? 'OUTRO' : null
@@ -163,6 +168,26 @@ export function StudentHome({
     onStory(story, true)
   }, [theme, story, child.id, onStory])
 
+  // 작은 글자 링크(시작 이야기 다시 보기·이야기의 끝 다시 보기·더 풀어 보기): 단추 아래 설명 줄 오른쪽에 붙여 한 줄 아낀다(#1110 v2,
+  // 1280에서도 시작 이야기 카드를 크게). 테마가 있을 때만 쓴다
+  const links = theme && (
+    <div className="sh-links">
+      {theme.intro && !introCard && (
+        <button type="button" onClick={() => onStory('INTRO')}>
+          {theme.introVideoUrl ? '시작 영상 다시 보기' : '시작 이야기 다시 보기'}
+        </button>
+      )}
+      {/* 토요일·프리미엄 일요일은 큰 버튼이 되돌아보기라 엔딩 다시 보기를 여기에(평일은 큰 버튼, 무료 일요일은 되돌아보기 닫힘 화면) */}
+      {theme.ending === 'ENDED' && theme.outro && theme.review.open && (
+        <button type="button" onClick={() => onStory('OUTRO')}>
+          이야기의 끝 다시 보기
+        </button>
+      )}
+      <button type="button" onClick={onMissions}>
+        더 풀어 보기(미션 고르기) →
+      </button>
+    </div>
+  )
   return (
     <main className="sh-home" data-tour-home={tourAuto}>
       {(homeQuery.isPending || themeQuery.isPending) && <QueryStateNotice state="PROCESSING" />}
@@ -176,25 +201,86 @@ export function StudentHome({
           {theme ? (
             <>
               <p className="sh-hello">
-                안녕, {child.nickname}! · 이번 주 테마{theme.reused && ' · 지난 테마를 다시 만나요'}
+                이번 주 사건{theme.reused && ' · 지난 테마를 다시 만나요'}
               </p>
               <h1 className="sh-title">{theme.title}</h1>
               {theme.bigQuestion && <p className="sh-question">{theme.bigQuestion}</p>}
+              {introCard && (
+                // 시작 이야기 카드(#1110 v3): 그림은 시작 이야기 그림(introImageUrl). 포스터 필드가 없어 그림이 없거나 못 불러오면 카드를 숨긴다
+                <button type="button" className="sh-intro" onClick={() => onStory('INTRO')}>
+                  <img src={theme.introImageUrl!} alt="" onError={() => setIntroBroken(theme.introImageUrl)} />
+                  <span className="sh-intro-go">
+                    <span aria-hidden="true" className="sh-intro-play">▶</span>
+                    {theme.introVideoUrl ? '시작 영상 보기' : '시작 이야기 보기'}
+                  </span>
+                </button>
+              )}
+              <section className="sh-clues" aria-label="모은 단서">
+                <p className="sh-clues-head">
+                  <b>모은 단서 {clueCount(theme)}/{theme.days.length}</b>
+                  {theme.candidates.length > 0 && <span>남은 후보 {left.length}명</span>}
+                </p>
+                {/* 요일 칸(#1110 v3, 섬 아래 요일 칩을 합침): 단서가 열린 날은 돋보기 칸(누르면 단서 화면), 아니면 "?" 칸.
+                    지금 새로 시작·이어서 할 수 있는 날의 "?" 칸은 그 요일 문제를 연다(예전 요일 칩, #487 42행) */}
+                <ol className="sh-clue-row" aria-label="이번 주 진행" data-tour="home-days">
+                  {theme.days.map((d) => {
+                    const st = chipState(d, today)
+                    const action = ready && !closed ? dayAction(theme, d) : null
+                    const can = action === 'START' || action === 'RESUME'
+                    const name = DAY_LABELS[d.day]
+                    const small = st === 'today' ? '오늘' : st === 'doing' ? '푸는 중' : name
+                    return (
+                      <li key={d.day} data-state={st} aria-label={`${name}요일 ${chipNote(st, until)}`}>
+                        {d.clue && !closed ? (
+                          <button type="button" className="sh-clue" data-got onClick={onClues} aria-label={`${name}요일 단서 보기`}>
+                            <ClueIcon />
+                            <small>{name}</small>
+                          </button>
+                        ) : d.clue ? (
+                          <span className="sh-clue" data-got>
+                            <ClueIcon />
+                            <small>{name}</small>
+                          </span>
+                        ) : can ? (
+                          <button type="button" className="sh-clue" data-open data-doing={st === 'doing' || undefined}
+                            aria-label={`${name}요일 문제 ${action === 'RESUME' ? '이어서 풀기' : '풀기'}`} onClick={() => open(d.missionId, 'THEME_DAY')}>
+                            <span aria-hidden="true" className="sh-clue-q">?</span>
+                            <small>{small}</small>
+                          </button>
+                        ) : (
+                          <span className="sh-clue" data-lock>
+                            <span aria-hidden="true" className="sh-clue-q">?</span>
+                            <small>{small}</small>
+                          </span>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ol>
+                {latestClue && <p className="sh-clue-latest">{latestClue}</p>}
+                <p className="sh-clue-bonus">
+                  {theme.completed
+                    ? <>이번 주 개근했어요! <b>{theme.days.length}일</b> 모두 그날 끝냈어요.</>
+                    : <>이번 주 개근 <b>{onTimeCount(theme)}/{theme.days.length}일</b>{STREAK_BONUS ? <> · {theme.days.length}일 다 채우면 <b>+{STREAK_BONUS}</b></> : null}</>}
+                </p>
+              </section>
               {ready && today && today.attemptStatus !== 'COMPLETED' ? (
                 <div className="sh-cta-row">
                   <button type="button" className="sh-cta" onClick={() => open(today.missionId, 'THEME_DAY')}
                     data-tour={today.attemptStatus === 'IN_PROGRESS' ? 'home-resume' : 'home-today'}>
-                    {today.attemptStatus === 'IN_PROGRESS' ? '이어서 풀기' : '오늘 문제 풀기'}
+                    {today.attemptStatus === 'IN_PROGRESS' ? '이어서 풀기' : '오늘 단서 찾기'}
                     <span aria-hidden="true" className="sh-cta-play">
                       ▶
                     </span>
                   </button>
-                  <p className="sh-cta-note">
-                    <span>
-                      {DAY_LABELS[today.day]}요일 · {studentThinkingLabels[today.thinkingType]} · {todayTitle}
-                    </span>
-                    <b>오늘 안에 풀면 +5 포인트</b>
-                  </p>
+                  <div className="sh-note-row">
+                    <p className="sh-cta-note">
+                      <span>
+                        {DAY_LABELS[today.day]}요일 · {todayTitle} · <b>오늘 안에 풀면 +5 포인트</b>
+                      </span>
+                    </p>
+                    {links}
+                  </div>
                 </div>
               ) : stage === 'READY' ? (
                 // 금요일 문제까지 마쳐 단서를 다 모았으면 정답 고르기(시안 Home pick)
@@ -205,11 +291,14 @@ export function StudentHome({
                       ▶
                     </span>
                   </button>
-                  <p className="sh-cta-note">
-                    {/* 다 모았을 때만 "모두"(한 요일을 건너뛰면 5장 중 4장, #715) */}
-                    <span>단서 {clueCount(theme)}장을 {clueCount(theme) >= theme.days.length ? '모두 ' : ''}모았어요</span>
-                    <b>정답은 한 주에 한 번 골라요</b>
-                  </p>
+                  <div className="sh-note-row">
+                    <p className="sh-cta-note">
+                      {/* 다 모았을 때만 "모두"(한 요일을 건너뛰면 5장 중 4장, #715) */}
+                      <span>단서 {clueCount(theme)}장을 {clueCount(theme) >= theme.days.length ? '모두 ' : ''}모았어요</span>
+                      <b>정답은 한 주에 한 번 골라요</b>
+                    </p>
+                    {links}
+                  </div>
                 </div>
               ) : theme.review.open ? (
                 <div className="sh-cta-row">
@@ -219,10 +308,11 @@ export function StudentHome({
                       ▶
                     </span>
                   </button>
-                  <p className="sh-cta-note">
-                    <span>안 푼 문제는 지금 풀고</span>
-                    <b>푼 문제는 다시 풀 수 있어요</b>
-                  </p>
+                  {/* 한 줄 작은 글(#1110 v2 6): 안 푼 날은 뭉치 말풍선·요일 칸이 이미 알려 준다 */}
+                  <div className="sh-note-row">
+                    <p className="sh-cta-note">안 푼 문제는 지금 풀고, 푼 문제는 다시 풀 수 있어요</p>
+                    {links}
+                  </div>
                 </div>
               ) : theme.ending === 'ENDED' && theme.outro && !themeClosed(theme) ? (
                 // 시안 Home ended: "이야기의 끝 다시 보기"
@@ -233,10 +323,13 @@ export function StudentHome({
                       ▶
                     </span>
                   </button>
-                  <p className="sh-cta-note">
-                    {theme.answer && <b>정답은 {theme.answer}{wasWord(theme.answer)}요!</b>}
-                    <span>내 공책에서 이번 주 기록을 볼 수 있어요.</span>
-                  </p>
+                  <div className="sh-note-row">
+                    <p className="sh-cta-note">
+                      {theme.answer && <b>정답은 {theme.answer}{wasWord(theme.answer)}요!</b>}
+                      <span>내 공책에서 이번 주 기록을 볼 수 있어요.</span>
+                    </p>
+                    {links}
+                  </div>
                 </div>
               ) : themeClosed(theme) ? (
                 // 시안 Home 일요일 상태: 주황 버튼 "이번 주 기록 보기" → 주말 되돌아보기 닫힘 화면(시안 Review sun, 기록·이야기의 끝 다시 보기)
@@ -247,31 +340,44 @@ export function StudentHome({
                       ▶
                     </span>
                   </button>
-                  <p className="sh-cta-note">
-                    <b>이번 주 테마가 끝났어요.</b>
-                    <span>다음 테마는 월요일에 열려요.</span>
-                  </p>
+                  <div className="sh-note-row">
+                    <p className="sh-cta-note">
+                      <b>이번 주 테마가 끝났어요.</b>
+                      <span>다음 테마는 월요일에 열려요.</span>
+                    </p>
+                    {links}
+                  </div>
                 </div>
               ) : missed.length > 0 ? (
                 // 오늘 문제는 풀었지만 지난 요일이 남음("모두 풀었어요"라고 하지 않게, #487 확인 표에서 찾음)
-                <p className="sh-cta-note">
-                  <b>오늘 문제를 풀었어요.</b>
-                  <span>안 푼 문제는 {until} 풀 수 있어요.</span>
-                </p>
+                <div className="sh-note-row">
+                  <p className="sh-cta-note">
+                    <b>오늘 문제를 풀었어요.</b>
+                    <span>안 푼 문제는 {until} 풀 수 있어요.</span>
+                  </p>
+                  {links}
+                </div>
               ) : today?.day === 'FRI' ? (
                 // 금요일 뒤에는 새 문제가 없다(토요일은 되돌아보기, #487 확인 표에서 찾음)
-                <p className="sh-cta-note">
-                  <b>이번 주 문제를 모두 풀었어요.</b>
-                  <span>토요일에는 푼 문제를 다시 풀어 볼 수 있어요.</span>
-                </p>
+                <div className="sh-note-row">
+                  <p className="sh-cta-note">
+                    <b>이번 주 문제를 모두 풀었어요.</b>
+                    <span>토요일에는 푼 문제를 다시 풀어 볼 수 있어요.</span>
+                  </p>
+                  {links}
+                </div>
               ) : (
-                <p className="sh-cta-note">
-                  <b>오늘 열린 문제를 모두 풀었어요.</b>
-                  <span>다음 요일에 새 문제가 열려요.</span>
-                </p>
+                <div className="sh-note-row">
+                  <p className="sh-cta-note">
+                    <b>오늘 열린 문제를 모두 풀었어요.</b>
+                    <span>다음 요일에 새 문제가 열려요.</span>
+                  </p>
+                  {links}
+                </div>
               )}
-              {ready && missed.length > 0 && (
-                // 시안 Home behind "아직 안 푼 문제 1개 · 화요일". 둘 이상이면 가장 앞 요일부터 열고, 다른 요일은 아래 요일 칩으로 고른다
+              {ready && missed.length > 0 && !theme.review.open && (
+                // 시안 Home behind "아직 안 푼 문제 1개 · 화요일". 둘 이상이면 가장 앞 요일부터 열고, 다른 요일은 아래 요일 칩으로 고른다.
+                // 되돌아보기가 열린 날(토요일·프리미엄 일요일)은 뭉치 말풍선과 같은 말이라 빼고 요일 칸 "?"로 연다(#1110 v2 6)
                 <button type="button" className="sh-missed" onClick={() => open(missed[0].missionId, 'THEME_DAY')}>
                   <b>
                     아직 안 푼 문제 {missed.length}개 · {dayList(missed)}
@@ -281,20 +387,7 @@ export function StudentHome({
                   </span>
                 </button>
               )}
-              <div className="sh-stats" aria-label="이번 주 기록">
-                {/* 테마가 닫힌 뒤(일요일 등)에는 단서가 더 쓰일 데가 없어 숨긴다(사용자 결정 2026-11-15) */}
-                {!themeClosed(theme) && (
-                  <button type="button" className="sh-stat sh-stat-clue" onClick={onClues}>
-                    <small>모은 단서 →</small>
-                    <b>{clueCount(theme)}장</b>
-                    {theme.candidates.length > 0 && <small>남은 후보 {left.length}개</small>}
-                  </button>
-                )}
-                <button type="button" className="sh-stat sh-stat-point" onClick={onPoints}>
-                  <small>내 포인트 →</small>
-                  <b>{points.data ? points.data.balance : '…'}</b>
-                </button>
-              </div>
+              {/* 모은 단서는 위 단서 칸, 내 포인트는 섬 왼쪽 위 칩(#1110 v3, 같은 정보는 한 번만) */}
               {/* 평일에만: 토요일·프리미엄 일요일은 큰 버튼이 되돌아보기, 무료 일요일은 다시 풀 수 없음(#487 45행) */}
               {stage === 'RETRY' && !theme.review.open && !closed && (
                 <p className="sh-cta-note">
@@ -302,22 +395,6 @@ export function StudentHome({
                   <b>토요일에 금요일 문제를 다시 풀면 이야기의 끝을 볼 수 있어요.</b>
                 </p>
               )}
-              <div className="sh-links">
-                {theme.intro && (
-                  <button type="button" onClick={() => onStory('INTRO')}>
-                    {theme.introVideoUrl ? '시작 영상 다시 보기' : '시작 이야기 다시 보기'}
-                  </button>
-                )}
-                {/* 토요일·프리미엄 일요일은 큰 버튼이 되돌아보기라 엔딩 다시 보기를 여기에(평일은 큰 버튼, 무료 일요일은 되돌아보기 닫힘 화면) */}
-                {theme.ending === 'ENDED' && theme.outro && theme.review.open && (
-                  <button type="button" onClick={() => onStory('OUTRO')}>
-                    이야기의 끝 다시 보기
-                  </button>
-                )}
-                <button type="button" onClick={onMissions}>
-                  더 풀어 보기(미션 고르기) →
-                </button>
-              </div>
             </>
           ) : themeQuery.isPending ? null /* 불러오는 동안 "테마 없음"을 잠깐 보이지 않게(점검 2026-11-15) */ : (
             <>
@@ -326,7 +403,7 @@ export function StudentHome({
                 <span>테마가 열리면 여기에서 오늘 문제를 풀 수 있어요.</span>
                 <span>그동안 내 공책에서 지난 기록을 볼 수 있어요.</span>
               </p>
-              <button type="button" className="sh-cta sh-cta-plain" onClick={onJournal}>
+              <button type="button" className="sh-cta" onClick={onJournal}>
                 내 공책 보기
               </button>
               {/* 테마가 없는 학년도 미션 고르기로 갈 수 있게(실서버 E2E 2026-11-16 발견: 버튼이 테마 있을 때만 있었음) */}
@@ -339,43 +416,20 @@ export function StudentHome({
           )}
         </div>
         <div className="sh-scene-col">
-          <HomeScene t={t} companion={companion} worn={worn} lines={lines(theme, t.place, missed, today, until)} onRoom={onRoom} />
-          {theme && (
-            <>
-              <ol className="sh-chips" aria-label="이번 주 진행" data-tour="home-days">
-                {theme.days.map((d) => {
-                  const st = chipState(d, today)
-                  // 지금 새로 시작하거나 이어서 할 수 있는 날만 누를 수 있다(공개된 안 푼 문제·푸는 중, #487 42행). 마무리한 날(다시 풀기는 주말 되돌아보기)·
-                  // 안 열린 날·무료 일요일(이번 주 기록·엔딩 다시 보기만, FN-DSH-01)은 누르지 않는다
-                  const action = ready && !closed ? dayAction(theme, d) : null
-                  const mark = (
-                    <>
-                      {DAY_LABELS[d.day]}
-                      {/* 오늘·푸는 중은 요일 글자와 떨어진 작은 꼬리표로("목 푸는 중"이 한 말처럼 읽히지 않게, 사용자 의견 2026-11-16) */}
-                      {CHIP_MARK[st] && <span aria-hidden="true" className={st === 'today' || st === 'doing' ? 'sh-chip-tag' : undefined}>{CHIP_MARK[st]}</span>}
-                    </>
-                  )
-                  return (
-                    <li key={d.day} data-state={st} data-can={action === 'START' || action === 'RESUME' || undefined} aria-label={`${DAY_LABELS[d.day]}요일 ${chipNote(st, until)}`}>
-                      {action === 'START' || action === 'RESUME' ? (
-                        <button type="button" className="sh-chip-btn" aria-label={`${DAY_LABELS[d.day]}요일 문제 ${action === 'RESUME' ? '이어서 풀기' : '풀기'}`}
-                          onClick={() => open(d.missionId, 'THEME_DAY')}>
-                          {mark}
-                        </button>
-                      ) : (
-                        mark
-                      )}
-                    </li>
-                  )
-                })}
-              </ol>
-              <p className="sh-chip-note">
-                색칠된 ✓는 그날 푼 날 · 5일 모두 그날 풀면 <b>+30 포인트</b> (지금 {onTimeCount(theme)} / 5)
-              </p>
-            </>
-          )}
+          <HomeScene t={t} companion={companion} worn={worn} lines={lines(theme, t.place, missed, today, until)} onRoom={onRoom}
+            points={points.data ? points.data.balance : null} onPoints={onPoints} />
         </div>
       </div>
     </main>
+  )
+}
+
+/** 단서 칸 돋보기(#1110 v3 시안 home_F). 글자(요일)가 이름이라 그림은 숨긴다 */
+function ClueIcon() {
+  return (
+    <svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" focusable="false">
+      <circle cx="13" cy="13" r="8" fill="var(--st-sky)" />
+      <path d="M19 19l8 8" />
+    </svg>
   )
 }

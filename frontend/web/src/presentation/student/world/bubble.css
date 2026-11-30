@@ -3,13 +3,14 @@
  * 선택자를 한 단계 높여(.st-bubble.st-bubble) 화면별 CSS 불러오는 순서와 상관없이 모양이 같게 한다.
  */
 #class-journal .cj-app-student .st-bubble.st-bubble {
-  --st-bubble-bg: #fffbea;
-  border: 2px solid var(--sk-line);
+  /* #1110 v3: 흰 바탕 + 옅은 하늘 선 2px + 같은 색 아랫단 4px(꼬리까지 같이 그리려고 drop-shadow) */
+  --st-bubble-bg: #ffffff;
+  border: 2px solid var(--st-line);
   border-radius: 22px;
   background: var(--st-bubble-bg);
   color: var(--sk-ink);
   box-shadow: none;
-  filter: drop-shadow(0 4px 0 rgb(31 78 107 / 0.18));
+  filter: drop-shadow(0 4px 0 var(--st-line));
 }
 #class-journal .cj-app-student .st-bubble.st-bubble::before,
 #class-journal .cj-app-student .st-bubble.st-bubble::after {

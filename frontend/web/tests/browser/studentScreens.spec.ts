@@ -173,7 +173,7 @@ test('내 공책은 테마 문제와 더 풀어 본 문제 탭으로 나뉘고 �
   await done
   // 미션 고르기에서 문제 하나를 열어 시작(웹이 context EXTRA로 시작) → 목업에서 그 시도에 답 하나를 넣어 공책 기간 안에 둠
   await navigate(page, '/student/missions')
-  await page.getByRole('button', { name: '미션 열기', exact: true }).first().click()
+  await page.getByRole('button', { name: /미션 열기$/ }).first().click()
   await page.getByRole('button', { name: /시작하기/ }).first().click()
   await page.waitForURL('**/student/attempts/**')
   const attemptId = page.url().split('/').pop()!

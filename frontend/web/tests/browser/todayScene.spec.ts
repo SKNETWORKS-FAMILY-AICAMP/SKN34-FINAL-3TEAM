@@ -358,8 +358,9 @@ test('문제를 마치면 미션 완료 화면: 그 요일 단서가 열렸다�
   await expect(page).toHaveURL(/\/student\/theme\/clues$/)
 })
 
-// 마무리 D안(사용자 결정 2026-11-23): 화면 크기마다 아래 줄·세 칸·이어 붙임, 난이도는 골라도 바로 넘어가지 않고 '미션 완료하기'에서 필수 확인
-test('마무리 화면은 화면 크기대로 배치를 바꾸고, 난이도를 안 고르고 누르면 그 칸에 안내가 보인다', async ({ page }) => {
+// 마무리(#1110 v3): 화면 크기와 상관없이 920px 한 칸을 위에서부터 이어 붙인다(예전 D안의 한 화면 맞춤·세 칸 배치는 뺌).
+// 난이도는 골라도 바로 넘어가지 않고 '미션 완료하기'에서 필수 확인(사용자 결정 2026-11-23 그대로)
+test('마무리 화면은 한 칸을 위에서부터 쌓고, 난이도를 안 고르고 누르면 그 칸에 안내가 보인다', async ({ page }) => {
   await student(page)
   await week(page, { weekday: 4, days: '-----' })
   await go(page, '/student/theme/scene/MON')
@@ -371,13 +372,11 @@ test('마무리 화면은 화면 크기대로 배치를 바꾸고, 난이도를 
   const done = page.getByRole('button', { name: '미션 완료하기' })
   await expect(page.getByRole('list', { name: '미션 진행 단계' })).toHaveCount(0)
   await page.setViewportSize({ width: 1440, height: 900 })
-  await expect(finish).toHaveAttribute('data-fit', '')
+  await expect(finish).not.toHaveAttribute('data-fit', '')
   await expect(finish).not.toHaveAttribute('data-wide', '')
   await expect(done).toBeInViewport()
-  // 가로 태블릿(주소창 뺀 높이): 세 칸, 안내는 고정 높이 칸 안에서도 보인다
+  // 가로 태블릿(주소창 뺀 높이): 같은 한 칸, 안내가 화면 안에 보인다
   await page.setViewportSize({ width: 1180, height: 740 })
-  await expect(finish).toHaveAttribute('data-wide', '')
-  await expect(finish).toHaveAttribute('data-fit', '')
   await done.click()
   const notice = page.getByRole('region', { name: '이번 활동은 어땠나요?' }).getByRole('alert')
   await expect(notice).toHaveText('이번 활동이 어땠는지 하나 골라 주세요.')
@@ -388,9 +387,8 @@ test('마무리 화면은 화면 크기대로 배치를 바꾸고, 난이도를 
   await expect(page.getByRole('button', { name: '보통이에요' })).toHaveAttribute('aria-pressed', 'true')
   await expect(notice).toHaveCount(0)
   await expect(page.getByRole('dialog', { name: '미션 완료!' })).toHaveCount(0)
-  // 휴대전화 폭은 맞추지 않고 이어 붙임(칸 안 자름), 가로 스크롤 없음
+  // 휴대전화 폭도 이어 붙임(칸 안 자름), 가로 스크롤 없음
   await page.setViewportSize({ width: 390, height: 844 })
-  await expect(finish).not.toHaveAttribute('data-fit', '')
   await expect(page.locator('.sw-more')).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
   await done.click()

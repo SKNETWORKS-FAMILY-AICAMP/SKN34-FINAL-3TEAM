@@ -4,8 +4,8 @@ import type { CompanionId, FriendId } from '../../../domain/studentLook.ts'
 import { companionToFriend, friendById } from '../../../domain/studentLook.ts'
 import { FRIEND_WEAR_ANCHORS, WEAR_ITEM_SIZE, wearAssetUrl } from './roomAssets.ts'
 import type { WearSlot } from './roomAssets.ts'
-import { FRIEND_VIEWBOX, friendArt, friendSilhouette, frontEdge } from './friendArt.ts'
-import type { FriendView } from './friendArt.ts'
+import { FRIEND_VIEWBOX, friendArt, friendSilhouette, frontEdge, moodExtra } from './friendArt.ts'
+import type { FriendMood, FriendView } from './friendArt.ts'
 
 /** 옷 그림의 앞 장식 파일(단추·리본 등, 앞모습에만): `looks/outfit-rain.svg` → `looks/outfit-rain.front.svg`. 없으면 그리지 않음 */
 const frontPart = (href: string | null) => (href && href.endsWith('.svg') ? href.replace(/\.svg$/, '.front.svg') : null)
@@ -59,6 +59,7 @@ export function Companion({
   decorative = false,
   worn,
   view = 'front',
+  mood = 'base',
 }: {
   kind?: CompanionId
   friend?: FriendId
@@ -67,10 +68,13 @@ export function Companion({
   worn?: Partial<Record<WearSlot, string | null>>
   /** 앞·옆·뒷모습(설계 캔버스 Mungchi view). 착용 그림도 세 방향 모두(옷 앞 장식만 앞모습) */
   view?: FriendView
+  /** 표정(#1110 v3): search 찾는 중(피드백), happy 해냈어(미션 완료). 앞모습에서만 */
+  mood?: FriendMood
 }) {
   const id = friend ?? companionToFriend(kind)
   // 옷을 자르는 몸 윤곽 clipPath id(한 화면에 친구 그림이 여러 개라 그림마다 다르게)
   const uid = useId().replace(/:/g, '')
+  const face: FriendMood = view === 'front' ? mood : 'base'
   const a11y = decorative
     ? ({ 'aria-hidden': true } as const)
     : ({ role: 'img', 'aria-label': friendById(id).name } as const)
@@ -85,8 +89,12 @@ export function Companion({
       style={{ '--c': `${size}px`, overflow: 'visible' } as CSSProperties}
       {...a11y}
     >
-      {friendArt(id, view)}
-      {worn && <Worn friend={id} worn={worn} view={view} uid={uid} />}
+      {/* 찾는 중은 몸을 -8도 기울인다. 입은 옷·모자도 같은 묶음에 넣어 어긋나지 않게 */}
+      <g transform={face === 'search' ? 'rotate(-8 100 140)' : undefined}>
+        {friendArt(id, view, face)}
+        {worn && <Worn friend={id} worn={worn} view={view} uid={uid} />}
+      </g>
+      {moodExtra(face)}
     </svg>
   )
 }
