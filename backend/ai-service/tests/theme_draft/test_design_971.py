@@ -203,6 +203,7 @@ def test_numbered_question_is_one_activity() -> None:
         "MISSION_REVIEW EXAMPLE_COMPLETE ",
         "EXAMPLE_LONG ",
         "EXAMPLE_REGISTER ",
+        "ANSWER_FORM ONE_VALUE ",  # 풀이 최종 답이 값 하나가 아님(#1134)
     )
 
 

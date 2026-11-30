@@ -560,7 +560,8 @@ FIXED_EXAMPLE = (
 
 
 def example_fix(n: int, d: str | None) -> GeneratedExampleFix:
-    return GeneratedExampleFix(exampleAnswer=FIXED_EXAMPLE, finalAnswer="9개")
+    # 단위 없는 숫자(관리자 기준)
+    return GeneratedExampleFix(exampleAnswer=FIXED_EXAMPLE, finalAnswer="9")
 
 
 def test_example_only_failure_rewrites_example_keeping_question() -> None:
@@ -580,7 +581,7 @@ def test_example_only_failure_rewrites_example_keeping_question() -> None:
     for m in fixed:
         assert m.draft.question == checks.easy_reason(mission_draft(m.thinking_type).question)
         final = m.draft.answer_key.final_answer if m.draft.answer_key else None
-        assert (final == "9개") == (m.thinking_type == "SOLVE")
+        assert (final == "9") == (m.thinking_type == "SOLVE")
     user = gen.users("GeneratedExampleFix")[0]
     assert "EXAMPLE_COMPLETE 사유" in user and "reviewReasons" in user
 

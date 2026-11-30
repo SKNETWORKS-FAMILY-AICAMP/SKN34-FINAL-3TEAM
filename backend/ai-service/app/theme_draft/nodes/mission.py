@@ -23,6 +23,7 @@ from langgraph.runtime import Runtime
 from app.followup.leak_guard import _compact as leak_compact
 from app.mission_draft.models import Draft, MissionDraftRequest
 from app.theme_draft.checks import (
+    ANSWER_ONE,
     CLUE_FREE_TYPES,
     DAY_TYPE,
     MISSION_REVIEW_IDS,
@@ -111,6 +112,8 @@ EXAMPLE_ONLY = (
     "MISSION_REVIEW EXAMPLE_COMPLETE ",
     "EXAMPLE_LONG ",
     "EXAMPLE_REGISTER ",  # #971 테마 미션 말투(해요체)
+    ANSWER_ONE
+    + " ",  # 풀이 최종 답이 값 하나가 아님 — 판단은 예시 답으로, 최종 답은 값 하나로(#1134)
 )
 # 한 번 다시 만든 뒤에도 남으면 실패 대신 경고로 남기는 미션 검사 사유(#971 시키는 말 길이)
 SOFT_MISSION = ("ASK_LONG ",)
@@ -300,7 +303,11 @@ async def generate_mission(payload: dict[str, Any], runtime: Runtime[ThemeContex
         # 미션을 다시 만들어도 같은 문제라 그날 문제 초안(과 증거 글)을 고쳐 쓰고 다시 만듦
         if (
             free
-            and not only_example(bad, request.input_type)
+            # 예시 답 고쳐 쓰기를 상한까지 해도 남은 사유는 문제 탓(#1134: 질문이 값 둘을 물음)
+            and (
+                not only_example(bad, request.input_type)
+                or fixes >= ctx.settings.theme_max_text_fix
+            )
             and question_fixes < ctx.settings.theme_max_text_fix
             and ctx.can_regenerate()
             # 고친 문제로 다시 만들 시도가 남았을 때만(마지막 시도에서 고치면 미션 검토만 걸린
@@ -395,6 +402,7 @@ QUESTION_CODES = (
     "GRADE_MATH",
     "MISSION_REVIEW STANDARD_FIT",
     "MISSION_REVIEW MATERIAL",
+    ANSWER_ONE,  # 예시 답 고쳐 쓰기로 못 고치면(질문이 값 둘을 물음) 문제 초안부터, #1134
 )
 # 부분 다시 생성(#537)에서 자유 요일 미션을 다시 만들 때 문제 초안부터 새로(regen.restore가
 # 씨앗으로 넣음)
