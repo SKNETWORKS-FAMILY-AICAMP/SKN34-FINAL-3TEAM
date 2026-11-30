@@ -218,6 +218,13 @@ class AiClientTest {
             ai.stream(emptyMap<String, String>(), AnalysisCall()) { notice.add(it) }
             assertEquals(AnalysisClarification.ScopeNotice("UNCLEAR", "확인", AnalysisResult.Scope(CHILD, "2026-11-13", "2026-11-19")),
                 (notice.single() as AnalysisEvent.Clarification).body)
+            // #1123: the notice may carry the asked period as options
+            stub.respond = { e, _ -> e.event("clarification", """{"reason":"DIFFERENT_PERIOD","message":"확인","current":{"childId":"$CHILD","from":"2026-11-13","to":"2026-11-19"},"options":[{"label":"지난주","scope":{"childId":"$CHILD","from":"2026-11-06","to":"2026-11-12"}}]}""") }
+            val offered = mutableListOf<AnalysisEvent>()
+            ai.stream(emptyMap<String, String>(), AnalysisCall()) { offered.add(it) }
+            assertEquals(listOf(AnalysisClarification.Option("지난주", com.sagomungchi.core.conversation.domain.AnalysisScope(java.util.UUID.fromString(CHILD),
+                java.time.LocalDate.parse("2026-11-06"), java.time.LocalDate.parse("2026-11-12")))),
+                ((offered.single() as AnalysisEvent.Clarification).body as AnalysisClarification.ScopeNotice).options)
         } finally { ai.close() }
     }
 

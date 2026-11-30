@@ -240,7 +240,7 @@
 | event | data | 용도 |
 |---|---|---|
 | `status` | `{state, message}` | 처리 중 단계 안내 |
-| `clarification` | `{question, options[]}` | 대상·기간 확인 요청 (FN-AGT-03) |
+| `clarification` | `{question, options[]}` | 대상·기간 확인 요청 (FN-AGT-03). 분석 대화는 `reason`·`current`도 포함. `options`는 질문한 기간을 날짜로 정한 `DIFFERENT_PERIOD`에만 그 기간 하나(같은 자녀), 그 밖에는 빈 배열이라 안내만 표시 (#1123) |
 | `delta` | `{text}` | 답변 스트리밍 조각 (대조 전 임시 표시) |
 | `result` | 엔드포인트별 최종 결과 | 대조 완료된 확정 결과 |
 | `error` | Problem Details + `retryable` | 처리 실패 |

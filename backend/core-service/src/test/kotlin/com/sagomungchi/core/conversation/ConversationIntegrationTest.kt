@@ -686,6 +686,35 @@ class ConversationIntegrationTest : IntegrationTestSupport() {
         assertEquals("OTHER_CHILD", notice.path("reason").asText()); assertEquals(scopeTree(), notice.path("current"))
         assertEquals(notice, stored(rows(noticeId).single().id, "clarification")); assertHistoryMatchesStored(noticeId)
 
+        // #1123: DIFFERENT_PERIOD may carry the asked period of the same child as the one option.
+        val askedFrom = today.minusDays(13); val askedTo = today.minusDays(7)
+        fun period(reason: String = "DIFFERENT_PERIOD", child: Any? = null, options: Any? = null): (com.sun.net.httpserver.HttpExchange, AnalysisHttpStub.Request) -> Unit = { exchange, request ->
+            val scope = json.readTree(request.body).path("scope")
+            val current = mapOf("childId" to scope.path("studentId").asText(), "from" to scope.path("from").asText(), "to" to scope.path("to").asText())
+            exchange.event("clarification", json.writeValueAsString(mapOf("reason" to reason, "message" to "기간을 골라 주세요", "current" to current,
+                "options" to (options ?: listOf(mapOf("label" to "지난 기간 보기",
+                    "scope" to mapOf("childId" to (child ?: current["childId"]), "from" to askedFrom.toString(), "to" to askedTo.toString())))))))
+            exchange.event("done", "{}")
+        }
+        val periodId = create()
+        ai.respond = period()
+        val offered = frames(message(periodId).body()).single { it.first == "clarification" }.second
+        assertEquals(listOf("question", "options", "reason", "current"), offered.fieldNames().asSequence().toList())
+        assertEquals(json.readTree(json.writeValueAsString(listOf(mapOf("label" to "지난 기간 보기",
+            "scope" to mapOf("childId" to student.toString(), "from" to askedFrom.toString(), "to" to askedTo.toString()))))), offered.path("options"))
+        assertEquals("DIFFERENT_PERIOD", offered.path("reason").asText()); assertEquals(scopeTree(), offered.path("current"))
+        assertEquals(offered, stored(rows(periodId).single().id, "clarification")); assertHistoryMatchesStored(periodId)
+        mapOf("option for another child" to period(child = UUID.randomUUID().toString()),
+            "option outside DIFFERENT_PERIOD" to period(reason = "UNCLEAR"),
+            "options object" to period(options = mapOf("a" to 1)),
+            "option label blank" to period(options = listOf(mapOf("label" to " ", "scope" to mapOf("childId" to student.toString(),
+                "from" to askedFrom.toString(), "to" to askedTo.toString())))),
+            "option reversed" to period(options = listOf(mapOf("label" to "a", "scope" to mapOf("childId" to student.toString(),
+                "from" to askedTo.toString(), "to" to askedFrom.toString()))))).forEach { (label, respond) ->
+            ai.respond = respond
+            failedWith("AI_INVALID_RESPONSE", label)
+        }
+
         fun option(label: Any? = "오늘", child: Any? = student, from: Any? = today.toString(), to: Any? = today.toString()) =
             mapOf("label" to label, "scope" to mapOf("childId" to child, "from" to from, "to" to to))
         val invalid = linkedMapOf<String, Map<String, Any?>>(
