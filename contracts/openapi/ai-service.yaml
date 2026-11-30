@@ -2085,10 +2085,26 @@ components:
           type: string
         current:
           $ref: '#/components/schemas/AnalysisResultScope'
+        options:
+          description: 고를 수 있는 범위(#1123). DIFFERENT_PERIOD에서 질문한 기간을 날짜로 정한 경우에만 그 기간 하나, 그 밖에는 빈 배열. 골라 둔 범위는 넣지 않는다(같은 질문을 다시 보내면 같은 되묻기가 반복됨). 자녀는 항상 current와 같다.
+          type: array
+          default: []
+          items:
+            $ref: '#/components/schemas/AnalysisClarificationOption'
       required:
       - reason
       - message
       - current
+      type: object
+    AnalysisClarificationOption:
+      properties:
+        label:
+          type: string
+        scope:
+          $ref: '#/components/schemas/AnalysisResultScope'
+      required:
+      - label
+      - scope
       type: object
     AnalysisEvidence:
       description: 원문 근거. 돌아보기(REFLECTION)는 시도당 하나라 attemptId로 식별하고 answerId·answerVersion은 null, submittedAt은 돌아보기 작성 시각.
