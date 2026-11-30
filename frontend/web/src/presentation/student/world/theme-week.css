@@ -863,3 +863,50 @@
 #class-journal#class-journal .st-world .tw-clues .tw-cands > li[data-answer] { position: relative; border: 4px solid #e8b53a; background: #ffffff; }
 #class-journal .st-world .tw-answer-star { position: absolute; top: 12px; right: 16px; color: #e8b53a; font-size: 24px; line-height: 1; }
 #class-journal#class-journal .st-world .tw-clues .tw-stamp.tw-stamp-answer { position: static; align-self: flex-start; margin-top: 2px; border-color: #1f7a55; color: #1f7a55; animation: none; }
+
+/* ── 이번 주 시작(#1110 추가, 시안 story_v2) ──
+   왼쪽 큰 그림(원래 비율, 오른쪽 아래 뭉치 얼굴 + 흰 말풍선) + 그림 아래 안내 세 칸 | 오른쪽 크림 수수께끼 묶음 + 노란 시작 단추.
+   두 줄 격자라 그림·묶음, 안내·단추가 같은 줄에 놓여 아래 끝이 맞는다. 900 이하는 한 줄로 글 순서대로(그림 → 수수께끼 → 안내 → 단추) */
+#class-journal#class-journal .st-world .tw-intro .tw-intro-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 760fr) minmax(300px, 320fr);
+  grid-template-areas: 'art card' 'steps go';
+  align-items: end;
+  gap: 18px 32px;
+  width: 100%;
+  max-width: 1180px;
+  margin: auto;
+}
+#class-journal#class-journal .st-world .tw-intro .tw-intro-grid > .tw-story-art,
+#class-journal#class-journal .st-world .tw-intro .tw-intro-grid > .tw-story-alone { grid-area: art; }
+#class-journal#class-journal .st-world .tw-intro .tw-intro-grid > .tw-answer-card { grid-area: card; align-self: stretch; justify-content: flex-start; }
+#class-journal#class-journal .st-world .tw-intro .tw-intro-grid > .tw-steps { grid-area: steps; }
+#class-journal#class-journal .st-world .tw-intro .tw-intro-grid > .tw-go-big { grid-area: go; width: 100%; }
+#class-journal#class-journal .st-world .tw-intro .tw-story-art { position: relative; padding: 0; border: 0; border-radius: 24px; background: none; box-shadow: 0 14px 30px rgba(15, 59, 54, 0.18); overflow: hidden; }
+#class-journal#class-journal .st-world .tw-intro .tw-story-art .tm-player { border-radius: 24px; }
+/* 뭉치 얼굴 + 흰 말풍선(그림 오른쪽 아래에 겹침) */
+#class-journal .st-world .tw-story-hello { position: absolute; right: 14px; bottom: 12px; display: flex; align-items: center; gap: 6px; max-width: calc(100% - 28px); pointer-events: none; }
+#class-journal .st-world .tw-story-hello p { margin: 0; padding: 9px 16px; border-radius: 18px 18px 6px 18px; background: #ffffff; box-shadow: 0 4px 12px rgba(15, 59, 54, 0.18); color: #0f3b36; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 16px; white-space: nowrap; }
+#class-journal .st-world .tw-story-hello-face { flex: none; width: 64px; filter: drop-shadow(0 3px 6px rgba(15, 59, 54, 0.25)); }
+/* 한 주 안내: 연하늘 칸 세 개 가로, 진초록 번호 동그라미 */
+#class-journal#class-journal .st-world .tw-intro .tw-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
+#class-journal#class-journal .st-world .tw-intro .tw-steps li { min-height: 56px; padding: 10px 14px; border-radius: 18px; background: #f3f9fd; color: #0f3b36; font-size: 16px; line-height: 1.3; }
+#class-journal#class-journal .st-world .tw-intro .tw-steps li::before { width: 30px; height: 30px; background: #0f3b36; }
+/* 크림 수수께끼 묶음: 작은 갈색 줄 → 큰 질문 → "후보 N명 · …" → 얼굴 동그라미 + 이름 흰 줄 */
+#class-journal#class-journal .st-world .tw-intro .tw-answer-card { gap: 12px; padding: 22px 22px 24px; border: 0; border-radius: 26px; background: var(--st-cream); }
+#class-journal#class-journal .st-world .tw-intro .tw-answer-card > span:first-child { color: #a0782a; font-size: 15px; }
+#class-journal#class-journal .st-world .tw-intro .tw-story-q { font-size: 24px; line-height: 1.4; }
+#class-journal#class-journal .st-world .tw-intro .tw-suspects-label { margin-top: 2px; color: #a0782a; font-size: 14px; }
+#class-journal#class-journal .st-world .tw-intro .tw-suspects { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+#class-journal#class-journal .st-world .tw-intro .tw-suspects li { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 14px 6px 6px; border-radius: 16px; background: #ffffff; color: #0f3b36; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 17px; }
+#class-journal#class-journal .st-world .tw-intro .tw-suspects .tw-face { flex: none; border: 3px solid #f0d9a6; font-size: 18px; }
+@media (max-width: 900px) {
+  #class-journal#class-journal .st-world .tw-intro .tw-intro-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; gap: 16px; }
+  /* 위 칸 지정(.tw-intro-grid > .클래스)보다 앞서게 같은 선택자로 푼다 */
+  #class-journal#class-journal .st-world .tw-intro .tw-intro-grid > :is(.tw-story-art, .tw-story-alone, .tw-answer-card, .tw-steps, .tw-go-big) { grid-area: auto; }
+}
+@media (max-width: 640px) {
+  #class-journal#class-journal .st-world .tw-intro .tw-steps { grid-template-columns: minmax(0, 1fr); }
+  #class-journal .st-world .tw-story-hello p { font-size: 14px; white-space: normal; }
+  #class-journal .st-world .tw-story-hello-face { width: 48px; }
+}
