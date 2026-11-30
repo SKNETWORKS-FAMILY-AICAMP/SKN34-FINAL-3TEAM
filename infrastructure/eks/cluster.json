@@ -14,52 +14,52 @@
     "authenticationMode": "API"
   },
   "iam": {
-    "serviceRoleARN": "arn:aws:iam::347161580747:role/sagomungchi-demo-eks-cluster-role",
+    "serviceRoleARN": "arn:aws:iam::453569741021:role/sagomungchi-demo-eks-cluster-role",
     "podIdentityAssociations": [
       {
         "namespace": "external-secrets",
         "serviceAccountName": "external-secrets",
-        "roleARN": "arn:aws:iam::347161580747:role/sagomungchi-demo-external-secrets-role"
+        "roleARN": "arn:aws:iam::453569741021:role/sagomungchi-demo-external-secrets-role"
       },
       {
         "namespace": "kube-system",
         "serviceAccountName": "aws-load-balancer-controller",
-        "roleARN": "arn:aws:iam::347161580747:role/sagomungchi-demo-lb-controller-role"
+        "roleARN": "arn:aws:iam::453569741021:role/sagomungchi-demo-lb-controller-role"
       },
       {
         "namespace": "app",
         "serviceAccountName": "report-api",
-        "roleARN": "arn:aws:iam::347161580747:role/sagomungchi-demo-report-s3-role"
+        "roleARN": "arn:aws:iam::453569741021:role/sagomungchi-demo-report-s3-role"
       },
       {
         "namespace": "app",
         "serviceAccountName": "report-worker",
-        "roleARN": "arn:aws:iam::347161580747:role/sagomungchi-demo-report-s3-role"
+        "roleARN": "arn:aws:iam::453569741021:role/sagomungchi-demo-report-s3-role"
       },
       {
         "namespace": "app",
         "serviceAccountName": "scoring-service",
-        "roleARN": "arn:aws:iam::347161580747:role/sagomungchi-demo-scoring-s3-role"
+        "roleARN": "arn:aws:iam::453569741021:role/sagomungchi-demo-scoring-s3-role"
       },
       {
         "namespace": "kube-system",
         "serviceAccountName": "karpenter",
-        "roleARN": "arn:aws:iam::347161580747:role/sagomungchi-demo-karpenter-controller-role"
+        "roleARN": "arn:aws:iam::453569741021:role/sagomungchi-demo-karpenter-controller-role"
       },
       {
         "namespace": "app",
         "serviceAccountName": "ai-service",
-        "roleARN": "arn:aws:iam::347161580747:role/sagomungchi-demo-ai-asset-s3-role"
+        "roleARN": "arn:aws:iam::453569741021:role/sagomungchi-demo-ai-asset-s3-role"
       },
       {
         "namespace": "app",
         "serviceAccountName": "learning-service",
-        "roleARN": "arn:aws:iam::347161580747:role/sagomungchi-demo-learning-asset-s3-role"
+        "roleARN": "arn:aws:iam::453569741021:role/sagomungchi-demo-learning-asset-s3-role"
       },
       {
         "namespace": "app",
         "serviceAccountName": "tox-retrain",
-        "roleARN": "arn:aws:iam::347161580747:role/sagomungchi-demo-tox-retrain-s3-role"
+        "roleARN": "arn:aws:iam::453569741021:role/sagomungchi-demo-tox-retrain-s3-role"
       }
     ]
   },
@@ -106,7 +106,7 @@
         {
           "namespace": "kube-system",
           "serviceAccountName": "aws-node",
-          "roleARN": "arn:aws:iam::347161580747:role/sagomungchi-demo-eks-vpc-cni-role"
+          "roleARN": "arn:aws:iam::453569741021:role/sagomungchi-demo-eks-vpc-cni-role"
         }
       ]
     },
@@ -129,7 +129,7 @@
         {
           "namespace": "kube-system",
           "serviceAccountName": "ebs-csi-controller-sa",
-          "roleARN": "arn:aws:iam::347161580747:role/sagomungchi-demo-eks-ebs-csi-role"
+          "roleARN": "arn:aws:iam::453569741021:role/sagomungchi-demo-eks-ebs-csi-role"
         }
       ]
     },
@@ -166,7 +166,7 @@
         "ap-northeast-2b"
       ],
       "iam": {
-        "instanceRoleARN": "arn:aws:iam::347161580747:role/sagomungchi-demo-eks-node-role"
+        "instanceRoleARN": "arn:aws:iam::453569741021:role/sagomungchi-demo-eks-node-role"
       },
       "updateConfig": {
         "maxUnavailable": 1
@@ -196,7 +196,7 @@
         }
       ],
       "iam": {
-        "instanceRoleARN": "arn:aws:iam::347161580747:role/sagomungchi-demo-eks-node-role"
+        "instanceRoleARN": "arn:aws:iam::453569741021:role/sagomungchi-demo-eks-node-role"
       },
       "updateConfig": {
         "maxUnavailable": 1

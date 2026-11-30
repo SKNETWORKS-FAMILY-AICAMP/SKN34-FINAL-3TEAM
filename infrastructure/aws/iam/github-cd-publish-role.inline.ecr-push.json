@@ -21,14 +21,14 @@
         "ecr:UploadLayerPart"
       ],
       "Resource": [
-        "arn:aws:ecr:ap-northeast-2:347161580747:repository/sagomungchi/core-service",
-        "arn:aws:ecr:ap-northeast-2:347161580747:repository/sagomungchi/core-migrate",
-        "arn:aws:ecr:ap-northeast-2:347161580747:repository/sagomungchi/learning-service",
-        "arn:aws:ecr:ap-northeast-2:347161580747:repository/sagomungchi/learning-migrate",
-        "arn:aws:ecr:ap-northeast-2:347161580747:repository/sagomungchi/ai-service",
-        "arn:aws:ecr:ap-northeast-2:347161580747:repository/sagomungchi/scoring-service",
-        "arn:aws:ecr:ap-northeast-2:347161580747:repository/sagomungchi/report-service",
-        "arn:aws:ecr:ap-northeast-2:347161580747:repository/sagomungchi/tox-retrain"
+        "arn:aws:ecr:ap-northeast-2:453569741021:repository/sagomungchi/core-service",
+        "arn:aws:ecr:ap-northeast-2:453569741021:repository/sagomungchi/core-migrate",
+        "arn:aws:ecr:ap-northeast-2:453569741021:repository/sagomungchi/learning-service",
+        "arn:aws:ecr:ap-northeast-2:453569741021:repository/sagomungchi/learning-migrate",
+        "arn:aws:ecr:ap-northeast-2:453569741021:repository/sagomungchi/ai-service",
+        "arn:aws:ecr:ap-northeast-2:453569741021:repository/sagomungchi/scoring-service",
+        "arn:aws:ecr:ap-northeast-2:453569741021:repository/sagomungchi/report-service",
+        "arn:aws:ecr:ap-northeast-2:453569741021:repository/sagomungchi/tox-retrain"
       ]
     }
   ]

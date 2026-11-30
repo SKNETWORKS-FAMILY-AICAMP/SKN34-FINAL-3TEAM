@@ -21,7 +21,7 @@ cd = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cd)
 
 POLICY = json.loads((ROOT / "infrastructure/cd/policy.json").read_text(encoding="utf-8"))
-REGISTRY = "347161580747.dkr.ecr.ap-northeast-2.amazonaws.com"
+REGISTRY = "453569741021.dkr.ecr.ap-northeast-2.amazonaws.com"
 SHA = "c" * 40
 REPOSITORIES = {
     "core-service": "core-service",
