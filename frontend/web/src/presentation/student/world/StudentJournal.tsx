@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ThinkingTag } from './ThinkingTag.tsx'
 import type { CSSProperties } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { displayPeriods, periodName, useLearningActions, useRecords } from '../../../data/classroom/useClassroom.ts'
@@ -122,7 +123,7 @@ export function StudentJournal({ child, onDetail, onContinue, onMissions }: {
                     <span className="st-journal-date">{lastAt(r) ? label(lastAt(r)) : ''}</span>
                     <span className="st-journal-title">
                       <strong>{r.mission.title}</strong>
-                      <small>{studentThinkingLabels[r.mission.thinkingType]}</small>
+                      <ThinkingTag as="small" type={r.mission.thinkingType}>{studentThinkingLabels[r.mission.thinkingType]}</ThinkingTag>
                     </span>
                     <span className="st-journal-status" data-done={r.status === 'COMPLETED' || undefined}>{statusOf(r)}</span>
                   </button>
@@ -231,9 +232,9 @@ export function StudentJournalEntry({ record, child, onBack, onWork, onScene }: 
       <header className="st-jd-head">
         {scene && /^(https?:\/\/|\/[^/])/.test(scene) && <img className="st-jd-scene" src={scene} alt="" />}
         <div className="st-jd-title">
-          <span className="st-jd-tag">
+          <ThinkingTag type={mission.thinkingType} className="st-jd-tag">
             {studentThinkingLabels[mission.thinkingType]}{at ? ` · ${readableDay(at)}` : ''}
-          </span>
+          </ThinkingTag>
           <h1 ref={title} tabIndex={-1} className="st-title-mix">
             {head}{head ? <span>{tail}</span> : tail}
           </h1>

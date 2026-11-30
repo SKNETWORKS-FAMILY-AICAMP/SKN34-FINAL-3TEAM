@@ -170,7 +170,7 @@ export function StudentHome({
 
   // 작은 글자 링크(시작 이야기 다시 보기·이야기의 끝 다시 보기·더 풀어 보기): 단추 아래 설명 줄 오른쪽에 붙여 한 줄 아낀다(#1110 v2,
   // 1280에서도 시작 이야기 카드를 크게). 테마가 있을 때만 쓴다
-  const links = theme && (
+  const links = (missions = true) => theme && (
     <div className="sh-links">
       {theme.intro && !introCard && (
         <button type="button" onClick={() => onStory('INTRO')}>
@@ -183,9 +183,11 @@ export function StudentHome({
           이야기의 끝 다시 보기
         </button>
       )}
-      <button type="button" onClick={onMissions}>
-        더 풀어 보기(미션 고르기) →
-      </button>
+      {missions && (
+        <button type="button" onClick={onMissions}>
+          더 풀어 보기(미션 고르기) →
+        </button>
+      )}
     </div>
   )
   return (
@@ -279,7 +281,7 @@ export function StudentHome({
                         {DAY_LABELS[today.day]}요일 · {todayTitle} · <b>오늘 안에 풀면 +5 포인트</b>
                       </span>
                     </p>
-                    {links}
+                    {links()}
                   </div>
                 </div>
               ) : stage === 'READY' ? (
@@ -297,7 +299,7 @@ export function StudentHome({
                       <span>단서 {clueCount(theme)}장을 {clueCount(theme) >= theme.days.length ? '모두 ' : ''}모았어요</span>
                       <b>정답은 한 주에 한 번 골라요</b>
                     </p>
-                    {links}
+                    {links()}
                   </div>
                 </div>
               ) : theme.review.open ? (
@@ -311,7 +313,7 @@ export function StudentHome({
                   {/* 한 줄 작은 글(#1110 v2 6): 안 푼 날은 뭉치 말풍선·요일 칸이 이미 알려 준다 */}
                   <div className="sh-note-row">
                     <p className="sh-cta-note">안 푼 문제는 지금 풀고, 푼 문제는 다시 풀 수 있어요</p>
-                    {links}
+                    {links()}
                   </div>
                 </div>
               ) : theme.ending === 'ENDED' && theme.outro && !themeClosed(theme) ? (
@@ -328,7 +330,7 @@ export function StudentHome({
                       {theme.answer && <b>정답은 {theme.answer}{wasWord(theme.answer)}요!</b>}
                       <span>내 공책에서 이번 주 기록을 볼 수 있어요.</span>
                     </p>
-                    {links}
+                    {links()}
                   </div>
                 </div>
               ) : themeClosed(theme) ? (
@@ -345,7 +347,7 @@ export function StudentHome({
                       <b>이번 주 테마가 끝났어요.</b>
                       <span>다음 테마는 월요일에 열려요.</span>
                     </p>
-                    {links}
+                    {links()}
                   </div>
                 </div>
               ) : missed.length > 0 ? (
@@ -355,7 +357,7 @@ export function StudentHome({
                     <b>오늘 문제를 풀었어요.</b>
                     <span>안 푼 문제는 {until} 풀 수 있어요.</span>
                   </p>
-                  {links}
+                  {links()}
                 </div>
               ) : today?.day === 'FRI' ? (
                 // 금요일 뒤에는 새 문제가 없다(토요일은 되돌아보기, #487 확인 표에서 찾음)
@@ -364,15 +366,18 @@ export function StudentHome({
                     <b>이번 주 문제를 모두 풀었어요.</b>
                     <span>토요일에는 푼 문제를 다시 풀어 볼 수 있어요.</span>
                   </p>
-                  {links}
+                  {links()}
                 </div>
               ) : (
-                <div className="sh-note-row">
-                  <p className="sh-cta-note">
-                    <b>오늘 열린 문제를 모두 풀었어요.</b>
-                    <span>다음 요일에 새 문제가 열려요.</span>
-                  </p>
-                  {links}
+                // 오늘 문제를 다 푼 날(#1110 polish opt_home): 크림 완료 묶음 + 흰 보조 단추 "더 풀어 보기"(노랑 주 단추 없음).
+                // 단서 문구는 오늘 단서가 실제로 열렸을 때만. 무료 학생의 추가 문제 403 → 프리미엄 안내(#487)는 미션 고르기 쪽 그대로
+                <div className="sh-done" role="group" aria-label="오늘 문제 끝">
+                  <p className="sh-done-title"><span aria-hidden="true" className="sh-done-check">✓</span>{today?.clue ? '오늘 문제 끝! 단서를 하나 찾았어.' : '오늘 문제 끝!'}</p>
+                  <p className="sh-done-note">다음 요일에 새 문제가 열려.</p>
+                  <button type="button" className="sh-done-more" onClick={onMissions}>
+                    더 풀어 보기<span aria-hidden="true"> →</span>
+                  </button>
+                  {links(false)}
                 </div>
               )}
               {ready && missed.length > 0 && !theme.review.open && (

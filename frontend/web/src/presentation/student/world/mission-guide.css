@@ -229,3 +229,7 @@
   #class-journal .st-world .mg-progress .mg-steps li[aria-current='step'] { width: 24px; }
   #class-journal .st-world .mg-question { font-size: 21px; }
 }
+/* 미션 안내도 문제 푸는 흐름과 같은 모양(#1110 polish): 그림 상자는 읽기 전용이라 테두리 없이 흰 바탕 + 부드러운 그림자(.14), 말판은 MissionBoard */
+#class-journal#class-journal .st-world .mg-page .mg-art { border: 0; border-radius: 28px; background: #ffffff; box-shadow: 0 12px 28px rgba(15, 59, 54, 0.14); }
+#class-journal#class-journal .st-world .mg-page .mg-top { align-items: center; }
+#class-journal#class-journal .st-world .mg-page .mg-question { color: #0f3b36; }

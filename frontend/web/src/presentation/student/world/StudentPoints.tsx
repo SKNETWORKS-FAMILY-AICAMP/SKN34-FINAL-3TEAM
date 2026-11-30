@@ -119,11 +119,12 @@ export function StudentPoints({ child, onSettings, onCustomize }: { child: Child
             ))}
           </div>
         ))}
-        {data && (shown < all.length || (page + 1) * data.size < data.totalElements) && (
+        {/* 서버에 더 있는지는 받아 둔 줄 수로 본다: 쪽 번호로 보면 마지막 쪽을 받는 동안(page가 먼저 오름) 단추가 잠깐 사라졌다 다시 생겼음 */}
+        {data && (shown < all.length || all.length < data.totalElements) && (
           <button type="button" className="st-ledger-more" disabled={points.isFetching}
             onClick={() => {
               // 받아 둔 줄이 모자라면 다음 쪽을 받는다(쪽 크기는 서버 응답 size)
-              if (shown + MORE > all.length && (page + 1) * data.size < data.totalElements) setPage((n) => n + 1)
+              if (shown + MORE > all.length && all.length < data.totalElements) setPage((n) => n + 1)
               setShown((n) => n + MORE)
             }}>
             지난 내역 더 보기

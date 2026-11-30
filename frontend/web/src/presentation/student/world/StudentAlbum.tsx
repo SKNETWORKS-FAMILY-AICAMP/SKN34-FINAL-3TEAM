@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ThinkingTag } from './ThinkingTag.tsx'
 import type { CSSProperties } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { useAlbum, useEpisode, useMarkFramesSeen, useWeeklyTheme } from '../../../data/retention/queries.ts'
@@ -204,7 +205,7 @@ export function StudentEpisode({ child, themeId, weekStart, onBack, onRoom, onAt
                   <span className="st-episode-kind">
                     <i aria-hidden="true" />
                     <span className="st-day">{DAY_LABELS[m.day]}</span>
-                    {m.thinkingType && <small>· {studentThinkingLabels[m.thinkingType]}</small>}
+                    {m.thinkingType && <ThinkingTag as="small" type={m.thinkingType}>{studentThinkingLabels[m.thinkingType]}</ThinkingTag>}
                   </span>
                   <strong>{m.title || '문제'}</strong>
                   {m.attemptId ? (

@@ -332,12 +332,12 @@ test('더 풀어 보기(프리미엄 추가 문제)는 그대로 미션 안내',
   await expect(page).not.toHaveURL(/\/student\/theme\/scene\//)
 })
 
-/** 문제를 마무리하고 돌아보기까지 저장한다(되묻기는 받지 않고 '마무리 보기' → 난이도 → '미션 완료하기', D안) */
+/** 문제를 마무리하고 돌아보기까지 저장한다(되묻기는 받지 않고 '마무리 보기' → 난이도 → 주 단추, D안). 테마 첫 풀이라 주 단추는 '미션 완료하고 단서 받기'(#1110 polish) */
 async function finishAndReflect(page: Page) {
   await page.getByRole('button', { name: /^(다 썼어요|이걸로 할래요)/ }).click()
   await page.getByRole('button', { name: '마무리 보기' }).click({ timeout: 20_000 })
   await page.getByRole('button', { name: '보통이에요' }).click()
-  await page.getByRole('button', { name: '미션 완료하기' }).click()
+  await page.getByRole('button', { name: '미션 완료하고 단서 받기', exact: true }).click()
 }
 
 test('문제를 마치면 미션 완료 화면: 그 요일 단서가 열렸다고 알리고 단서 모음으로 잇는다(시안 SC-02-012)', async ({ page }) => {
@@ -369,7 +369,8 @@ test('마무리 화면은 한 칸을 위에서부터 쌓고, 난이도를 안 �
   await page.getByRole('button', { name: /^(다 썼어요|이걸로 할래요)/ }).click()
   await page.getByRole('button', { name: '마무리 보기' }).click({ timeout: 20_000 })
   const finish = page.locator('.sw-finish')
-  const done = page.getByRole('button', { name: '미션 완료하기' })
+  // 테마 첫 풀이의 주 단추는 단서를 받는다고 알린다(#1110 polish, 다시 풀기·더 풀어 보기는 '미션 완료하기')
+  const done = page.getByRole('button', { name: '미션 완료하고 단서 받기', exact: true })
   await expect(page.getByRole('list', { name: '미션 진행 단계' })).toHaveCount(0)
   await page.setViewportSize({ width: 1440, height: 900 })
   await expect(finish).not.toHaveAttribute('data-fit', '')

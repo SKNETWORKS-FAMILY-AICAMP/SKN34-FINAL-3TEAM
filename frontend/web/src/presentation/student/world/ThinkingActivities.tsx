@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ThinkingTag } from './ThinkingTag.tsx'
 import type { CSSProperties } from 'react'
 import { displayPeriods, periodName, useThinkingActivities } from '../../../data/classroom/useClassroom.ts'
 import type { Child, Period, ThinkingType } from '../../../domain/classroom.ts'
@@ -18,7 +19,7 @@ function Items({ items, showType = true }: { items: ThinkingActivity[]; showType
           <i className="st-activity-bar" aria-hidden="true" />
           <div className="st-activity-name">
             <h3>{i.missionTitle}</h3>
-            {showType && <small>{studentThinkingLabels[i.thinkingType]}</small>}
+            {showType && <ThinkingTag as="small" type={i.thinkingType}>{studentThinkingLabels[i.thinkingType]}</ThinkingTag>}
           </div>
           {i.reflection ? (
             <p className="st-activity-reflect">

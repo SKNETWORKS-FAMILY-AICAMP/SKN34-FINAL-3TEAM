@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ThinkingTag } from './ThinkingTag.tsx'
 import { useNavigate } from 'react-router'
 import { Flag, House } from 'lucide-react'
 import { useStudentHome } from '../../../data/classroom/useClassroom.ts'
@@ -67,7 +68,7 @@ export function StudentCommunity({ child, onSettings, initialMission = null }: {
                   <button type="button" aria-pressed={!showMine && m.id === selected}
                     onClick={() => { setMissionId(m.id); setShowMine(false) }}>
                     <b>{m.title}</b>
-                    <small>{studentThinkingLabels[m.thinkingType]} · {m.subject}</small>
+                    <ThinkingTag as="small" type={m.thinkingType}>{studentThinkingLabels[m.thinkingType]} · {m.subject}</ThinkingTag>
                   </button>
                 </li>
               ))}
