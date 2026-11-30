@@ -10,6 +10,7 @@ from jsonschema import Draft202012Validator
 
 from app.bootstrap import create_app
 from app.config import get_settings
+from app.dependencies import get_embedder
 from app.embedding.service import EmbeddingService
 from app.knowledge.contracts import (
     EMBEDDING_MAX_CHARS,
@@ -23,7 +24,6 @@ from app.llm.embeddings import (
     EmbeddingClient,
     FakeEmbeddingClient,
     ProviderEmbeddings,
-    get_embedder,
 )
 
 HEADERS = {"X-Internal-Token": "test-token"}

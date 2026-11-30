@@ -82,3 +82,16 @@ def test_missing_question_is_generated_and_checked_separately():
     assert explain(llm, CUP).explanation.text.endswith(f"'{QUESTION}'")
     assert "[생각을 이어 갈 기준]" in llm.requests[2].user
     assert QUESTION in llm.requests[3].user
+
+
+def test_misspelled_quote_in_the_supplement_is_shown_as_the_student_wrote_it():
+    wrong = STRENGTH.replace("열을 잃어 식고", "열을 일어 식고")
+    assert wrong != STRENGTH
+    llm = FakeLlm(
+        PlainTextOutput(text=f"상세 분석\n{ANALYSIS}"),
+        PlainTextOutput(text=f"보완할 지점\n{wrong}\n\n개선 방안\n{ADVICE} '{QUESTION}'"),
+        PlainTextOutput(text="아니오"),
+    )
+    result = explain(llm, CUP).explanation.text
+    assert f"보완할 지점\n{STRENGTH}" in result
+    assert "일어 식고" not in result

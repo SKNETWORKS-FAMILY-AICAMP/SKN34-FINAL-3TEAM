@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
 from app.bootstrap import create_app
-from app.llm.providers import get_explanation_llm, get_llm
+from app.dependencies import get_explanation_llm, get_llm
 from app.prompt_versions.registry import ActiveVersions
 from tests.fakes import FakeLlm
 from tests.report_explanation.test_service import BODY, LEGACY_BODY, active, detail

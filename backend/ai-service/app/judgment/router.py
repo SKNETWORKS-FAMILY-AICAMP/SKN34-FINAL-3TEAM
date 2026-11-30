@@ -4,10 +4,10 @@ from fastapi import APIRouter, Depends, Request
 
 from app.clients.scoring_client import ScoringClient
 from app.config import get_settings
+from app.dependencies import get_llm
 from app.judgment.models import JudgmentRequest, JudgmentResponse
 from app.judgment.service import JudgmentService
 from app.llm.base import LlmClient
-from app.llm.providers import get_llm
 
 router = APIRouter(prefix="/internal/judgments", tags=["judgment"])
 

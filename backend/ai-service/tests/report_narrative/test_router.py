@@ -1,8 +1,8 @@
 from fastapi.testclient import TestClient
 
 from app.bootstrap import create_app
+from app.dependencies import get_report_llm
 from app.llm.base import LlmError
-from app.llm.report import get_report_llm
 from app.report_narrative.prompts import CitedQuote, GeneratedNarrative
 from tests.fakes import FakeLlm
 from tests.report_narrative.test_service import BODY
@@ -37,7 +37,7 @@ def test_response_uses_camel_case() -> None:
         "citedQuotes": [
             {"attemptId": "t-9", "answerId": "a-201", "answerVersion": 1, "quote": "나는 반대야."}
         ],
-        "versions": {"model": "fake-model", "prompt": "report@2"},
+        "versions": {"model": "fake-model", "prompt": "report@3"},
     }
 
 

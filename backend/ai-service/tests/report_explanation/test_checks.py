@@ -195,3 +195,45 @@ def test_clean_strips_inline_bold_markers() -> None:
     )
     labelled = "관찰이 좋습니다. 설명의 적절성: 결론을 더 풀어 쓰면 좋겠습니다."
     assert checks.clean(labelled, source) == "관찰이 좋습니다. 결론을 더 풀어 쓰면 좋겠습니다."
+
+
+CAREFUL = "나는 차근차근 살펴보는 게 중요하다고 생각해. 왜냐하면 급하게 하면 실수하기 때문이야."
+
+
+def test_misspelled_quote_is_replaced_with_the_student_phrase() -> None:
+    # 2026-11-28 운영 사례(#1101): 원문 "차근차근"을 "차근차차"로 틀리게 옮김
+    rest = "라는 문장은 까닭이 더 이어지면 좋겠습니다."
+    fixed = "차근차근 살펴보는 게 중요하다고 생각해"
+    for quote in ("'", '"'):
+        wrong = f"다만, {quote}차근차차 살펴보는 게 중요하다고 생각해{quote}{rest}"
+        assert not checks.allowed(wrong, CAREFUL)
+        cleaned = checks.clean(wrong, CAREFUL)
+        assert cleaned == f"다만, {quote}{fixed}{quote}{rest}"
+        assert checks.allowed(cleaned, CAREFUL)
+    spaced = "'차근차차 살펴보는게 중요하다고 생각해'라고 썼습니다."
+    assert checks.clean(spaced, CAREFUL) == f"'{fixed}'라고 썼습니다."
+
+
+def test_misquote_without_a_definite_student_phrase_drops_only_that_sentence() -> None:
+    kept = "자녀는 서두르지 않는 태도를 중심 생각으로 삼았습니다."
+    for wrong in (
+        "'차근차근 보는 게 중요하다고 생각해'라는 문장이 눈에 띕니다.",  # 낱말이 빠짐
+        "'차근차근 살펴보는 게 중요하다고 생각함'이라고 썼습니다.",  # 끝 글자가 다름
+        '"나는 차근차근 꼼꼼히 살펴보는 게 중요하다고 생각해"라고 썼습니다.',  # 낱말이 더해짐
+    ):
+        assert checks.clean(f"{kept} {wrong}", CAREFUL) == kept
+        assert not checks.allowed(wrong.replace('"', "'"), CAREFUL)
+
+
+def test_exact_quotes_parent_questions_and_unrelated_examples_are_unchanged() -> None:
+    source = f"{CAREFUL} 이번 미션 '천천히 보는 눈'에서 배웠어."
+    for text in (
+        '자녀는 "나는 차근차근 살펴보는 게 중요하다고 생각해."라고 썼습니다.',
+        "'차근차근 살펴보는 게 중요하다고 생각해'라는 문장이 중심입니다.",
+        "'차근차근 살펴보는 게 왜 중요하다고 생각해?'라고 물어봐 주세요.",
+        "'천천히 보는 눈'이라는 제목에 맞게 썼습니다.",
+        "'서두르다가 물을 쏟은 적이 있어'처럼 겪은 일을 덧붙여 보게 해 주세요.",
+        "'차근차차'라는 말처럼 짧은 구절은 대조하지 않습니다.",
+    ):
+        assert checks.clean(text, source) == text
+        assert checks.allowed(text, source)

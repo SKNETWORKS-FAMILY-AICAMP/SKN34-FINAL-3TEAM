@@ -29,7 +29,7 @@
 }
 #class-journal .cj-app-student .st-world .st-album-title { margin: 0; line-height: 0.95; letter-spacing: -2px; color: var(--sk-ink); }
 #class-journal .cj-app-student .st-album-title span:first-child { font-family: var(--st-display); font-weight: 400; font-size: clamp(56px, 5.4vw, 88px); }
-#class-journal .cj-app-student .st-album-title span:last-child { font-family: var(--st-hand); font-weight: 400; font-size: clamp(48px, 4.6vw, 76px); }
+#class-journal .cj-app-student .st-album-title span:last-child { font-family: var(--st-body); font-weight: 400; font-size: clamp(48px, 4.6vw, 76px); }
 #class-journal .cj-app-student .st-new-frames {
   display: flex;
   flex-wrap: wrap;
@@ -43,7 +43,7 @@
   box-shadow: 0 0 0 3px var(--sk-accent), 0 0 0 5px var(--sk-line);
 }
 #class-journal .cj-app-student .st-new-frames p { margin: 0; flex: 1 1 260px; font-size: 16px; }
-#class-journal .cj-app-student .st-new-frames strong { font-family: var(--st-display); font-weight: 400; font-size: 20px; margin-right: 6px; }
+#class-journal .cj-app-student .st-new-frames strong { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 20px; margin-right: 6px; }
 #class-journal .cj-app-student .st-world .st-album-go {
   min-height: 44px;
   padding: 0 18px;
@@ -51,14 +51,14 @@
   border-radius: 999px;
   background: var(--sk-accent);
   color: var(--sk-ink);
-  font-weight: 700;
+  font-weight: var(--st-ui-weight);
   font-size: 16px;
   cursor: pointer;
 }
 #class-journal .cj-app-student .st-world .st-album-go:hover { background: var(--sk-ink); color: var(--sk-yellow); }
 #class-journal .cj-app-student .st-album-shelf { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 #class-journal .cj-app-student .st-world .st-album-shelf h2 { margin: 0; line-height: 1; font-family: var(--st-display); font-weight: 400; font-size: clamp(34px, 3vw, 46px); }
-#class-journal .cj-app-student .st-album-shelf h2 span { font-family: var(--st-hand); font-size: 0.86em; }
+#class-journal .cj-app-student .st-album-shelf h2 span { font-family: var(--st-body); font-size: 0.86em; }
 #class-journal .cj-app-student .st-album-grid {
   list-style: none;
   margin: 0;
@@ -92,7 +92,7 @@
 }
 #class-journal .cj-app-student .st-world .st-album-card:focus-visible { outline: none; }
 #class-journal .cj-app-student .st-world .st-album-card:focus-visible .st-album-frame { outline: 4px solid var(--sk-accent); outline-offset: 3px; }
-#class-journal .cj-app-student .st-album-card strong { font-family: var(--st-display); font-weight: 400; font-size: 24px; line-height: 1.2; }
+#class-journal .cj-app-student .st-album-card strong { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 24px; line-height: 1.2; }
 #class-journal .cj-app-student .st-album-card small { font-size: 15px; color: var(--sk-ink); }
 #class-journal .cj-app-student .st-album-stamp {
   position: absolute;
@@ -103,7 +103,7 @@
   border-radius: 12px;
   background: var(--sk-accent);
   color: var(--sk-ink);
-  font-family: var(--st-display);
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   font-size: 18px;
   box-shadow: 0 0 0 4px #ffffff, 0 0 0 7px var(--sk-line);
   transform: rotate(8deg);
@@ -123,8 +123,8 @@
   text-align: center;
 }
 #class-journal .cj-app-student .st-album-next .st-companion { width: 86px; height: 86px; }
-#class-journal .cj-app-student .st-album-next strong { font-family: var(--st-display); font-weight: 400; font-size: 22px; color: var(--sk-ink); }
-#class-journal .cj-app-student .st-album-next span { font-family: var(--st-hand); font-weight: 700; font-size: 17px; }
+#class-journal .cj-app-student .st-album-next strong { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 22px; color: var(--sk-ink); }
+#class-journal .cj-app-student .st-album-next span { font-family: var(--st-body); font-weight: 700; font-size: 17px; }
 #class-journal .cj-app-student .st-album-pages { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; margin: 0; font-weight: 700; }
 #class-journal .cj-app-student .st-album-pages .st-pill-back { align-self: auto; }
 #class-journal .cj-app-student .st-album-pages .st-pill-back:disabled { opacity: 0.45; cursor: default; }
@@ -239,8 +239,8 @@
   border-radius: 999px;
   background: var(--sk-paper);
   color: var(--sk-ink);
-  font-family: 'Gowun Dodum', 'Malgun Gothic', sans-serif;
-  font-weight: 700;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: 17px;
   cursor: pointer;
 }
@@ -251,9 +251,9 @@
   border-radius: 999px;
   background: var(--sk-accent);
   color: var(--sk-ink);
-  font-family: var(--st-display);
-  font-weight: 400;
-  font-size: 20px;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
+  font-size: 21px;
   cursor: pointer;
   transition: background 0.2s, color 0.2s;
 }
@@ -336,7 +336,7 @@
   border-radius: 999px;
   background: var(--sk-paper);
   color: var(--sk-ink);
-  font-family: var(--st-display);
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   font-size: 20px;
 }
 /* 평소 추억의 벽 이름표(누르면 앨범)는 다른 가구 이름표(.st-room-tag.st-tag-board)와 같다(#1093). 위 모양은 꾸미는 중 게시판 글자만 */
@@ -354,8 +354,8 @@
   background: rgba(255, 253, 246, 0.3);
   overflow: hidden;
   color: var(--sk-ink);
-  font-family: 'Gowun Dodum', 'Malgun Gothic', sans-serif;
-  font-weight: 700;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: 22px;
 }
 #class-journal .cj-app-student .st-world .st-room-slot.is-framing { border: 3px dashed var(--sk-ink); background: rgba(255, 253, 246, 0.92); pointer-events: auto; cursor: pointer; }
@@ -393,14 +393,14 @@
   position: relative;
   display: block;
   padding: 0.25em 1.05em;
-  /* 테두리·글자는 방 아래 칩(.st-room-chip)과 같게: 진한 남색 2px, Gowun Dodum 굵게 16px(화면 기준, em은 --st-sign-px 기준이라 0.125em = 2px) */
+  /* 테두리·글자는 방 아래 칩(.st-room-chip)과 같게: 진한 남색 2px, --st-ui 16px(화면 기준, em은 --st-sign-px 기준이라 0.125em = 2px) */
   border: 0.125em solid var(--sk-line);
   border-radius: 0.45em;
   background: var(--st-sign-bg, #fffdf6);
   box-shadow: 0 0.15em 0 rgb(31 78 107 / 0.18);
   color: var(--sk-ink);
-  font-family: 'Gowun Dodum', 'Malgun Gothic', sans-serif;
-  font-weight: 700;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: var(--st-sign-px, 24px);
   line-height: 1.2;
   white-space: nowrap;
@@ -428,6 +428,15 @@
 #class-journal .cj-app-student .st-world .st-room-tag:hover .st-room-sign { background: var(--sk-yellow); }
 #class-journal .cj-app-student .st-world .st-room-tag:focus-visible { outline: none; }
 #class-journal .cj-app-student .st-world .st-room-tag:focus-visible .st-room-sign { outline: 0.2em solid var(--sk-accent); outline-offset: 0.12em; }
+/* 뭉치에 가장 가까운 물건 팻말(is-near, 말풍선 거리 안)과 키보드 초점이 간 팻말만 위아래로 천천히(#미니룸이슈 59).
+   0.16em = 화면 약 2.5px(팻말 글자가 화면 16px), 2초 한 번, 그림자는 늘리지 않음. 움직임 줄이기면 멈춤(팻말은 그대로 보임) */
+@keyframes st-sign-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-0.16em); } }
+#class-journal .cj-app-student .st-world .st-room-tag.is-near .st-room-sign,
+#class-journal .cj-app-student .st-world .st-room-tag:focus-visible .st-room-sign { animation: st-sign-bob 2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  #class-journal .cj-app-student .st-world .st-room-tag.is-near .st-room-sign,
+  #class-journal .cj-app-student .st-world .st-room-tag:focus-visible .st-room-sign { animation: none; }
+}
 /* 캐릭터와 그림자: 바닥을 누르면 걸어가고, 점프하면 그림자가 작고 옅어진다 */
 #class-journal .cj-app-student .st-room-shadow {
   width: 100px;
@@ -475,8 +484,8 @@
   border-radius: 999px;
   background: var(--sk-paper);
   color: var(--sk-ink);
-  font-family: var(--st-display);
-  font-size: 21px;
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
+  font-size: 22px;
   box-shadow: var(--sk-shadow);
   cursor: pointer;
   transition: background 0.2s, color 0.2s;
@@ -542,9 +551,9 @@
   animation: st-room-pop 0.35s ease-out both;
 }
 @keyframes st-room-pop { 0% { transform: scale(0.7); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
-#class-journal .cj-app-student .st-room-new strong { padding-right: 36px; font-family: var(--st-display); font-weight: 400; font-size: 24px; }
+#class-journal .cj-app-student .st-room-new strong { padding-right: 36px; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 24px; }
 #class-journal .cj-app-student .st-room-new > span { font-size: 16px; line-height: 1.5; }
-#class-journal .cj-app-student .st-world .st-room-new .st-room-go { align-self: flex-start; min-height: 44px; padding: 0 18px; border-width: 2px; font-family: 'Gowun Dodum', 'Malgun Gothic', sans-serif; font-weight: 700; font-size: 16px; }
+#class-journal .cj-app-student .st-world .st-room-new .st-room-go { align-self: flex-start; min-height: 44px; padding: 0 18px; border-width: 2px; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 16px; }
 #class-journal .cj-app-student .st-world .st-room-close {
   position: absolute;
   right: 10px;
@@ -583,7 +592,7 @@
 }
 #class-journal .cj-app-student .st-room-picker-head { position: relative; padding-right: 44px; }
 #class-journal .cj-app-student .st-world .st-room-picker-head .st-room-close { top: -4px; right: -4px; }
-#class-journal .cj-app-student .st-world .st-room-picker h2 { margin: 0; font-family: var(--st-display); font-weight: 400; font-size: 22px; }
+#class-journal .cj-app-student .st-world .st-room-picker h2 { margin: 0; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 22px; }
 #class-journal .cj-app-student .st-room-picker p { margin: 0; font-size: 16px; }
 #class-journal .cj-app-student .st-room-picker ul { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
 #class-journal .cj-app-student .st-world .st-room-owned {
@@ -641,8 +650,8 @@
   border-radius: 999px;
   background: var(--sk-paper);
   color: var(--sk-ink);
-  font-family: var(--st-display);
-  font-size: 16px;
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
+  font-size: 17px;
   cursor: pointer;
 }
 #class-journal .cj-app-student .st-world .st-room-drawer-head button[aria-pressed='true'] { background: var(--sk-ink); color: #ffffff; }
@@ -659,8 +668,8 @@
   border-radius: 999px;
   background: var(--sk-paper);
   color: var(--sk-ink);
-  font: inherit;
-  font-weight: 700;
+  font: inherit; font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: 14px;
   cursor: pointer;
 }
@@ -712,12 +721,12 @@
   border-radius: 999px;
   background: var(--sk-paper);
   color: var(--sk-ink);
-  font-family: 'Gowun Dodum', 'Malgun Gothic', sans-serif;
-  font-weight: 700;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: 16px;
   box-shadow: var(--sk-shadow);
 }
-#class-journal .cj-app-student .st-room-chip b { font-family: var(--st-display); font-weight: 400; font-size: 20px; }
+#class-journal .cj-app-student .st-room-chip b { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 20px; }
 #class-journal .cj-app-student .st-room-chip.is-purple { background: #e8e0ff; }
 #class-journal .cj-app-student .st-world .st-room-chip.is-yellow { background: var(--sk-yellow); }
 #class-journal .cj-app-student .st-world .st-room-chip.is-green { background: #ddf6d2; }
@@ -743,9 +752,9 @@
 #class-journal .cj-app-student .st-room-record.is-purple { background: #e8e0ff; }
 #class-journal .cj-app-student .st-room-record.is-yellow { background: var(--sk-yellow); }
 #class-journal .cj-app-student .st-room-record.is-green { background: #ddf6d2; }
-#class-journal .cj-app-student .st-room-record > span:first-child { font-family: var(--st-hand); font-weight: 700; font-size: 18px; }
+#class-journal .cj-app-student .st-room-record > span:first-child { font-family: var(--st-body); font-weight: 700; font-size: 18px; }
 #class-journal .cj-app-student .st-room-record strong { font-family: var(--st-display); font-weight: 400; font-size: 56px; line-height: 1; }
-#class-journal .cj-app-student .st-room-record strong small { font-size: 26px; }
+#class-journal .cj-app-student .st-room-record strong small { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 26px; } /* 숫자 옆 "/ 5"·"개"는 28px 미만이라 --st-ui(#1095) */
 #class-journal .cj-app-student .st-room-record strong.st-room-record-words { font-size: 30px; line-height: 1.2; }
 #class-journal .cj-app-student .st-sheet .st-room-record p { margin: 0; font-size: 15px; }
 #class-journal .cj-app-student .st-room-links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
@@ -755,8 +764,8 @@
   border: 0;
   background: transparent;
   color: var(--sk-ink);
-  font-family: 'Gowun Dodum', 'Malgun Gothic', sans-serif;
-  font-weight: 700;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: 15px;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -834,7 +843,9 @@
   transform-origin: 50% 100%;
   animation: st-room-pop 0.25s ease-out both;
 }
-#class-journal .cj-app-student .st-world .st-room-bubble p { margin: 0; font-family: var(--st-display); font-size: 20px; line-height: 1.25; text-align: center; }
+/* 팻말을 덮을 때는 뭉치 오른쪽(왼쪽 꼬리 끝이 얼굴 옆 자리, 꼬리 끝은 말풍선 왼쪽 밖 약 20px·아래에서 26px, bubble.css) */
+#class-journal .cj-app-student .st-room-bubble.is-side { translate: 20px calc(-100% + 26px); transform-origin: 0 100%; }
+#class-journal .cj-app-student .st-world .st-room-bubble p { margin: 0; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 20px; line-height: 1.25; text-align: center; }
 #class-journal .cj-app-student .st-world .st-room-bubble-go {
   position: relative;
   z-index: 1;
@@ -844,8 +855,8 @@
   border-radius: 999px;
   background: var(--sk-accent);
   color: var(--sk-ink);
-  font-family: 'Gowun Dodum', 'Malgun Gothic', sans-serif;
-  font-weight: 700;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: 16px;
   cursor: pointer;
 }
@@ -978,7 +989,7 @@
   background: #ffffff;
 }
 #class-journal .cj-app-student .st-friend-frame-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
-#class-journal .cj-app-student .st-friend-frame-view h2 { margin: 0; font-family: var(--st-display); font-weight: 400; font-size: 22px; text-align: center; }
+#class-journal .cj-app-student .st-friend-frame-view h2 { margin: 0; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 22px; text-align: center; }
 #class-journal .cj-app-student .st-world .st-friend-name {
   margin: -20px 0 0 -70px;
   width: 140px;
@@ -987,7 +998,7 @@
   border-radius: 999px;
   background: #fffbea;
   color: var(--sk-ink);
-  font-family: 'Gowun Dodum', 'Malgun Gothic', sans-serif;
+  font-family: var(--st-body);
   font-weight: 700;
   font-size: 22px;
   text-align: center;
@@ -1001,7 +1012,7 @@
   border-radius: 24px;
   background: var(--sk-soft);
 }
-#class-journal .cj-app-student .st-friend-room-closed strong { font-family: var(--st-display); font-weight: 400; font-size: 24px; }
+#class-journal .cj-app-student .st-friend-room-closed strong { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 24px; }
 #class-journal .cj-app-student .st-friend-room-closed p { margin: 0; }
 /* 방 꾸미기 서랍 포인트(#705, 서랍에서 바로 열기) */
 #class-journal .cj-app-student .st-room-drawer-head .st-room-points { margin-left: auto; white-space: nowrap; }

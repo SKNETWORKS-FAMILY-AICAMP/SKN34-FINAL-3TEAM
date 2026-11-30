@@ -74,9 +74,9 @@ class Collator:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--model", default="/workspace/models/gemma-4-26b-qat")
-    p.add_argument("--data-dir", type=Path, default=Path("/workspace/data/jsonl"))
-    p.add_argument("--out", type=Path, default=Path("/workspace/outputs/explain-lora"))
+    p.add_argument("--model", default="models/gemma-4-26b-qat")
+    p.add_argument("--data-dir", type=Path, default=Path("data/jsonl"))
+    p.add_argument("--out", type=Path, default=Path("outputs/explain-lora"))
     p.add_argument("--max-len", type=int, default=3072)
     p.add_argument("--rank", type=int, default=16)
     p.add_argument("--lr", type=float, default=1e-4)

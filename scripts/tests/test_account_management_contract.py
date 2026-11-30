@@ -69,7 +69,7 @@ class AccountManagementContractTest(unittest.TestCase):
         precheck=api["components"]["schemas"]["WithdrawalPrecheck"]
         self.assertIn("pendingPayments",precheck["required"])
         profile=api["paths"]["/internal/students/{studentId}/profile"]["get"]["responses"]["200"]
-        self.assertIn("parentSharingEnabled",profile["description"])
+        self.assertNotIn("parentSharingEnabled",profile["description"])
 
     def test_core_success_json_responses_are_not_bare_objects(self):
         api=yaml.safe_load((ROOT/"contracts/openapi/core-service.yaml").read_text(encoding="utf-8"))

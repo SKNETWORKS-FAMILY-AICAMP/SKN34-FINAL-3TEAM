@@ -22,13 +22,13 @@ from app.analysis_agent.template_settings import (
 )
 from app.bootstrap import create_app
 from app.config import Settings, get_settings
+from app.dependencies import get_llm
 from app.errors import ApiError
 from app.followup import prompts as followup_prompts
 from app.followup.service import FollowupService
 from app.judgment import prompts as judgment_prompts
 from app.judgment.extractor import Extraction
 from app.judgment.service import JudgmentService
-from app.llm.providers import get_llm
 from app.messaging.consumer import ModelVersionConsumer
 from app.prompt_versions.models import PROMPT_SCOPES, ActiveVersionItem
 from app.prompt_versions.registry import BUILTIN_PROMPTS, ActiveVersions

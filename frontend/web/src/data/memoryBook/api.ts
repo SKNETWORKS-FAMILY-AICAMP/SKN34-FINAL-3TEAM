@@ -1,9 +1,31 @@
-import { apiFetch } from '../apiClient.ts'
+import { ApiError, apiFetch } from '../apiClient.ts'
 import { json } from '../parent/api.ts'
-import { readMemoryBook, readMemoryBookDownload, readMemoryBookPage, readMemoryBookRoundPage } from '../../domain/memoryBook.ts'
-import type { MemoryBook, MemoryBookDownload, MemoryBookPage, MemoryBookRound, MemoryBookRoundPage } from '../../domain/memoryBook.ts'
+import * as domain from '../../domain/memoryBook.ts'
+import { MemoryBookError } from '../../domain/memoryBook.ts'
+import type { MemoryBook, MemoryBookDownload, MemoryBookErrorCode, MemoryBookPage, MemoryBookRound, MemoryBookRoundPage } from '../../domain/memoryBook.ts'
 
 const e = encodeURIComponent
+
+/** 그림책 읽기 오류의 HTTP 표현: 형식 오류는 502, 받기 주소 만료는 410. 둘 다 다시 눌러 볼 수 있다 */
+const HTTP_STATUS: Record<MemoryBookErrorCode, number> = { CONTRACT_INVALID: 502, DOWNLOAD_EXPIRED: 410 }
+
+/** Domain의 그림책 읽기 오류(`MemoryBookError`)를 화면이 다른 API 오류와 같게 다루는 `ApiError`로 바꾼다. 다른 오류는 그대로 */
+export function toMemoryBookApiError(error: unknown): unknown {
+  if (!(error instanceof MemoryBookError)) return error
+  return new ApiError({ status: HTTP_STATUS[error.code], code: error.code, title: error.message, retryable: true })
+}
+
+const http = <A extends unknown[], R>(read: (...args: A) => R) => (...args: A): R => {
+  try {
+    return read(...args)
+  } catch (error) {
+    throw toMemoryBookApiError(error)
+  }
+}
+const readMemoryBook = http(domain.readMemoryBook)
+const readMemoryBookPage = http(domain.readMemoryBookPage)
+const readMemoryBookRoundPage = http(domain.readMemoryBookRoundPage)
+const readMemoryBookDownload = http(domain.readMemoryBookDownload)
 
 /**
  * 추억 그림책 (docs/proposals/memory-book.md 7.1). 학부모만, 연결된 자녀 기준.

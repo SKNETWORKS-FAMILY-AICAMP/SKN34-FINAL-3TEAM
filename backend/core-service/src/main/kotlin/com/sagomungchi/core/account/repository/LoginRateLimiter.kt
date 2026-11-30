@@ -1,18 +1,22 @@
 package com.sagomungchi.core.account.repository
 
-import com.sagomungchi.core.account.config.AuthProperties
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DataAccessException
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.data.redis.core.script.DefaultRedisScript
 import org.springframework.stereotype.Repository
+import java.time.Duration
 
-/** Admin and parent logins share a fixed-window budget of failed or in-flight attempts per IP. */
+/**
+ * Admin and parent logins share a fixed-window budget of failed or in-flight attempts per IP.
+ * `AuthService` chooses the limit and window and makes the 429/503 decision (#1106). The comparison stays inside
+ * the Redis script because it must be atomic with the reservation, or concurrent requests could share one free slot.
+ */
 @Repository
-class LoginRateLimiter(private val redis: StringRedisTemplate, private val properties: AuthProperties) {
-    fun reserve(clientIp: String, attempt: String): Boolean? = try {
-        redis.execute(RESERVE, listOf(key(clientIp)), properties.loginLimitPerIp.toString(),
-            properties.loginLimitWindow.toMillis().toString(), attempt)?.let { it == 1L }
+class LoginRateLimiter(private val redis: StringRedisTemplate) {
+    /** Reserves [attempt] when fewer than [limit] are held in the [window]; `null` when Redis cannot answer (outage or empty reply). */
+    fun reserve(clientIp: String, attempt: String, limit: Int, window: Duration): Boolean? = try {
+        redis.execute(RESERVE, listOf(key(clientIp)), limit.toString(), window.toMillis().toString(), attempt)?.let { it == 1L }
     } catch (_: DataAccessException) {
         null
     }

@@ -120,7 +120,6 @@ erDiagram
     timestamptz grade_changed_at "NULL 허용, 학년 수정·진급 시각. NULL은 등록 후 그대로(created_at 사용) (#432)"
     int birth_year "출생연도 (P01), DELETED 표식은 NULL 허용"
     boolean is_demo "시연 가상 학생"
-    boolean parent_sharing_enabled "NOT NULL DEFAULT false, #206 학생 원문 공개 설정. #1061부터 읽고 쓰지 않음, #1078에서 삭제"
     boolean community_enabled "NOT NULL DEFAULT false, 커뮤니티 공개 설정 학생 본인만 변경 (P20, #388)"
     timestamptz community_updated_at "NULL 허용, 공개 설정 변경 시각 (#388)"
     varchar(16) look_theme "NULL 허용, CHECK[lake|forest|factory|space|sea], 학생 꾸미기 (#234)"
@@ -214,7 +213,7 @@ erDiagram
 ```
 
 - #37: 동의 권한은 문서·주체·student_id별 agreed_at·id 내림차순 최신 행 기준이다. 같은 보호자의 동의 저장·철회·자녀 등록은 user_account 행 잠금으로 직렬화한다. 기존 스키마를 사용하며 V1~V8을 수정하지 않는다.
-- `consent_document` UK `(kind, version)`. V25가 1.0 문서 3종을 게시(#235), 개정은 행 수정 없이 새 version 행 추가. V39가 TERMS·PRIVACY 1.1(시행 2026-11-09, 가입 방법에 아이디·비밀번호 가입, 처리 항목에 아이디·비밀번호 해시값·이름)을 추가했고, 필수 동의 판정이 현재 버전을 보므로 기존 회원도 다음 로그인 때 다시 동의한다 (#415). V54가 PRIVACY 1.2·GUARDIAN 1.1(시행 2026-11-23, 필수, 학생 글의 표현 분류 모델 개선 학습 목적·커뮤니티 목적 추가)을 추가했고, 기존 회원은 PRIVACY, 자녀마다 GUARDIAN에 다시 동의한다 (#732). 동의는 철회해도 행 유지 → `status`·`withdrawn_at` 갱신 (FN-ACC-02)
+- `consent_document` UK `(kind, version)`. V25가 1.0 문서 3종을 게시(#235), 개정은 행 수정 없이 새 version 행 추가. V39가 TERMS·PRIVACY 1.1(시행 2026-11-09, 가입 방법에 아이디·비밀번호 가입, 처리 항목에 아이디·비밀번호 해시값·이름)을 추가했고, 필수 동의 판정이 현재 버전을 보므로 기존 회원도 다음 로그인 때 다시 동의한다 (#415). V54가 PRIVACY 1.2·GUARDIAN 1.1(시행 2026-11-23, 필수, 학생 글의 표현 분류 모델 개선 학습 목적·커뮤니티 목적 추가)을 추가했고, 기존 회원은 PRIVACY, 자녀마다 GUARDIAN에 다시 동의한다 (#732). V60이 GUARDIAN 1.2(시행 2026-11-27, 필수, 자녀 답변·돌아보기 원문 제공 목적 추가)를 추가했고, 자녀마다 GUARDIAN에 다시 동의한다 (#1061). 동의는 철회해도 행 유지 → `status`·`withdrawn_at` 갱신 (FN-ACC-02)
 - `guardianship` 부분 UK `(parent_user_id, student_id) WHERE status = 'LINKED'`. 권한 확인은 이 테이블의 `LINKED` 행 기준 (아키텍처 1.1)
 - #289 V26: 추가 부분 UK `(student_id) WHERE status='LINKED'`로 현재 보호자 한 명을 보장한다. `guardian_transfer`는 `(student_id) WHERE status='PENDING'` 고유 인덱스, `(sender_id,created_at)`·`(recipient_id,created_at)` 조회 인덱스를 가진다. 발신자·수신자는 서로 달라야 하며 모두 실제 계정 FK다. `guardianship.transferred_at`은 이관으로 종료된 연결을 일반 해제와 구분한다. 기존 중복 LINKED 데이터는 자동 정리하지 않고 migration을 실패시킨다.
 - 연결 해제는 행 삭제 대신 `UNLINKED` 전환 → 해제 이후 조회 차단, 이력 보존 (FN-DSH-06)
@@ -223,7 +222,7 @@ erDiagram
 - `user_account.is_demo`·`student.is_demo` 행은 운영 현황·사용량·결제 집계에서 제외 (NFR-OPS-01)
 - `user_account.oauth_provider`·`oauth_subject`는 함께 NULL(기존 계정) 또는 GOOGLE·Google sub이며 복합 UNIQUE. `password_hash`는 nullable로 보존하고 이메일로 OAuth 계정을 자동 연결하지 않음 (#36). ID·비밀번호 학부모(#415)는 provider·subject가 모두 NULL이고 `login_id`가 아이디(4~30자, 소문자로 저장, `@` 없음)다. 레거시 `password_hash`는 NULL로 두고 비밀번호는 `parent_credential`에 둔다. 탈퇴 완료 시 `login_id`가 `withdrawn:<id>`로 바뀌어 아이디가 풀린다
 - 신규 student의 `pin_failed_count`는 앱이 0을 전달(SQL DEFAULT 없음). 학생 삭제 확정 때 `student_device_child` 제거·PIN 해시·잠금 삭제, 탈퇴 시 모든 기기 폐기 (#58)
-- 학생 원문 공개 칸(V21, #206)은 #1061부터 읽고 쓰지 않는다. 되돌리기 규칙(docs/README.md, 칼럼 삭제는 다음 릴리스)에 따라 #1078에서 지운다. 원문은 연결과 현재 법정대리인 동의(법정대리인 동의서 1.2, V60)로 제공
+- 학부모 원문 제공은 학생별 칸 없이 연결과 현재 법정대리인 동의(법정대리인 동의서 1.2, V60)로 판단
 - `student.community_enabled`도 같은 이유의 DEFAULT false 예외(P20, #388). V31에서 nullable로 추가하고 V32에서 기존 행을 false로 채운 뒤 NOT NULL. 학생 본인만 켜고 끄며, 공유물 공개는 이 값과 현재 연결 보호자의 현재 문서 `COMMUNITY` 동의가 모두 있어야 한다. 동의 거부·철회 시 false, 학생 삭제 확정 시 false·`community_updated_at` NULL로 되돌림. `consent_document` `COMMUNITY`는 선택(`required = false`) 자녀 단위 동의(V31 시드 1.0), `error_report`·`correction` `target_type`에 `COMMUNITY_POST`
 - `student.look_theme`·`look_companion`·`look_updated_at`은 함께 NULL(저장한 적 없음, API 기본값 `lake`·`mungchi`)이거나 함께 값(`student_look_saved_together`). 값 목록은 코드 상수와 CHECK로 고정, SQL DEFAULT 없음. 학생 삭제 확정 때 PIN 삭제와 같은 트랜잭션에서 NULL로 되돌림 (#234)
 - #1035(V58): `user_account.onboarding_completed_at`(학부모)·`student.onboarding_completed_at`(학생)은 첫 사용 안내 완료 시각. NULL이 미완료이고 처음 기록한 시각을 유지하며 지우는 경로가 없다(학생 삭제·탈퇴 때도 그대로). 학생은 `user_account` 행이 없어(V7) `student`에 둔다
@@ -864,7 +863,7 @@ erDiagram
 
 ### 3.5.1 포인트·꾸미기·생활공간 (P21·P22·P27, #389·#555)
 
-2026-11-06 결정 [기능명세 1.4](functional-spec.md#14-확정-정책) P21·P22의 core `reward` 저장 구조(V35). 결제와 분리하고, 포인트는 참여로만 적립하며(판정 결과 무관) 순위·소멸·회수가 없다. API는 [API 명세 2.10·3.12](api-spec.md#210-포인트꾸미기-fn-ret-0506-p21p22).
+[기능명세 1.4](functional-spec.md#14-확정-정책) P21·P22의 core `reward` 저장 구조(V35). 결제와 분리하고, 포인트는 참여로만 적립하며(판정 결과 무관) 순위·소멸·회수가 없다. API는 [API 명세 2.10·3.12](api-spec.md#210-포인트꾸미기-fn-ret-0506-p21p22).
 
 ```mermaid
 erDiagram
@@ -1009,12 +1008,12 @@ erDiagram
 - `read_together_at`(#1025 V59): 학부모가 처음 "같이 읽었어요"를 누른 시각. 다시 눌러도 바꾸지 않고(`COALESCE`) 취소는 없다. 누가 눌렀는지는 저장하지 않는다. CHECK `ck_memory_book_job_read_together (read_together_at IS NULL OR status = 'READY')`: 상태는 QUEUED → READY·FAILED로 한 번만 바뀌고 READY는 다시 바뀌지 않으므로 표시는 READY에만 있다. 토요일 같이 읽기 알림 조회(`status='READY' AND completed_at ≥ 실행 − 7일 AND read_together_at IS NULL AND expires_at > 실행`)는 주 1회이고 행 수가 자녀당 하루 최대 3권이라 새 인덱스를 두지 않는다
 - `memory_book_download`: 받기 주소를 내줄 때마다 남기는 감사 기록. `role`은 발급 주체가 학부모로 정해진 뒤 `PARENT`만 쓰인다.
 - 학생 삭제 확정(P09): 같은 트랜잭션에서 자녀의 `memory_book_job`을 지우고 `memory_book_download`는 CASCADE로 지워진다. PDF 파일은 report가 학생 삭제 때 `reports/{studentId}/`와 함께 `reports/memory-books/{studentId}/`도 지운다.
-- PDF 파일은 DB에 두지 않고 report `reports` 버킷의 키 규칙 `reports/memory-books/{studentId}/{bookId}/pdf`로 찾는다(#975 C3, 처음 키 `reports/{studentId}/memory-books/{bookId}/pdf`에서 옮김). S3 수명 주기 규칙(접두어 `reports/memory-books/`, 35일)이 보관 기간이 지난 파일을 지운다([infra 9.21](../report/infra.md#921-s3-수명-주기-추억-그림책-975-2026-11-24)). `expires_at`이 지난 작업은 읽을 때 `EXPIRED`로 보여 준다.
+- PDF 파일은 DB에 두지 않고 report `reports` 버킷의 키 규칙 `reports/memory-books/{studentId}/{bookId}/pdf`로 찾는다(#975 C3). S3 수명 주기 규칙(접두어 `reports/memory-books/`, 35일)이 보관 기간이 지난 파일을 지운다([infra 9.21](../report/infra.md#921-s3-수명-주기-추억-그림책-975-2026-11-24)). `expires_at`이 지난 작업은 읽을 때 `EXPIRED`로 보여 준다.
 - V57은 상품 값 `product.features.memoryBook`(무료 false·유료 true)과 `product.limits.dailyMemoryBooks = 3`도 넣는다.
 
-### 3.6 2026-11-06 결정 변경 반영 (core_db)
+### 3.6 P20~P25 변경 위치 (core_db)
 
-2026-11-06 서비스 기획 방향 결정([기능명세 1.4](functional-spec.md#14-확정-정책) P20~P25)의 core_db 변경은 모두 Mermaid·6장에 있다: 커뮤니티 공개 설정·`COMMUNITY` 동의·신고 대상(#388 V31·V32)은 3.1·3.3, 일일 리포트 고정 대화 `conversation.report_id`·`report_revision`(#392 V33)은 3.2, 포인트·꾸미기(#389 V35, 학생 삭제 확정 때 함께 삭제)는 3.5.1, `report_job.period_type`·일일 알림 유형(#390 V29·V30)은 3.2·3.3. 이후 변경도 컬럼 기본값은 두지 않는다(검증 스크립트 규칙). 기존 행이 있는 테이블의 NOT NULL 컬럼은 준비 버전(nullable 추가)→기존 행 채움→최종 버전(NOT NULL·CHECK)으로 나눈다(8장).
+[기능명세 1.4](functional-spec.md#14-확정-정책) P20~P25의 core_db 변경은 모두 Mermaid·6장에 있다: 커뮤니티 공개 설정·`COMMUNITY` 동의·신고 대상(#388 V31·V32)은 3.1·3.3, 일일 리포트 고정 대화 `conversation.report_id`·`report_revision`(#392 V33)은 3.2, 포인트·꾸미기(#389 V35, 학생 삭제 확정 때 함께 삭제)는 3.5.1, `report_job.period_type`·일일 알림 유형(#390 V29·V30)은 3.2·3.3. 이후 변경도 컬럼 기본값은 두지 않는다(검증 스크립트 규칙). 기존 행이 있는 테이블의 NOT NULL 컬럼은 준비 버전(nullable 추가)→기존 행 채움→최종 버전(NOT NULL·CHECK)으로 나눈다(8장).
 
 ---
 
@@ -1590,13 +1589,13 @@ erDiagram
 - 학습 데이터 내보내기는 라벨 있는 행만 `labeled_at` 순으로, 학생 ID·답변 ID·시각 없이 글과 라벨만 낸다(api-spec 4.1)
 - 학생 삭제(`student.deleted`, P09): 답변보다 먼저 같은 트랜잭션에서 그 학생 답변의 `expression_review`를 물리 삭제(FK NO ACTION, 4.3.1과 같은 방식)
 
-### 4.4 2026-11-06 결정 변경 반영 (learning_db)
+### 4.4 P20~P25 변경 위치 (learning_db)
 
-2026-11-06 결정의 learning_db 변경은 모두 Mermaid·6장에 있다: 주간 테마(#385 V11·V12)는 4.2·4.2.1(게시 중 수정을 미션처럼 버전으로 두는 `weekly_theme_version`, [learning 보고서](../report/learning.md)), 커뮤니티 공유물·반응(#386 V13)은 4.3.1. 이후 변경도 컬럼 기본값은 두지 않는다(검증 스크립트 규칙). 기존 행이 있는 테이블의 NOT NULL 컬럼은 준비 버전(nullable 추가)→기존 행 채움→최종 버전(NOT NULL·CHECK)으로 나눈다(8장).
+P20~P25의 learning_db 변경은 모두 Mermaid·6장에 있다: 주간 테마(#385 V11·V12)는 4.2·4.2.1(게시 중 수정을 미션처럼 버전으로 두는 `weekly_theme_version`, [learning 보고서](../report/learning.md)), 커뮤니티 공유물·반응(#386 V13)은 4.3.1. 이후 변경도 컬럼 기본값은 두지 않는다(검증 스크립트 규칙). 기존 행이 있는 테이블의 NOT NULL 컬럼은 준비 버전(nullable 추가)→기존 행 채움→최종 버전(NOT NULL·CHECK)으로 나눈다(8장).
 
 ### 4.5 교육과정 지식 RAG (#463, 계약 #464, 구현 #466)
 
-**계약 C2·C3·C9, learning V14·V17(#466)**. 팀 결정(에픽 #463, 2026-11-11)으로 미션·테마 생성에 벡터 검색·임베딩을 쓰지 않아, 지식 표는 성취기준·생각 유형 **코드 조회용 관계형 표**다. V14가 만든 임베딩 칸(`knowledge_chunk.embedding vector(1536)`)·HNSW 인덱스·`knowledge_dataset.embedding_model`·`embedding_dimensions`는 V17이 지웠다. 이 결정은 생성 용도에 한정하며, 학생 기록 회상용 추억 검색은 별도 테이블에서 pgvector를 쓴다(4.6, P27, 2026-11-12). 아래 Mermaid를 `scripts/verify_db_schema.py`가 실제 DB와 대조하고, 표는 칸 설명이다. 테이블 칸은 #466 이슈 표를 따르고, 그 표에 없던 칸은 "기준안 추가"로 표시했다. 추출 레코드(C1)는 `scripts/knowledge/schema/curriculum-record.schema.json`, 관계 확인 파일(C4)은 `relation-review.schema.json`, 조회 API(C5)는 [api-spec 4.1.2](api-spec.md#412-교육과정-지식-내부-api-463-계약-464-c5-구현-469), 판 관리 API는 [api-spec 4.1.3](api-spec.md#413-교육과정-지식-판-관리-466).
+**계약 C2·C3·C9, learning V14·V17(#466)**. 팀 결정(에픽 #463)으로 미션·테마 생성에 벡터 검색·임베딩을 쓰지 않아, 지식 표는 성취기준·생각 유형 **코드 조회용 관계형 표**다. V14가 만든 임베딩 칸(`knowledge_chunk.embedding vector(1536)`)·HNSW 인덱스·`knowledge_dataset.embedding_model`·`embedding_dimensions`는 V17이 지웠다. 이 결정은 생성 용도에 한정하며, 학생 기록 회상용 추억 검색은 별도 테이블에서 pgvector를 쓴다(4.6, P27). 아래 Mermaid를 `scripts/verify_db_schema.py`가 실제 DB와 대조하고, 표는 칸 설명이다. 테이블 칸은 #466 이슈 표를 따르고, 그 표에 없던 칸은 "기준안 추가"로 표시했다. 추출 레코드(C1)는 `scripts/knowledge/schema/curriculum-record.schema.json`, 관계 확인 파일(C4)은 `relation-review.schema.json`, 조회 API(C5)는 [api-spec 4.1.2](api-spec.md#412-교육과정-지식-내부-api-463-계약-464-c5-구현-469), 판 관리 API는 [api-spec 4.1.3](api-spec.md#413-교육과정-지식-판-관리-466).
 
 ```mermaid
 erDiagram
@@ -1719,7 +1718,7 @@ erDiagram
 | `knowledge_covers` | **dataset_version, standard_code, content_id**, reviewed_by, reviewed_at | C4 COVERS 수락·수정 행만 |
 
 - C4 → C3: `ACCEPT`는 `target`, `MODIFY`는 `modifiedTarget`을 대상으로 넣고 `reason`·`reviewer`·`reviewedAt`(KST 날짜 00:00)을 옮긴다. `REJECT`·빈 칸(확인 전)은 넣지 않는다. 같은 관계가 여러 번 나오면 `reviewedAt`이 늦은 행. `reviewer = SAMPLE`(샘플 파일)은 거부
-- `knowledge_prerequisite.prerequisite_code` FK는 기준안에서 **두지 않는다**: 초3 1학기의 앞 학기 선수는 초1~2 성취기준인데 지식 저장소 범위가 초3~6이라 조각이 없을 수 있다. 대신 `achievement_standard` 코드인지 적재 때 검사(#468·#466 확인). #468은 선수 후보를 초3~6 안에서만 내므로(2026-11-11 결정) 3-1 성취기준은 선수가 없고 확인 파일의 선수는 모두 저장소 안 성취기준이다. FK를 둘지는 #466이 다시 판단
+- `knowledge_prerequisite.prerequisite_code` FK는 기준안에서 **두지 않는다**: 초3 1학기의 앞 학기 선수는 초1~2 성취기준인데 지식 저장소 범위가 초3~6이라 조각이 없을 수 있다. 대신 `achievement_standard` 코드인지 적재 때 검사(#468·#466 확인). #468은 선수 후보를 초3~6 안에서만 내므로 3-1 성취기준은 선수가 없고 확인 파일의 선수는 모두 저장소 안 성취기준이다. FK를 둘지는 #466이 다시 판단
 - 성취기준 문장은 적재 때 `achievement_standard`와 코드로 대조하고 다르면 적재를 멈춘다(#466)
 
 판 규칙(C9, 기준안)
@@ -1954,7 +1953,7 @@ core report_job.report_id는 복구/삭제 실패에서 null을 허용한다. jo
 
 ## 8. 마이그레이션 원칙
 
-- 버전: core Flyway V1~V9·V12~V59(V10·V11 결번), learning Flyway V1~V27, report Alembic `20261026_01`·`20261027_02`·`20261029_03`·`20261030_04`·`20261102_05`·`20261109_06`·`20261109_07`·`20261110_08`. 현재 113개 테이블·980개 컬럼(core 63/537, learning 42/377, report 8/66, ERD Mermaid 집계이며 `scripts/verify_db_schema.py`가 실제 DB와 대조). learning V14(#466)는 pgvector `vector` 확장이 있어야 함(V17이 임베딩 칸을 지웠지만 V14를 처음부터 적용할 때 필요)(관리자 bootstrap, [DB 개발 가이드 8.7](../report/db-dev-guide.md#87-learning_db-vector-확장-466)). 결정 경위는 [DB 스키마 보고서](../report/db-dev-guide.md)
+- 버전: core Flyway V1~V9·V12~V61(V10·V11 결번), learning Flyway V1~V27, report Alembic `20261026_01`·`20261027_02`·`20261029_03`·`20261030_04`·`20261102_05`·`20261109_06`·`20261109_07`·`20261110_08`. 현재 113개 테이블·980개 컬럼(core 63/537, learning 42/377, report 8/66, ERD Mermaid 집계이며 `scripts/verify_db_schema.py`가 실제 DB와 대조). learning V14(#466)는 pgvector `vector` 확장이 있어야 함(V17이 임베딩 칸을 지웠지만 V14를 처음부터 적용할 때 필요)(관리자 bootstrap, [DB 개발 가이드 8.7](../report/db-dev-guide.md#87-learning_db-vector-확장-466)). 결정 경위는 [DB 스키마 보고서](../report/db-dev-guide.md)
 - 이미 적용된 버전은 수정하지 않음(주석 포함, 체크섬 보존). V10·V11 결번
 - 상태 CHECK는 각 컬럼에 명시한 값 전체에 적용. NOT_STARTED(시도 미생성)·SAVED(초안 조회 응답)·PROCESSING·조회 FAILED는 API 표현이라 DB 상태로 추가하지 않음
 - NULL 허용 컬럼은 위 Mermaid에 표시. nullable UNIQUE는 PostgreSQL 기본 NULLS DISTINCT

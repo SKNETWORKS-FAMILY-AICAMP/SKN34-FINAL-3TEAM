@@ -19,10 +19,13 @@ export type StudentPage =
   | 'customize' | 'friends' | 'help' | 'support' | 'notices' | 'notifications'
   | 'theme'
 
-/** 메뉴에 없는 화면이 어느 메뉴 아래인지(#648 시안 Nav active): 앨범·꾸미기·뭉치 친구들은 내 방, 포인트·도움말은 설정, 미션 고르기·주간 테마 화면(단서·정답·이야기·되돌아보기)은 홈 */
+/**
+ * 메뉴에 없는 화면이 어느 메뉴 아래인지(#648 시안 Nav active): 앨범·꾸미기·뭉치 친구들은 내 방, 포인트는 설정, 미션 고르기·주간 테마 화면(단서·정답·이야기·되돌아보기)은 홈.
+ * 도움말 화면(이용 도움말·문의·공지·알림, 머리말 "도움말"에서 들어감)은 메뉴 어느 칸도 고른 표시를 하지 않는다(#1093: 설정이 선택된 것처럼 보였다)
+ */
 const NAV_PARENT: Partial<Record<StudentPage, StudentPage>> = {
   album: 'room', customize: 'room', friends: 'room',
-  points: 'settings', help: 'settings', support: 'settings', notices: 'settings', notifications: 'settings',
+  points: 'settings',
   missions: 'home', theme: 'home',
 }
 

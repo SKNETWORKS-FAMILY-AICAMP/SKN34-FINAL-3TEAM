@@ -63,9 +63,15 @@ class ConsentService(private val repository: ConsentAccessRepository, private va
     @Transactional
     fun withdraw(userId: UUID, consentId: UUID): ConsentEntry {
         accounts.lockParent(userId)
-        val entry = repository.history(userId).find { it.consentId == consentId }
+        val history = repository.history(userId)
+        val entry = history.find { it.consentId == consentId }
             ?: throw BusinessException(HttpStatus.FORBIDDEN, "FORBIDDEN", "본인의 동의만 철회할 수 있습니다.")
         if (entry.status == "WITHDRAWN") return entry
+        // 이용 판정(ConsentAccessMapper)이 보는 기록만 철회할 수 있다: 현재 시행 문서의, 같은 대상(계정 또는 자녀)의 가장 최근 기록.
+        // 개정 전 문서나 더 최근 기록이 있는 옛 기록은 철회해도 이용 상태가 바뀌지 않아 받지 않는다(#1102).
+        val latest = history.first { it.document.documentId == entry.document.documentId && it.studentId == entry.studentId }
+        if (latest.consentId != entry.consentId || repository.currentDocuments().none { it.documentId == entry.document.documentId })
+            throw BusinessException(HttpStatus.CONFLICT, "CONSENT_NOT_CURRENT", "현재 시행 중인 문서의 동의만 철회할 수 있습니다.")
         val now = OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS)
         repository.withdraw(userId, consentId, now)
         return entry.copy(status = "WITHDRAWN", withdrawnAt = now).also(::communityChanged)

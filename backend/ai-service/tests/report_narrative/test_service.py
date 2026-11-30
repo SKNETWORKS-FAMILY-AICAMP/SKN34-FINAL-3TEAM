@@ -98,7 +98,7 @@ def test_response_has_llm_narrative_and_versions() -> None:
         "narrative": {"text": "서술", "source": "LLM", "modelExplanation": None},
         "eveningQuestion": "질문?",
         "citedQuotes": [],
-        "versions": {"model": "fake-model", "prompt": "report@2"},
+        "versions": {"model": "fake-model", "prompt": "report@3"},
     }
 
 
@@ -135,7 +135,7 @@ def test_usage_call_type_is_report_narrative() -> None:
     llm = FakeLlm(generated([]))
     generate(llm)
     assert [(usage.call_type, usage.prompt_version) for usage in llm.usages] == [
-        ("REPORT_NARRATIVE", "report@2")
+        ("REPORT_NARRATIVE", "report@3")
     ]
 
 
@@ -150,6 +150,15 @@ def test_prompt_has_input_values_without_record_ids() -> None:
     assert "1. 늘리면 좋아. 왜냐하면 친구와 놀 수 있어." in user
     for record_id in ("t-7", "t-8", "t-9", "a-101", "a-102", "a-201"):
         assert record_id not in user
+
+
+def test_system_rules_do_not_spell_out_ability_claims() -> None:
+    # 금지 문장을 예시로 적으면 모델이 서술에 옮겨 쓴다 (#1103). 낱말 금지만 따옴표로 둔다.
+    for phrase in ("깊어졌", "늘었다", "향상"):
+        assert phrase not in prompts.SYSTEM
+    assert prompts.SYSTEM.count("사고력") == 1
+    assert '"순위", "사고력"이라는 낱말' in prompts.SYSTEM
+    assert "옮겨 쓰지 않는다" in prompts.SYSTEM
 
 
 def test_empty_inputs_are_marked_none() -> None:

@@ -10,8 +10,10 @@ import { setWorkspaceScenario } from '../src/mocks/fixtures/accounts.ts'
 import { resetRetention } from '../src/mocks/fixtures/retention.ts'
 import { setMockSubscription } from '../src/mocks/fixtures/payments.ts'
 import { ApiError } from '../src/data/apiClient.ts'
+import { toMemoryBookApiError } from '../src/data/memoryBook/api.ts'
 import { memoryBookLabel } from '../src/domain/payment.ts'
 import {
+  MemoryBookError,
   memoryBookFailedReason,
   memoryBookFailure,
   memoryBookLockedNotice,
@@ -61,8 +63,30 @@ test('받기 주소는 http(s)이고 만료 전일 때만 쓴다', () => {
   assert.throws(() => readMemoryBookDownload({ url: 'https://files.test/b.pdf', expiresAt: '2026-11-22T23:59:00Z' }, now), /만료/)
 })
 
+test('Domain 읽기 오류는 HTTP를 모르는 MemoryBookError(#1104), Data가 ApiError 502·410으로 바꾼다', () => {
+  const caught = (fn: () => unknown) => { try { fn() } catch (error) { return error } assert.fail('오류가 나야 한다') }
+  const now = Date.parse('2026-11-23T00:00:00Z')
+  const invalid = caught(() => readMemoryBook(null))
+  const expired = caught(() => readMemoryBookDownload({ url: 'https://files.test/b.pdf', expiresAt: '2026-11-22T23:59:00Z' }, now))
+  assert.ok(invalid instanceof MemoryBookError && !(invalid instanceof ApiError))
+  assert.ok(expired instanceof MemoryBookError)
+  assert.deepEqual([invalid.code, expired.code], ['CONTRACT_INVALID', 'DOWNLOAD_EXPIRED'])
+
+  const http = (error: unknown) => (toMemoryBookApiError(error) as ApiError).problem
+  assert.deepEqual(http(invalid), { status: 502, code: 'CONTRACT_INVALID', title: '그림책 정보를 확인하지 못했어요.', retryable: true })
+  assert.deepEqual(http(expired), { status: 410, code: 'DOWNLOAD_EXPIRED', title: '받기 주소가 만료되었습니다. 다시 눌러 주세요.', retryable: true })
+  const other = new Error('x')
+  assert.equal(toMemoryBookApiError(other), other)
+})
+
 test('오류 문구는 학부모 말로', () => {
   const err = (code: string) => new ApiError({ status: 403, code, title: 'x' })
+  // 받기 주소 만료 안내는 Domain 오류든 Data가 바꾼 ApiError든 같다
+  const expired = new MemoryBookError('DOWNLOAD_EXPIRED')
+  assert.equal(memoryBookFailure(expired), '받기 주소가 만료되었습니다. 다시 눌러 주세요.')
+  assert.equal(memoryBookFailure(toMemoryBookApiError(expired)), '받기 주소가 만료되었습니다. 다시 눌러 주세요.')
+  assert.equal(memoryBookFailure(new MemoryBookError('CONTRACT_INVALID')), null)
+  assert.equal(memoryBookFailure(null), null)
   assert.match(memoryBookFailure(err('PREMIUM_REQUIRED'))!, /프리미엄/)
   // 원문 공개 차단은 없어졌다(#1064). 예전 코드가 와도 일반 오류 안내로 둔다
   assert.equal(memoryBookFailure(err('STUDENT_RECORDS_PRIVATE')), null)

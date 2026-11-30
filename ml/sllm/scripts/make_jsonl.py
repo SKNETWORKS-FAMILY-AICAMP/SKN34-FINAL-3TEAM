@@ -3,10 +3,10 @@
 한 줄 = 답 1개. 입력은 (글 종류·학년·주제·학생 글·항목 점수), 출력은 항목별 전문가 이유 문장.
 "N점" 같은 점수 표현이 들어간 문장, 너무 짧은 문장은 그 항목만 뺀다(입력 점수 목록에서도 같이 뺌).
 
-RunPod 안에서만 돌린다. 화면에는 숫자(개수)만 찍고 글·문장 내용은 찍지 않는다.
+학습 환경 안에서만 돌린다. 경로는 작업 폴더 기준 상대 경로다. 화면에는 숫자(개수)만 찍고 글·문장 내용은 찍지 않는다.
 
 실행:
-    python make_jsonl.py --data-dir /workspace/data/feedback --out-dir /workspace/data/jsonl
+    python make_jsonl.py --data-dir data/feedback --out-dir data/jsonl
 """
 
 import argparse
@@ -156,8 +156,8 @@ def records(data_dir: Path, kind: str, min_len: int, min_items: int):
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--data-dir", type=Path, default=Path("/workspace/data/feedback"))
-    p.add_argument("--out-dir", type=Path, default=Path("/workspace/data/jsonl"))
+    p.add_argument("--data-dir", type=Path, default=Path("data/feedback"))
+    p.add_argument("--out-dir", type=Path, default=Path("data/jsonl"))
     p.add_argument("--max-train", type=int, default=8000, help="학습 답 수 (종류별 반씩)")
     p.add_argument("--max-valid", type=int, default=200, help="검증 답 수 (종류별 반씩)")
     p.add_argument("--max-syllable", type=int, default=1500, help="이보다 긴 글은 뺌")

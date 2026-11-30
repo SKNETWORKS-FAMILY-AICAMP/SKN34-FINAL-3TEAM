@@ -1168,10 +1168,41 @@ ROLLBACK;
 
 ### 남은 것
 
-- 호환 경로·필드와 `student.parent_sharing_enabled` 삭제는 #1078(#1061 릴리스와 #1062 배포 뒤)
+- 호환 경로·필드와 `student.parent_sharing_enabled` 삭제는 #1078(#1061 릴리스와 #1062 배포 뒤). [39절](#39-학생-원문-공개-호환-경로필드-삭제-1078-2026-11-29)
 - 웹 학생 공개 설정 화면·비공개 안내 제거와 첫 둘러보기 고지는 #1062, 데이터 스크립트 호출 제거는 #1063(PR #1066, 이 PR 뒤 병합)
 
-## 39. 결제·탈퇴 이용권 만료 판정 시계 통일 (#1082 CI 후속, 2026-11-28)
+## 39. 학생 원문 공개 호환 경로·필드 삭제 (#1078, 2026-11-29)
+
+38절에서 호환용으로 남긴 경로·필드·칼럼을 지웠다. 착수 조건: #1061·#1062·#1060이 들어간 2차 릴리스(#1089, digest PR #1090)가 prod에 반영됨([infra 9.36](infra.md#936-2차-릴리스-a-배포와-보호-규칙-첫-digest-pr-1084-2026-11-2627)). 웹은 #1062부터 이 경로를 부르지 않고 필드를 읽지 않으며, report는 #1060부터 내부 프로필 필드를 읽지 않는다. migration은 [infra 9.37](infra.md#937-studentparent_sharing_enabled-삭제-1078-v61-2026-11-29).
+
+### API
+
+| 구분 | 바뀐 것 |
+|---|---|
+| 경로 삭제 | `GET·PUT /students/me/sharing-preferences`(학생), `GET /children/{childId}/sharing-preferences`(학부모). 지금은 404 |
+| 응답 필드 삭제 | 리포트 상세 `parentSharingEnabled`, 내부 학생 프로필(`GET /internal/students/{studentId}/profile`)의 `parentSharingEnabled`. 내부 프로필은 `{studentId, nickname, grade}` |
+| 계약 | `contracts/openapi/core-service.yaml`에서 위 경로 3개, `StudentSharingPreference`, `ReportDetail`·`InternalStudentProfile`의 `parentSharingEnabled` 삭제 |
+
+### 구현
+
+- 삭제: `StudentSharingController`, `StudentLearningContextService`의 `SharingPreference`·`ownSharing`·`parentSharing`. 남은 `requireLinked`는 기존 호출처 그대로
+- `ReportQueryService.detail`이 응답에 상수 true를 넣던 줄과 `InternalStudentProfile.parentSharingEnabled` 기본값 삭제
+- `V61__drop_student_parent_sharing.sql`로 `student.parent_sharing_enabled` 삭제
+
+### 시험
+
+- 삭제: `StudentSharingHttpTest`
+- `InternalStudentProfileDatabaseTest`·`InternalStudentProfileHttpTest`: 응답 필드 `{studentId, nickname, grade}`
+- `ReportHttpTest`: 기대 응답에서 필드 삭제. `ReportEntitlementIntegrationTest`: 리포트 상세에 `parentSharingEnabled`가 없음을 확인
+- scripts: `test_student_profile_contract`(필드 집합), `test_account_management_contract`(내부 프로필 설명에 필드 없음), `test_admin_operations_contract`(ReportDetail 정규화 삭제), `verify_db_schema.py`(비공개 기본값 칼럼 목록에서 삭제)
+- web e2e: 칼럼이 있을 때만 값을 켜던 임시 함수 `allowParentOriginals`와 호출 삭제(`tests/e2e/support/memoryBook.ts` 등). sharing-preferences를 부르지 않는지 보는 web 회귀 방지 시험과, 옛 필드를 무시하는지 보는 report 시험은 그대로 둠
+
+### 되돌리기
+
+- 직전 prod core(`main-44887ccdc754`)는 이 칼럼을 읽거나 쓰지 않고, 웹은 두 릴리스 모두 경로를 부르지 않아 앱 이미지 revert는 가능하다. 되돌리면 호환 경로가 다시 생길 뿐이다
+- 칼럼은 복구되지 않으므로 DB는 fix-forward(infra 9.37)
+
+## 40. 결제·탈퇴 이용권 만료 판정 시계 통일 (#1082 CI 후속, 2026-11-28)
 
 - `PaymentIntegrationTest`는 `paymentClock`을 2026-10-28로 고정하지만 탈퇴 가능 여부 SQL은 DB의 `CURRENT_TIMESTAMP`를 사용했다. 합성 이용권의 만료 시각인 2026-11-28 09:00 KST 이후에는 결제 권한은 유효하고 탈퇴만 허용되는 서로 다른 판정으로 `ci-core-service`와 `core-contracts`가 함께 실패했다.
 - `WithdrawalEligibilityService`도 `paymentClock`을 주입받고 현재 시각을 repository·MyBatis에 전달한다. 만료일 09:00 KST 경계, 자동 갱신 중·갱신 실패·미처리 환불·진행 중 결제의 탈퇴 차단 조건은 유지한다. API·DB 스키마 변경은 없다.

@@ -14,8 +14,8 @@ from app.analysis_agent.models import AnalysisRequest
 from app.analysis_agent.service import AnalysisService
 from app.analysis_agent.template_settings import TemplateProposal, TemplateProposalRequest
 from app.config import get_settings
+from app.dependencies import get_llm
 from app.llm.base import LlmClient
-from app.llm.providers import get_llm
 from app.security import UserContext, get_user_context
 
 router = APIRouter(prefix="/internal/analysis", tags=["analysis"])
