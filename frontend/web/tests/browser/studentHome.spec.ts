@@ -298,12 +298,50 @@ test('단서 모음 후보 카드: 엔딩 전에는 푼 요일 단서만, 엔딩
   const owl = page.getByRole('list', { name: '부엉이 선생님에 대해 알아낸 것' })
   await expect(owl.getByRole('listitem')).toHaveCount(4)
   await expect(owl).not.toContainText('엔딩 뒤 공개')
+  await expect(page.locator('.tw-board-pill', { hasText: /남은 후보 \d+명/ })).toHaveCount(1)
+  await expect(page.locator('.tw-stamp-answer')).toHaveCount(0)
+  // 말풍선 접기 단추는 "알겠어"(#1110), 접으면 "도와줘"로 다시 부른다
+  await page.getByRole('button', { name: '알겠어', exact: true }).click()
+  await expect(page.getByRole('button', { name: '동행 캐릭터 부르기', exact: true })).toBeVisible()
   await go(page, '/student/home')
   await week(page, { weekday: 5, days: 'DD-DD', pick: 'correct' })
   await go(page, '/student/theme/clues')
   await expect(owl.getByRole('listitem')).toHaveCount(5)
+  // 엔딩 뒤(#1110): 머리 알약 "정답을 찾았어요", 정답 카드에 알약 대신 "정답!" 도장(화면 읽기도 읽음)
+  await expect(page.locator('.tw-board-pill', { hasText: '정답을 찾았어요' })).toHaveCount(1)
+  const answerCard = page.locator('.tw-cands > li[data-answer]')
+  await expect(answerCard).toHaveCount(1)
+  await expect(answerCard).toContainText('부엉이 선생님')
+  await expect(answerCard.getByText('정답!', { exact: true })).toBeVisible()
+  await expect(page.getByText('정답이었어요')).toHaveCount(0)
   await expect(owl.getByRole('listitem').filter({ hasText: '엔딩 뒤 공개' })).toHaveCount(1)
   // 요일별 단서의 건너뛴 수요일 칸도 엔딩 뒤에는 "마치면 열려요" 대신 후보 카드를 가리킴
   await expect(page.getByText('수요일 문제를 마치면 열려요.')).toHaveCount(0)
   await expect(page.locator('.tw-clue-top').filter({ hasText: '못 얻은 단서' })).toHaveCount(1)
+})
+
+// #1131 확인 필요 3번(사용자 결정 2026-11-30): 틀린 채 엔딩(틀린 뒤 토요일에 금요일 문제를 다시 풀어 마무리, 다시 고르지 않음)이면
+// 맞힌 것처럼 들리는 말 없이 "정답을 확인했어요". 정답 카드 "정답!" 도장은 정답을 알려 주는 표시라 그대로
+test('단서 모음: 틀린 채 엔딩이면 머리 알약은 "정답을 확인했어요", 말풍선도 맞힌 것처럼 말하지 않는다', async ({ page }) => {
+  await student(page)
+  await week(page, { weekday: 5, days: 'DDDDD', pick: 'wrong' })
+  // 고른 뒤 토요일에 금요일 문제를 다시 풀어 마무리한 것으로(목업 엔딩 조건: 금요일 완료가 토·일, 고른 시각 뒤)
+  await page.evaluate(async () => {
+    const retention = await import('/src/mocks/fixtures/retention.ts' as string)
+    const { queryClient } = await import('/src/data/queryClient.ts' as string)
+    const state = retention.retentionState
+    const weekKey = Object.keys(state.picks)[0]
+    const later = new Date(Date.parse(state.picks[weekKey].at) + 60_000).toISOString()
+    for (const key of Object.keys(state.completions)) if (key.startsWith(`${weekKey}:`)) state.completions[key] = { weekday: 5, at: later }
+    state.storyViews.push(`${weekKey}:OUTRO`)
+    retention.persistRetention()
+    await queryClient.invalidateQueries()
+  })
+  await go(page, '/student/theme/clues')
+  await expect(page.locator('.tw-board-pill', { hasText: '정답을 확인했어요' })).toHaveCount(1)
+  await expect(page.getByText('정답을 찾았어요')).toHaveCount(0)
+  await expect(page.locator('.tw-cands > li[data-answer]').getByText('정답!', { exact: true })).toBeVisible()
+  const bubble = page.locator('.tw-bubble')
+  await expect(bubble).toContainText('정답은 부엉이 선생님이었어!')
+  await expect(bubble).not.toContainText(/찾았|맞혔|맞췄/)
 })
