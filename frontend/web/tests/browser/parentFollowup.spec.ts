@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import type { ConsentHistory } from '../../src/domain/parent'
 
 async function login(page: Page) {
   await page.goto('/login')
@@ -61,11 +62,14 @@ test('current consent version is separate from old agreed and withdrawn history'
         return Response.json({ ...body, items: body.items.map((c: { id: string }) => c.id === 'demo-seoyun' ? { ...c, guardianConsentRequired: true } : c) })
       }
       if (path === '/api/v1/me/consents') {
-        const body = await response.json()
-        const items = body.items.map((entry: { studentId: string; document: { kind: string } }) => entry.studentId === 'demo-seoyun' && entry.document.kind === 'GUARDIAN'
-          ? { ...entry, document: { ...entry.document, documentId: 'old-guardian', version: '1.1' } } : entry)
-        const old = items.find((entry: { studentId: string }) => entry.studentId === 'demo-seoyun')
-        return Response.json({ ...body, items: [...items, { ...old, consentId: 'withdrawn-guardian', status: 'WITHDRAWN', agreed: false, withdrawnAt: '2026-11-20T00:00:00Z', document: { ...old.document, documentId: 'older-guardian', version: '1.0' } }] })
+        const body: { items: ConsentHistory[] } = await response.json()
+        const terms = body.items.find(entry => !entry.studentId && entry.document.kind === 'TERMS')
+        const privacy = body.items.find(entry => !entry.studentId && entry.document.kind === 'PRIVACY')
+        const guardian = body.items.find(entry => entry.studentId === 'demo-seoyun' && entry.document.kind === 'GUARDIAN')
+        if (!terms || !privacy || !guardian) throw new Error('Consent scenario requires account and child consent fixtures')
+        // Keep this four-record scenario independent of additional historical rows in the shared mock.
+        const old = { ...guardian, document: { ...guardian.document, documentId: 'old-guardian', version: '1.1' } }
+        return Response.json({ ...body, items: [terms, privacy, old, { ...old, consentId: 'withdrawn-guardian', status: 'WITHDRAWN', agreed: false, withdrawnAt: '2026-11-20T00:00:00Z', document: { ...old.document, documentId: 'older-guardian', version: '1.0' } }] })
       }
       return response
     }
