@@ -3,6 +3,10 @@
 .plan-compare > h2, .plan-compare > h3 { margin:0 0 16px; font-size:17px; font-weight:600; }
 .plan-compare > p { margin:0; color:#536057; }
 .plan-compare > .plan-compare-sample { margin-top:12px; display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
+/* 예시 그림책 단추(#1131): cj-secondary·premium-compare-link 규칙은 #class-journal 아래에만 있어 로그인 전 이용 안내에서는 안 먹는다.
+   학부모 화면 값(workspace-parent.css .ws-parent .cj-secondary + premium-compare-link)을 그대로 옮겨 어디서나 같은 모양.
+   선택자를 한 단계 높인 건 랜딩의 `.landing-page a { color: inherit }`가 글자색을 덮지 않게 하려는 것 */
+.plan-compare > .plan-compare-sample > a { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:10px 16px; border:1px solid #bfc7cc; border-radius:8px; background:#fff; color:#202629; font:inherit; font-size:14px; font-weight:500; line-height:1.4; white-space:normal; text-decoration:none; }
 .plan-compare-table { width:100%; border-collapse:collapse; table-layout:fixed; font-size:15px; line-height:1.5; color:#202522; }
 .plan-compare-table th, .plan-compare-table td { padding:10px 12px; border-bottom:1px solid #e7ebe8; text-align:left; vertical-align:top; overflow-wrap:anywhere; }
 .plan-compare-table thead th { width:28%; border-bottom:2px solid #252c28; font-weight:600; }
