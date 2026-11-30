@@ -20,6 +20,14 @@ THINKING_LABEL = {
     "REFLECT": "돌아보기(바뀐 생각과 그 까닭을 자기 경험과 잇기)",
 }
 
+# 풀이 최종 답은 값 하나(#1134): 관리자 게시 검사·학생 답 칸·서버 채점이 값 하나만 바르게 다룸
+# (채점은 '12, 18'을 12로 읽음). 테마 작가·고쳐 쓰기도 이 문장을 그대로 씀
+FINAL_ONE_RULE = (
+    "풀이 문제는 최종 답이 수 하나(자연수·소수·분수, 대분수는 '1 1/2' 꼴)가 되게 묻고, 값을 둘 "
+    "이상 구하게 하지 않는다. 할 수 있는지·어느 쪽인지 같은 판단은 풀이의 확인과 예시 답에 쓰고, "
+    "최종 답(finalAnswer)에는 그 판단에 쓴 계산 값 하나만 쓴다(코드 검사 ANSWER_FORM). "
+)
+
 INPUT_GUIDE: dict[InputType, str] = {
     "CHOICE": (
         "고르기: choices에 선택지 3~4개(id는 c1, c2 …), answerKey.choiceIds에 정답 id 1개. "
@@ -42,8 +50,7 @@ INPUT_GUIDE: dict[InputType, str] = {
     "SOLUTION_STEPS": (
         "풀이 단계: 학생이 무엇을 구하나요·어떻게 구할까요·계산·확인해 보기를 씀. "
         "answerKey.finalAnswer에 단위 없이 최종 답만(나눠떨어지는 분수는 자연수로 — 8/2가 아니라 "
-        "4). "
-        "요소는 아래 요소 규칙의 유형 요소와 FINAL_ANSWER 하나. "
+        "4). " + FINAL_ONE_RULE + "요소는 아래 요소 규칙의 유형 요소와 FINAL_ANSWER 하나. "
         "choices·categories는 null"
     ),
     "ESSAY": (

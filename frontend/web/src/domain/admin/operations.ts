@@ -290,6 +290,12 @@ export function missingFieldLabel(code: string) {
   const indexed = code.replace(/\[\d+\]/g, '')
   return missingFieldLabels[indexed] ?? `확인이 필요한 항목: ${code}`
 }
+/**
+ * 풀이 정답 키는 값 하나: 자연수·소수·분수·대분수('1 1/2'). 여러 값은 learning 채점
+ * (MathEquivalenceJudge)이 첫 수만 읽어 막고('12, 18' → 12), 대분수는 '1 1/2' 꼴 하나로 둔다(학생 답
+ * '1과 1/2'은 채점이 읽음). ai 테마 생성 검사(checks.FINAL_ONE)와 같은 패턴(#1134)
+ */
+export const FINAL_ANSWER = /^(?:[+-]?(?:\d+(?:\.\d*)?|\.\d+)|\d+\s*\/\s*[1-9]\d*|\d+\s+\d+\s*\/\s*[1-9]\d*)$/
 export function validAnswerKey(v: MissionVersion, key: Rubric['answerKey']): boolean {
   if (!key || typeof key !== 'object' || Array.isArray(key)) return false
   const ids = v.choices?.map((c) => c.id) ?? []
@@ -309,7 +315,7 @@ export function validAnswerKey(v: MissionVersion, key: Rubric['answerKey']): boo
       assignments.every((a) => ids.includes(a.choiceId) && groups.includes(a.categoryId))
   }
   return v.inputType === 'SOLUTION_STEPS' && 'finalAnswer' in key &&
-    typeof key.finalAnswer === 'string' && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(key.finalAnswer.trim())
+    typeof key.finalAnswer === 'string' && FINAL_ANSWER.test(key.finalAnswer.trim())
 }
 /**
  * 게시 전 확인 (learning PublishSnapshot.missingFields와 같은 코드·순서).

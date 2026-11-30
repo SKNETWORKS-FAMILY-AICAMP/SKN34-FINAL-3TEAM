@@ -24,6 +24,7 @@ from typing import Any
 from app.followup.leak_guard import find_text_leaks
 from app.mission_draft import checks as mission_checks
 from app.mission_draft.models import Draft, MissionDraftRequest
+from app.mission_draft.prompts import FINAL_ONE_RULE
 from app.theme_draft import cuts as cut_layout
 from app.theme_draft.families import (
     HEARD_FEATURES,
@@ -4689,6 +4690,17 @@ NUMBERED_ASK = re.compile(r"[②③]|^\s*2[.)]\s", re.M)
 
 
 UNREDUCED = re.compile(r"\s*(\d+)\s*/\s*(\d+)\s*")
+# 풀이 최종 답은 값 하나(#1134): 자연수·소수·분수·대분수('1 1/2'). 관리자 게시 검사(웹
+# operations.ts FINAL_ANSWER)와 같은 패턴. 여러 값은 채점이 첫 수만 읽어 막고('12, 18' → 12),
+# 대분수 정답 키는 '1 1/2' 꼴 하나로 둠(학생 답 '1과 1/2'은 채점이 읽음, #1134)
+FINAL_ONE = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)|\d+\s*/\s*[1-9]\d*|\d+\s+\d+\s*/\s*[1-9]\d*")
+
+
+ANSWER_ONE = "ANSWER_FORM ONE_VALUE"
+
+
+def one_value(final: str) -> bool:
+    return FINAL_ONE.fullmatch(final.strip()) is not None
 
 
 def check_mission(
@@ -4714,6 +4726,9 @@ def check_mission(
     final = (draft.answer_key.final_answer or "") if draft.answer_key else ""
     if (m := UNREDUCED.fullmatch(final)) and int(m[2]) and int(m[1]) % int(m[2]) == 0:
         bad.append("ANSWER_FORM UNREDUCED")
+    elif request.input_type == "SOLUTION_STEPS" and final and not one_value(final):
+        # 여러 값·판단 글이면 관리자 게시에서 막히고 채점이 첫 수만 읽음(2026-11-30 초4 목 보고)
+        bad.append(ANSWER_ONE + " " + FINAL_ONE_RULE.strip())
     hints = len([h for h in draft.hints if h.strip()])
     if hints != HINTS[grade]:
         bad.append(f"HINT_COUNT 생각 열기 질문 {hints}개(초{grade}는 {HINTS[grade]}개)")

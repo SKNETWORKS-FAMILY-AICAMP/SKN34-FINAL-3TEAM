@@ -6,8 +6,9 @@ export function AnswerKeyFields({ version, value, onChange }: {
   const choices = version.choices ?? []
   if (['NARRATIVE', 'ESSAY'].includes(version.inputType)) return null
   if (version.inputType === 'SOLUTION_STEPS') return <label>
-    정답 (수만 입력)
-    <span className="ux-answer-unit"><input aria-label="정답 수" inputMode="decimal"
+    정답 (수만 입력, 분수는 3/4·1 1/2 꼴)
+    {/* 분수 '/'·대분수 띄어쓰기를 칠 수 있게 일반 자판(#1134, decimal 자판엔 '/'가 없음) */}
+    <span className="ux-answer-unit"><input aria-label="정답 수" inputMode="text"
       value={value?.finalAnswer ?? ''}
       onChange={(e) => onChange({ finalAnswer: e.target.value })} />
       {version.answerUnit && <span>{version.answerUnit}</span>}

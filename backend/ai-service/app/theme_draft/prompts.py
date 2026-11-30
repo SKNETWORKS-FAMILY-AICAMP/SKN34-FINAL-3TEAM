@@ -22,6 +22,7 @@ from typing import Any
 
 from app.followup.prompts import grade_style
 from app.mission_draft.models import Draft, MissionDraftRequest
+from app.mission_draft.prompts import FINAL_ONE_RULE
 from app.mission_draft.prompts import THINKING_LABEL as MISSION_THINKING_LABEL
 from app.theme_draft import cuts as cut_layout
 from app.theme_draft import rules as common_rules
@@ -328,7 +329,13 @@ MATH_SETUP_RULE = (
     "계산에 "
     "필요한 조건(잘라 써도 되는지, 이어서 모두 지나야 하는지, 모양)을 빠짐없이 쓴다. 최종 답이 "
     "자료에 "
-    "이미 나온 수와 같아지지 않게 수를 정한다(코드 검사 MATERIAL_ANSWER). "
+    "이미 나온 수와 같아지지 않게 수를 정한다(코드 검사 MATERIAL_ANSWER). " + FINAL_ONE_RULE
+)
+# 미션 검토용(#1134): 작가는 판단을 예시 답에, 최종 답은 수 하나로 쓰므로 검토가 최종 답에 판단이
+# 없다고 FAIL해 다시 쓰게 하지 않음(허용 문장만, 새 요구 없음)
+FINAL_ONE_REVIEW = (
+    "풀이의 최종 답(finalAnswer)은 수 하나로 쓰는 규칙이라, 질문이 묻는 판단(할 수 있는지·어느 "
+    "쪽인지)이 예시 답에 있으면 최종 답에 판단이 없어도 빠진 것이 아니다. "
 )
 # 사용자 11-29 결정 '글은 쉽게, 생각은 물음에서': 다섯 곳(작가·문제 쓰기·문제 고쳐 쓰기·미션 채우기·
 # 흐름 기준·요일 검토 FLOW)이 '답이 글에 그대로 있으면 안 됨'을 요구해, 눈·귀로 아는 값(깃털·넓은
@@ -2365,7 +2372,7 @@ def free_field_rules(theme: Theme, day: str, grade: int) -> list[str]:
         "않는 꼴로 쓴다(예: 문제에 '1t'이 있으면 최종 답은 '1t' 대신 '1000kg'). 정답 수가 문제 "
         "글에 보이면 "
         "유출 검사 LEAK에 걸린다. 바꿀 자연스러운 단위가 없으면 단위를 억지로 바꾸지 않는다"
-        "(4o '0.002천 장').",
+        "(4o '0.002천 장'). " + FINAL_ONE_RULE,
         "- forbiddenTerms에는 문제 글(자료 포함)에 나오는 낱말·문장과 수를 넣지 않는다(학생이 그 "
         "글을 읽고 답함, 코드 검사 LEAK FORBIDDEN_TERM). guide에는 풀이 안내만 쓴다.",
         "- 예시 답·안내에 나오는 사람은 테마 등장인물·그날 만나는 사람만 쓴다(새 이름을 만들지 "
@@ -2630,7 +2637,7 @@ def story_text(theme: Theme, day: str, grade: int, knowledge: list[str] | None =
         "벌어졌는지를 새로 정해 쓰지 않는다(학생이 문제 뒤에 볼 단서와 어긋날 수 있음).",
         "- 풀이 문제의 최종 답은 계산해서 새로 구하는 "
         "값이다. 문제에 주어진 수 가운데 하나를 고르는 "
-        "비교 문제로 만들지 않는다(정답 수가 문제 글에 보이면 유출 검사에 걸림).",
+        "비교 문제로 만들지 않는다(정답 수가 문제 글에 보이면 유출 검사에 걸림). " + FINAL_ONE_RULE,
         (
             # #782 설계 v3: 선물·길·출처 찾기 물건은 관리실에 맡겨 둠
             f"- 맡겨 둔 대상: {theme.get('target') or ''}. 관리실에 맡겨 두어 문제에 이름은 나와도 "
@@ -3422,6 +3429,8 @@ MISSION_REVIEW_SYSTEM = (
     "통과다(자세히 쓰지 않았다는 이유로 FAIL하지 않음, #782 설계 v8). 다만 질문이 시킨 일"
     "(고쳐 쓰기·덜어 내기·고르기·분류 등) 자체를 예시 답이 하지 않았으면 FAIL(위 '한 문장씩'은 "
     "자세함에 대한 말 — r971-week3t wk1g6 금 '관계없는 문장을 덜어 고쳐 써'에 판단만 함). "
+    + FINAL_ONE_REVIEW
+    +
     # #782 설계 v13: 검토는 그날 단서를 모르므로 지문 안에서 판정(13차 치명 snd3: 예시 답은 판단을
     # 미루는데 단서는 "분명해졌어")
     "story.missionWay가 수사(INVESTIGATE)이고 지문(missionMaterial)이 그때 직접 보거나 적은 "
@@ -3572,7 +3581,7 @@ EXAMPLE_FIX_SYSTEM = (
     "EXAMPLE_LONG).\n"
     "- 풀이 문제(inputType SOLUTION_STEPS)면 exampleAnswer에 구할 것·방법·계산·확인을 차례로 쓰고 "
     "finalAnswer에 최종 답을 단위 없이 값만 쓴다(단위는 "
-    "exampleAnswer에). 풀이가 아니면 finalAnswer는 "
+    "exampleAnswer에). " + FINAL_ONE_RULE + "풀이가 아니면 finalAnswer는 "
     "null.\n"
     "- 검토 사유를 모두 고친다. reviewReasons에 앞서 고쳐 쓴 뒤에도 나온 사유가 함께 있으면 그것도 "
     "모두 고친다.\n"

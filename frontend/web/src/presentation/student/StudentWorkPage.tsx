@@ -1298,11 +1298,12 @@ export function AnswerFields({
           <label className="cj-field">
             최종 답
             <span className="ux-answer-unit">
-              <input aria-label="최종 답" inputMode="decimal" value={v.finalAnswer}
+              {/* 분수 답('3/4', '1 1/2')을 칠 수 있게 일반 자판(#1134, decimal 자판엔 '/'가 없음) */}
+              <input aria-label="최종 답" inputMode="text" value={v.finalAnswer}
                 maxLength={120} onChange={(e) => onChange({ ...v, finalAnswer: e.target.value })} {...noPaste} />
               {mission.answerUnit && <span aria-label="답 단위">{mission.answerUnit}</span>}
             </span>
-            {mission.answerUnit && <small>숫자만 써 주세요.</small>}
+            <small>숫자 혹은 분수로 써 주세요(분수 예: 3/4, 1/2).</small>
           </label>
         </>
       )}
