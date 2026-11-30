@@ -850,3 +850,11 @@
 #class-journal#class-journal .st-world .tw-clues .tw-clue-cards > li[data-state="locked"]:not(:has(.tw-day)) { align-items: center; justify-content: center; gap: 6px; text-align: center; }
 #class-journal#class-journal .st-world .tw-clues .tw-clue-cards > li[data-state="locked"]:not(:has(.tw-day)) .tw-clue-top { justify-content: center; color: #2c5566; font-size: 17px; }
 #class-journal#class-journal .st-world .tw-clues .tw-clue-cards > li[data-state="locked"]:not(:has(.tw-day)) .tw-clue-text { color: #47646a; font-size: 15px; }
+
+/* 단서 근거 접기(#1110 clues): 작은 글 단추 "근거 보기 ▾", 펼치면 지금 상자 */
+#class-journal .st-world .tw-clues .tw-facts-toggle { margin: 0; }
+#class-journal .st-world .tw-clues .tw-facts-toggle > summary { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; color: #2c5566; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; list-style: none; cursor: pointer; }
+#class-journal .st-world .tw-clues .tw-facts-toggle > summary::-webkit-details-marker { display: none; }
+#class-journal .st-world .tw-clues .tw-facts-toggle[open] > summary span { display: inline-block; rotate: 180deg; }
+#class-journal .st-world .tw-clues .tw-facts-toggle > summary:focus-visible { outline: 3px solid var(--st-ink); outline-offset: 2px; border-radius: 4px; }
+#class-journal .st-world .tw-clues .tw-facts-toggle > .tw-facts { margin-top: 4px; }

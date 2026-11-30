@@ -141,7 +141,13 @@ export function ThemeClues({ child, onHome, onPick }: { child: Child; onHome: ()
                     <p className="tw-clue-text">{got ? d.clue : '정답이 나와서 이 날 특징은 위 후보 카드에 ‘엔딩 뒤 공개’로 보여요.'}</p>
                   </>
                 )}
-                {got && <ClueFacts day={d} />}
+                {/* 단서 근거는 기본 접힘: 작은 "근거 보기 ▾" 글 단추만, 누르면 지금 상자(#1110 clues) */}
+                {got && d.clueFeature && (d.clueFacts?.length ?? 0) > 0 && (
+                  <details className="tw-facts-toggle">
+                    <summary>근거 보기<span aria-hidden="true"> ▾</span></summary>
+                    <ClueFacts day={d} />
+                  </details>
+                )}
                 {got && theme.candidates.length > 0 && (
                   <span className="tw-effects">
                     {fresh.map((c) => (
