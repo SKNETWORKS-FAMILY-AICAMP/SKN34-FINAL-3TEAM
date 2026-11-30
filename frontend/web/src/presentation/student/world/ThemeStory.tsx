@@ -119,7 +119,7 @@ export function ThemeStory({ child, kind, onHome, onAlbum, onCommunity }: {
                 <strong className="tw-story-q">{theme.bigQuestion}</strong>
                 {theme.candidates.length > 0 && (
                   <>
-                    <span className="tw-suspects-label" aria-hidden="true">범인 후보</span>
+                    <span className="tw-suspects-label" aria-hidden="true">후보</span>
                     <ul className="tw-chip-list tw-suspects" aria-label="후보">
                       {theme.candidates.map((c) => <li key={c}>{c}</li>)}
                     </ul>
@@ -132,7 +132,7 @@ export function ThemeStory({ child, kind, onHome, onAlbum, onCommunity }: {
             <ol className="tw-steps" aria-label="이번 주 하는 법">
               <li>월~금, 하루에 한 문제</li>
               <li>풀 때마다 단서 1개</li>
-              <li>금요일에 범인 고르기</li>
+              <li>금요일에 정답 고르기</li>
             </ol>
             {/* 무료 일요일(테마 닫힘)에는 다시 보기만: 서버가 INTRO 기록을 받지 않고(409 THEME_STORY_NOT_ALLOWED) 시작할 문제도 없어 홈으로만(#487 45행) */}
             <button type="button" className="tw-go tw-go-big" disabled={record.isPending}
