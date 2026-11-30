@@ -12,7 +12,7 @@
      --st-page는 규칙의 "바탕"(--st-bg는 테마 색 변수로 이미 쓰여 이름을 바꿈, lookContext.ts) */
   --st-ink: #0f3b36;
   --st-sub: #47646a;
-  --st-page: #deeffa;
+  --st-page: #8ecbf2;
   --st-sky: #eaf5fd;
   --st-cream: #fff6e3;
   --st-yellow: #ffda76;
@@ -110,7 +110,8 @@
   border-radius: 24px;
   overflow: clip;
   /* 바탕은 옅은 하늘 단색(#1110 v3 C1). 테마별 무늬(#648)는 뺐다 */
-  background: var(--st-page);
+  /* 학생 바깥 화면(#1110 polish 추가): 하늘 #8ecbf2 + 흰 점무늬 */
+  background: var(--st-page) radial-gradient(#b2ddf8 1.6px, transparent 1.7px) 0 0 / 22px 22px;
   color: var(--sk-ink);
   font-family: var(--st-body);
   word-break: keep-all;

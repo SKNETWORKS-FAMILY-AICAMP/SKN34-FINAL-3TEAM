@@ -2115,7 +2115,7 @@
    읽기만 하는 것은 테두리 없이 바탕·그림자만, 누르는 것은 테두리와 같은 색 아랫단, 노란 주 단추는 화면마다 하나.
    예전 규칙(#class-journal 하나)보다 늘 앞서게 id를 두 번 쓴다. 미션 안내(.mg-page)는 mission-guide.css 끝 */
 #class-journal .cj-app-student .st-world:has(.sw-page, .mg-page) {
-  background: #deeffa radial-gradient(#c9e2f4 1.6px, transparent 1.7px) 0 0 / 22px 22px;
+  background: #bfdff6 radial-gradient(#a5ceee 1.6px, transparent 1.7px) 0 0 / 22px 22px;
 }
 #class-journal .cj-app-student .st-world:has(.sw-page, .mg-page) .st-shell { background: transparent; }
 #class-journal#class-journal .st-world .sw-work { gap: 0; color: #0f3b36; word-break: keep-all; }
@@ -2184,7 +2184,8 @@
   border-radius: 999px;
   background: #ffffff;
   box-shadow: inset 0 0 0 3px #cfe2ee;
-  color: #8fb0c6;
+  /* 다음 칸 번호: 흰 바탕 위 5.6:1(예전 #8fb0c6은 2.3:1) */
+  color: #4f6b78;
   font-family: var(--st-ui);
   font-weight: var(--st-ui-weight);
   font-size: 22px;
@@ -2192,7 +2193,8 @@
 #class-journal .st-world .sw-board-path > li[data-state="done"] .sw-board-dot { background: #fff6e3; box-shadow: inset 0 0 0 3px #f0d9a6; color: #0f3b36; font-size: 20px; }
 #class-journal .st-world .sw-board-path > li[data-state="now"] .sw-board-dot { background: #ffda76; box-shadow: inset 0 0 0 3px #0f3b36, 0 4px 0 #e0b04a; overflow: hidden; }
 #class-journal .st-world .sw-board-dot .st-companion { width: 46px; height: auto; }
-#class-journal .st-world .sw-board-name { color: #4f6b78; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 15px; white-space: nowrap; }
+/* 단계 이름은 바탕(#bfdff6) 위 5.6:1(#4f6b78은 4.1:1이라 진하게) */
+#class-journal .st-world .sw-board-name { color: #2c5566; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 15px; white-space: nowrap; }
 #class-journal .st-world .sw-board-path > li[data-state="now"] .sw-board-name { color: #0f3b36; }
 #class-journal .st-world .sw-board-reward {
   display: inline-flex;
