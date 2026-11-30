@@ -77,7 +77,11 @@ export function ThemeClues({ child, onHome, onPick }: { child: Child; onHome: ()
         </div>
         <div className="tw-board-pills">
           <span className="tw-board-pill"><Magnifier />모은 단서 {clueCount(theme)} / {theme.days.length}</span>
-          {theme.candidates.length > 0 && <span className="tw-board-pill">남은 후보 {left.length}명</span>}
+          {/* 엔딩 뒤: 마지막으로 고른 답이 정답이면 "정답을 찾았어요", 틀린 채 엔딩(틀린 뒤 토·일에 금요일 문제를 다시 풀어 마무리, 다시 고르지 않음)이면
+              맞힌 것처럼 들리지 않게 "정답을 확인했어요"(#1131 확인 필요 3번, 사용자 결정 2026-11-30) */}
+          {theme.candidates.length > 0 && <span className="tw-board-pill">
+            {theme.ending === 'ENDED' ? (theme.answerPick?.correct ? '정답을 찾았어요' : '정답을 확인했어요') : `남은 후보 ${left.length}명`}
+          </span>}
         </div>
       </header>
 
@@ -94,9 +98,13 @@ export function ThemeClues({ child, onHome, onPick }: { child: Child; onHome: ()
               const answer = theme.ending === 'ENDED' && theme.answer === c
               return (
                 <li key={c} data-out={out ? true : undefined} data-answer={answer || undefined}>
+                  {/* 엔딩 뒤 정답 카드: 노란 테두리 + 작은 별(장식), 알약 대신 초록 "정답!" 도장(제외 도장과 같은 크기, 화면 읽기도 읽음) */}
+                  {answer && <span className="tw-answer-star" aria-hidden="true">★</span>}
                   <CandidateFace name={c} size={88} />
                   <strong>{c}</strong>
-                  <span className="tw-cand-note">{answer ? '정답이었어요' : out ? `${dayName(out)} 단서로 제외` : '아직 남아 있어요'}</span>
+                  {answer
+                    ? <span className="tw-stamp tw-stamp-answer">정답!</span>
+                    : <span className="tw-cand-note">{out ? `${dayName(out)} 단서로 제외` : '아직 남아 있어요'}</span>}
                   {/* 제외된 후보는 얼굴·이름·"제외"만(특징 표 없음, 시안 clues_board3) */}
                   {!out && <CandidateFacts theme={theme} candidate={c} />}
                   {out && (

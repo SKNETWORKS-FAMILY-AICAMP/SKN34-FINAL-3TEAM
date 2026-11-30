@@ -54,7 +54,7 @@ export function CandidateFace({ name, size }: { name: string; size: number }) {
   )
 }
 
-/** 화면 아래 동행 캐릭터 말풍선(시안 mb-dock). "괜찮아"로 접으면 "도와줘" 작은 버튼으로 다시 부른다. */
+/** 화면 아래 동행 캐릭터 말풍선(시안 mb-dock). "알겠어"로 접으면 "도와줘" 작은 버튼으로 다시 부른다. */
 export function BuddyBubble({ text, children }: { text: string; children?: ReactNode }) {
   const { companion, worn } = useLook()
   const [hidden, setHidden] = useState(false)
@@ -77,7 +77,7 @@ export function BuddyBubble({ text, children }: { text: string; children?: React
         <div className="tw-bubble-actions">
           {children}
           <button type="button" className="tw-bubble-btn" onClick={() => setHidden(true)}>
-            괜찮아
+            알겠어
           </button>
         </div>
       </SpeechBubble>
