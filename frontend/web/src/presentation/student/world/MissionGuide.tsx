@@ -9,7 +9,7 @@ import { ErrorNotice } from '../../shared/ClassroomParts.tsx'
 import { SceneArt } from '../MissionScene.tsx'
 import { Companion } from './Companion.tsx'
 import { useLook } from './lookContext.ts'
-import { STEPS } from './missionSteps.ts'
+import { MissionBoard, PointCoin } from './MissionBoard.tsx'
 import { SpeechBubble } from './SpeechBubble.tsx'
 import { StartError } from '../startBlock.tsx'
 import './mission-guide.css'
@@ -107,18 +107,11 @@ export function MissionGuide({
         <button type="button" className="mg-back" onClick={onClose}>
           ← {backLabel}
         </button>
-        {/* 단계(#1110 fix2_guide): "1단계 · 질문 읽기" + 다섯 칸 막대(지금 단계만 진하게). 단계 이름은 목록에 화면 읽기용으로 */}
-        <div className="mg-progress">
-          <span className="mg-progress-now" aria-hidden="true">1단계 · {STEPS[0]}</span>
-          <ol className="mg-steps" aria-label="미션 단계">
-            {STEPS.map((s, i) => (
-              <li key={s} aria-current={i === 0 ? 'step' : undefined}>
-                <span className="st-visually-hidden">{i + 1} {s}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
+        {/* 오른쪽 위 포인트 동전(#1110 polish 2-2, 값이 없으면 숨김) */}
+        <PointCoin childId={child.id} />
       </div>
+      {/* 말판(#1110 polish 2-2): 문제 푸는 흐름 공통 부품, 안내는 1칸. 단서 상자는 이번 주 테마 문제(THEME_DAY)일 때만 */}
+      <MissionBoard current={1} clue={context === 'THEME_DAY'} />
       {query.isPending && <p role="status">미션을 불러오고 있어요.</p>}
       <ErrorNotice error={query.error} retry={() => void query.refetch()} />
       {m && (
