@@ -22,7 +22,7 @@
   "env": [
     {
       "name": "DB_URL",
-      "value": "jdbc:postgresql://sagomungchi-demo-db.czcw0ywu2euo.ap-northeast-2.rds.amazonaws.com:5432/learning_db?sslmode=verify-full&sslrootcert=/rds-ca/global-bundle.pem&connectTimeout=10"
+      "value": "jdbc:postgresql://sagomungchi-demo-db.c3gssa06ida3.ap-northeast-2.rds.amazonaws.com:5432/learning_db?sslmode=verify-full&sslrootcert=/rds-ca/global-bundle.pem&connectTimeout=10"
     },
     {
       "name": "DB_USERNAME",
@@ -143,7 +143,7 @@
     },
     {
       "name": "ASSET_S3_BUCKET",
-      "value": "sagomungchi-demo-347161580747-missions"
+      "value": "sagomungchi-demo-453569741021-missions"
     },
     {
       "name": "S3_REGION",
@@ -195,7 +195,7 @@
     "env": [
       {
         "name": "FLYWAY_URL",
-        "value": "jdbc:postgresql://sagomungchi-demo-db.czcw0ywu2euo.ap-northeast-2.rds.amazonaws.com:5432/learning_db?sslmode=verify-full&sslrootcert=/rds-ca/global-bundle.pem&connectTimeout=10"
+        "value": "jdbc:postgresql://sagomungchi-demo-db.c3gssa06ida3.ap-northeast-2.rds.amazonaws.com:5432/learning_db?sslmode=verify-full&sslrootcert=/rds-ca/global-bundle.pem&connectTimeout=10"
       },
       {
         "name": "FLYWAY_USER",

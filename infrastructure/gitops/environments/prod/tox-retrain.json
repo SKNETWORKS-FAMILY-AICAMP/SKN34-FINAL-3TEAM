@@ -2,9 +2,9 @@
   "suspend": true,
   "imagePullPolicy": "IfNotPresent",
   "storage": "aws",
-  "bucket": "sagomungchi-demo-347161580747-models",
+  "bucket": "sagomungchi-demo-453569741021-models",
   "region": "ap-northeast-2",
-  "bucketOwner": "347161580747",
+  "bucketOwner": "453569741021",
   "tokenSecret": "internal-service-credentials",
   "serviceAccount": {
     "create": true,

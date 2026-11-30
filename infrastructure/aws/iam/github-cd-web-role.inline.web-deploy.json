@@ -5,13 +5,13 @@
       "Sid": "ListWebBucket",
       "Effect": "Allow",
       "Action": "s3:ListBucket",
-      "Resource": "arn:aws:s3:::sagomungchi-demo-347161580747-web"
+      "Resource": "arn:aws:s3:::sagomungchi-demo-453569741021-web"
     },
     {
       "Sid": "UploadWebFiles",
       "Effect": "Allow",
       "Action": "s3:PutObject",
-      "Resource": "arn:aws:s3:::sagomungchi-demo-347161580747-web/*"
+      "Resource": "arn:aws:s3:::sagomungchi-demo-453569741021-web/*"
     },
     {
       "Sid": "ReadIndexVersions",
@@ -20,7 +20,7 @@
         "s3:GetObject",
         "s3:GetObjectVersion"
       ],
-      "Resource": "arn:aws:s3:::sagomungchi-demo-347161580747-web/index.html"
+      "Resource": "arn:aws:s3:::sagomungchi-demo-453569741021-web/index.html"
     },
     {
       "Sid": "InvalidateWebDistribution",
@@ -29,7 +29,7 @@
         "cloudfront:CreateInvalidation",
         "cloudfront:GetInvalidation"
       ],
-      "Resource": "arn:aws:cloudfront::347161580747:distribution/__WEB_DISTRIBUTION_ID__"
+      "Resource": "arn:aws:cloudfront::453569741021:distribution/__WEB_DISTRIBUTION_ID__"
     }
   ]
 }
