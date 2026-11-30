@@ -318,6 +318,7 @@ Karpenter는 트래픽을 보지 않고 Pending Pod가 생길 때만 노드를 �
 - 경보: kind에서 실제 DLQ 적재 → 규칙 발생 → `aws-alerts` Firing·Resolved 수신(11-04). prod는 임시 규칙으로 수신 경로 확인(11-03)
 - trace: kind에서 명령 소비 → 동기 HTTP → 결과 이벤트 → 재시도·DLQ가 한 trace(span 67개). 로그인 사용자 요청 시작점은 미실행
 - 검증 도구: `infrastructure/gitops/charts/observability`의 `verify_chart.py`(격리 Docker에서 규칙 발생·회복)
+- A 계정 prod 경보 발생과 로그인 사용자 요청 trace는 11/26에 확인했다([9.38](#938-운영-확인-항목별-결과-886-2026-11-30))
 - 확인 필요: prod의 규칙 16개·Tempo 실제 적용 시각, core OTLP span 전송 404 경고 해소 여부
 - 남은 것: report(Python) 자체 HTTP 지표(ai는 [9.28](#928-ai-service-tracehttp-지표-1029-2026-11-25)), 임계값 실측 조정, 서비스별 담당 라우팅
 
@@ -2671,6 +2672,44 @@ kubectl -n app get job $job
 
 - 잠금·데이터: PostgreSQL `DROP COLUMN`은 칼럼을 숨김 처리만 하고 테이블을 다시 쓰지 않는다. ACCESS EXCLUSIVE 잠금은 짧다. 칼럼 값(대부분 false)은 #1061부터 쓰지 않아 잃어도 영향이 없다
 - 되돌리기: core 앱은 Flyway를 시작 때 돌리지 않는다(`spring.flyway.enabled: false`). 직전 이미지가 이 칼럼을 쓰지 않으므로 앱 이미지 revert는 가능하다. 칼럼은 복구되지 않아 DB는 fix-forward로 처리한다. 릴리스 PR 본문에 "되돌릴 수 없음(칼럼 삭제)"을 적고 배포 담당에게 알린다
+
+## 9.38 운영 확인 항목별 결과 (#886, 2026-11-30)
+
+B 이전이 12/2 이후로 밀려(#809) 2026-11-26부터 확인 계정을 **A**로 바꿨다. 1차 릴리스(#1072, main `e98da448`, digest `main-e98da448793a`) 배포 뒤에 확인했다. B에서 다시 볼 항목은 #809 체크리스트에 있다. 판정은 [testing-ci 9.3](testing-ci.md#93-근거표)에 옮겼다.
+
+| 항목 | 상태 | 실행 시각(KST) | 결과 | 근거 |
+|---|---|---|---|---|
+| OPS-02 | 충족 | 11/26~27 | 1차 digest PR #1077은 main 보호 규칙(#1004) 전에 병합돼 승인 0건. 2차 digest PR #1090(`main-44887ccdc754`)은 보호 규칙 아래 kty2001 승인(APPROVED) 뒤 11/26 23:54 병합, Argo CD Synced/Healthy·migration Job 3개 Complete, 11/27 00:09 `verify_cd_deployment.py` `ok=true` 6단계 통과 | [9.36](#936-2차-릴리스-a-배포와-보호-규칙-첫-digest-pr-1084-2026-11-2627), [9.34](#934-main-보호-규칙-적용-1004-2026-11-26), #1090 댓글 |
+| OPS-03 | 미충족(사유) | — | 이전 digest로 되돌리기 리허설은 실행하지 않았다. 아래 사유 참고 | [9.26.6](#9266-858-revert-복구-확인), 통합 테스트 결과 결함 DEF-05 |
+| OPS-04 | 충족 | 11/26 16:10~16:16 | Argo 자동 동기화를 잠시 끄고 OTel Collector 0대 → 16:13 `demo-metrics-target-down`(Metrics target unavailable) Firing, Discord `aws-alerts` 16:14 수신 → 16:14 복구, 16:15 Normal → 16:16 자동 동기화 복구·전체 Synced/Healthy. 같은 시험에서 `llm-budget-80`이 데이터 없음으로 DatasourceNoData Firing(16:12)·Resolved 둘 다 Discord 수신(아래). 앱 Pod 재시작 0, 지표·trace 약 4분 공백. prod 규칙은 1차 릴리스로 22개 | #886 본문·11/26 댓글 |
+| OPS-05 | 충족 | 11/26 | 시연 계정(smoke601a, 부하1 초5) 학생이 목요일 문제 답을 제출 → trace `32c7f34a4357e178837930b88c256ada` 한 개에 core `POST /api/v1/answers/{answerId}/feedback` → learning `POST /internal/answers/{answerId}/feedback`(judgment·followup 저장) → ai `POST /internal/judgments`·`/internal/followups` → `llm JUDGMENT`·`llm FOLLOWUP`. 분석 대화도 core → learning → ai → `llm ANALYSIS` 한 trace | #886 본문, [9.28](#928-ai-service-tracehttp-지표-1029-2026-11-25)(#1029) |
+| PRF-03 | 충족 | 11/26 임시 예약, 11/29~30 실제 창 | 아래 표 | #886 11/30 댓글, [9.13 콜드 시간과 예약 확장](#콜드-시간과-예약-확장) |
+| PRF-01 | 미실행(선택) | — | B 부하 재측정은 하지 않았다. 지금 판정은 A·kind 실측 기록 그대로다 | [testing-ci 9.3](testing-ci.md#93-근거표) PRF-01 줄 |
+
+수행 구분은 모두 배포(A) 확인이다(NFR-QA-04).
+
+**OPS-03 사유**
+
+- 11/24 A에서 digest PR을 되돌린 확인(#1008, 복구 #1010)이 실패했다. 이전 digest로 돌아가자 report-api PreSync가 실패했고(옛 Alembic이 지금 DB revision을 모름), 웹이 부르는 `GET /api/v1/students/me/weekly-theme`가 404였다. 통합 테스트 결과(`사고뭉치-전체-테스트-통합결과-20261130.xlsx`, 결함·개선 시트)에 DEF-05(케이스 OPS-03-02, 심각도 높음, 상태 조사 중)로 남아 있고, 개선 조치는 "다음 되돌리기 전 schema·경로 호환 확인"이다. 실행 기록은 [9.26.6](#9266-858-revert-복구-확인)
+- 1차 릴리스에는 core migration V58·V59가 있어 9.26.6 판단 기준상 digest revert가 아니라 fix-forward 대상이다. 그래서 이번 릴리스에서는 리허설을 보류했다. migration 없는 배포가 생기면 그때 하거나 사유를 다시 기록한다(testing-ci 9.4)
+- 진행 중 학습·결제 영향 기록도 이 리허설과 함께 남는 항목이다
+
+**PRF-03 실행 기록**
+
+| 시각(KST) | 동작 | 결과 |
+|---|---|---|
+| 11/26 17:33 | 임시 예약 `prf03-test-out`(1대) | DesiredCopyCount 1, 17:41 CurrentCopyCount 1·InService |
+| 11/26 17:49 | 임시 예약 `prf03-test-in`(0대) | 17:49:52 Desired·Current 0. 임시 예약 2개는 지우고 `explanation-window-out`(일 23:30)·`explanation-window-in`(월 02:00)만 남김, min/max 0 |
+| 11/29(일) 23:30:01 | `explanation-window-out`: 최소·최대 1 → 사본 1 | Successful |
+| 11/30(월) 02:00:43 | `explanation-window-in`: 최소·최대 0 → 사본 0 | Successful |
+| 11/30 확인 시점 | IC `sagomungchi-demo-explanation-ic` | InService, 현재 사본 0 / 목표 0 |
+
+- 두 예약 작업이 `Asia/Seoul` 기준으로 그대로 동작했다
+- 창이 열린 동안 설명 호출은 0건이었다. 11/23 주 주간 리포트가 11/25 시연 준비(시험 시계) 때 이미 만들어져 있어서, 월요일 0시 작업이 기존 리포트를 재사용하고 새 리포트를 만들지 않았다. 0대에서 켜진 뒤 실제 호출까지 이어지는 확인은 12/7(월) 0시 B 배치로 미룬다
+
+**같은 확인에서 나온 것**
+
+- OPS-04 시험의 `llm-budget-80` DatasourceNoData는 `noDataState`가 경보로 설정돼 있어 지표 수집이 끊긴 동안 울린 것이고, 실제 비용 80% 초과가 아니다. 2차 릴리스에서 #1088로 LLM 경보 6개의 `noDataState`를 `OK`로 바꿨다([9.36](#936-2차-릴리스-a-배포와-보호-규칙-첫-digest-pr-1084-2026-11-2627))
 
 ## 10. 근거 링크
 
