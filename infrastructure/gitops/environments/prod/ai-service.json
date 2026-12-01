@@ -76,7 +76,7 @@
     },
     {
       "name": "DICT_KOREAN_API",
-      "value": "https://stdict.korean.go.kr/api/search.do"
+      "value": "https://kdict.korean.go.kr/standard/api/search.do"
     },
     {
       "name": "DICT_KOREAN_API_KEY",
