@@ -2,8 +2,8 @@ import { http, HttpResponse } from 'msw/http'
 import { ApiError } from '../../data/apiClient.ts'
 import { counts } from '../../domain/classroom.ts'
 import type { Child, Period } from '../../domain/classroom.ts'
-import type { Consent, ConsentDocument, ConsentHistory, Conversation, Scope } from '../../domain/parent.ts'
-import { validPeriod } from '../../domain/parent.ts'
+import type { Consent, ConsentDocument, ConsentHistory, Conversation, MessageResult, Scope } from '../../domain/parent.ts'
+import { conversationRating, isConversationRating, validPeriod } from '../../domain/parent.ts'
 import { isStoredGrade } from '../../domain/grade.ts'
 import { fixtureStore as store } from '../fixtures/student.ts'
 import {
@@ -121,9 +121,10 @@ const conv = (id: string) => {
   if (!c) fail('NOT_FOUND', '대화를 찾을 수 없습니다.', 404)
   return c!
 }
-async function conversationGuard(request: Request, id: string) {
+async function conversationGuard(request: Request, id: string, ownershipStatus = 404) {
   const c = conv(id)
-  if (conversationOwners.has(id) && conversationOwners.get(id) !== mockIdentity.email) fail('NOT_FOUND', '본인의 대화를 찾을 수 없습니다.', 404)
+  if (conversationOwners.has(id) && conversationOwners.get(id) !== mockIdentity.email)
+    fail(ownershipStatus === 403 ? 'FORBIDDEN' : 'NOT_FOUND', '본인의 대화를 찾을 수 없습니다.', ownershipStatus)
   const child = await parentChild(request, c.childId)
   if (request.method === 'POST' && !mockPremium(child.id))
     fail('USAGE_LIMIT_REACHED', '무료 플랜은 기록에 물어보기를 제공하지 않습니다.', 429)
@@ -261,18 +262,23 @@ function streamMessage(
               : scope
           const actualRows = scopedRows(child, actualScope),
             actualMetrics = counts(actualRows, actualScope)
-          const result = {
+          const ratingScenario = mode === 'analysis-rating'
+          const result: MessageResult = {
             messageId,
             answer: `조회한 집계 대상 기록은 ${actualMetrics[0].count}건입니다. 기록에 남은 생각만 살펴보며 사고력 수준을 진단하지 않습니다.`,
             scope: actualScope,
             metrics: mode === 'scope-change' ? actualMetrics : metrics,
             evidence: evidence(mode === 'scope-change' ? actualRows : rows),
             recordCount: actualRows.length,
-            source: 'TEMPLATE' as const,
+            source: ratingScenario ? (retryId ? 'LLM_RETRY' : 'LLM') : 'TEMPLATE',
+            feedbackRequested: ratingScenario && c.messages[0] === message,
+            rating: null,
             verification: { numbersMatched: true, quotesMatched: true, contentAllowed: true },
-            ...(mode === 'verification-fallback'
-              ? { fallback: { reason: 'VERIFICATION_FAILED' as const, draftVerification: { numbersMatched: false, quotesMatched: true, contentAllowed: true } } }
-              : { fallback: { reason: 'AI_UNAVAILABLE' as const, draftVerification: null } }),
+            ...(!ratingScenario && {
+              fallback: mode === 'verification-fallback'
+                ? { reason: 'VERIFICATION_FAILED', draftVerification: { numbersMatched: false, quotesMatched: true, contentAllowed: true } }
+                : { reason: 'AI_UNAVAILABLE', draftVerification: null },
+            }),
           }
           Object.assign(message, result, { status: 'COMPLETED' })
           c.period = { from: actualScope.from, to: actualScope.to }
@@ -614,6 +620,19 @@ export const parentHandlers = [
         })
       }
     },
+  ),
+  http.put('/api/v1/conversations/:conversationId/messages/:messageId/rating', ({ request, params }) =>
+    respond(async () => {
+      const c = await conversationGuard(request, String(params.conversationId), 403)
+      const message = c.messages.find((m) => m.messageId === params.messageId)
+      if (!message) return fail('NOT_FOUND', '메시지를 찾을 수 없습니다.', 404)
+      if (message.status !== 'COMPLETED' || conversationRating(message) === undefined)
+        return fail('VALIDATION_FAILED', '평가가 요청된 답변만 평가할 수 있습니다.', 422)
+      const body = await request.json().catch(() => null) as { rating?: unknown } | null
+      if (!isConversationRating(body?.rating))
+        return fail('VALIDATION_FAILED', '답변 평가 값을 확인해 주세요.')
+      message.rating = body.rating
+    }, 204),
   ),
   http.get(
     '/api/v1/conversations/:conversationId/messages/:messageId/evidence',

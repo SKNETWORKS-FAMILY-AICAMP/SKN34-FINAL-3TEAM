@@ -80,10 +80,27 @@ export interface MessageResult {
   evidence: Evidence[]
   recordCount: number
   source: 'LLM' | 'LLM_RETRY' | 'TEMPLATE'
+  feedbackRequested?: boolean
+  rating?: ConversationRating | null
   fallback?: AnalysisFallback | null
   notice?: AnalysisNotice | null
   verification: AnalysisVerification
 }
+export type ConversationRating = 'GOOD' | 'BAD'
+
+export function isConversationRating(value: unknown): value is ConversationRating {
+  return value === 'GOOD' || value === 'BAD'
+}
+
+/** undefined는 표시하지 않는 답변, null은 아직 평가하지 않은 답변이다. */
+export function conversationRating({
+  source, feedbackRequested, rating,
+}: { source?: unknown; feedbackRequested?: unknown; rating?: unknown }): ConversationRating | null | undefined {
+  if (feedbackRequested !== true || (source !== 'LLM' && source !== 'LLM_RETRY')) return undefined
+  if (rating == null) return null
+  return isConversationRating(rating) ? rating : undefined
+}
+
 export interface ConversationMessage extends Partial<MessageResult> {
   correctionNotice?: boolean
   messageId: string

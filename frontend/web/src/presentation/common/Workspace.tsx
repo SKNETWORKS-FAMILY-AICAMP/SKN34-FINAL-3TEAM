@@ -127,6 +127,7 @@ export function Workspace({
             ['verification-fallback', '대조 실패·규칙 응답'],
             ['analysis-fail', '대화 처리 실패'],
             ['analysis-slow', '대화 처리 지연'],
+            ['analysis-rating', '분석 답변 평가'],
             ['scope-change', '응답 범위 변경'],
             ['report-running', '리포트 생성 중'],
             ['report-failed', '리포트 생성 실패'],

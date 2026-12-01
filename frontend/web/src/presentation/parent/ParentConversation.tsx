@@ -14,6 +14,7 @@ import type { ReportAnswer } from '../../domain/reportHighlight.ts'
 import { ReportEvidenceItems } from './ReportEvidenceItems.tsx'
 import { PremiumFeaturePreview } from './PremiumFeaturePreview.tsx'
 import { ConversationOriginals } from './ConversationOriginals.tsx'
+import { ConversationAnswerRating } from './ConversationAnswerRating.tsx'
 export function ParentConversation({
   child,
   scope,
@@ -184,6 +185,8 @@ export function ParentConversation({
                       {!!m.evidence?.length && <button type="button" onClick={() => {
                         if (id) setProof({ conversationId: id, messageId: m.messageId })
                       }}>원문 보기</button>}
+                      {id && m.feedbackRequested === true && <ConversationAnswerRating
+                        childId={child.id} conversationId={id} message={m} />}
                       <ReportProblem targetType="ANALYSIS" targetId={m.messageId} />
                     </div>
                   </footer>

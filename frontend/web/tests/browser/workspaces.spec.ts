@@ -244,6 +244,28 @@ test('학부모 기록에 물어보기 예시 질문은 고른 질문을 현재 
   await page.screenshot({ path: testInfo.outputPath('parent-example-questions.png'), fullPage: true })
 })
 
+test('분석 답변 평가 목업은 지정한 답변의 평가만 저장한다 (#1162)', async ({ page }) => {
+  await login(page)
+  await page.goto('/parent/report?view=chat')
+  await page.getByRole('combobox', { name: '상태 시연' }).selectOption('analysis-rating')
+  const prompt = page.getByText('이 답변이 마음에 드시나요?', { exact: true })
+  const input = page.getByRole('textbox', { name: '기록에 대한 질문' })
+  const send = page.getByRole('button', { name: '질문 보내기' })
+  await input.fill('가상 기록에서 무슨 활동을 했나요?')
+  await send.click()
+  await expect(prompt).toBeVisible()
+
+  const response = page.waitForResponse(r => r.url().endsWith('/rating') && r.request().method() === 'PUT')
+  await page.getByRole('button', { name: '도움이 됐어요' }).click()
+  expect((await response).status()).toBe(204)
+  await expect(page.getByRole('button', { name: '도움이 됐어요' })).toHaveAttribute('aria-pressed', 'true')
+
+  await input.fill('다른 기록도 알려 주세요')
+  await send.click()
+  await expect(page.locator('article').filter({ hasText: '다른 기록도 알려 주세요' }).getByRole('link', { name: '이 결과 오류 신고' })).toBeVisible()
+  await expect(page.getByRole('group', { name: '답변 평가' })).toHaveCount(1)
+})
+
 test('학부모 도움말·공지·문의 접수는 core 계약 모양을 쓴다', async ({ page }) => {
   await login(page)
   await page.goto('/parent/help')
