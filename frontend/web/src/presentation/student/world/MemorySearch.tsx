@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMemoryExplanation, useMemorySearch } from '../../../data/memory/queries.ts'
 import type { Child } from '../../../domain/classroom.ts'
-import { MEMORY_EXAMPLES, MEMORY_QUERY_MAX, explanationAttempts, explanationSentences, memoryFailure, memoryQuery } from '../../../domain/memory.ts'
+import { MEMORY_EXAMPLES, MEMORY_QUERY_MAX, explanationAttempts, explanationSentences, memoryFailure, memoryPeriodLabel, memoryQuery } from '../../../domain/memory.ts'
 import type { MemoryCard } from '../../../domain/memory.ts'
 import { weekLabel } from '../../../domain/retention.ts'
 import { ErrorNotice } from '../../shared/ClassroomParts.tsx'
@@ -47,6 +47,8 @@ export function MemorySearch({ child, onOpen }: {
 
   const result = search.isPending || search.error ? undefined : search.data
   const cards = result?.state === 'RESULTS' ? result.cards : []
+  // 서버가 실제로 거른 기간(#1159). 겹치는 주를 찾으므로 '사이에서'가 아니라 '들어 있는 주에서'
+  const period = result?.period ? memoryPeriodLabel(result.period) : null
   // 설명 요청에 보내는 시도(카드마다 맨 앞 문제)와 그 번호. 설명 글의 [n]이 이 번호를 가리킨다
   const sent = explanationAttempts(cards)
   const numberOf = (attemptId: string) => sent.indexOf(attemptId) + 1
@@ -118,7 +120,7 @@ export function MemorySearch({ child, onOpen }: {
           <p role="status" className="st-memory-box">아직 기념 액자가 없어서 찾을 기억이 없어요. 한 주 테마 문제 다섯 개를 모두 마무리하면 찾을 수 있어요.</p>
         )}
         {result?.state === 'NO_RESULTS' && (
-          <p role="status" className="st-memory-box">비슷한 기억을 찾지 못했어요. 다른 말로 바꾸거나 언제쯤이었는지(예: 지난달) 넣어 찾아봐요. 방금 끝낸 문제는 조금 뒤에 찾을 수 있어요.</p>
+          <p role="status" className="st-memory-box">{period ? `${period}이 들어 있는 주에서는 ` : ''}비슷한 기억을 찾지 못했어요. 다른 말로 바꾸거나 언제쯤이었는지(예: 지난달) 넣어 찾아봐요. 방금 끝낸 문제는 조금 뒤에 찾을 수 있어요.</p>
         )}
         {cards.length > 0 && (
           <div className="st-memory-found st-scroll">
@@ -129,6 +131,7 @@ export function MemorySearch({ child, onOpen }: {
                 {explain.isPending ? '뭉치가 생각하는 중…' : '뭉치에게 설명 듣기'}
               </button>
             </div>
+            {period && <p className="st-memory-note">{period}이 들어 있는 주에서 찾았어요</p>}
             <ol className="st-memory-cards" aria-label="찾은 주">
               {cards.map((card) => (
                 <li key={cardKey(card)} tabIndex={-1} ref={(el) => { if (el) cardRefs.current.set(cardKey(card), el); else cardRefs.current.delete(cardKey(card)) }}>
