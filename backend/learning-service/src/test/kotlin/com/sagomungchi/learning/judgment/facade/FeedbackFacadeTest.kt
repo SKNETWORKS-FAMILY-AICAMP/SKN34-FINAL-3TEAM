@@ -697,6 +697,29 @@ class FeedbackFacadeTest : PostgresRepositoryTest() {
     }
 
     @Test
+    fun `풀이 최종 답을 대분수 '1과 5_12'로 써도 정답 키 17_12와 같아 정답, '1 5_12'·'17_12'도 정답 (#1134)`() {
+        val setup = setup(
+            "SOLUTION_STEPS", elements = listOf("문제 파악", "방법 세우기"), answerKey = """{"finalAnswer": "17/12"}""",
+            finalAnswer = true,
+        )
+        val (steps, finalId) = setup.elements.take(2) to setup.elements.last()
+        judgeReturns("CORRECT", listOf(steps[0] to "두 끈 길이를 더함", steps[1] to "통분해서 더함"))
+        followupReturns("ONE_STEP_MORE", "다른 방법도 있을까요?")
+
+        var followupId: UUID? = null
+        listOf("1과 5/12", "1 5/12", "17/12").forEach { written ->
+            val answer = submit(
+                setup.attempt, AnswerContent(finalAnswer = written, steps = listOf("두 끈 길이를 더함", "통분해서 더함")),
+                InputType.SOLUTION_STEPS, followupId,
+            )
+            val result = facade.feedback(answer.id)
+            assertEquals(JudgmentResult.CORRECT, result.judgment?.result, written)
+            assertEquals(true to written, result.judgment!!.elements.single { it.elementId == finalId }.let { it.satisfied to it.quote }, written)
+            followupId = result.followup?.followupId
+        }
+    }
+
+    @Test
     fun `풀이 단계를 ai가 보류하면 최종 답 요소도 남기지 않음`() {
         val setup = setup("SOLUTION_STEPS", elements = listOf("문제 파악"), answerKey = """{"finalAnswer": "30"}""", finalAnswer = true)
         judgeReturns("HELD", emptyList(), heldReason = "TOO_SHORT")

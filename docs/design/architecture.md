@@ -3,7 +3,7 @@
 ## 배경
 - 대주제: 대화형 데이터 기반 분석 에이전트 및 자동 리포팅 플랫폼 → **사고뭉치**(초~중학생 사고력 학습 플랫폼)에 적용. 분석 대상 데이터 = 학생 학습 기록
 - 확정 사항: Spring + Python 혼합, RabbitMQ 하이브리드 EDA, PostgreSQL, kind 로컬 + AWS EKS 운영(자체 구축 K8s 미사용, 4.2 참고)
-- 기획서(4.4) 대비 변경: FastAPI 단일 서버 → 서비스 5개 분리, EC2 → EKS
+- 기획서(4.4)와 다른 점: 서비스 5개 분리(FastAPI 단일 서버 아님), EKS(EC2 아님)
 - 참고 레포에서 계승: `backend/<x>-service` 모노레포, 기능 중심 패키지, Outbox·DLQ·수동 ACK, Helm + Argo CD GitOps, kind/EKS, `evaluation/`, `infrastructure/stubs`
 - 참고 레포 대비 보강: 작업 큐만 쓰던 구조 → **명령 큐 + 도메인 이벤트 fan-out** 구분, 이벤트 계약(`contracts/`), 큐 길이 기반 오토스케일링(KEDA)
 - 기능 요구는 [기능명세서](functional-spec.md), 공개·내부 API는 [API 명세서](api-spec.md), 서비스별 DB는 [ERD](erd.md)
@@ -31,7 +31,7 @@
 - 권한 기준: 학부모-자녀 연결은 core만 소유. core가 요청마다 권한 확인 후 내부 호출에 사용자 컨텍스트·허용 학생 범위 전달 (2.3)
 
 
-#### 1.1.1 2026-11-06 결정 추가 책임
+#### 1.1.1 커뮤니티·포인트·주간 테마·일일 리포트 추가 책임 (P20~P25)
 
 커뮤니티·포인트·꾸미기·주간 테마·일일 리포트([기능명세 1.4](functional-spec.md#14-확정-정책) P20~P25). 서비스 수·경계와 1.3 통신 원칙은 그대로 둔다. API는 [API 명세](api-spec.md) 2.9~2.11, 저장은 [ERD](erd.md) 3.6·4.4·5.2.
 
@@ -43,7 +43,7 @@
 | ai-service | 리포트 고정 대화의 범위(그날)와 core가 넣어 주는 리포트 요약 입력 처리(report 직접 호출 없음). 일일 리포트 서술은 없음 | 기존 분석 에이전트 |
 | scoring-service | 변경 없음 | - |
 
-#### 1.1.2 2026-11-12 리텐션 확장 추가 책임 (P27)
+#### 1.1.2 리텐션 확장 추가 책임 (P27)
 
 생활공간·기념 액자·추억 앨범·추억 검색·설명([기능명세 P27](functional-spec.md#14-확정-정책), [결정 기록](../report/retention-expansion.md)). 새 서비스·Pod·네트워크 정책은 없고 서비스 경계와 1.3 통신 원칙은 그대로다. API는 [API 명세](api-spec.md) 2.12·4.1.4·4.2.6, 저장은 [ERD](erd.md) 3.5.2·4.6. 구현은 core #555·#560·#566, learning #559·#563·#564, ai #565, 웹 #587·#567.
 
@@ -54,7 +54,7 @@
 | ai-service | 추억 검색 문서·질문 임베딩(기존 API, 사용량 유형 구분), 추억 설명 생성 | 기존 `embedding`, 설명은 `memory_explanation`(#565) |
 | report·scoring | 변경 없음 | - |
 
-#### 1.1.3 추억 그림책 추가 책임 (FN-RPT-18, 구현 #966, 2026-11-24 도입)
+#### 1.1.3 추억 그림책 추가 책임 (FN-RPT-18, 구현 #966)
 
 학부모가 자녀의 앨범 회차를 PDF 그림책으로 발급받는다([제안 문서](../proposals/memory-book.md), [결정 기록](../proposals/memory-book-decisions.md)). 새 서비스·Pod는 없고 report-worker가 새 명령 큐 하나를 더 소비한다. API는 [API 명세](api-spec.md) 2.5.1·4.1.4·4.4, 저장은 [ERD](erd.md) 3.5.3.
 
@@ -107,7 +107,7 @@ AWS 관리형: SageMaker 리포트 Gemma 엔드포인트(ai만 호출, 같은 �
 | 주간·일일 리포트 생성 | **명령** → `cmd.direct` 작업 큐 | 일괄 처리, 재시도, 워커 단독 확장 |
 | 상태 변화 전파 | **이벤트** → `events.topic` | 생산자가 소비자를 모름, 소비자 추가 시 생산자 무변경 |
 
-- 동기 호출 장애 대응: 타임아웃 + 재시도 제한 + 서킷 브레이커(Spring Resilience4j / Python httpx 타임아웃·재시도). 값(P12): LLM 1회 15초·재시도 1회(1초 대기), learning→ai 판정·되묻기 각 35초(예외: 미션 초안은 주기 작업이라 ai LLM 60초 1회·마감 63초, learning→ai 70초, #353. 주간 테마 초안은 호출 1번에 그래프를 끝까지 돌리는 주기 작업이라 ai LLM 호출당 300초·재시도 없음·전체 마감 900초, learning→ai 읽기 16분·생성 리스 18분, #437·#438. 값은 ai `theme_llm_timeout`·`theme_draft_deadline`, learning `app.theme-draft.ai-read-timeout`·`lease`), core→learning 피드백 80초, 분석 대화 core→ai 첫 응답 20초·전체 120초, 서킷 브레이커 최근 20건 중 실패 50% 이상 시 30초 차단, 리포트 작업 재시도 3회(1·5·15분) 후 DLQ(예외: 주간 리포트는 주 1회 배치라 report→ai 서술 대기 80초·설명 호출당 80초·설명 단계 300초, 리포트 작업 복구 후보 4시간, #479·#508·#747). 실패 시 "처리 실패"로 기록·SSE 전달, 판정 보류·기록 없음과 구분
+- 동기 호출 장애 대응: 타임아웃 + 재시도 제한 + 서킷 브레이커(Spring Resilience4j / Python httpx 타임아웃·재시도). 값(P12): LLM 1회 15초·재시도 1회(1초 대기), learning→ai 판정·되묻기 각 35초(예외: 미션 초안은 주기 작업이라 ai LLM 60초 1회·마감 63초, learning→ai 70초, #353. 주간 테마 초안은 호출 1번에 그래프를 끝까지 돌리는 주기 작업이라 ai LLM 호출당 300초·재시도 없음·전체 마감 1500초, learning→ai 읽기 27분·생성 리스 30분(#971 2026-11-26), #437·#438. 값은 ai `theme_llm_timeout`·`theme_draft_deadline`, learning `app.theme-draft.ai-read-timeout`·`lease`), core→learning 피드백 80초, 분석 대화 core→ai 첫 응답 20초·전체 120초, 서킷 브레이커 최근 20건 중 실패 50% 이상 시 30초 차단, 리포트 작업 재시도 3회(1·5·15분) 후 DLQ(예외: 주간 리포트는 주 1회 배치라 report→ai 서술 대기 80초·설명 호출당 80초·설명 단계 300초, 리포트 작업 복구 후보 4시간, #479·#508·#747). 실패 시 "처리 실패"로 기록·SSE 전달, 판정 보류·기록 없음과 구분
   - 리포트 Gemma SageMaker 호출(#742·#746): 실시간 `InvokeEndpoint`는 컨테이너가 60초 안에 응답해야 한다(AWS 제한). 이를 지키려고 `max_tokens`를 상세 설명 1536·서술 1024로 둔다. 최악 경우(동시 8건, 1536토큰 끝까지 생성)도 LoRA 23.4초로 제한 안이다([infra 9.13.9](../report/infra.md#9139-sagemaker-검증과-엔드포인트-구성-746-2026-11-18)). 이 60초 기준의 시간(#747): ai는 boto3 읽기 타임아웃 70초·서술·설명 마감 각 75초, report→ai는 서술 80초·설명 호출당 80초·설명 단계 300초. 엔드포인트가 0대이면 호출이 즉시 `ValidationError`로 실패하고 다른 모델로 대체하지 않고 설명 없이 발행한다(#733)
   - 서킷 브레이커 적용 구간은 core→learning(`learning-json`·`learning-feedback`·`learning-memory`), learning→ai(판정·되묻기 `ai`, 미션 초안 `ai-mission-draft`, 주간 테마 초안 `ai-theme-draft`, 추억 검색 임베딩 `ai-memory-embedding`, 추억 설명 `ai-memory-explanation`, 추억 검색 질의 변환 `ai-memory-query`(#679 설계, #682 구현). 기준은 아래와 같고, 기능마다 서킷을 나눠 한 기능의 ai 장애가 다른 호출을 막지 않게 한다, #305·#353·#438·#563·#564), learning→scoring(답변 표현 분류 `scoring-toxicity`, #688), core→ai(`ai-analysis`), core→report(`report-query`·`report-recovery`), core→토스 조회(`toss-lookup`·`toss-transactions`)다(#167). 결제 환불의 learning 사용 증빙 조회(`payment/client/PremiumUsageClient`)는 `learning-json`을 함께 쓰고 응답 시간만 5초다(`LearningClient.withReadTimeout`, #654). 서킷 차단도 시간 초과·전송 실패와 같이 503 `REFUND_USAGE_UNAVAILABLE`(사용 여부 확인 불가, 환불 요청·승인 진행 안 함)이다. 각 core 인스턴스 안에서 구간별 상태를 공유하며 구간 사이는 독립이다. 최근/최소 20건·실패율 50%·30초 차단·half-open 1건을 사용한다. HTTP 4xx는 실패로 세지 않고 전송 오류·시간 초과·5xx는 실패로 센다. report 2xx 복구 결과 FAILED/BUSY는 정상 통신 결과다. 토스 쓰기(승인·청구·취소·빌링키 발급)는 예외로 기존 타임아웃만 유지한다. 준비 상태 저장 후 전송을 차단하면 PG 거래가 없어 조회만으로 복구할 수 없으므로, 전송 전 차단 상태/복구 설계를 별도로 확정하기 전에는 적용하지 않는다. 서비스 간 재시도는 추가하지 않는다. 예외는 learning→ai 추억 검색 질의 변환 `ai-memory-query`의 1회 재시도다(재시도 가능한 실패만, 대기 없음, 시도마다 서킷에 기록, #878).
 - #305 learning→ai 판정·되묻기는 서킷 `ai` 하나를 함께 쓰므로, 그 뒤 ai→scoring 실패가 이 서킷으로 번지지 않게 ai에서 끊는다. ai→scoring(M2·M1)은 교차 확인 플래그(`M2_CROSS_CHECK_ENABLED`·`M1_CHECK_ENABLED`, 기본 꺼짐)가 켜진 경우에만 부르고, scoring 장애·시간 초과·5xx·4xx(입력 한도 초과 등)·계약 밖 응답은 503으로 바꾸지 않는다. ai는 교차 확인을 생략한 LLM 판정을 200으로 돌려주고 `modelScores.skipped`(`SCORING_UNAVAILABLE`·`SCORING_REJECTED`)에 사유를 남긴다(api-spec 4.2.2). 따라서 scoring 장애는 learning `ai` 서킷의 실패로 집계되지 않고 scoring과 무관한 판정·되묻기를 막지 않는다. 대신 교차 확인 없이 확정된 판정은 다시 판정하지 않는다. ai→scoring에는 서킷·재시도를 따로 두지 않는다(요청마다 남은 판정 시간 안의 timeout만).
@@ -173,7 +173,7 @@ AWS 관리형: SageMaker 리포트 Gemma 엔드포인트(ai만 호출, 같은 �
    - 주간 리포트의 프리미엄 자녀는 서술 뒤 M2 점수가 있는 대표 답변 최대 3개를 ai에 설명 요청(ai → SageMaker 설명 엔드포인트, 검사 통과분만 `EXPLANATION` 항목). 실패·시간 초과·모델 미활성·엔드포인트 0대(창 밖)는 설명 없이 진행 (FN-RPT-09, P16, #479). M2 점수는 ai `M2_CROSS_CHECK_ENABLED=true`(기본 false)와 기준표 M2 입력(`keywords`·`essayType`)이 있을 때만 생기므로, 둘 중 하나라도 없으면 설명 대상이 없음(FN-RPT-09 설명 조건, #661)
    - `report.completed` → core 알림
 
-리텐션·일일 리포트 흐름(P20~P25, 2026-11-06 결정):
+리텐션·일일 리포트 흐름(P20~P25):
 
 6. **주간 테마**: core가 학생 학년으로 테마 학년(`G3`~`G6`, 중학생 `G6`, #438)을 정해 learning에 이번 주 테마 조회 → learning이 KST 요일로 문제 상태·단서·정답 공개 계산. 테마 초안은 learning 주기 작업이 ai `POST /internal/theme-drafts`를 1회씩 불러 저장하고 관리자가 채택(#438). 시도 시작 시 learning이 `context` 검사, core가 상품으로 추가 문제 허용(무료 `EXTRA` 403)·일요일 허용 값 `sundayTheme`을 정한다. 무료 테마 문제는 한도 없음(#485)
 7. **학습 완료 후**: 돌아보기 저장 성공 → core가 포인트 적립(미션당 최초 1회) → 커뮤니티 공개가 켜져 있고 그 미션 공유물이 없으면 learning에 공유 요청(학생·미션당 1개) → 공유 성공 시 포인트 적립(#388·#389)
@@ -241,9 +241,9 @@ CONVERSATION은 DB의 conversation_job_retry를 core 작업자가 선점하고 �
 | Infrastructure | `repository`, `client`, `messaging` | `repository.py`, `clients/`, `messaging/`, `llm/` | DB, 외부 API, 브로커, LLM, PG, S3 연동 | 업무 판단 |
 
 - 공통 메시징 인프라 예외(#278): `_common/messaging`의 이벤트 감사 기록·보존 정리(core `EventAuditConsumer`·`EventRetentionCleanup`)는 `_common`이 소유한 메시징 테이블(`event_log`·`outbox_event`·`processed_event`)만 다루고 업무 판단이 없어 service 없이 같은 패키지의 `_common` repository를 직접 호출한다. 같은 패키지의 `OutboxRelay`·`ProcessedEventRepository` 멱등 소비와 같은 공통 인프라로 보며, `_common`에 service 계층을 새로 두지 않는다. 이 예외는 `_common/messaging` 안에만 적용한다. `_common`의 다른 주기 작업은 `_common/scheduler`에 두고 service를 호출한다(`IdempotencyCleanupScheduler` → `IdempotencyService.deleteExpired`, #314). 기능 패키지의 controller·consumer·scheduler는 항상 자기 기능 service만 호출한다(learning `record/scheduler/ProcessedEventCleanupScheduler` → `ProcessedEventCleanupService`, report `worker.py` → `deletion/service.py` `prune_event_records`). 같은 경로라도 다른 기능의 흐름이면 요청 조건으로 나눠 그 기능 controller가 받는다(learning `GET /internal/missions/{id}`: `context` 없음·`EXTRA`는 `MissionController.get` → `MissionService`, 테마 `context`는 `AttemptController.themeGuide` → `AttemptService`, #908)
-- Domain 오류(Spring): domain은 HTTP 상태가 없는 `_common/exception`의 `DomainException(ErrorKind, code, title, detail)`만 던진다. `ErrorKind` → HTTP 상태 변환은 `_common/exception` 한 곳에서 하고(2.3), HTTP 상태를 직접 받는 `BusinessException`은 application·presentation에서 쓰고, Infrastructure에서는 아래 client 오류 범위만 허용한다. repository는 한도 비교·HTTP 상태를 정하지 않고 값만 돌려준다(예: `SignupRateLimiter`는 가입 횟수, 조회 실패는 `null` → `AuthService`가 429·503 결정, #816). 예외의 상태·code를 읽는 곳은 두 예외를 함께 처리하는 공통 함수(`httpStatusOf`·`errorCodeOf`)를 쓴다 (#249)
-- client 오류 범위(Spring, #948, 2026-11-23 결정): Infrastructure `client`가 직접 던질 수 있는 `BusinessException`은 하위 서비스 응답의 계약 오류(502, 모양이 틀림 → 2.2)와 연결 실패(503 연결·응답 실패, 시간 초과는 504. 예: `LearningClient` `LEARNING_TIMEOUT`, `QueueManagementClient`, `AiClient.checkActive`)뿐이다. 하위 서비스가 업무상 거절한 응답(409 등)을 어떤 공개 오류 코드·HTTP 상태·안내 문구로 바꿀지, 확인하지 못한 결과를 어떤 공개 오류로 알릴지는 업무 판단이라 application(service·facade)이 정한다. client는 그 결과를 타입 결과나 client 예외(예: learning `AiCallException`)로 돌려준다. 선례: learning `PaymentUsageClient`는 core 결제 사용 응답을 `PaymentUsageReservation`·`PaymentUsageCompletion`(성공, 거절 `code`, 확인 불가)으로 돌려주고, `FeedbackFacade`가 #276 정책(3개 코드만 같은 코드 409와 코드별 문구, 목록 밖·형식 오류 409와 확인 불가는 503 `PAYMENT_USAGE_UNAVAILABLE`)으로 공개 오류를 만든다
-  - 정리 전 남은 곳(#948 확인, 2026-11-23): 아래 core client는 이 범위 밖 상태를 직접 던진다. 공개 계약에 묶인 응답(리포트·지원·커뮤니티·로그인·관리자 표현 검토)이라 12/7 시연 전에는 옮기지 않고 현행대로 두며, 시연 뒤 후속 이슈에서 application으로 옮긴다. 새 client는 위 규칙을 따른다
+- Domain 오류(Spring): domain은 HTTP 상태가 없는 `_common/exception`의 `DomainException(ErrorKind, code, title, detail)`만 던진다. `ErrorKind` → HTTP 상태 변환은 `_common/exception` 한 곳에서 하고(2.3), HTTP 상태를 직접 받는 `BusinessException`은 application·presentation에서 쓰고, Infrastructure에서는 아래 client 오류 범위만 허용한다. repository는 한도 비교·HTTP 상태를 정하지 않고 값만 돌려준다(예: `SignupRateLimiter`는 가입 횟수, 조회 실패는 `null` → `AuthService`가 429·503 결정, #816). 예외로, 원자적 예약이 필요한 한도는 저장소 연산 안에서 비교한다. 이때도 한도·시간창은 service가 정해 넘기고 repository는 설정을 읽지 않으며, 429·503은 service가 정한다(예: `LoginRateLimiter.reserve(clientIp, attempt, limit, window)`는 Redis Lua 한 연산에서 비교·예약해 예약 여부, 실패는 `null`을 돌려주고 `AuthService`가 `LOGIN_RATE_LIMITED`·`LOGIN_UNAVAILABLE` 결정, #1106). 예외의 상태·code를 읽는 곳은 두 예외를 함께 처리하는 공통 함수(`httpStatusOf`·`errorCodeOf`)를 쓴다 (#249)
+- client 오류 범위(Spring, #948): Infrastructure `client`가 직접 던질 수 있는 `BusinessException`은 하위 서비스 응답의 계약 오류(502, 모양이 틀림 → 2.2)와 연결 실패(503 연결·응답 실패, 시간 초과는 504. 예: `LearningClient` `LEARNING_TIMEOUT`, `QueueManagementClient`, `AiClient.checkActive`)뿐이다. 하위 서비스가 업무상 거절한 응답(409 등)을 어떤 공개 오류 코드·HTTP 상태·안내 문구로 바꿀지, 확인하지 못한 결과를 어떤 공개 오류로 알릴지는 업무 판단이라 application(service·facade)이 정한다. client는 그 결과를 타입 결과나 client 예외(예: learning `AiCallException`)로 돌려준다. 선례: learning `PaymentUsageClient`는 core 결제 사용 응답을 `PaymentUsageReservation`·`PaymentUsageCompletion`(성공, 거절 `code`, 확인 불가)으로 돌려주고, `FeedbackFacade`가 #276 정책(3개 코드만 같은 코드 409와 코드별 문구, 목록 밖·형식 오류 409와 확인 불가는 503 `PAYMENT_USAGE_UNAVAILABLE`)으로 공개 오류를 만든다
+  - 정리 전 남은 곳(#948 확인): 아래 core client는 이 범위 밖 상태를 직접 던진다. 공개 계약에 묶인 응답(리포트·지원·커뮤니티·로그인·관리자 표현 검토)이라 12/7 시연 전에는 옮기지 않고 현행대로 두며, 시연 뒤 후속 이슈에서 application으로 옮긴다. 새 client는 위 규칙을 따른다
     - 하위 서비스 업무 거절 전달: `ReportClient`(403 `REPORT_SCOPE_REJECTED`, 404 `REPORT_NOT_FOUND`, 409 `DELETION_IN_PROGRESS`·`REPORT_JOB_IDENTITY_MISMATCH`), `LearningSupportClient`(409 `SUPPORT_CORRECTION_CONFLICT`, 422 `SUPPORT_CORRECTION_REJECTED`, 지원 대상 403·404), `CommunityClient`(허용 목록의 403·404·409 `code`를 같은 상태와 학생 안내 문구로), `LearningExpressionReviewClient`(400 `VALIDATION_FAILED`, 404)
     - 인증·호출 컨텍스트 검사: `GoogleOAuthClient`(401 `OAUTH_FAILED`), `LearningSupportClient`(401 `UNAUTHENTICATED`), `LearningExpressionReviewClient`(403 `FORBIDDEN`)
 
@@ -256,8 +256,8 @@ CONVERSATION은 DB의 conversation_job_retry를 core 작업자가 선점하고 �
 - 공통 코드: Spring `_common/`, Python `app/` 루트의 `config.py`·`errors.py`·`security.py`·`messaging/`·`clients/base.py`
   - `_common`은 기능 패키지를 참조하지 않는다. 기능에 의존하는 공통 처리는 그 기능에 둔다(예: `PublicAuthFilter` → account, #251)
   - 여러 기능 client가 같은 하위 서비스 연결을 쓰면 전송은 `_common/client`에 둔다(core `LearningClient`: learning 내부 API, 서킷·타임아웃 공유). 기능별 요청·응답 해석은 각 기능 `client`(learning `LearningRecordClient`·`FeedbackClient`, community `CommunityClient`, support `LearningSupportClient`)가 맡고, 다른 기능의 client를 참조하지 않는다(#422)
-  - 하위 서비스 응답 해석은 기능 `client`가 원본 JSON·SSE를 core 타입(DTO·도메인 객체)으로 바꾸고, 모양이 틀리면 client에서 계약 오류(502)로 막는다(client가 던질 수 있는 오류는 이 502와 연결 실패(503, 시간 초과 504)뿐, 업무 거절의 공개 오류는 application이 정함 → 2.1 client 오류 범위, #948). service는 타입 값으로 업무 판단만 하고 하위 서비스 JSON 칸 이름을 알지 않는다. #608 예외 목록 밖에 남아 있던 4곳을 원칙대로 옮겼다(#792, 2026-11-19): `CommunityService` 공유물 목록 → `CommunityClient.missionPosts`·`studentPosts`(`MissionPost`·`StudentPost`, 502 `COMMUNITY_INVALID_RESPONSE`), `SupportService` 지원 대상·정정 응답 → `LearningSupportClient.target`·`judgedAnswer`·`correct`(`SupportTarget`·`CorrectionResult`, 502 `SUPPORT_INVALID_RESPONSE`), `ReportQueryService` 목록·상세·다운로드 계약 검사 → `ReportClient.reports`·`report`·`file`(502 `REPORT_CONTRACT_INVALID`), `AnalysisStreamService` ai SSE 이벤트 모양 → `AiClient.stream`의 `AnalysisEvent`(502 `AI_INVALID_RESPONSE`). 리포트 서술 거르기는 상품 권한에 따른 업무 규칙이라 언제 거를지는 `ReportQueryService`가 정하고, 어느 칸을 거를지는 client 응답 타입 `ReportDocument`가 안다. 분석 이벤트 순서 검사도 실행 상태와 묶인 흐름이라 service에 둔다. 같은 원칙으로 남은 2곳도 옮겼다(#814, 2026-11-19): `ReportQueryService.pinned`·`ConversationService.report`의 고정 대화용 지표·문제·판정 요소 읽기 → `ReportClient.pinned`(`PinnedReport`, 모양이 틀린 항목을 거르지 않고 502 `REPORT_CONTRACT_INVALID`), `CommunityService` 내 공유물·자녀 공유물의 미션 ID·제목·작성 시각·반응 수와 미션 공유물 작성 시각 → `CommunityClient.studentPosts`·`missionPosts`가 형식을 검사한 값(502 `COMMUNITY_INVALID_RESPONSE`). 공유 답변은 공개 계약 `CommunityAnswer`(입력 방식별 `content` oneOf)를 정한 뒤 `CommunityClient`가 같은 502로 모양을 검사하고 확인한 원문을 넘긴다(#825). #814 이후 전수 확인(#824, 2026-11-19)에서 남은 곳도 모두 옮겼다: `ReportSupportService.affected` 정정 영향 조회 → `ReportClient.correctionImpact`(`AffectedReport`, 502 `REPORT_CONTRACT_INVALID`, 호출부 `SupportService`는 기존대로 실패를 `UNKNOWN`으로 기록), `ConversationService.validateResult`·`validateClarification`의 ai 결과·되묻기 모양 → `AiClient.stream`의 `AnalysisResult`·`AnalysisClarification`(502 `AI_INVALID_RESPONSE`, 공개 SSE·저장 칸 이름은 `AnalysisResult`가 앎), `ConversationService.verifyEvidence`·`evidence`의 learning 근거 응답 → `LearningRecordClient.evidence`의 `EvidenceRecord`(502 `LEARNING_INVALID_RESPONSE`), `ReportTemplateService.propose`의 ai 설정 변경안 → `AiClient.reportTemplate`의 `TemplateProposal`(502 `AI_INVALID_RESPONSE`). controller에 남아 있던 피드백 응답 해석도 옮겼다(#834, 2026-11-20): `FeedbackController`의 learning 피드백 응답 형식 검사·`DONE`/`RUNNING` 판별·오류 Problem 기본값 → `FeedbackClient.feedback`의 `FeedbackOutcome`(502 `LEARNING_INVALID_RESPONSE`), SSE 이벤트 결정 → `FeedbackService`. 공개 SSE 이벤트 순서·오류 코드·`retryable`은 그대로다. 결과 범위와 요청 범위 대조, 선택지 자녀 권한, 근거와 learning 기록 대조, 허용 설정 값 검사는 업무 판단이라 service에 둔다. 이로써 아래 #608 예외 밖에서 service가 하위 서비스 JSON 칸을 읽는 곳은 없다(돌아보기 `reflection` 응답에서 근거 원문·시각을 읽는 것은 #608 `ConversationService.reflection` 예외에 속함)
-  - 프록시 service 응답 해석 예외(#608, 2026-11-13 결정): 아래 core service는 learning 응답 본문을 service에서 `ObjectMapper.readTree`로 직접 읽는다. 발표 전 위험을 줄이려 코드를 옮기지 않고 예외로 둔다
+  - 하위 서비스 응답 해석은 기능 `client`가 원본 JSON·SSE를 core 타입(DTO·도메인 객체)으로 바꾸고, 모양이 틀리면 client에서 계약 오류(502)로 막는다(client가 던질 수 있는 오류는 이 502와 연결 실패(503, 시간 초과 504)뿐, 업무 거절의 공개 오류는 application이 정함 → 2.1 client 오류 범위, #948). service는 타입 값으로 업무 판단만 하고 하위 서비스 JSON 칸 이름을 알지 않는다. #608 예외 목록 밖에 남아 있던 4곳을 원칙대로 옮겼다(#792): `CommunityService` 공유물 목록 → `CommunityClient.missionPosts`·`studentPosts`(`MissionPost`·`StudentPost`, 502 `COMMUNITY_INVALID_RESPONSE`), `SupportService` 지원 대상·정정 응답 → `LearningSupportClient.target`·`judgedAnswer`·`correct`(`SupportTarget`·`CorrectionResult`, 502 `SUPPORT_INVALID_RESPONSE`), `ReportQueryService` 목록·상세·다운로드 계약 검사 → `ReportClient.reports`·`report`·`file`(502 `REPORT_CONTRACT_INVALID`), `AnalysisStreamService` ai SSE 이벤트 모양 → `AiClient.stream`의 `AnalysisEvent`(502 `AI_INVALID_RESPONSE`). 리포트 서술 거르기는 상품 권한에 따른 업무 규칙이라 언제 거를지는 `ReportQueryService`가 정하고, 어느 칸을 거를지는 client 응답 타입 `ReportDocument`가 안다. 분석 이벤트 순서 검사도 실행 상태와 묶인 흐름이라 service에 둔다. 같은 원칙으로 남은 2곳도 옮겼다(#814): `ReportQueryService.pinned`·`ConversationService.report`의 고정 대화용 지표·문제·판정 요소 읽기 → `ReportClient.pinned`(`PinnedReport`, 모양이 틀린 항목을 거르지 않고 502 `REPORT_CONTRACT_INVALID`), `CommunityService` 내 공유물·자녀 공유물의 미션 ID·제목·작성 시각·반응 수와 미션 공유물 작성 시각 → `CommunityClient.studentPosts`·`missionPosts`가 형식을 검사한 값(502 `COMMUNITY_INVALID_RESPONSE`). 공유 답변은 공개 계약 `CommunityAnswer`(입력 방식별 `content` oneOf)를 정한 뒤 `CommunityClient`가 같은 502로 모양을 검사하고 확인한 원문을 넘긴다(#825). #814 이후 전수 확인(#824)에서 남은 곳도 모두 옮겼다: `ReportSupportService.affected` 정정 영향 조회 → `ReportClient.correctionImpact`(`AffectedReport`, 502 `REPORT_CONTRACT_INVALID`, 호출부 `SupportService`는 기존대로 실패를 `UNKNOWN`으로 기록), `ConversationService.validateResult`·`validateClarification`의 ai 결과·되묻기 모양 → `AiClient.stream`의 `AnalysisResult`·`AnalysisClarification`(502 `AI_INVALID_RESPONSE`, 공개 SSE·저장 칸 이름은 `AnalysisResult`가 앎), `ConversationService.verifyEvidence`·`evidence`의 learning 근거 응답 → `LearningRecordClient.evidence`의 `EvidenceRecord`(502 `LEARNING_INVALID_RESPONSE`), `ReportTemplateService.propose`의 ai 설정 변경안 → `AiClient.reportTemplate`의 `TemplateProposal`(502 `AI_INVALID_RESPONSE`). controller에 남아 있던 피드백 응답 해석도 옮겼다(#834): `FeedbackController`의 learning 피드백 응답 형식 검사·`DONE`/`RUNNING` 판별·오류 Problem 기본값 → `FeedbackClient.feedback`의 `FeedbackOutcome`(502 `LEARNING_INVALID_RESPONSE`), SSE 이벤트 결정 → `FeedbackService`. 공개 SSE 이벤트 순서·오류 코드·`retryable`은 그대로다. 결과 범위와 요청 범위 대조, 선택지 자녀 권한, 근거와 learning 기록 대조, 허용 설정 값 검사는 업무 판단이라 service에 둔다. 이로써 아래 #608 예외 밖에서 service가 하위 서비스 JSON 칸을 읽는 곳은 없다(돌아보기 `reflection` 응답에서 근거 원문·시각을 읽는 것은 #608 `ConversationService.reflection` 예외에 속함)
+  - 프록시 service 응답 해석 예외(#608): 아래 core service는 learning 응답 본문을 service에서 `ObjectMapper.readTree`로 직접 읽는다. 발표 전 위험을 줄이려 코드를 옮기지 않고 예외로 둔다
     - 허용 이유: 공용 `LearningClient.exchange`가 돌려준 `HttpExchangeResult`를 controller까지 거의 그대로 넘기는 프록시라, 해석을 client로 옮기면 원문 응답 전달과 몇 칸 추출을 함께 돌려주는 client를 새로 만들어야 한다. service가 읽는 칸은 뒤따르는 업무 처리(사용량·포인트 적립·감사·액자 표시)를 정하는 데 필요한 것뿐이고, 읽기에 실패하면 응답을 바꾸지 않고 그 처리만 건너뛰거나(로그) 계약 오류로 막는다
     - 응답을 그대로 넘기며 후속 처리용 칸만 읽음: `LearningProxyService`(`startAttempt` 201의 `attemptId` → 사용량 기록, `reflection`의 409 `code`(`ATTEMPT_CLOSED`), `completedMission`·`inProgress`의 시도 `status`·`mission.id`), `ParticipationRewardService`(`reviewViewed`·`weeklyThemeViewed`가 받은 응답의 완료 칸으로 포인트 적립, 실패해도 응답 불변), `MemoryProxyService.album`(200 항목에 `displayed`만 더함, 모양이 다르면 502 `LEARNING_CONTRACT_INVALID`)
     - 관리자 응답 허용 목록·감사: `AdminLearningService`(`stats`·`missionCounts`는 허용한 칸만 골라 반환, `sanitize`는 오류 응답을 허용 `code`만 남긴 problem으로 다시 만듦, `audited`는 성공 응답에서 감사 대상 ID·버전을 읽음). 같은 성격으로 더한 칸(#908 점검): `weeklyPlanner`는 요청 본문 `draftId`로 감사 대상을 정하고 성공 응답 `draftId`와 대조, `sceneVersions`는 성공 응답 `scene`·`versions` 모양을 대조(감사 대상은 경로 `draftId`), `sanitize`는 `WEEKLY_THEME_PUBLISH_INCOMPLETE`의 `errors[].code`를 허용 코드만 남겨 core 고정 문구로 다시 만듦(learning 원문 메시지 미전달). 요청 본문은 변경 요청이 JSON 객체인지(`verifiedActor`)와 테마 초안 다시 생성의 `targets`(감사 detail, #537)만 읽음. 해석 범위가 이 묶음에서 가장 크지만 요청 감사 → learning 호출 → 결과 감사 순서와 묶여 있어 결과를 모르면 `UNKNOWN`으로 남기는 흐름을 한 service에 둔다
@@ -300,8 +300,8 @@ CONVERSATION은 DB의 conversation_job_retry를 core 작업자가 선점하고 �
 | ai | Presentation · Application · Infrastructure | DB 없음. LangGraph 그래프·노드, 판정 대조 로직이 Application, LLM·서비스 클라이언트가 Infrastructure |
 | scoring | Presentation · Application · Infrastructure | 상태 없음. 모델 로딩·추론이 Infrastructure |
 
-- report 복구 조립·잠금 SQL(#792, 2026-11-19 결정, 코드 이동 없음): `app/generation/router.py`의 `reconcile`은 요청마다 `ReconciliationService(app.state.session_factory, JobLocks(app.state.engine))`를 직접 만든다. FastAPI에서 lifespan이 만든 공유 연결을 router가 service에 넘기는 조립 지점이고, router는 `ReconciliationService.reconcile`만 불러 업무 판단이 없다. `app/generation/locking.py`의 advisory lock SQL(`pg_try_advisory_lock`·`pg_advisory_unlock`, 공유 잠금 포함, `worker.py`도 같은 `JobLocks`를 씀)은 `repository.py` 밖이지만 작업·학생 단위 세션 잠금을 생성·HTTP 동안 트랜잭션 없이 전용 연결로 쥐는 Infrastructure 부품이다(잠금 해제에 실패한 연결은 풀에 돌려주지 않음). 트랜잭션 단위로 행을 다루는 `ReportRepository`와 연결 수명이 달라 한 파일로 합치지 않는다. 같은 조립이 여러 router로 늘거나 잠금 대상이 작업·학생 밖으로 늘면 FastAPI 의존성 함수로 조립을 옮기고 잠금을 repository 계층 이름으로 정리한다
-- scoring 모델 사전 검사 파일 구성(#608, 2026-11-13 결정): `app/preflight.py`는 router(`preflight`)·service(`PreflightService`)·요청/응답 모델(`PreflightRequest`·`PreflightResult` 등)을 한 파일에 두는 현 구성을 유지한다. core 중계 전용 내부 엔드포인트 1개이고, 계층은 이미 함수·클래스로 나뉘어 router는 `PreflightService.check`만 부르며 S3 접근은 `S3ModelArtifacts`(clients)가 맡는다. 모델은 이 엔드포인트에서만 쓰여 나눠도 얻는 것이 적고 `bootstrap.py`·테스트의 import 경로만 바뀐다(`versions.py`도 같은 한 파일 구성). 엔드포인트가 늘거나 다른 모듈이 모델을 쓰게 되면 `m2/`처럼 `router.py`·`service.py`·`models.py`로 나눈다
+- report 복구 조립·잠금 SQL(#792, 코드 이동 없음): `app/generation/router.py`의 `reconcile`은 요청마다 `ReconciliationService(app.state.session_factory, JobLocks(app.state.engine))`를 직접 만든다. FastAPI에서 lifespan이 만든 공유 연결을 router가 service에 넘기는 조립 지점이고, router는 `ReconciliationService.reconcile`만 불러 업무 판단이 없다. `app/generation/locking.py`의 advisory lock SQL(`pg_try_advisory_lock`·`pg_advisory_unlock`, 공유 잠금 포함, `worker.py`도 같은 `JobLocks`를 씀)은 `repository.py` 밖이지만 작업·학생 단위 세션 잠금을 생성·HTTP 동안 트랜잭션 없이 전용 연결로 쥐는 Infrastructure 부품이다(잠금 해제에 실패한 연결은 풀에 돌려주지 않음). 트랜잭션 단위로 행을 다루는 `ReportRepository`와 연결 수명이 달라 한 파일로 합치지 않는다. 같은 조립이 여러 router로 늘거나 잠금 대상이 작업·학생 밖으로 늘면 FastAPI 의존성 함수로 조립을 옮기고 잠금을 repository 계층 이름으로 정리한다
+- scoring 모델 사전 검사 파일 구성(#608): `app/preflight.py`는 router(`preflight`)·service(`PreflightService`)·요청/응답 모델(`PreflightRequest`·`PreflightResult` 등)을 한 파일에 두는 현 구성을 유지한다. core 중계 전용 내부 엔드포인트 1개이고, 계층은 이미 함수·클래스로 나뉘어 router는 `PreflightService.check`만 부르며 S3 접근은 `S3ModelArtifacts`(clients)가 맡는다. 모델은 이 엔드포인트에서만 쓰여 나눠도 얻는 것이 적고 `bootstrap.py`·테스트의 import 경로만 바뀐다(`versions.py`도 같은 한 파일 구성). 엔드포인트가 늘거나 다른 모듈이 모델을 쓰게 되면 `m2/`처럼 `router.py`·`service.py`·`models.py`로 나눈다
 
 ### 2.5 요청 처리 예시 (learning 답변 제출)
 ```
@@ -425,6 +425,17 @@ backend/core-service/src/main/kotlin/com/sagomungchi/core/
 │  ├─ repository/                # RoomFrameSlotMapper
 │  └─ client/
 │     └─ LearningFrameClient.kt  # learning 액자 보유 확인·제목 조회 (learning-json 서킷)
+├─ memorybook/                   # (FN-RPT-18, #966) 추억 그림책 발급·작업 상태·받기, 같이 읽음 알림
+│  ├─ controller/                # MemoryBookController
+│  ├─ service/                   # MemoryBookService·MemoryBookJobService·MemoryBookReadReminderService
+│  ├─ domain/                    # MemoryBook
+│  ├─ repository/                # MemoryBookRepository
+│  ├─ messaging/                 # MemoryBookGenerateWriter: memorybook.generate Outbox 저장
+│  ├─ consumer/                  # MemoryBookEventsConsumer: memorybook.completed·failed
+│  ├─ scheduler/                 # MemoryBookReadReminderScheduler
+│  └─ client/
+│     ├─ MemoryBookLearningClient.kt  # 회차·액자 보유 확인
+│     └─ MemoryBookReportClient.kt    # 파일 서명 URL
 └─ admin/                        # 운영 현황·재처리·모델 버전 레지스트리·감사 이력·큐/DLQ
    ├─ controller/
    ├─ consumer/                  # 재처리 감사 리스너(BEFORE_COMMIT 내부 이벤트, AMQP 아님), ModelLoadingConsumer(model.loading.reported AMQP 소비, 큐 core.model.loading.reported, #370)
@@ -528,6 +539,7 @@ backend/ai-service/
 │  ├─ config.py
 │  ├─ errors.py                 # Problem Details 예외 핸들러
 │  ├─ security.py               # 내부 토큰·사용자 컨텍스트·학생 범위 검사
+│  ├─ dependencies.py           # 라우터 의존성: app.state의 LLM·임베딩 클라이언트 꺼내기(get_llm 등, llm/은 FastAPI를 모름 #1107)
 │  ├─ judgment/
 │  │  ├─ router.py
 │  │  ├─ service.py
@@ -735,6 +747,11 @@ backend/report-service/
 │  │  ├─ router.py
 │  │  ├─ service.py              # 학생 범위 검사·조회
 │  │  └─ schemas.py
+│  ├─ memory_book/               # (FN-RPT-18, #966) memorybook.generate 소비 → 회차 조립·PDF 저장·memorybook.completed, DB 행 없음
+│  │  ├─ consumer.py
+│  │  ├─ service.py
+│  │  ├─ router.py               # 파일 내려받기 주소 (core 전용)
+│  │  └─ models.py
 │  ├─ deletion/
 │  │  ├─ consumer.py
 │  │  ├─ service.py              # 삭제 조합·생성/조회 허용 검사·발행·처리 기록 보존 정리(prune_event_records, #278)
@@ -800,7 +817,7 @@ backend/report-service/
 
 - stub(`infrastructure/stubs`)은 실서버 E2E 오버레이 `compose.e2e.yaml`에서만 연결한다(google·llm·toss-stub, 합성 값 `infrastructure/stubs/e2e.env`). scoring-stub은 S3 모델 아티팩트 없이 M2 점수(`/internal/m2/scores`)를 돌려주는 대역이고, E2E의 리포트 설명 sLLM도 llm-stub이 맡는다(#625). 기본 Docker Compose의 ai-service는 그대로 `.env`의 `LLM_PROVIDER`·API 키로 실제 LLM을 호출하고, 키가 없으면 판정·되묻기가 `AI_UNAVAILABLE`로 실패한다(6장 LLM 제공자). kind에는 이 E2E용 `<target>-stub` Service가 없다. 예외로 local `llm-stub` release가 llm-stub 이미지(`sagomungchi/llm-stub:local`)를 리포트 Gemma SageMaker 엔드포인트 대역으로 쓴다(ai `REPORT_LLM_ENDPOINT_URL`, #747·#835, 4.4). [이슈 #246 보고서](../report/testing-ci.md#2-실서버-브라우저-e2e와-외부-스텁-246)
 
-- PostgreSQL은 pgvector 포함 이미지(PG 17.11 Debian)를 쓴다. 생성에 벡터 검색을 쓰지 않기로 해(에픽 #463, 2026-11-11) learning V17이 임베딩 칸을 지웠지만, V14가 `vector` 타입을 만들었다가 지우므로 빈 DB에 처음부터 마이그레이션하려면 확장이 계속 필요하다. P27(2026-11-12, #563 구현) 추억 검색은 learning_db `memory_search_doc`에서 `vector(1536)`을 실제로 쓴다([ERD 4.6](erd.md)). `vector`는 trusted 확장이 아니어서 서비스 migrate 계정의 Flyway가 만들 수 없고, 관리자 계정 bootstrap(`rds-bootstrap.sql`)이 learning_db에 만든다. 기존 볼륨 1회 적용은 [DB 개발 가이드 8.7](../report/db-dev-guide.md#87-learning_db-vector-확장-466). alpine(musl)에서 초기화한 기존 데이터 디렉터리는 glibc와 text 정렬이 달라 이미지 교체 뒤 DB마다 `REINDEX DATABASE`를 한 번 실행하거나 볼륨을 새로 만든다
+- PostgreSQL은 pgvector 포함 이미지(PG 17.11 Debian)를 쓴다. 생성에 벡터 검색을 쓰지 않기로 해(에픽 #463) learning V17이 임베딩 칸을 지웠지만, V14가 `vector` 타입을 만들었다가 지우므로 빈 DB에 처음부터 마이그레이션하려면 확장이 계속 필요하다. P27(2026-11-12, #563 구현) 추억 검색은 learning_db `memory_search_doc`에서 `vector(1536)`을 실제로 쓴다([ERD 4.6](erd.md)). `vector`는 trusted 확장이 아니어서 서비스 migrate 계정의 Flyway가 만들 수 없고, 관리자 계정 bootstrap(`rds-bootstrap.sql`)이 learning_db에 만든다. 기존 볼륨 1회 적용은 [DB 개발 가이드 8.7](../report/db-dev-guide.md#87-learning_db-vector-확장-466). alpine(musl)에서 초기화한 기존 데이터 디렉터리는 glibc와 text 정렬이 달라 이미지 교체 뒤 DB마다 `REINDEX DATABASE`를 한 번 실행하거나 볼륨을 새로 만든다
 
 - 로컬 kind 클러스터(`sagomungchi-local`)·Calico·ingress-nginx·MinIO의 버전·CIDR·버킷·자원 예산·초기화는 [로컬 플랫폼](../report/infra.md) 1~6장, 설치 절차는 [kind](../../infrastructure/kind/README.md)·[platform-data](../../infrastructure/gitops/charts/platform-data/README.md). API·HTTP·HTTPS는 loopback에서만 노출
 
@@ -812,7 +829,7 @@ backend/report-service/
 - 목표 구성: eksctl, 관리형 노드그룹 2개(4.3), EKS add-on(VPC CNI·CoreDNS·kube-proxy·EBS CSI·Pod Identity Agent), LB Controller·Karpenter의 Argo CD prod 관리.
 - AWS 데모: EKS 1.35, 노드그룹 2개(4.3, 전부 On-Demand), Pod Identity, EBS CSI·LB Controller·ESO, RDS·S3·CloudFront·ALB를 구성했다. 앱 6개는 수동 Helm으로 배포했으며 prod Argo CD는 미구성이다. 2026-11-05 metrics-server add-on, core·learning·ai HPA(1~3, CPU 70%), Karpenter 1.15.1(NodePool `application-burst`)을 구성했다(#211·#372, 4.4). 이후 같은 노드에 최소 Collector·Prometheus·Grafana와 관측 PVC를 배포하고 RabbitMQ 수집을 확인했다. Grafana→Discord 경보를 연결했으며 전체 운영 관측 완료를 뜻하지 않는다. [현재 설정과 설계 차이](../report/infra.md#4-aws-데모-구성-185), [EKS 인벤토리](../../infrastructure/eks/README.md)를 따른다. 생성 정의는 `infrastructure/eks/cluster.json`(eksctl)과 `infrastructure/aws/demo_stack.py`(AWS CLI)이며 기존 자원은 대조만 한다.
 - 비용 절감
-  - 데모 외 기간: 워크로드 정상 종료 후 노드그룹 0대 + RDS 정지(2026-11-03 결정, `demo_stack.py pause`/`resume`). 클러스터 삭제 후 재생성은 채택하지 않음
+  - 데모 외 기간: 워크로드 정상 종료 후 노드그룹 0대 + RDS 정지(`demo_stack.py pause`/`resume`). 클러스터 삭제 후 재생성은 채택하지 않음
   - Spot은 무상태 앱 노드에만, 서비스별 replica 2개 이상·PDB를 갖춘 뒤 Karpenter 앱 NodePool에서 On-Demand와 혼합 적용(2026-11-05 #211은 On-Demand만, 앱이 replica 1·PDB 없음). `platform-observability`는 On-Demand 고정(2026-11-04 결정: 상태 저장 서비스가 replica 1개이고 EBS가 AZ에 묶여 Spot 회수 시 다른 AZ로 옮길 수 없음)
   - NAT GW 단일 AZ 1개(2a). 2026-11-04 #212 점검에서 연결·포트·드롭·대역폭 병목이 없어 데모 기간은 유지한다. AZ별 NAT(월 약 +$47)는 가용성 개선안으로 결정 대기([점검 근거](../report/infra.md#5-s3-gateway-엔드포인트와-nat-점검-212))
 
@@ -914,7 +931,7 @@ backend/report-service/
 - GitHub Actions CI: 경로 필터로 변경 서비스만 테스트·빌드. 운영 이미지 ECR 게시(OIDC로 AWS 인증)는 아래 `cd-release.yml`이 한다
 - `infrastructure/gitops/environments/<env>/` 이미지 값 갱신 커밋 → Argo CD 자동 동기화. prod 이미지 값은 `environments/prod/images/<release>.json`(#857)에만 두고, 그 파일만 바꾸는 digest PR이 main에 병합되면 동기화된다
 - #171로 local 앱·KEDA·NetworkPolicy·관측 Application 등록 정의. 이미지 게시·승인 흐름은 #186·#858 범위다
-- 운영 배포(2026-11-20 결정, 에픽 #859·#858): `cd-release.yml`(main에서 수동 실행)이 계획 검증 → main SHA 앱·migration 이미지 ECR 게시(GitHub OIDC) → main 대상 digest PR 생성(`images/**`만 수정, `GITHUB_TOKEN`, 만든 뒤 PR 브랜치에 `ci-gitops` `workflow_dispatch`) 순으로 진행한다. **PR 승인·병합이 배포 승인**이다(main 보호 규칙 필수 리뷰 1명, CODEOWNERS 김동섭·김태윤). 병합되면 Argo CD가 main을 자동 동기화하고 migration은 PreSync Job으로 앱보다 먼저 돈다. 배포 후 경로 확인(로그인·학습 제출·리포트 조회)은 작업자 PC에서 실행해 PR 댓글로 남긴다. 이력은 digest PR과 Argo CD sync 이력, 되돌리기는 digest PR revert(같은 승인 규칙, Argo CD UI rollback 미사용, DB는 되돌리지 않음). 브랜치 규칙 예외는 [docs/README](../README.md#병합-흐름)
+- 운영 배포(에픽 #859·#858): `cd-release.yml`(main에서 수동 실행)이 계획 검증 → main SHA 앱·migration 이미지 ECR 게시(GitHub OIDC) → main 대상 digest PR 생성(`images/**`만 수정, `GITHUB_TOKEN`, 만든 뒤 PR 브랜치에 `ci-gitops` `workflow_dispatch`) 순으로 진행한다. **PR 승인·병합이 배포 승인**이다(main 보호 규칙 필수 리뷰 1명, CODEOWNERS 김동섭·김태윤). 병합되면 Argo CD가 main을 자동 동기화하고 migration은 PreSync Job으로 앱보다 먼저 돈다. 배포 후 경로 확인(로그인·학습 제출·리포트 조회)은 작업자 PC에서 실행해 PR 댓글로 남긴다. 이력은 digest PR과 Argo CD sync 이력, 되돌리기는 digest PR revert(같은 승인 규칙, Argo CD UI rollback 미사용, DB는 되돌리지 않음). 브랜치 규칙 예외는 [docs/README](../README.md#병합-흐름)
 - 비상용(12/7 시연까지): 같은 workflow의 `delivery: helm-emergency`가 예전 #186 흐름(GitHub Environment `prod` 승인 → 작업자 PC self-hosted runner에서 migration Job·Helm 적용 `redeploy-app.ps1 -ImageDigest` → 경로 확인 → 이력 artifact)을 그대로 실행한다. 쓸 때는 해당 Application 자동 동기화를 끄고, 적용 뒤 images 값을 PR로 맞춘 다음 다시 켠다. 자동 롤백은 없다. [설정·절차](../../infrastructure/cd/README.md), [결정 근거](../report/infra.md#7-cd-배포-승인이력롤백-186)·[9.18.4](../report/infra.md#9184-cd-release-digest-pr-전환-858-2026-11-20)
 - Secret: 운영 AWS Secrets Manager + External Secrets Operator / 로컬 `.env` → K8s Secret (LLM·토스 키는 저장소에 미포함, NFR-SEC-04). DB는 서비스별 app·migrate 계정 Secret만 앱·migration-job에 주입하고 관리자 계정은 넣지 않음(#230)
   - RabbitMQ도 서비스별 계정(`core`·`learning`·`ai`·`scoring`·`report`, 이름 고정)만 앱에 주입하고 관리자 계정(`RABBITMQ_USER`)은 init·운영자 전용. 계정·권한은 `rabbitmq-init`(`import-definitions.sh`)이 관리 API로 생성
@@ -1003,12 +1020,13 @@ backend/report-service/
 - 조직 notification policy를 chart가 소유한다. 서비스별 담당이 정해지면 하위 route로 나눈다
 - scoring·report-api는 자체 span·HTTP 지표가 없다. ai는 #1029로 span·HTTP 지표를 내지만 ai 전용 경보 규칙은 없다(core 공개 API 경보가 AI 처리 묶음을 본다). local values는 Tempo를 켜지 않는다(ai는 지표만, trace는 검증 시 opt-in)
 - 임계값은 초기 기준이다. 실측 기반 조정과 서비스별 담당 라우팅은 후속이다
-- 리포트 설명(SageMaker, #742·#1031): CloudWatch 데이터 소스는 붙이지 않고 report-worker 지표로 본다(2026-11-25 결정). report-worker가 주간 리포트 설명 단계의 결과를 OTel 카운터 `report.explanation.state`(Prometheus `report_explanation_state_total`, 속성은 `state` = `INCLUDED`·`NOT_INCLUDED`·`NO_TARGET` 하나)로 낸다. `explanation_generator.py`가 상태를 정하는 곳에서 1을 더하고, 일일 리포트·설명 꺼짐은 세지 않는다. 학생·리포트 ID와 원문은 넣지 않는다(NFR-SEC-05). 내보내기는 `app/tracing.py`가 `tracing.enabled`(`OTEL_TRACES_EXPORTER=otlp`)일 때 trace와 함께 켜고, 재시작 뒤 첫 결정이 `increase()`에 잡히도록 세 상태를 0부터 낸다. prod 규칙(기준안): `report-explanation-not-included`는 최근 30분 `NO_TARGET`을 뺀 결정 5건 이상 중 `NOT_INCLUDED`가 50% 초과, `report-explanation-none-included`는 최근 30분 `NOT_INCLUDED` 3건 이상인데 `INCLUDED` 0건이다. 둘 다 지속 5분이고, 창(일 23:30 ~ 월 02:00 KST, UTC로 일 14:30~17:00) 안에서만 값을 내고 창 밖은 `noDataState: OK`다. 남은 것: 엔드포인트 InService 여부·`NoCapacityInvocationFailures` 자체는 보지 않으므로 배치가 아예 돌지 않거나 report-worker 지표가 끊기면 울리지 않는다. 임계값은 30명 배치 실측 뒤 조정한다
+- AWS 인프라 비용은 관리자 화면·Grafana 어디에도 없다(A는 SCP가 Cost Explorer를 막음, infra 9.5). 결제 콘솔로만 본다. 관리자 화면에 서비스별·일별 비용을 붙이는 안은 [제안 문서](../proposals/aws-cost-admin.md)이고 구현 여부는 B 계정 조회 확인 뒤 정한다
+- 리포트 설명(SageMaker, #742·#1031): CloudWatch 데이터 소스는 붙이지 않고 report-worker 지표로 본다. report-worker가 주간 리포트 설명 단계의 결과를 OTel 카운터 `report.explanation.state`(Prometheus `report_explanation_state_total`, 속성은 `state` = `INCLUDED`·`NOT_INCLUDED`·`NO_TARGET` 하나)로 낸다. `explanation_generator.py`가 상태를 정하는 곳에서 1을 더하고, 일일 리포트·설명 꺼짐은 세지 않는다. 학생·리포트 ID와 원문은 넣지 않는다(NFR-SEC-05). 내보내기는 `app/tracing.py`가 `tracing.enabled`(`OTEL_TRACES_EXPORTER=otlp`)일 때 trace와 함께 켜고, 재시작 뒤 첫 결정이 `increase()`에 잡히도록 세 상태를 0부터 낸다. prod 규칙(기준안): `report-explanation-not-included`는 최근 30분 `NO_TARGET`을 뺀 결정 5건 이상 중 `NOT_INCLUDED`가 50% 초과, `report-explanation-none-included`는 최근 30분 `NOT_INCLUDED` 3건 이상인데 `INCLUDED` 0건이다. 둘 다 지속 5분이고, 창(일 23:30 ~ 월 02:00 KST, UTC로 일 14:30~17:00) 안에서만 값을 내고 창 밖은 `noDataState: OK`다. 남은 것: 엔드포인트 InService 여부·`NoCapacityInvocationFailures` 자체는 보지 않으므로 배치가 아예 돌지 않거나 report-worker 지표가 끊기면 울리지 않는다. 임계값은 30명 배치 실측 뒤 조정한다
 - 표현 분류 재학습(#725): `tox-retrain` Job 실패를 같은 경로로 알린다. Job 상태 지표 출처(kube-state-metrics 유무)는 #730에서 정하고, 그 전에는 모델 등록부·`kubectl get jobs`로 확인한다
 
 ## 5. 디렉토리 구조
 
-목표 구조다. `(예정)` 표시는 아직 저장소에 없는 항목이며 해당 기능 착수 시 만든다.
+`(예정)` 표시는 아직 저장소에 없는 항목이다.
 
 ```
 SKN34-FINAL-3TEAM/
@@ -1058,7 +1076,7 @@ SKN34-FINAL-3TEAM/
 ├─ ml/                           # 모델 학습 (클러스터 밖 실행, 이미지 빌드·배포 대상 아님. 예외: tox 재학습 이미지)
 │  ├─ m2/
 │  ├─ m1/                        # 수학 풀이 점검 학습·평가 코드(#263, 기준선까지·본 학습 전)
-│  ├─ tox/                       # 답변 표현 분류 학습·평가(#690), 재학습 진입점·CPU 이미지(#729), (예정) CronJob(#730)
+│  ├─ tox/                       # 답변 표현 분류 학습·평가(#690), 재학습 진입점·CPU 이미지(#729), CronJob은 `charts/tox-retrain`(#730)
 │  └─ sllm/                      # 설명 sLLM(리포트 Gemma LoRA) 학습·평가, 서빙 비교·SageMaker 측정 스크립트 (#475·#743·#746)
 ├─ evaluation/                   # 판정 일치도(QWK, #199)·(예정) 되묻기 유출·에이전트 숫자/인용 대조 평가
 │  ├─ datasets/                  # 평가셋별 cases.jsonl·fixtures (자체 작성 예시 답안, AI Hub 원문 미포함)
@@ -1098,6 +1116,13 @@ SKN34-FINAL-3TEAM/
 │  │  │  │  │     ├─ init.sql              # 로컬 init 진입점 (rds-bootstrap.sql 포함)
 │  │  │  │  │     └─ rds-bootstrap*.sql    # DB·서비스별 migrate/app 계정 생성, 로컬 init·운영 RDS 공용 (#230)
 │  │  │  │  └─ values.yaml
+│  │  │  ├─ tox-retrain/         # 답변 표현 분류 재학습 CronJob (#730)
+│  │  │  │  ├─ templates/
+│  │  │  │  │  ├─ cronjob.yaml
+│  │  │  │  │  ├─ networkpolicy.yaml
+│  │  │  │  │  └─ serviceaccount.yaml
+│  │  │  │  ├─ Chart.yaml
+│  │  │  │  └─ values.yaml
 │  │  │  └─ observability/       # local OTel metrics·Prometheus·Grafana (#171), Langfuse는 운영 준비 대기
 │  │  │     ├─ templates/
 │  │  │     └─ values.yaml
@@ -1111,6 +1136,7 @@ SKN34-FINAL-3TEAM/
 │  │  │  │  ├─ report-worker.yaml
 │  │  │  │  ├─ llm-stub.yaml         # 리포트 Gemma SageMaker 엔드포인트 대역(llm-stub, 1대, #747·#835)
 │  │  │  │  ├─ platform-data.yaml
+│  │  │  │  ├─ tox-retrain.yaml      # 로컬 재학습 CronJob values (#730)
 │  │  │  │  └─ observability.yaml     # local metrics 기반, Langfuse 제외
 │  │  │  └─ prod/                # AWS 데모 Helm values·ExternalSecret 참조·NetworkPolicy
 │  │  │     ├─ images/           # 앱별 이미지 digest만(#857, main에서 cd-release digest PR이 갱신)
@@ -1127,7 +1153,8 @@ SKN34-FINAL-3TEAM/
 │  │     │     ├─ keda.yaml
 │  │     │     ├─ metrics-server.yaml
 │  │     │     ├─ observability.yaml
-│  │     │     └─ platform-network.yaml
+│  │     │     ├─ platform-network.yaml
+│  │     │     └─ tox-retrain.yaml
 │  │     └─ prod/                # EKS Argo CD 진입점(#855): project.yaml(AppProject sagomungchi-prod)·root-app.yaml(main), platform/(#856)·apps/(#857)
 │  ├─ kind/
 │  │  ├─ README.md               # 클러스터 기준·설치 절차
@@ -1160,13 +1187,16 @@ SKN34-FINAL-3TEAM/
 │  ├─ README.md                  # 개발 규칙
 │  ├─ design/                    # 아키텍처·기능명세·API 명세 등 설계 문서
 │  ├─ report/                    # 영역별 구현·결정·검증 보고서
+│  ├─ proposals/                 # 기능 제안·결정 (추억 그림책·첫 사용 안내, 코드가 절 번호 참조)
 │  ├─ screen-design/             # 화면 설계서 원본·빌드 스크립트
-│  ├─ outputs/                   # 기획·설계 산출물(PDF·XLSX·HTML)
-│  └─ adr/                       # (예정) NNNN-<제목>.md
+│  ├─ assets/                    # 루트 README 이미지
+│  └─ outputs/                   # 기획·설계 산출물(PDF·XLSX·HTML)
 ├─ compose.yaml                  # 로컬 통합 실행 진입점
 ├─ compose.minio.yaml            # 로컬 MinIO 선택 실행 (기본 파일과 함께 지정)
 ├─ compose.e2e.yaml              # 실서버 E2E: stub·시드 연결 (compose.yaml·compose.minio.yaml과 함께 지정)
 ├─ compose.transfer-local.yaml   # #289 이관 격리 로컬 실행: 포트 재지정 (compose.e2e.yaml 위에 지정, scripts/start_transfer_local.ps1)
+├─ compose.memory-eval.yaml      # #568 추억 검색 평가 오버레이 (compose.e2e.yaml 위에 지정)
+├─ local-demo/                   # 로컬 시연: 리포트 서술·설명 LLM 중계 (compose.local-llm.yaml·llm_proxy.py)
 ├─ scripts/                      # 저장소 계약·스키마 검사(check_db_migrations.py 등)·연동 검증·CD 도구, tests/는 ci-contracts 회귀 테스트
 ├─ .env.example
 └─ README.md
@@ -1216,9 +1246,9 @@ SKN34-FINAL-3TEAM/
 ---
 
 ## 7. 확인 필요 가정
-- 학습(M2·M1·설명 sLLM)은 클러스터 밖 RunPod GPU에서 AI Hub 데이터만으로 수행하고 결과(가중치)만 S3로 반입 (#473)
-- 리포트 Gemma 생성(주간 서술·저녁 질문·대표 답변 상세 설명 3종, FN-RPT-09)은 같은 계정·VPC의 SageMaker GPU 실시간 엔드포인트(`ml.g6e.xlarge`, vLLM SageMaker DLC, AWQ 기반 + LoRA 어댑터 IC)에서 수행해 학생 글이 AWS 밖으로 나가지 않음 (2026-11-18 결정, #742·#746). RunPod 서버리스는 콜드 대기(191~315초)와 워커 배정이 불안정하고 학생 글이 AWS 밖으로 나가 쓰지 않는다. 클러스터 안 CPU(llama.cpp)는 상세 1건 약 50초로 느리다([infra 9.13](../report/infra.md#913-리포트-gemma-cpugpu-서빙-비교와-s3-반입-743745-2026-11-18)). 평소 0대이고 배치 전 예약 확장으로 1대를 켠다(4.4). 장애 때 다른 모델로 대체하지 않고(#733), 추억 검색·설명(P27)은 그대로 외부 LLM API 사용
-- 예외: 답변 표현 분류(`tox-`) 재학습은 학생 답변이 학습 데이터에 들어가 RunPod을 쓰지 않고 클러스터 안 CPU CronJob에서 현재 활성 모델을 이어 학습한다. 클러스터 안 GPU는 두지 않는다(설명 sLLM과 같은 이유: GPU 할당량 대기 위험). 첫 모델(#690)은 공개 데이터만이라 기존처럼 클러스터 밖에서 학습할 수 있다 (2026-11-17 결정, #725)
+- 학습(M2·M1·설명 sLLM)은 클러스터 밖 RunPod GPU Pod에서 AI Hub 데이터만으로 수행했고 결과(가중치)만 S3로 반입 (#473). M2 학습은 RunPod에서 했고 학습 가중치는 Pod와 함께 지웠다(서비스용은 S3 `models/m2-klue-*/`, [ml/m2 README](../../ml/m2/README.md), #1099). 설명 sLLM 추론은 서울 리전 AWS 안에서만 하며, 이 모델과 설명 생성에 쓰는 학생 글을 외부 LLM API로 보내지 않음. 설명 sLLM 학습 환경의 잔여 데이터 확인은 #1100
+- 리포트 Gemma 생성(주간 서술·저녁 질문·대표 답변 상세 설명 3종, FN-RPT-09)은 같은 계정·VPC의 SageMaker GPU 실시간 엔드포인트(`ml.g6e.xlarge`, vLLM SageMaker DLC, AWQ 기반 + LoRA 어댑터 IC)에서 수행해 학생 글이 AWS 밖으로 나가지 않음 (#742·#746, 서빙 방식 비교는 [infra 9.13](../report/infra.md#913-리포트-gemma-cpugpu-서빙-비교와-s3-반입-743745-2026-11-18)). 평소 0대이고 배치 전 예약 확장으로 1대를 켠다(4.4). 장애 때 다른 모델로 대체하지 않고(#733), 추억 검색·설명(P27)은 그대로 외부 LLM API 사용
+- 예외: 답변 표현 분류(`tox-`) 재학습은 학생 답변이 학습 데이터에 들어가 RunPod을 쓰지 않고 클러스터 안 CPU CronJob에서 현재 활성 모델을 이어 학습한다. 클러스터 안 GPU는 두지 않는다(설명 sLLM과 같은 이유: GPU 할당량 대기 위험). 첫 모델(#690)은 공개 데이터만이라 기존처럼 클러스터 밖에서 학습할 수 있다 (#725)
 
 ### 7.1 구현 결정 요약
 

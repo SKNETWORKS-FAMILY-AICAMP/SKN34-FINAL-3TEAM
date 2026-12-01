@@ -22,13 +22,15 @@ const LENS_ACCESSORY = 'looks/acc-lens.svg'
  * 화면 읽기: 이 표시는 피드백 상자(role="status") 안에 들어간다. 그림·말풍선은 숨기고(aria-hidden) 단계 문구만 숨김 글자로 둬서
  * 단계가 바뀔 때만 읽힌다(친구를 눌러도 문구는 바뀌지 않음).
  */
-export function FeedbackWaiting({ companion, worn, startedAt, submittedAt, reduce = false }: {
+export function FeedbackWaiting({ companion, worn, startedAt, submittedAt, reduce = false, seek = [] }: {
   companion: CompanionId
   worn?: Partial<Record<WearSlot, string | null>>
   startedAt?: number
   submittedAt?: string
   /** 움직임 줄이기(OS 설정 또는 화면 안 체크박스): 멈춘 그림 + 문구만. 말풍선 문구는 그대로 바뀐다 */
   reduce?: boolean
+  /** 뭉치가 찾는 것(기준 요소 이름, #1110 add2 11'). 결과 전에 알 수 없으면 빈 배열이고 칩 줄을 그리지 않는다 */
+  seek?: string[]
 }) {
   const [start] = useState(() => startedAt ?? resumeWaitStart(submittedAt, Date.now()))
   const [now, setNow] = useState(() => Date.now())
@@ -78,7 +80,17 @@ export function FeedbackWaiting({ companion, worn, startedAt, submittedAt, reduc
         <Tuft className="sw-wait-tuft sw-wait-tuft-2" />
       </button>
       <SpeechBubble tail="left" className="sw-wait-bubble" aria-hidden="true">
-        <p>{step.line}</p>
+        {/* 단계 문구 + 입력 중 점 세 개(움직임 줄이기면 멈춤). 찾는 것 칩은 점선(찾는 중) */}
+        <div className="sw-wait-line">
+          <p>{step.line}</p>
+          <span className="sw-wait-dots"><i /><i /><i /></span>
+        </div>
+        {seek.length > 0 && (
+          <div className="sw-wait-seek">
+            <span>찾는 것</span>
+            {seek.map((label) => <span key={label} className="sw-wait-chip">{label}</span>)}
+          </div>
+        )}
       </SpeechBubble>
       <span className="st-visually-hidden">{step.line}</span>
     </div>

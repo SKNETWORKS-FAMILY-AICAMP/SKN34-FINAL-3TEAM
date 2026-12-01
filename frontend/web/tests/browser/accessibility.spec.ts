@@ -84,7 +84,7 @@ test('#640 미션 안내 배지 대비·닫기 조작 영역·키보드 복귀 @
   await student(page)
   // #648 새 홈에는 오늘의 미션 카드가 없어, 미션 안내 창은 "더 풀어 보기"(미션 고르기)의 미션 열기로 연다
   await page.getByRole('button', { name: /더 풀어 보기/ }).click()
-  const start = page.getByRole('button', { name: '미션 열기', exact: true }).first()
+  const start = page.getByRole('button', { name: /미션 열기$/ }).first()
   await start.click()
   // #648: 학생 미션 안내는 창이 아니라 학생 틀 안 전체 화면(시안 MissionGuide). 꼬리표 대비·돌아가기 조작 영역·Esc 뒤 초점 복귀는 그대로 본다
   const guide = page.locator('.mg-page')
@@ -157,7 +157,7 @@ test('#915 학습 현황 카드 이름·동의 체크박스 크기·문의 결�
   expect(await back.evaluate(el => getComputedStyle(el).textDecorationLine)).toContain('underline')
   // 자녀 추가의 동의 체크박스는 24×24px 이상(target-size)
   await navigate(page, `/parent/settings${scope}`)
-  await page.getByRole('button', { name: '자녀 추가 등록', exact: true }).click()
+  await page.getByRole('button', { name: /자녀 추가 등록/ }).click()
   const boxes = page.getByRole('dialog', { name: '자녀 프로필 등록' }).getByRole('checkbox')
   await expect(boxes.first()).toBeVisible()
   for (const box of await boxes.all()) {

@@ -129,6 +129,17 @@ export const thinkingHue: Record<ThinkingType, string> = {
   SOLVE: '#987654',
   REFLECT: '#6B4E8C',
 }
+/**
+ * 생각 유형 태그 색(#1110 polish B): 미션 고르기 칩의 색 점(thinkingHue)을 기준으로 연한 바탕(14%)과 같은 계열 진한 글자(38%).
+ * 글자 대비는 모두 7:1 이상(ANALYZE 7.80 · EVALUATE 7.81 · CREATE 7.02 · SOLVE 7.18 · REFLECT 9.50). 유형 태그·말판 지금 칸에만 쓴다
+ */
+export const thinkingTag: Record<ThinkingType, { bg: string; ink: string }> = {
+  ANALYZE: { bg: '#e1ecf3', ink: '#184b68' },
+  EVALUATE: { bg: '#f5e7df', ink: '#723511' },
+  CREATE: { bg: '#e8efdb', ink: '#3a5700' },
+  SOLVE: { bg: '#f1ece7', ink: '#5e4934' },
+  REFLECT: { bg: '#eae6ef', ink: '#423057' },
+}
 
 export interface Island {
   type: ThinkingType

@@ -23,7 +23,6 @@ from botocore.exceptions import (
     NoCredentialsError,
     ReadTimeoutError,
 )
-from fastapi import Request
 from pydantic import BaseModel
 
 from app.config import Settings
@@ -202,7 +201,3 @@ def create_report_llm(settings: Settings, recorder: UsageRecorder) -> LlmClient:
         timeout=settings.report_llm_timeout,
         endpoint_url=settings.report_llm_endpoint_url,
     )
-
-
-def get_report_llm(request: Request) -> LlmClient:
-    return request.app.state.report_llm

@@ -24,7 +24,8 @@ test('학생 도움말·문의는 학생 틀 안 2단으로 보이고 처리 결
   await page.getByRole('link', { name: '이용 도움말', exact: true }).click()
   await expect(page).toHaveURL(/\/student\/help/)
   const menu = page.getByRole('navigation', { name: '학생 메뉴' })
-  await expect(menu.getByRole('button', { name: '설정', exact: true })).toHaveAttribute('aria-current', 'page')
+  // #1093: 도움말 화면에서는 메뉴 어느 칸도 고른 표시가 없다(설정이 선택된 것처럼 보이지 않게)
+  await expect(menu.locator('[aria-current]')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: '이용 도움말', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: '문의·오류 신고', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '접수하기', exact: true })).toBeVisible()
@@ -32,6 +33,11 @@ test('학생 도움말·문의는 학생 틀 안 2단으로 보이고 처리 결
   await page.getByRole('link', { name: '신고·문의 처리 결과', exact: true }).click()
   await expect(page.getByRole('heading', { name: '내 신고·문의 처리 결과' })).toBeVisible()
   await expect(menu).toBeVisible()
+  await expect(menu.locator('[aria-current]')).toHaveCount(0)
+  // 설정 화면에서는 '설정'이 그대로 고른 칸
+  await menu.getByRole('button', { name: '설정', exact: true }).click()
+  await expect(page).toHaveURL(/\/student\/settings/)
+  await expect(menu.getByRole('button', { name: '설정', exact: true })).toHaveAttribute('aria-current', 'page')
 })
 
 test('없는 시도로 문제 화면을 열면 홈으로 돌아가는 버튼이 있다 @responsive', async ({ page }) => {
@@ -142,11 +148,26 @@ test('#440 문제 푸는 화면은 단계 칩 없이 메모를 답 칸 아래에
   if (testInfo.project.name === 'laptop')
     expect(await page.locator('.st-world').evaluate(el => el.getBoundingClientRect().height)).toBeLessThanOrEqual(900)
   const answer = page.getByRole('textbox', { name: '내 생각과 이유', exact: true })
-  await page.getByRole('button', { name: '생각 메모 · 나만 보기', exact: true }).click()
+  // 생각 메모 쪽지(#1110 help): 빈 메모는 그림 탭부터 열리고 그 탭으로 초점, 화살표로 글 탭, Esc로 닫으면 여는 단추로 초점
+  const memoButton = page.getByRole('button', { name: '생각 메모 · 나만 보기', exact: true })
+  await memoButton.click()
+  await expect(memoButton).toHaveAttribute('aria-pressed', 'true')
+  const memoSheet = page.getByRole('region', { name: '생각 메모', exact: true })
+  await expect(memoSheet).toBeVisible()
+  const drawTab = memoSheet.getByRole('tab', { name: '그림', exact: true }), textTab = memoSheet.getByRole('tab', { name: '글', exact: true })
+  await expect(drawTab).toHaveAttribute('aria-selected', 'true')
+  await expect(drawTab).toBeFocused()
+  await expect(memoSheet.getByText('그림은 이 화면에서만 보여요. 글 메모는 저장돼요.', { exact: true })).toBeVisible()
+  await page.keyboard.press('ArrowRight')
+  await expect(textTab).toHaveAttribute('aria-selected', 'true')
+  await expect(textTab).toBeFocused()
   await expect(page.getByTestId('private-memo')).toBeVisible()
   await expect(answer).toBeVisible()
   await expect(page.getByRole('button', { name: '다 썼어요', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: '생각 메모 · 나만 보기', exact: true }).click()
+  await page.keyboard.press('Escape')
+  await expect(memoSheet).toHaveCount(0)
+  await expect(memoButton).toHaveAttribute('aria-pressed', 'false')
+  await expect(memoButton).toBeFocused()
   await answer.fill('저는 찬성해요. 그림이 있으면 이야기를 쉽게 알 수 있기 때문이에요.')
   await expect(page.locator('.ux-save-line[role=status]')).toContainText('저장했어요')
   await page.getByRole('button', { name: '다 썼어요', exact: true }).click()
@@ -155,6 +176,31 @@ test('#440 문제 푸는 화면은 단계 칩 없이 메모를 답 칸 아래에
   // 결과 이름에 내부 말 '판정'을 쓰지 않는다(#440 26번)
   await expect(page.getByRole('region', { name: '내가 쓴 답' })).not.toContainText('판정')
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
+})
+
+// #1134 풀이 최종 답 칸: 분수('/')·대분수를 칠 수 있는 일반 자판, 숫자 혹은 분수 안내(답 단위가 없어도 보임)
+test('풀이 문제 최종 답 칸은 분수를 쓸 수 있고 숫자 혹은 분수 안내가 보인다 @responsive', async ({ page }) => {
+  await student(page)
+  const attemptId = await page.evaluate(async () => {
+    const path = '/src/mocks/fixtures/student.ts'
+    const { fixtureStore, persistFixtureState } = await import(path)
+    const data = fixtureStore.snapshot(), child = data.session.child
+    const sample = data.attempts.find((a: { mission: { inputType: string } }) => a.mission.inputType === 'NARRATIVE')
+    if (!sample) throw new Error('Missing synthetic narrative mission')
+    const mission = { ...sample.mission, inputType: 'SOLUTION_STEPS', answerUnit: null, inputTemplate: ['무엇을 구하나요?', '계산'], grade: child.grade }
+    const attempt = await fixtureStore.start(mission, child)
+    persistFixtureState()
+    return attempt.attemptId as string
+  })
+  await navigate(page, `/student/attempts/${attemptId}`)
+  const final = page.getByRole('textbox', { name: '최종 답', exact: true })
+  await expect(final).toBeVisible()
+  await expect(final).toHaveAttribute('inputmode', 'text')
+  await expect(page.getByText('숫자 혹은 분수로 써 주세요(분수 예: 3/4, 1/2).', { exact: true })).toBeVisible()
+  for (const written of ['1과 5/12', '17/12']) {
+    await final.fill(written)
+    await expect(final).toHaveValue(written)
+  }
 })
 
 // #710 내 공책 탭: 기록 종류(context, core #700)로 "테마 문제 / 더 풀어 본 문제"를 나눈다. 미션 고르기에서 연 문제는 EXTRA로 시작한다
@@ -167,7 +213,7 @@ test('내 공책은 테마 문제와 더 풀어 본 문제 탭으로 나뉘고 �
   await done
   // 미션 고르기에서 문제 하나를 열어 시작(웹이 context EXTRA로 시작) → 목업에서 그 시도에 답 하나를 넣어 공책 기간 안에 둠
   await navigate(page, '/student/missions')
-  await page.getByRole('button', { name: '미션 열기', exact: true }).first().click()
+  await page.getByRole('button', { name: /미션 열기$/ }).first().click()
   await page.getByRole('button', { name: /시작하기/ }).first().click()
   await page.waitForURL('**/student/attempts/**')
   const attemptId = page.url().split('/').pop()!

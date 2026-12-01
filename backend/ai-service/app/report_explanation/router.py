@@ -3,8 +3,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 
 from app.config import get_settings
+from app.dependencies import get_explanation_llm
 from app.llm.base import LlmClient
-from app.llm.providers import get_explanation_llm
 from app.report_explanation.models import ExplanationRequest, ExplanationResponse
 from app.report_explanation.service import ExplanationService
 

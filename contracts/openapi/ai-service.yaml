@@ -1023,6 +1023,12 @@ components:
           - $ref: '#/components/schemas/ThemeRegenerate'
           - type: 'null'
           description: 부분 다시 생성(#537 선택 칸). 없거나 null이면 전체 생성
+        recentThemes:
+          items:
+            $ref: '#/components/schemas/RecentTheme'
+          type: array
+          maxItems: 60
+          description: 같은 학년 지난 테마(#971 반복 막기 선택 칸, learning이 26주·주마다 하나). 같은 종류의 최근 정답과 최근 4주 돕는 사람 호칭을 피하는 데만 씀. 없거나 비면 지금처럼 고름
       type: object
       required:
       - gradeMin
@@ -1048,6 +1054,28 @@ components:
       - MISSION:THU
       - MISSION:FRI
       description: 부분 다시 생성 대상(#537). VIDEO는 그 영상·움직임, IMAGE 요일은 그 그림·움직임, IMAGE INTRO·OUTRO는 컷 첫 그림 4장·영상·움직임, MISSION은 그 요일 미션·수사 연결 문장·대화 → 글 검토 → 그 요일 그림 → 움직임을 다시 만듦
+    RecentTheme:
+      properties:
+        weekStart:
+          type: string
+          format: date
+        topic:
+          anyOf:
+          - type: string
+          - type: 'null'
+        answer:
+          anyOf:
+          - type: string
+          - type: 'null'
+        helpers:
+          items:
+            type: string
+          type: array
+          maxItems: 20
+      type: object
+      required:
+      - weekStart
+      description: 같은 학년 지난 테마 하나(#971). helpers는 그 주 대화에서 말한 사람 중 등장인물·뭉치를 뺀 이름
     ThemeRegenerate:
       properties:
         targets:
@@ -2085,10 +2113,26 @@ components:
           type: string
         current:
           $ref: '#/components/schemas/AnalysisResultScope'
+        options:
+          description: 고를 수 있는 범위(#1123). DIFFERENT_PERIOD에서 질문한 기간을 날짜로 정한 경우에만 그 기간 하나, 그 밖에는 빈 배열. 골라 둔 범위는 넣지 않는다(같은 질문을 다시 보내면 같은 되묻기가 반복됨). 자녀는 항상 current와 같다.
+          type: array
+          default: []
+          items:
+            $ref: '#/components/schemas/AnalysisClarificationOption'
       required:
       - reason
       - message
       - current
+      type: object
+    AnalysisClarificationOption:
+      properties:
+        label:
+          type: string
+        scope:
+          $ref: '#/components/schemas/AnalysisResultScope'
+      required:
+      - label
+      - scope
       type: object
     AnalysisEvidence:
       description: 원문 근거. 돌아보기(REFLECTION)는 시도당 하나라 attemptId로 식별하고 answerId·answerVersion은 null, submittedAt은 돌아보기 작성 시각.

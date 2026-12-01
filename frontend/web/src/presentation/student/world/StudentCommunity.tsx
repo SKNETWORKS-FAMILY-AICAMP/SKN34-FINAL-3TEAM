@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { ThinkingTag } from './ThinkingTag.tsx'
+import { useNavigate } from 'react-router'
 import { Flag, House } from 'lucide-react'
 import { useStudentHome } from '../../../data/classroom/useClassroom.ts'
 import {
@@ -15,6 +17,7 @@ import { POST_STATUS_LABELS, REACTION_LABELS, REACTIONS, wornAssets } from '../.
 import type { CommunityPost } from '../../../domain/retention.ts'
 import { ErrorNotice } from '../../shared/ClassroomParts.tsx'
 import { Companion } from './Companion.tsx'
+import { EmptyMungchi } from './EmptyMungchi.tsx'
 import { FriendRoom } from './FriendRoom.tsx'
 import './retention.css'
 
@@ -44,6 +47,7 @@ export function StudentCommunity({ child, onSettings, initialMission = null }: {
   const posts = useMissionPosts(child.id, selected, seed)
   // 놀러 간 친구 글: 글 번호와 별명만 둔다(학생 ID는 응답에도 없음, NFR-SEC-02)
   const [visiting, setVisiting] = useState<{ postId: string; nickname: string } | null>(null)
+  const navigate = useNavigate()
   return (
     <>
     {visiting && <FriendRoom child={child} postId={visiting.postId} nickname={visiting.nickname} onBack={() => setVisiting(null)} />}
@@ -54,9 +58,7 @@ export function StudentCommunity({ child, onSettings, initialMission = null }: {
         </h1>
         <p className="st-meta">내가 마무리한 미션만 친구들 생각을 볼 수 있어요.</p>
         <ErrorNotice error={home.error} retry={() => void home.refetch()} />
-        {home.isSuccess && finished.length === 0 && (
-          <p role="status">아직 마무리한 미션이 없어요. 미션을 끝까지 하면 친구들 생각이 열려요.</p>
-        )}
+        {/* 마무리한 미션이 없다는 안내는 오른쪽 빈 화면 묶음 한 곳에만(#1110 fix_comm) */}
         {finished.length > 0 && (
           <div className="st-community-missions" role="group" aria-labelledby="community-pick-h">
             <strong id="community-pick-h">어떤 미션을 볼까요?</strong>
@@ -66,7 +68,7 @@ export function StudentCommunity({ child, onSettings, initialMission = null }: {
                   <button type="button" aria-pressed={!showMine && m.id === selected}
                     onClick={() => { setMissionId(m.id); setShowMine(false) }}>
                     <b>{m.title}</b>
-                    <small>{studentThinkingLabels[m.thinkingType]} · {m.subject}</small>
+                    <ThinkingTag as="small" type={m.thinkingType}>{studentThinkingLabels[m.thinkingType]} · {m.subject}</ThinkingTag>
                   </button>
                 </li>
               ))}
@@ -123,9 +125,10 @@ export function StudentCommunity({ child, onSettings, initialMission = null }: {
           <>
             <h2 className="st-visually-hidden">친구들 생각</h2>
             <div className="st-scroll">
-              {/* 마무리한 미션이 없으면 오른쪽 칸이 통째로 비지 않게 안내(점검 2026-11-15) */}
+              {/* 마무리한 미션이 없으면 오른쪽 칸 가운데 빈 화면 묶음(점검 2026-11-15, #1110 fix_comm) */}
               {!selected && home.isSuccess && (
-                <p className="st-community-empty">미션을 하나 끝까지 하면 여기에서 친구들 생각을 볼 수 있어요.</p>
+                <EmptyMungchi title="아직 마무리한 미션이 없어요" line="미션을 하나 끝까지 하면 여기서 친구들 생각을 볼 수 있어."
+                  action="미션 고르기" onAction={() => navigate('/student/missions')} />
               )}
               {posts.isPending && selected && <p role="status">친구들 생각을 불러오고 있어요.</p>}
               <ErrorNotice error={posts.error} retry={() => void posts.refetch()} />

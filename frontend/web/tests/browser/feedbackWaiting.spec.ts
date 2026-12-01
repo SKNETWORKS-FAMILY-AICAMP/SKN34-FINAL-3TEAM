@@ -62,7 +62,7 @@ const box = (page: Page) => page.locator('.ux-feedback[role=status]')
 const anim = (page: Page, sel: string) => page.locator(sel).first().evaluate(e => getComputedStyle(e).animationName)
 /**
  * 결과가 올 때까지 시험 시계를 멈추고 0.2초씩 넘긴다. 멈춘 채 한 번에 크게 넘기면 그 뒤에 목업이 거는 타이머(결과 보내기)가 안 돌고,
- * 그냥 흐르게 두면 "찾았다!"(0.55초)가 확인 전에 사라질 수 있어서
+ * 그냥 흐르게 두면 결과 전구(0.55초, #1110 v2에서 "찾았다!" 글자는 뺌)가 확인 전에 사라질 수 있어서
  */
 async function untilResult(page: Page, maxMs = 15_000) {
   await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 1_000)
@@ -70,7 +70,7 @@ async function untilResult(page: Page, maxMs = 15_000) {
 }
 const bubble = (page: Page) => page.locator('.sw-wait-bubble')
 
-test('40초 늦는 피드백: 문구가 차례로 바뀌고 결과가 오면 바로 피드백 상자, "찾았다!"는 잠깐만', async ({ page }) => {
+test('40초 늦는 피드백: 문구가 차례로 바뀌고 결과가 오면 바로 피드백 상자, 결과 전구는 잠깐만', async ({ page }) => {
   await page.clock.install()
   await login(page)
   const attemptId = await openAttempt(page)
@@ -155,7 +155,7 @@ test('40초 늦는 피드백: 문구가 차례로 바뀌고 결과가 오면 바
   await expect(page.locator('.sw-wait-heart')).toHaveCount(0)
   await expect(bubble(page)).toHaveText('조금 오래 걸리네. 답은 벌써 저장했어!')
   expect(await statusText()).toBe(before)
-  // 40초가 되면 결과: 대기 표시는 사라지고 같은 상자에 결과, 그 위에 "찾았다!"가 잠깐
+  // 40초가 되면 결과: 대기 표시는 사라지고 같은 상자에 결과, 그 위에 결과 전구가 잠깐
   await untilResult(page)
   await expect(wait).toHaveCount(0)
   await expect(box(page).locator('h2')).not.toHaveText('피드백을 만드는 중이에요')
@@ -285,7 +285,7 @@ test('돋보기 소품을 입으면 그려 넣는 돋보기는 빼고(하나만 
   await expect.poll(animation).toBe('none')
 })
 
-test('움직임 줄이기: 멈춘 그림 + 문구, 눌러도 뛰지 않고 말만 바뀜, "찾았다!" 없음', async ({ page }) => {
+test('움직임 줄이기: 멈춘 그림 + 문구, 눌러도 뛰지 않고 말만 바뀜, 결과 전구 움직임 없음', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.clock.install()
   await login(page)
@@ -360,6 +360,9 @@ const measure = (page: Page) => page.evaluate(() => {
   const content = [q('.sw-wait-friend'), q('.sw-wait-bubble'), q('.sw-wait-motion')].filter(Boolean).map(e => e!.getBoundingClientRect().bottom)
   return {
     title: lines(q('.sw-feedback-head h2')), bubble: lines(q('.sw-wait-bubble p')),
+    // #1110 add2: 대기 제목은 눈에서 숨기고 화면 읽기용으로만(뭉치 말풍선이 같은 말을 함)
+    titleHidden: !!q('.sw-feedback-head h2')?.classList.contains('st-visually-hidden'),
+    titleText: q('.sw-feedback-head h2')?.textContent ?? '',
     below: Math.round(panel.getBoundingClientRect().bottom - Math.max(...content)),
     border: ps.borderTopColor, background: ps.backgroundColor, shadow: ps.boxShadow, height: Math.round(panel.getBoundingClientRect().height),
     decorHitsBubble: (() => {
@@ -374,7 +377,7 @@ const measure = (page: Page) => page.evaluate(() => {
   }
 })
 
-test('대기 모양: 상자 테두리·바탕 없음, 390px 제목 한 줄, 문구마다 말풍선 2줄 이하, 아래 빈 공간, 결과가 오면 같은 상자', async ({ page }) => {
+test('대기 모양: 상자 테두리·바탕 없음, 제목은 화면 읽기용, 문구마다 말풍선 2줄 이하, 아래 빈 공간, 결과가 오면 같은 상자', async ({ page }) => {
   test.skip(test.info().project.name !== 'laptop', '창 크기를 시험 안에서 바꾸므로 한 프로젝트에서만')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.clock.install()
@@ -395,7 +398,8 @@ test('대기 모양: 상자 테두리·바탕 없음, 390px 제목 한 줄, 문�
       report.push(`${step}s ${width}px 제목 ${m.title}줄 말풍선 ${m.bubble}줄 아래 ${m.below}px 높이 ${m.height}px`)
       expect(m.bubble, `${step}s ${width}px 말풍선 줄 수`).toBeLessThanOrEqual(2)
       expect(m.decorHitsBubble, `${step}s ${width}px 구름·풀 덩이가 말풍선과 겹침`).toBe(false)
-      if (width === 390) expect(m.title, '390px 제목 한 줄').toBe(1)
+      expect(m.titleHidden, '대기 제목은 화면 읽기용으로만').toBe(true)
+      expect(m.titleText).toBe('피드백을 만드는 중이에요')
       expect(m.border, '대기 중 테두리 없음').toBe('rgba(0, 0, 0, 0)')
       expect(m.background, '대기 중 바탕 없음').toBe('rgba(0, 0, 0, 0)')
       expect(m.shadow).toBe('none')
@@ -413,7 +417,7 @@ test('대기 모양: 상자 테두리·바탕 없음, 390px 제목 한 줄, 문�
   await untilResult(page)
   await expect(page.locator('.sw-wait')).toHaveCount(0)
   await expect(page.locator('.ux-feedback[role=status]')).toHaveCount(1)
-  // "찾았다!"(시계를 멈춰 둔 채)가 "AI 채점(시범)"(FN-JDG-03)·제목·버튼·링크를 가리지 않는다
+  // 결과 전구(시계를 멈춰 둔 채)가 "AI 채점(시범)"(FN-JDG-03)·제목·버튼·링크를 가리지 않는다
   await expect(page.locator('.sw-found')).toBeVisible()
   await expect(page.locator('.sw-trial')).toBeVisible()
   for (const [width, height] of [[1440, 900], [768, 1024], [390, 844]]) {
@@ -426,12 +430,13 @@ test('대기 모양: 상자 테두리·바탕 없음, 390px 제목 한 줄, 문�
       return targets.filter(e => { const t = box(e); return found.l < t.r - 1 && t.l < found.r - 1 && found.t < t.b - 1 && t.t < found.b - 1 })
         .map(e => (e.textContent ?? '').trim().slice(0, 20))
     })
-    expect(covered, `${width}px "찾았다!"가 가리는 것`).toEqual([])
+    expect(covered, `${width}px 결과 전구가 가리는 것`).toEqual([])
   }
   await page.setViewportSize({ width: 1440, height: 900 })
   const done = await measure(page)
-  expect(done.border).not.toBe('rgba(0, 0, 0, 0)')
-  expect(done.background).not.toBe('rgba(0, 0, 0, 0)')
+  // #1110 polish: 결과의 바탕은 패널이 아니라 뭉치 말풍선(.ux-feedback 안 .sw-fb-body, 흰 바탕 + 그림자, 뭉치는 말풍선 왼쪽 밖). 패널은 대기·결과 모두 테두리·바탕 없음
+  const group = await page.locator('.ux-feedback[role=status] .sw-fb-body').evaluate(e => getComputedStyle(e).backgroundColor)
+  expect(group).not.toBe('rgba(0, 0, 0, 0)')
   report.push(`결과 1440px 높이 ${done.height}px (대기 30초 ${waitingHeight}px, 차이 ${done.height - waitingHeight}px)`)
   await page.locator('.sw-feedback-panel').screenshot({ path: path.join(shots, '847-result-1440.png') })
   test.info().annotations.push({ type: 'measure', description: report.join('\n') })
@@ -445,18 +450,18 @@ test('화면 안 "움직임 줄이기"(WCAG 2.2.2): 기본은 OS 설정, 체크�
   await go(page, attemptId)
   await scenario(page, 'feedback-slow')
   await writeAndSend(page)
-  const toggle = page.getByRole('checkbox', { name: '움직임 줄이기', exact: true })
+  const toggle = page.getByRole('button', { name: '움직임 줄이기', exact: true })
   await expect(toggle).toBeVisible()
-  await expect(toggle).not.toBeChecked()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
   // 읽기 영역(피드백 상자) 밖: 대기 표시가 들어올 때 체크박스 이름까지 읽히지 않게
   await expect(page.locator('.ux-feedback .sw-wait-motion')).toHaveCount(0)
   expect(await anim(page, '.sw-wait-glass')).toBe('sw-wait-sweep')
   const moving = () => page.evaluate(() => [...document.querySelectorAll('.sw-wait-glass, .sw-wait-pose, .sw-wait-poke, .sw-wait-page, .sw-wait-breath, .sw-wait-q, .sw-wait-tuft, .sw-wait-cloud, .sw-wait .st-friend-art > circle, .sw-wait image')]
     .map(e => getComputedStyle(e)).filter(s => s.animationName !== 'none' || s.transform !== 'none').length)
-  // 키보드(Space)로 체크
+  // 키보드(Space)로 누름(#1110 polish: 체크박스 → 동그란 ⏸ 토글 단추, aria-pressed)
   await toggle.focus()
   await page.keyboard.press('Space')
-  await expect(toggle).toBeChecked()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.sw-wait')).toHaveAttribute('data-reduce', 'true')
   expect(await moving()).toBe(0)
   await expect(page.locator('.sw-wait-glass[data-clear]')).toHaveCount(1)
@@ -491,7 +496,7 @@ test('화면 안 "움직임 줄이기"(WCAG 2.2.2): 기본은 OS 설정, 체크�
   await page.locator('.sw-feedback-panel').screenshot({ path: path.join(shots, `847-motion-off-390-${test.info().project.name}.png`) })
   // 다시 풀면 움직임이 돌아온다
   await toggle.click()
-  await expect(toggle).not.toBeChecked()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
   await expect.poll(() => anim(page, '.sw-wait-pose')).toBe('sw-wait-stretch')
 })
 
@@ -502,10 +507,10 @@ test('OS가 움직임 줄이기면 체크박스가 처음부터 체크되어 있
   await go(page, attemptId)
   await scenario(page, 'feedback-slow')
   await writeAndSend(page)
-  const toggle = page.getByRole('checkbox', { name: '움직임 줄이기', exact: true })
-  await expect(toggle).toBeChecked()
+  const toggle = page.getByRole('button', { name: '움직임 줄이기', exact: true })
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   await toggle.click()
-  await expect(toggle).toBeChecked()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.sw-wait')).toHaveAttribute('data-reduce', 'true')
 })
 
@@ -552,11 +557,12 @@ test('캡처: 1440·768·390px 단계별(0·5·15·30초)·누르기 반응 3가
     await resume()
   }
   // 움직임 줄이기(화면 안 체크)
-  const toggle = page.getByRole('checkbox', { name: '움직임 줄이기', exact: true })
-  await toggle.check()
+  const toggle = page.getByRole('button', { name: '움직임 줄이기', exact: true })
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   await shoot3('reduced')
-  await toggle.uncheck()
-  // 결과 직후 전구: 시계가 멈춰 있어 "찾았다!"가 사라지기 전에 찍는다
+  await toggle.click()
+  // 결과 직후 전구: 시계가 멈춰 있어 결과 전구가 사라지기 전에 찍는다
   await untilResult(page)
   await expect(page.locator('.sw-found .sw-found-bulb')).toBeVisible()
   await freeze(280)
@@ -612,8 +618,9 @@ test('창 폭 360~1440px(40px 간격) × 단계 문구 5개: 말풍선·친구·
       if (r.scroll) problems.push(`${at} 가로 스크롤`)
       if (hit(r.bubble, r.friend)) problems.push(`${at} 말풍선·친구 겹침`)
       if (hit(r.toggle, r.bubble) || hit(r.toggle, r.friend)) problems.push(`${at} 체크박스 겹침`)
-      // 체크박스는 그림·말풍선 묶음의 오른쪽 아래(말풍선 끝 아래)에 붙는다(패널 끝에 혼자 떨어지지 않게)
-      if (Math.abs(r.toggle!.r - Math.max(r.bubble!.r, r.head!.r)) > 4) problems.push(`${at} 체크박스가 말풍선 끝 아래가 아님`)
+      // ⏸ 토글은 돋보기 뭉치의 오른쪽 아래에 붙는다(#1110 polish 2-3, 시안 flow_wait: 말풍선은 뭉치 위). 패널 끝에 혼자 떨어지지 않게
+      if (r.toggle!.l < r.friend!.r - 1 || r.toggle!.l > r.friend!.r + 80 || r.toggle!.b < r.friend!.t + (r.friend!.b - r.friend!.t) / 2 || r.toggle!.b > r.friend!.b + 4)
+        problems.push(`${at} 토글이 뭉치 오른쪽 아래가 아님`)
       // 구름은 가로로만 지나가므로 제목 아래·친구와 말풍선 위 띠 안에 있으면 지나가는 내내 안 겹친다
       if (r.cloud!.t < r.head!.b - 1 || r.cloud!.b > Math.min(r.friend!.t, r.bubble!.t) + 1) problems.push(`${at} 구름 띠 밖`)
       if (seconds === 2 && width === 360) await page.locator('.sw-feedback-panel').screenshot({ path: path.join(shots, '847-overflow-after-360.png') })

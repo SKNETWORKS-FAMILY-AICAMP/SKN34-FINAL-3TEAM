@@ -16,7 +16,7 @@ export const josa = (word: string, withFinal: string, withoutFinal: string) => {
   return code >= 0 && code <= 11171 && code % 28 !== 0 ? withFinal : withoutFinal
 }
 
-const TODAY = "여기 '오늘 문제 풀기'를 누르면 그날 문제가 열려."
+const TODAY = "여기 '오늘 단서 찾기'를 누르면 그날 문제가 열려."
 const DAYS = '월요일부터 금요일까지 하루에 하나씩 열려. 못 푼 날은 토요일까지 풀 수 있어.'
 const COMMUNITY = "'친구 생각'에서는 친구들이 쓴 생각을 볼 수 있어. 내 답을 보여 줄지는 네가 정해."
 
@@ -28,9 +28,9 @@ export const TOUR_STEPS: TourStep[] = [
       { target: 'home-today', line: () => TODAY },
       { target: 'home-resume', line: () => "여기 '이어서 풀기'를 누르면 쓰던 오늘 문제가 다시 열려." },
       // 오늘 문제를 다 풀었거나 주말·정답 고르기처럼 큰 버튼이 다른 일일 때
-      { target: 'home-no-today', ring: false, line: () => "오늘 풀 문제가 있는 날에는 여기에 '오늘 문제 풀기' 버튼이 생겨." },
+      { target: 'home-no-today', ring: false, line: () => "오늘 풀 문제가 있는 날에는 여기에 '오늘 단서 찾기' 버튼이 생겨." },
       // 테마가 아직 안 열린 주
-      { target: 'home-no-theme', ring: false, line: () => "이번 주 테마를 준비하고 있어. 테마가 열리면 여기에서 '오늘 문제 풀기'를 할 수 있어." },
+      { target: 'home-no-theme', ring: false, line: () => "이번 주 테마를 준비하고 있어. 테마가 열리면 여기에서 '오늘 단서 찾기'를 할 수 있어." },
     ],
     fallback: () => TODAY,
   },
@@ -53,8 +53,8 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     page: 'activities',
-    variants: [{ target: 'activities-list', line: () => "'생각 활동'에서는 다섯 가지 생각 놀이를 더 해 볼 수 있어." }],
-    fallback: () => "'생각 활동'에서는 다섯 가지 생각 놀이를 더 해 볼 수 있어.",
+    variants: [{ target: 'activities-list', line: () => "'생각 활동'에서는 다섯 가지 생각 활동을 얼마나 해 봤는지 모아 볼 수 있어." }],
+    fallback: () => "'생각 활동'에서는 다섯 가지 생각 활동을 얼마나 해 봤는지 모아 볼 수 있어.",
   },
   {
     page: 'community',

@@ -14,8 +14,17 @@ import java.util.UUID
 /** 테마 초안을 만든 방식 (ERD 4.2.1 theme_draft.source, #438): 주간 자동 AUTO, 관리자 요청·다시 생성 ADMIN */
 enum class ThemeDraftSource { AUTO, ADMIN }
 
-/** 유형 하나의 미션 입력 (theme_draft.input.missions[]). 성취기준은 1개 이상 */
-data class ThemeMissionInput(val thinkingType: ThinkingType, val inputType: InputType, val standardCodes: List<String>)
+/**
+ * 유형 하나의 미션 입력 (theme_draft.input.missions[]). 성취기준은 1개 이상.
+ * candidate(#971, 사용자 결정 2026-11-25): true면 standardCodes는 자동으로 고른 후보(최대 3개)이고 ai 작가가 그 주 테마에
+ * 맞는 하나를 고른다. 생성이 끝나면(READY) 고른 코드 하나로 바꾸고 false로 저장해 채택·다시 생성·최근 코드가 고른 코드만 본다
+ */
+data class ThemeMissionInput(
+    val thinkingType: ThinkingType,
+    val inputType: InputType,
+    val standardCodes: List<String>,
+    val candidate: Boolean = false,
+)
 
 /**
  * 부분 다시 생성 (#537, theme_draft.input.regenerate): 재료를 가진 원래 초안과 다시 만들 대상(ThemeDraftRules.REGEN_TARGETS 값).
@@ -71,7 +80,13 @@ data class GeneratedTheme(
 )
 
 /** 요일 미션: draft는 미션 초안(api-spec 4.2 `/internal/mission-drafts` draft)과 같은 모양 */
-data class GeneratedThemeMission(val day: ThemeDay, val thinkingType: ThinkingType, val draft: GeneratedDraft)
+/** standardCodes(#971): ai가 이 미션에 쓴 성취기준 코드(후보에서 고른 하나). 예전 응답은 빈 목록 */
+data class GeneratedThemeMission(
+    val day: ThemeDay,
+    val thinkingType: ThinkingType,
+    val draft: GeneratedDraft,
+    val standardCodes: List<String> = emptyList(),
+)
 
 data class GeneratedDialogue(val day: ThemeDay, val lines: List<DialogueLine>)
 
@@ -104,7 +119,7 @@ data class ThemeDraftOutput(
 /** 생성 1회 결과 */
 sealed interface ThemeDraftAttempt {
     /** ai(failure 없음)·learning 검사 통과 */
-    data class Passed(val output: ThemeDraftOutput, val versions: DraftVersions) : ThemeDraftAttempt
+    data class Passed(val output: ThemeDraftOutput, val versions: DraftVersions, val input: ThemeDraftInput? = null) : ThemeDraftAttempt
 
     /**
      * 결과는 받았지만 ai failure 또는 learning 검사 실패. output null은 ai를 부르기 전 learning 검사에서 끝난 경우
@@ -126,7 +141,7 @@ class ThemeDraft(
     val weekStart: LocalDate,
     val source: ThemeDraftSource,
     val requestedBy: UUID?,
-    val input: ThemeDraftInput,
+    input: ThemeDraftInput,
     status: DraftStatus,
     attempts: Int,
     checkResults: List<ThemeAttemptFailures>,
@@ -138,6 +153,9 @@ class ThemeDraft(
     val createdAt: Instant,
     updatedAt: Instant,
 ) {
+    /** 생성이 끝나면 성취기준 후보를 ai가 고른 코드로 바꿔 씀(#971) */
+    var input: ThemeDraftInput = input
+        private set
     var status: DraftStatus = status
         private set
     var attempts: Int = attempts
@@ -177,6 +195,7 @@ class ThemeDraft(
         updatedAt = now
         when (result) {
             is ThemeDraftAttempt.Passed -> {
+                result.input?.let { input = it }
                 output = result.output
                 versions = result.versions
                 failureCode = null

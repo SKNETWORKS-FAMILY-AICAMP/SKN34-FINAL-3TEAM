@@ -28,7 +28,8 @@ export function ConsentFields({
             <summary>
               {d.title} · v{d.version} · {d.required ? '필수' : '선택'}
             </summary>
-            <p>{d.content}</p>
+            {d.effectiveFrom && <p className="ws-consent-effective">시행일 · {d.effectiveFrom}</p>}
+            <p className="ws-consent-content">{d.content}</p>
           </details>
           <label className="ws-check ws-consent-check">
             <input
@@ -143,7 +144,7 @@ function DemoSignupPage() {
             >
               동의하고 등록하기
             </button>
-            <ErrorNotice
+            <ErrorNotice technical={false}
               error={signup.error}
               retry={() => {
                 void signup.mutateAsync({ email, password, name, consents }).catch(() => {})
@@ -246,12 +247,12 @@ export function ChildRegistration({ onCreated }: { onCreated: (c: Child) => void
         >
           자녀 등록하기
         </button>
-        <ErrorNotice error={register.error} />
+        <ErrorNotice technical={false} error={register.error} />
       </form>
     </section>
   )
 }
-export function ProfileSettings({ child }: { child?: Child }) {
+export function ProfileSettings({ child, section }: { child?: Child; section?: 'parent' | 'child' }) {
   const [name, setName] = useState(''),
     [nickname, setNickname] = useState(child?.nickname ?? ''),
     [grade, setGrade] = useState(child?.grade ?? 3),
@@ -263,7 +264,7 @@ export function ProfileSettings({ child }: { child?: Child }) {
     me = useParentQuery(['me'], () => parentApi.me())
   return (
     <div className="ws-grid">
-      <section className="ws-card">
+      {section !== 'child' && <section className="ws-card">
         <h2>보호자 정보</h2>
         <QueryFeedback query={me} />
         <p>현재 이름: {me.data?.name ?? '확인 중'}</p>
@@ -289,10 +290,10 @@ export function ProfileSettings({ child }: { child?: Child }) {
           <button className="cj-primary" disabled={updateMe.isPending}>
             이름 저장
           </button>
-          <ErrorNotice error={updateMe.error} />
+          <ErrorNotice technical={false} error={updateMe.error} />
         </form>
-      </section>
-      {child && <section className="ws-card">
+      </section>}
+      {child && section !== 'parent' && <section className="ws-card">
         <h2>{child.nickname}의 프로필</h2>
         <p>현재 별명: {child.nickname}</p>
 
@@ -338,7 +339,7 @@ export function ProfileSettings({ child }: { child?: Child }) {
           <button className="cj-primary" disabled={update.isPending}>
             자녀 정보 저장
           </button>
-          <ErrorNotice error={update.error} />
+          <ErrorNotice technical={false} error={update.error} />
         </form>
         <details className="parent-profile-guidance"><summary>학년 변경·자동 진급 안내</summary>
           <p>학년 변경은 이후 제공 문제에만 적용됩니다. 과거 답변과 문항은 변경하지 않습니다.</p>

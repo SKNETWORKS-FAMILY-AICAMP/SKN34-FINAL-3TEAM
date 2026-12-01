@@ -18,8 +18,8 @@
   border-radius: 999px;
   background: var(--sk-paper);
   color: var(--sk-ink);
-  font: inherit;
-  font-weight: 700;
+  font: inherit; font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: 16px;
   cursor: pointer;
 }
@@ -32,15 +32,14 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+/* 단계는 누르는 단추가 아니라 표시라 테두리·바탕 없이 글자만, 지금 단계만 강조(#1093) */
 #class-journal .st-world .mg-steps li {
-  padding: 7px 14px;
-  border: 2px solid var(--sk-ink);
-  border-radius: 999px;
-  background: var(--sk-paper);
+  padding: 7px 4px;
+  color: #5b6560;
   font-weight: 700;
   font-size: 15px;
 }
-#class-journal .st-world .mg-steps li[aria-current='step'] { background: var(--sk-ink); color: #ffffff; }
+#class-journal .st-world .mg-steps li[aria-current='step'] { padding: 7px 14px; border-radius: 999px; background: var(--sk-ink); color: #ffffff; }
 #class-journal .st-world .mg-body {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
@@ -53,8 +52,8 @@
   border: 2px solid var(--sk-line);
   border-radius: 28px;
   background: var(--sk-paper);
-  box-shadow: 10px 10px 0 #b8551c;
-  transform: rotate(-1.2deg);
+  box-shadow: none;
+  transform: none;
 }
 #class-journal .st-world .mg-art-img {
   display: block;
@@ -81,31 +80,27 @@
   align-self: flex-start;
   padding: 6px 14px;
   border-radius: 999px;
-  background: #b8551c;
-  color: #ffffff;
-  font-weight: 700;
+  background: var(--st-sky);
+  color: var(--st-ink);
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
   font-size: 15px;
 }
 #class-journal .st-world .mg-title:focus { outline: none; }
-#class-journal .st-world .mg-title {
-  margin: 0;
-  font-family: 'Black Han Sans', sans-serif;
-  font-weight: 400;
-  font-size: clamp(34px, 3.2vw, 50px);
-  line-height: 1.1;
-  color: var(--sk-ink);
-  text-wrap: balance;
-}
+/* 글꼴·크기는 공통 큰 제목(.st-title-mix, BHS 40px, #1110 v2) */
+#class-journal .st-world .mg-title { text-wrap: balance; }
 #class-journal .st-world .mg-question {
   margin: 0;
   padding: 16px 20px;
   border: 2px solid var(--sk-line);
   border-radius: 18px;
-  background: #fff3d6;
-  font-family: 'Gowun Batang', serif;
+  background: var(--st-cream);
+  font-family: var(--st-body);
   font-weight: 700;
   font-size: 20px;
   line-height: 1.6;
+  /* 문제 글 안 줄바꿈("- 까닭 1:" 같은 줄)을 그대로 보인다(#1093) */
+  white-space: pre-line;
 }
 #class-journal .st-world .mg-parts { display: flex; flex-direction: column; gap: 8px; }
 #class-journal .st-world .mg-parts strong { font-size: 16px; font-weight: 700; }
@@ -134,6 +129,8 @@
 }
 /* 말풍선 모양은 공통(SpeechBubble, bubble.css). 예전 하늘색 대화 칸(#eef7ff)에서 바꿈(#648 38행) */
 #class-journal .st-world .mg-bubble { position: relative; min-width: 0; padding: 10px 16px; }
+/* 말풍선 마지막 줄에 '봐!'만 남지 않게(#1095): 낱말 단위 줄바꿈 + 마지막 줄 한 낱말 피하기 */
+#class-journal .st-world .mg-bubble p { word-break: keep-all; text-wrap: pretty; }
 #class-journal .st-world .mg-helper p {
   margin: 0;
   font-size: 17px;
@@ -146,26 +143,93 @@
   padding: 0 24px;
   border: 3px solid var(--sk-ink);
   border-radius: 999px;
-  font: inherit;
+  font: inherit; font-family: var(--st-ui); font-weight: var(--st-ui-weight);
   cursor: pointer;
 }
-#class-journal .st-world .mg-read { background: var(--sk-paper); color: var(--sk-ink); font-weight: 700; font-size: 17px; }
+#class-journal .st-world .mg-read { background: var(--sk-paper); color: var(--sk-ink); font-weight: var(--st-ui-weight); font-size: 17px; }
 #class-journal .st-world .mg-read[aria-pressed='true'] { background: var(--sk-soft); }
 #class-journal .st-world .mg-start {
   flex: 1;
   min-width: 200px;
   background: var(--sk-accent);
   color: var(--sk-ink);
-  font-family: 'Black Han Sans', sans-serif;
-  font-size: 22px;
+  font-family: var(--st-ui); font-weight: var(--st-ui-weight);
+  font-size: 23px;
 }
 #class-journal .st-world .mg-start:hover:not(:disabled) { background: var(--sk-ink); color: var(--sk-yellow); }
 #class-journal .st-world .mg-start:disabled { opacity: 0.6; cursor: wait; }
 @media (max-width: 900px) {
   #class-journal .st-world .mg-body { grid-template-columns: 1fr; }
-  #class-journal .st-world .mg-art { transform: none; box-shadow: 6px 6px 0 #b8551c; }
+  #class-journal .st-world .mg-art { transform: none; box-shadow: none; }
   #class-journal .st-world .mg-art-img { max-height: none; }
+  /* 미션 그림이 없을 때 나오는 기본 장면 그림은 한 줄로 쌓이면 화면 위를 거의 다 차지해 질문이 밀려서 낮은 띠로 줄인다(#1093) */
+  #class-journal .st-world .mg-art-img.mg-art-svg { aspect-ratio: auto; height: 140px; justify-content: center; overflow: hidden; }
+  #class-journal .st-world .mg-art-svg svg { width: auto; max-width: 100%; height: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   #class-journal .st-world .mg-art { transform: none; }
 }
+/* 미션 그림은 5:4(#1110 E): 칸 비율(448/330)과 높이 상한 때문에 큰 화면에서 위아래가 잘렸음 →
+   실제 그림(img)은 5:4를 지키고, 높이 상한에 맞춰 폭을 줄여 가운데에(기본 장면 아틀라스·그림은 그대로) */
+#class-journal .st-world img.mg-art-img {
+  aspect-ratio: 5 / 4;
+  width: min(100%, calc((100dvh - 330px) * 1.25));
+  max-height: none;
+  margin-inline: auto;
+}
+@media (max-width: 900px) {
+  #class-journal .st-world img.mg-art-img { width: 100%; }
+}
+/* ── 리허설 전 다듬기(#1110 fix2_guide) ──
+   단계: "1단계 · 질문 읽기" + 다섯 칸 막대(지금 단계만 진한 색). 질문은 상자 밖 25px 굵게, "이렇게 써요" 칩은 바탕색만,
+   뭉치는 말풍선 왼쪽 꼬리 끝에 붙이고, 읽어 주기 단추에 스피커 그림 */
+#class-journal .st-world .mg-progress { display: flex; align-items: center; gap: 14px; }
+#class-journal .st-world .mg-progress-now { color: var(--st-ink); font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 15px; white-space: nowrap; }
+#class-journal .st-world .mg-progress .mg-steps { flex-wrap: nowrap; gap: 6px; }
+#class-journal .st-world .mg-progress .mg-steps li,
+#class-journal .st-world .mg-progress .mg-steps li[aria-current='step'] {
+  width: 44px;
+  height: 8px;
+  padding: 0;
+  border-radius: 999px;
+  background: var(--st-line);
+}
+#class-journal .st-world .mg-progress .mg-steps li[aria-current='step'] { background: var(--st-ink); }
+#class-journal .st-world .mg-question {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
+  font-size: 25px;
+  line-height: 1.5;
+  text-wrap: pretty;
+  word-break: keep-all;
+}
+#class-journal .st-world .mg-parts { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+#class-journal .st-world .mg-parts strong { color: var(--st-sub); font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 15px; }
+#class-journal .st-world .mg-parts li {
+  padding: 8px 16px;
+  border: 0;
+  background: var(--st-sky);
+  font-family: var(--st-ui);
+  font-weight: var(--st-ui-weight);
+  font-size: 15px;
+}
+/* 꼭 쓰지 않아도 되는 칸은 테두리 대신 옅은 글자 */
+#class-journal .st-world .mg-parts li[data-optional] { color: var(--st-sub); }
+#class-journal .st-world .mg-helper { align-items: flex-end; gap: 19px; }
+#class-journal .st-world .mg-helper-face { width: 72px; height: auto; border: 0; border-radius: 0; background: none; overflow: visible; }
+#class-journal .st-world .mg-bubble { flex: 1; }
+#class-journal .st-world .mg-read { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+#class-journal .st-world .mg-read svg { width: 20px; height: 20px; flex: none; }
+@media (max-width: 640px) {
+  #class-journal .st-world .mg-progress .mg-steps li,
+  #class-journal .st-world .mg-progress .mg-steps li[aria-current='step'] { width: 24px; }
+  #class-journal .st-world .mg-question { font-size: 21px; }
+}
+/* 미션 안내도 문제 푸는 흐름과 같은 모양(#1110 polish): 그림 상자는 읽기 전용이라 테두리 없이 흰 바탕 + 부드러운 그림자(.14), 말판은 MissionBoard */
+#class-journal#class-journal .st-world .mg-page .mg-art { border: 0; border-radius: 28px; background: #ffffff; box-shadow: 0 12px 28px rgba(15, 59, 54, 0.14); }
+#class-journal#class-journal .st-world .mg-page .mg-top { align-items: center; }
+#class-journal#class-journal .st-world .mg-page .mg-question { color: #0f3b36; }

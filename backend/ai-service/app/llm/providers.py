@@ -3,7 +3,9 @@
 목차
   1. Claude          AnthropicLlm          LLM_PROVIDER=anthropic
   2. OpenAI·sLLM     OpenAICompatibleLlm   LLM_PROVIDER=openai (vLLM·Ollama는 OPENAI_BASE_URL 지정)
-  3. 제공자 선택      create_llm·get_llm    제공자 추가 시 여기에 분기 1개 추가
+  3. 제공자 선택      create_llm            제공자 추가 시 여기에 분기 1개 추가
+
+요청에서 클라이언트를 꺼내는 라우터 의존성(get_llm 등)은 app/dependencies.py.
 
 각 제공자는 요청 1회만 담당 (재시도·타임아웃·사용량 기록은 base.py).
 구조화 출력은 JSON 스키마로 요청하고 검증은 직접 수행해, 형식이 깨진 응답도 토큰 사용량을 남김.
@@ -17,7 +19,6 @@ from typing import Any, Literal
 
 import anthropic
 import openai
-from fastapi import Request
 from pydantic import BaseModel, ValidationError
 
 from app.config import Settings
@@ -406,21 +407,7 @@ def create_theme_llms(settings: Settings, recorder: UsageRecorder) -> tuple[LlmC
         )
         # 형식 밖 응답만 한 번 더(테마 경로의 미션 생성·칸 고쳐 쓰기·검토 모두 이 클라이언트를 씀)
         client.invalid_output_retries = settings.theme_llm_invalid_retries
+        client.busy_retries = settings.theme_llm_busy_retries  # 429·5xx·연결 오류만 한 번 더(#971)
         return client
 
     return make(settings.theme_generation_model), make(settings.theme_review_model)
-
-
-def get_llm(request: Request) -> LlmClient:
-    """라우터 의존성: 기동 시 만든 app.state.llm. 테스트는 dependency_overrides로 교체."""
-    return request.app.state.llm
-
-
-def get_explanation_llm(request: Request) -> LlmClient:
-    """라우터 의존성: 기동 시 만든 app.state.explanation_llm (#477)."""
-    return request.app.state.explanation_llm
-
-
-def get_theme_llms(request: Request) -> tuple[LlmClient, LlmClient]:
-    """라우터 의존성: 기동 시 만든 테마 생성·검토 클라이언트 (#437)."""
-    return request.app.state.theme_llm, request.app.state.theme_review_llm

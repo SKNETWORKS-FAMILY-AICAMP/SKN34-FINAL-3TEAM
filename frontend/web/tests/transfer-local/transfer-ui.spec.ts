@@ -39,7 +39,7 @@ test('보호자 비밀번호 복귀·실제 학습·리포트 생성 후 이관�
   await page.getByRole('button', { name: '미션 시작하기' }).click()
   await page.getByLabel('내 생각과 이유').fill('저는 찬성이에요. 쉬는 시간이 길면 친구들과 더 오래 놀 수 있기 때문이에요.')
   await page.getByRole('button', { name: '다 썼어요' }).click()
-  await expect(page.getByText('정답을 확인했어요.')).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByText(/^(정답을 확인했어요\.|정답이야!)$/)).toBeVisible({ timeout: 60_000 })
   await page.getByRole('button', { name: '마무리 보기' }).click()
   await page.getByRole('button', { name: '보통이에요' }).click()
   await page.getByRole('button', { name: '미션 완료하기' }).click()

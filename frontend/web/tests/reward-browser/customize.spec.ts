@@ -128,9 +128,29 @@ test('해금 확인→잔액 갱신→테마·아이템 저장과 판매 중단 
   await expect(page).toHaveURL(/\/student\/room/)
   await openPoints(page) // 내 포인트는 설정의 "내 포인트 보기"(#583·#648)
   await expect(page.getByText('지금 160포인트', { exact: false })).toBeVisible()
-  await page.getByRole('button', { name: '다음 내역', exact: true }).click()
-  await expect(page.getByText('2 / 2쪽', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: '다음 내역', exact: true })).toBeDisabled()
+  // 내역은 최근 것만 보이고 "지난 내역 더 보기"로 더(받아 둔 줄이 모자라면 서버 다음 쪽, #1110 fix2_points)
+  const rows = page.locator('.st-ledger li')
+  await expect(rows).toHaveCount(7)
+  // "지난 내역 더 보기"는 한 번에 다 나오지 않는다(받아 둔 줄이 모자라면 서버 다음 쪽). 사라질 때까지 누르되 최대 횟수로 무한 반복을 막는다
+  const more = page.getByRole('button', { name: '지난 내역 더 보기', exact: true })
+  const MAX_MORE = 10
+  let clicks = 0
+  for (; clicks < MAX_MORE; clicks++) {
+    // 내역을 받는 중(단추 잠김)이 끝난 뒤에 단추가 남았는지 본다
+    await expect(page.locator('.st-ledger-more:disabled')).toHaveCount(0)
+    if (await more.count() === 0) break
+    const before = await rows.count()
+    await more.click()
+    await expect.poll(() => rows.count(), { message: `${clicks + 1}번째 누른 뒤 줄 수가 늘어야 함` }).toBeGreaterThan(before)
+  }
+  expect(clicks, `"지난 내역 더 보기"를 ${MAX_MORE}번 안에 다 펼침`).toBeLessThan(MAX_MORE)
+  await expect(more).toHaveCount(0)
+  expect(await rows.count(), '둘째 쪽까지 받음').toBeGreaterThanOrEqual(20)
+  // 같은 내역이 두 번 나오지 않음: 보인 줄이 서버 내역(최근 것부터)과 개수·순서까지 그대로
+  const labels: Record<string, string> = { MISSION_COMPLETED: '미션 학습 완료', UNLOCK: '꾸미기 해금' }
+  const expected = state.ledger.map(e => `${labels[e.eventType]} ${e.amount > 0 ? `+${e.amount}` : e.amount}`)
+  await expect.poll(() => rows.evaluateAll(els => els.map(el => `${el.querySelector('span')?.textContent} ${el.querySelector('strong')?.textContent}`)))
+    .toEqual(expected)
   const out = '.taste-skill/reward-after'
   await mkdir(out, { recursive: true })
   await page.getByRole('button', { name: '꾸미기 해금하러 가기' }).click()
@@ -143,11 +163,13 @@ test('잔액 부족은 추가 요청 없이 안내하고 목록 장애는 유료
   const state = await rewardServer(page, 20)
   const screen = await openCustomize(page)
   await screen.getByRole('button', { name: /^생각 숲 생각이 자라는 숲/ }).click()
-  await screen.getByRole('button', { name: '100포인트로 열기', exact: true }).click()
-  await expect(screen.getByText('100포인트를 써요. 80포인트가 더 필요해요.')).toBeVisible()
-  await expect(screen.getByRole('button', { name: '포인트로 해금하기' })).toBeDisabled()
+  // 모자라면 확인 창을 열기 전에 단추에서 미리 알린다(#미니룸이슈 46). 누를 수 없어 보이되(aria-disabled) 화면 읽기에는 설명과 함께 남는다
+  const short = screen.getByRole('button', { name: '80포인트 더 모으면 열려요', exact: true })
+  await expect(short).toHaveAttribute('aria-disabled', 'true')
+  await expect(short).toHaveAccessibleDescription('지금 20포인트, 여는 데 100포인트가 필요해요. 미션을 끝내면 포인트가 쌓여요.')
+  await short.click({ force: true }) // aria-disabled라 Playwright가 기본으로는 누르지 않음: 눌러도 확인 창·요청이 없는지 본다
+  await expect(screen.getByRole('button', { name: '포인트로 해금하기' })).toHaveCount(0)
   expect(state.keys).toHaveLength(0)
-  await screen.getByRole('button', { name: '취소', exact: true }).click()
   await screen.getByRole('button', { name: '내 방', exact: true }).click()
   state.catalogFails = true
   await openPoints(page)

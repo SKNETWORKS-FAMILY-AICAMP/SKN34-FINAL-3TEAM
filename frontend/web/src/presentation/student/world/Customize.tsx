@@ -4,7 +4,7 @@ import { ArrowLeft } from 'lucide-react'
 import type { Child } from '../../../domain/classroom.ts'
 import { companionToFriend, friendById, FRIENDS, THEMES } from '../../../domain/studentLook.ts'
 import type { FriendId, ThemeId } from '../../../domain/studentLook.ts'
-import { companionKey, DECOR_MAX_OWNED, ITEM_SLOTS, SLOT_LABELS, themeKey, wornAssets } from '../../../domain/retention.ts'
+import { companionKey, DECOR_MAX_OWNED, ITEM_SLOTS, POINT_RULES, SLOT_LABELS, themeKey, wornAssets } from '../../../domain/retention.ts'
 import type { CharacterSlot, WearableSlot as ItemSlot, LookItem } from '../../../domain/retention.ts'
 import { ErrorNotice } from '../../shared/ClassroomParts.tsx'
 import { Companion } from './Companion.tsx'
@@ -123,15 +123,20 @@ function usePicks(shop: LookShop) {
 }
 type Picks = ReturnType<typeof usePicks>
 
-type Action = { title: string; note: string; label: string; ready: boolean; using: boolean; run?: () => void }
+/** short: 포인트가 모자랄 때 단추 설명(단추는 누를 수 없어 보이되 aria-disabled라 Tab·화면 읽기에 남는다) */
+type Action = { title: string; note: string; label: string; ready: boolean; using: boolean; run?: () => void; short?: string }
 
 /** 아래 버튼 하나: 고른 것을 쓰거나(저장), 아직 안 열었으면 해금 확인을 연다 */
 function tabAction(shop: LookShop, picks: Picks, tab: CustomizeTab): Action {
   const { locked, price, onSale, choose, choosingBlocked, busy, confirming, balance, catalog } = shop
   const canUnlock = !busy && confirming === null && balance !== undefined
-  const unlockOr = (key: string, label: string): Pick<Action, 'label' | 'ready' | 'run'> =>
-    onSale(key) ? { label, ready: canUnlock, run: () => shop.startUnlock(key) }
-      : { label: catalog ? '지금은 열 수 없어요' : '해금 확인 필요', ready: false }
+  // 포인트가 모자라면 확인 창을 열기 전에 단추에서 미리 알린다(#미니룸이슈 46). 잔액을 모르면 예전처럼 확인 창에서
+  const unlockOr = (key: string, label: string): Pick<Action, 'label' | 'ready' | 'run' | 'short'> =>
+    !onSale(key) ? { label: catalog ? '지금은 열 수 없어요' : '해금 확인 필요', ready: false }
+      : balance !== undefined && price(key) > balance
+        ? { label: `${won(price(key) - balance)}포인트 더 모으면 열려요`, ready: false,
+          short: `지금 ${won(balance)}포인트, 여는 데 ${won(price(key))}포인트가 필요해요. 미션을 끝내면 포인트가 쌓여요.` }
+        : { label, ready: canUnlock, run: () => shop.startUnlock(key) }
   if (tab === 'theme') {
     const th = THEMES[picks.theme]
     const key = themeKey(th.id)
@@ -165,9 +170,17 @@ function tabAction(shop: LookShop, picks: Picks, tab: CustomizeTab): Action {
 
 /** 고르기 탭 하나의 내용(카드를 누르면 미리 보기만 바뀐다) */
 function TabContent({ shop, picks, tab }: { shop: LookShop; picks: Picks; tab: CustomizeTab }) {
-  const { t, companion, catalog, locked, price } = shop
+  const { t, companion, catalog, locked, price, onSale, balance } = shop
+  // 지금 포인트로 바로 열 수 있는 것(#미니룸이슈 48): 가격 꼬리표 색을 따로(data-kind ready) + 모서리 "열 수 있어요". 없으면 표시도 없다
+  const canOpen = (itemKey: string) => balance !== undefined && locked(itemKey) && onSale(itemKey) && price(itemKey) <= balance
+  const lockKind = (itemKey: string) => (canOpen(itemKey) ? 'ready' : 'locked')
   // 옷 입히기는 칸(모자·옷·소품)을 하나씩 골라 본다(사용자 의견 2026-11-16 "너무 밑에 스크롤해야 하는 거야")
   const lockText = (itemKey: string) => (catalog?.some((i) => i.itemKey === itemKey) ? `${won(price(itemKey))}포인트` : '해금 확인 필요')
+  // 그림 왼쪽 위 모서리에 한 줄 꼬리표(#1096 48: 카드 글 아래 두 줄로 꺾이던 것). 보이는 꼬리표는 화면 읽기에서 빼고
+  // 이름·가격 뒤에 ", 열 수 있어요"를 읽게 한다("새로 나왔어요"와 같은 방식, 단추 이름이 꾸미기 이름으로 시작하게)
+  const readyNote = (show: boolean) => (show ? (
+    <><span className="st-ready-tag" aria-hidden="true">열 수 있어요</span><span className="st-visually-hidden">, 열 수 있어요</span></>
+  ) : null)
   const slotItems = (slot: ItemSlot): LookItem[] => (catalog ?? []).filter((i) => i.slot === slot)
 
   if (tab === 'theme')
@@ -183,9 +196,10 @@ function TabContent({ shop, picks, tab }: { shop: LookShop; picks: Picks; tab: C
               {/* 카드 이름·설명은 시안 Customize대로 "생각 호수 · 생각이 뭉치는 호수"(점검 2026-11-15) */}
               <strong>{th.title}</strong>
               <small>{th.sub}</small>
-              <span className="st-pick-pill" data-kind={th.id === t.id ? 'using' : own ? 'owned' : 'locked'}>
+              <span className="st-pick-pill" data-kind={th.id === t.id ? 'using' : own ? 'owned' : lockKind(key)}>
                 {th.id === t.id ? '쓰는 중' : own ? '가지고 있어요' : lockText(key)}
               </span>
+              {readyNote(!own && canOpen(key))}
             </button>
           )
         })}
@@ -199,7 +213,7 @@ function TabContent({ shop, picks, tab }: { shop: LookShop; picks: Picks; tab: C
           const c = f.companion
           const style = { '--st-friend-tint': f.color } as CSSProperties
           const own = !locked(companionKey(c))
-          const kind = c === companion ? 'using' : own ? 'owned' : 'locked'
+          const kind = c === companion ? 'using' : own ? 'owned' : lockKind(companionKey(c))
           return (
             <button key={f.id} type="button" className="st-pick st-pick-buddy st-pick-friend" style={style}
               aria-pressed={picks.friend === f.id} disabled={!own && !catalog} onClick={() => picks.pickFriend(f.id)}>
@@ -208,6 +222,7 @@ function TabContent({ shop, picks, tab }: { shop: LookShop; picks: Picks; tab: C
               <span className="st-pick-pill" data-kind={kind}>
                 {c === companion ? '함께 다니는 중' : own ? '가지고 있어요' : lockText(companionKey(c))}
               </span>
+              {readyNote(!own && canOpen(companionKey(c)))}
             </button>
           )
         })}
@@ -218,6 +233,7 @@ function TabContent({ shop, picks, tab }: { shop: LookShop; picks: Picks; tab: C
     const lockedItem = !!item && !item.unlocked
     const name = item ? itemName(item) : NONE_LABEL[slot as CharacterSlot]
     const using = (shop.equipped[slot] ?? null) === key
+    const ready = lockedItem && item.onSale && balance !== undefined && item.pricePoints <= balance
     const status = lockedItem ? (item.onSale ? `${won(item.pricePoints)}포인트` : '지금은 열 수 없어요') : item ? '가지고 있어요' : ''
     return (
       <button key={`${slot}:${key ?? 'none'}`} type="button" className="st-pick-tile"
@@ -228,7 +244,8 @@ function TabContent({ shop, picks, tab }: { shop: LookShop; picks: Picks; tab: C
           <Companion friend={picks.friend} size={64} decorative worn={item?.assetKey ? { [slot]: item.assetKey } : {}} />
         </span>
         <strong>{name}</strong>
-        {status && <span className="st-pick-pill" data-kind={lockedItem ? 'locked' : using ? 'using' : 'owned'}>{status}</span>}
+        {status && <span className="st-pick-pill" data-kind={lockedItem ? (ready ? 'ready' : 'locked') : using ? 'using' : 'owned'}>{status}</span>}
+        {readyNote(!!ready)}
         {item && isNewItem(item) && <span className="st-visually-hidden">, 새로 나왔어요</span>}
       </button>
     )
@@ -251,6 +268,48 @@ function TabContent({ shop, picks, tab }: { shop: LookShop; picks: Picks; tab: C
       </div>
       <div className="st-pick-group" role="group" aria-label={slotLabel(shown)}>
         <div className="st-pick-tiles">{[null, ...slotItems(shown)].map((item) => tile(shown, item))}</div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * 탭 하나의 꾸미기를 그 탭 목록에 보이는 차례대로(값이 같으면 목록에서 먼저인 것, #1096 47).
+ * 화면 테마는 THEMES, 캐릭터는 FRIENDS(카드 차례), 옷 입히기는 모자·옷·소품 칸 차례 + 목록 차례. 방 꾸미기는 내 방 서랍이라 없다
+ */
+function tabOrder(catalog: LookItem[], tab: CustomizeTab): LookItem[] {
+  const keys = tab === 'theme' ? Object.values(THEMES).map((th) => themeKey(th.id))
+    : tab === 'friend' ? FRIENDS.map((f) => companionKey(f.companion))
+      : WEAR_SLOTS.flatMap((s) => catalog.filter((i) => i.slot === s).map((i) => i.itemKey))
+  return keys.flatMap((k) => catalog.filter((i) => i.itemKey === k))
+}
+/** 미션 하나를 처음 끝내면 받는 포인트(POINT_RULES MISSION_COMPLETED, 숫자를 따로 적지 않음) */
+const MISSION_POINTS = POINT_RULES.find((r) => r.type === 'MISSION_COMPLETED')?.amount ?? 0
+
+/**
+ * 다음 꾸미기까지(#미니룸이슈 47, #1096): 지금 보는 탭(화면 테마·캐릭터·옷 입히기)의 아직 안 연·파는 꾸미기만 본다.
+ * - 그 탭에 지금 포인트로 열 수 있는 것이 있으면 막대 대신 "지금 열 수 있는 꾸미기 N개" 한 줄(카드의 연두 꼬리표와 같은 것)
+ * - 없으면 가장 싼 것(값이 같으면 목록에서 먼저인 것)까지 남은 포인트 막대와 미션 수
+ *   미션 수 = 남은 포인트 ÷ 미션 하나 포인트(올림). 다른 방법(되돌아보기·개근 등)으로도 쌓이니 "쯤"을 붙인 어림이다
+ * - 그 탭을 다 열었으면 축하 한 줄. 잔액·목록을 모르면 아무것도 안 그린다
+ */
+function NextUnlock({ shop, tab }: { shop: LookShop; tab: CustomizeTab }) {
+  const { catalog, balance } = shop
+  if (!catalog || balance === undefined) return null
+  const left = tabOrder(catalog, tab).filter((i) => !i.unlocked && i.onSale && i.pricePoints > 0)
+  if (!left.length) return <p className="st-next-unlock is-done" role="status">이 화면 꾸미기를 모두 열었어요. 멋져요!</p>
+  const ready = left.filter((i) => i.pricePoints <= balance).length
+  if (ready) return <p className="st-next-unlock is-ready">지금 열 수 있는 꾸미기 <b>{ready}개</b> · '열 수 있어요' 표시를 눌러 봐</p>
+  // sort는 안정 정렬이라 값이 같으면 목록 차례가 남는다
+  const next = [...left].sort((a, b) => a.pricePoints - b.pricePoints)[0]
+  const need = next.pricePoints - balance
+  const missions = MISSION_POINTS > 0 ? Math.ceil(need / MISSION_POINTS) : null
+  return (
+    <div className="st-next-unlock">
+      <p>다음 꾸미기 <b>{itemName(next)}</b>까지 <b>{won(need)}포인트</b>{missions !== null && <> · 미션 <b>{missions}개</b>쯤</>}</p>
+      <div className="st-next-bar" role="progressbar" aria-label={`다음 꾸미기 ${itemName(next)}까지`} aria-valuemin={0} aria-valuemax={next.pricePoints} aria-valuenow={balance}
+        aria-valuetext={`${won(next.pricePoints)}포인트 가운데 ${won(balance)}포인트`}>
+        <span style={{ width: `${Math.min(100, (balance / next.pricePoints) * 100)}%` }} />
       </div>
     </div>
   )
@@ -283,6 +342,7 @@ function CustomizeTabs({ shop, picks, tab, onTab }: { shop: LookShop; picks: Pic
         <p className="st-points-pill" role="status">{shop.balance !== undefined ? `내 포인트 ${won(shop.balance)}`
           : shop.points.isPending ? '포인트를 확인하고 있어요.' : '포인트를 확인하지 못했어요.'}</p>
       </div>
+      <NextUnlock shop={shop} tab={tab} />
       <LookLoadState shop={shop} />
       <div id="custom-panel" role="tabpanel" className="st-custom-panel" aria-labelledby={`custom-tab-${tab}`}>
         <section aria-labelledby={`pick-${tab}`} className="st-custom-list">
@@ -291,8 +351,10 @@ function CustomizeTabs({ shop, picks, tab, onTab }: { shop: LookShop; picks: Pic
         </section>
       </div>
       <div className="st-custom-action">
-        <span><b>{action.title}</b><small>{action.note}</small></span>
-        <button type="button" className="st-custom-go" data-using={action.using} disabled={!action.ready} onClick={action.run}>{action.label}</button>
+        <span><b>{action.title}</b><small id={action.short ? 'custom-go-short' : undefined}>{action.short ?? action.note}</small></span>
+        {action.short
+          ? <button type="button" className="st-custom-go" aria-disabled="true" aria-describedby="custom-go-short">{action.label}</button>
+          : <button type="button" className="st-custom-go" data-using={action.using} disabled={!action.ready} onClick={action.run}>{action.label}</button>}
       </div>
       <UnlockConfirm shop={shop} />
       {!shop.confirming && <p className="st-meta st-custom-note">한 번 열면 계속 쓸 수 있어요. 쓴 포인트는 돌려받을 수 없어요.</p>}
@@ -311,7 +373,7 @@ function Preview({ shop, picks, tab }: { shop: LookShop; picks: Picks; tab: Cust
         <div className="st-custom-preview-box st-preview-home" style={frame}>
           <div className="st-preview-paper">
             <p className="st-preview-head"><b>{th.sub}</b><span><em>홈</em><i>내 방</i></span></p>
-            {/* 홈 장면과 같은 틀(3:2)·그림(10:8)·자리·비율(homeScene.ts): 캐릭터가 테마마다 발판 가운데에 선다 */}
+            {/* 홈 장면과 같은 틀·그림 비율 5:4(#1110 v3)·자리·비율(homeScene.ts): 캐릭터가 테마마다 발판 가운데에 선다 */}
             <div className="st-preview-scene">
               <div className="st-preview-art">
                 <img src={`/student-assets/home/${th.id}.jpg`} alt="" />
@@ -322,7 +384,7 @@ function Preview({ shop, picks, tab }: { shop: LookShop; picks: Picks; tab: Cust
             </div>
           </div>
         </div>
-        <p className="st-meta">이 테마를 쓰면 바깥 테두리와 홈 그림이 같이 바뀌어요.</p>
+        <p className="st-meta">이 테마를 쓰면 홈 그림이 바뀌어요.</p>
       </>
     )
 

@@ -52,7 +52,7 @@ def run(
 def state(intent: str, empty: bool = False, **extra) -> dict:
     return {
         "request": REQUEST,
-        "prompt_version": "analysis@5",
+        "prompt_version": "analysis@6",
         "intent": intent,
         "computation": compute(intent, records(empty), SCOPE),
         **extra,
@@ -116,6 +116,88 @@ def test_pinned_conversation_guides_other_days_to_new_conversation() -> None:
     assert update["clarification"].message == understand.PINNED_PERIOD_MESSAGE.format(
         day=PERIOD["from"]
     )
+
+
+def asked(start: str | None, end: str | None) -> Classification:
+    return Classification.model_validate(
+        {"intent": "COUNT", "scopeIssue": "DIFFERENT_PERIOD", "askedFrom": start, "askedTo": end}
+    )
+
+
+def test_different_period_offers_only_the_asked_period() -> None:
+    # 질문한 기간을 고를 버튼 하나. 골라 둔 기간 그대로는 같은 되묻기가 반복돼 주지 않음 (#1123)
+    update, _ = run(
+        understand.classify, {"request": REQUEST}, FakeLlm(asked("2026-10-26", "2026-11-01"))
+    )
+    clarification = update["clarification"].model_dump(by_alias=True, mode="json")
+    assert clarification == {
+        "reason": "DIFFERENT_PERIOD",
+        "message": understand.PERIOD_OPTION_MESSAGE.format(start="2026-10-20", end="2026-10-26"),
+        "current": {"childId": STUDENT, **PERIOD},
+        "options": [
+            {
+                "label": "2026-10-26 ~ 2026-11-01 기록 보기",
+                "scope": {"childId": STUDENT, "from": "2026-10-26", "to": "2026-11-01"},
+            }
+        ],
+    }
+
+
+def test_asked_period_equal_to_scope_is_answered() -> None:
+    # 선택지를 눌러 그 기간으로 다시 물었는데 LLM이 또 DIFFERENT_PERIOD라고 해도 되묻지 않음
+    update, _ = run(understand.classify, {"request": REQUEST}, FakeLlm(asked(*PERIOD.values())))
+    assert "clarification" not in update
+    assert update["intent"] == "COUNT"
+
+
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [
+        (None, None),
+        ("2026-10-26", None),
+        ("2026-11-01", "2026-10-26"),
+        ("2026-10-28", "2026-11-03"),
+    ],
+)
+def test_unusable_asked_period_keeps_the_notice_without_options(start, end) -> None:
+    # 날짜를 못 정함·한쪽만·순서 뒤바뀜·전부 오늘(10-27) 뒤면 선택지 없이 기존 안내
+    update, _ = run(understand.classify, {"request": REQUEST}, FakeLlm(asked(start, end)))
+    clarification = update["clarification"]
+    assert clarification.options == []
+    assert clarification.message == understand.CLARIFY_MESSAGES["DIFFERENT_PERIOD"]
+
+
+def test_pinned_conversation_offers_the_asked_period_for_a_new_conversation() -> None:
+    day = PERIOD["from"]
+    llm = FakeLlm(asked("2026-10-13", "2026-10-19"))
+    update, _ = run(understand.classify, {"request": pinned_request(day, "지난주는?")}, llm)
+    clarification = update["clarification"]
+    assert clarification.message == understand.PINNED_OPTION_MESSAGE.format(day=day)
+    assert [o.scope.model_dump(by_alias=True, mode="json") for o in clarification.options] == [
+        {"childId": STUDENT, "from": "2026-10-13", "to": "2026-10-19"}
+    ]
+
+
+def test_other_issues_never_get_period_options() -> None:
+    llm = FakeLlm(
+        Classification.model_validate(
+            {
+                "intent": "COUNT",
+                "scopeIssue": "UNCLEAR",
+                "askedFrom": "2026-10-01",
+                "askedTo": "2026-10-05",
+            }
+        )
+    )
+    update, _ = run(understand.classify, {"request": REQUEST}, llm)
+    assert update["clarification"].options == []
+
+
+def test_classify_prompt_asks_for_the_asked_period() -> None:
+    llm = FakeLlm(Classification(intent="COUNT", scope_issue="NONE"))
+    run(understand.classify, {"request": REQUEST}, llm)
+    assert "asked_from·asked_to" in llm.requests[0].system
+    assert llm.requests[0].output is Classification
 
 
 def pinned_request(day: str, question: str) -> AnalysisRequest:
@@ -293,7 +375,7 @@ def test_check_confirms_verified_draft() -> None:
     assert result.fallback is None
     assert [e.answer_id for e in result.evidence] == ["a-2"]
     assert result.versions.model == "fake-model"
-    assert result.versions.prompt == "analysis@5"
+    assert result.versions.prompt == "analysis@6"
     assert written == [status("숫자와 인용을 기록과 맞춰 보는 중")]
 
 

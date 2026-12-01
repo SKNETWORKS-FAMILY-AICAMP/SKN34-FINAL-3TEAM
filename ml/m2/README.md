@@ -91,7 +91,7 @@ uv run python scripts/train.py --model klue/roberta-large --dataset descriptive 
 uv run python scripts/ensemble.py --dataset descriptive --preds <preds.npz> <preds.npz>
 ```
 
-모든 스크립트는 `--data-dir`, `--out-dir` 등으로 경로를 바꿀 수 있다 (로컬·RunPod 공통).
+모든 스크립트는 `--data-dir`, `--out-dir` 등으로 경로를 바꿀 수 있다.
 
 ## 데이터
 

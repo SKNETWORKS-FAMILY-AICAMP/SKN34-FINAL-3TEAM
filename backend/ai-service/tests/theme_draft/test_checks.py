@@ -187,14 +187,24 @@ THEME_CASES: list[tuple[str, Callable[[], dict], list[str]]] = [
     ("target empty", themed(target=""), ["REQUIRED"]),
     ("title too long", themed(title="가" * 21), ["LENGTH"]),
     ("intro too long", themed(intro="가" * 201), ["LENGTH"]),
-    ("no characters", themed(characters=[]), ["CHARACTERS"]),
+    # #779: 자막 말하는 사람(지호)이 인물 목록에 없어도 그 컷 장면에 나오면 말할 수 있어(공개 때
+    # 처음 나오는 사람, 2026-11-24) CHARACTERS만 나옴
+    (
+        "no characters",
+        themed(characters=[]),
+        ["CHARACTERS"],
+    ),
     (
         "four characters",
         themed(characters=[{"name": f"아이{i}", "look": "모습"} for i in range(4)]),
         ["CHARACTERS"],
     ),
     ("character without look", themed(characters=[{"name": "지호", "look": ""}]), ["CHARACTERS"]),
-    ("mungchi as character", themed(characters=[{"name": "뭉치", "look": "솜"}]), ["CHARACTERS"]),
+    (
+        "mungchi as character",
+        themed(characters=[{"name": "뭉치", "look": "솜"}]),
+        ["CHARACTERS"],
+    ),
     ("candidate color word", edit(lambda t: _rename(t, "창고", "빨간창고")), ["CANDIDATES"]),
     ("candidate one char", edit(lambda t: _rename(t, "창고", "샘")), ["CANDIDATES"]),
     ("days out of order", edit(lambda t: t["days"].reverse()), ["DAYS"]),
@@ -318,7 +328,7 @@ THEME_CASES: list[tuple[str, Callable[[], dict], list[str]]] = [
     ("cut action empty", edit(lambda t: t["outroCuts"][1].update(action=" ")), ["REQUIRED"]),
     (
         "answer in intro caption",
-        edit(lambda t: t["introCuts"][3].update(caption="텃밭에 있을까?")),
+        edit(lambda t: t["introCuts"][5].update(caption="뭉치: 텃밭에 있을까?")),
         ["ANSWER_LEAK"],
     ),
     (
@@ -328,18 +338,19 @@ THEME_CASES: list[tuple[str, Callable[[], dict], list[str]]] = [
     ),
     (
         "answer in outro cut is fine",
-        edit(lambda t: t["outroCuts"][2].update(caption="텃밭이었어!")),
+        edit(lambda t: t["outroCuts"][2].update(caption="지호: 텃밭이었어!")),
         [],
     ),
-    # 시작 콘티 뭉치 표정: 1·2(평소 모습·사건)는 뭉치가 없어 none, 3·4(출동·도착)는 none이 아님
+    # 뭉치 표정: 뭉치가 나오지 않는 컷(#779 6컷 틀 시작 1·2·3, 종료 3·5)은 none, 나오는 컷은 none이
+    # 아님
     (
         "mungchi in intro cut 1",
         edit(lambda t: t["introCuts"][0].update(mungchiMood="smile")),
         ["CUT_MOOD"],
     ),
     (
-        "mungchi missing in intro cut 3",
-        edit(lambda t: t["introCuts"][2].update(mungchiMood="none")),
+        "mungchi missing in intro cut 4",
+        edit(lambda t: t["introCuts"][3].update(mungchiMood="none")),
         ["CUT_MOOD"],
     ),
     (
@@ -348,7 +359,7 @@ THEME_CASES: list[tuple[str, Callable[[], dict], list[str]]] = [
         ["CUT_MOOD"],
     ),
     (
-        # 종료 콘티는 4컷 모두 뭉치가 나옴(그림이 항상 뭉치를 그려서, 점검 C9)
+        # 뭉치가 나오는 종료 컷(#779 6컷 틀 2 = 뭉치 혼자 달림)은 none이 아님
         "outro cut without mungchi",
         edit(lambda t: t["outroCuts"][1].update(mungchiMood="none")),
         ["CUT_MOOD"],
@@ -357,7 +368,7 @@ THEME_CASES: list[tuple[str, Callable[[], dict], list[str]]] = [
     # (실측 2026-11-11: 그런 컷에서 영상에 팔·다리가 생기거나 확대돼 잘림)
     (
         "mungchi hands over target",
-        edit(lambda t: t["outroCuts"][2].update(action="뭉치가 지호에게 보리를 건넨다")),
+        edit(lambda t: t["outroCuts"][5].update(action="뭉치가 지호에게 보리를 건넨다")),
         ["CUT_ACTION"],
     ),
     (
@@ -367,7 +378,7 @@ THEME_CASES: list[tuple[str, Callable[[], dict], list[str]]] = [
     ),
     (
         "mungchi jumps in scene",
-        edit(lambda t: t["introCuts"][3].update(scene="뭉치가 길모퉁이에서 뛰며 웃는다")),
+        edit(lambda t: t["introCuts"][4].update(scene="뭉치가 길모퉁이에서 뛰며 웃는다")),
         ["CUT_ACTION"],
     ),
     (
@@ -393,14 +404,27 @@ THEME_CASES: list[tuple[str, Callable[[], dict], list[str]]] = [
         ["CUT_ACTION"],
     ),
     (
+        # 사람이 손을 쓰는 것은 되지만 공중 손짓(손 흔들기·손뼉)은 사람도 안 됨(#779 사용자 결정
+        # 2026-11-19, 코드 검사는 재검토 2026-11-20)
         "person gestures while mungchi watches",
-        edit(lambda t: t["outroCuts"][2].update(action="뭉치 곁에서 지호가 손을 흔든다")),
+        edit(lambda t: t["outroCuts"][2].update(action="뭉치 곁에서 지호가 상자를 가리킨다")),
+        [],
+    ),
+    (
+        # 공중 손짓은 뭉치가 함께 나오는 컷만 막음(설계 v2 2026-11-23: 사람만 나오는 컷은 손뼉 됨)
+        "person air gesture",
+        edit(lambda t: t["outroCuts"][5].update(action="뭉치 곁에서 지호가 손을 흔든다")),
+        ["CUT_ACTION"],
+    ),
+    (
+        "person claps in people-only cut",
+        edit(lambda t: t["outroCuts"][4].update(action="지호가 손뼉을 치며 폴짝 뛴다")),
         [],
     ),
     (
         # 시작 1·2컷은 뭉치가 없어 손 동작은 보지 않음(다가오기만 봄)
         "hands fine in intro cut without mungchi",
-        edit(lambda t: t["introCuts"][0].update(action="모두 함께 손을 흔든다")),
+        edit(lambda t: t["introCuts"][0].update(action="모두 함께 상자를 들어 올린다")),
         [],
     ),
     # 증거 발견 줄·수사 연결 문장: 필수·길이, 단서 결론(허용 값)·후보·정답 금지
@@ -521,8 +545,8 @@ def test_text_at_and_set_text_at_paths() -> None:
     assert theme["outroCuts"][1]["caption"] == "새 문구" and theme["title"] == "새 제목"
     assert checks.text_at(theme, "outroCuts2.caption") == "새 문구"
     assert (checks.text_max("WED.clue"), checks.text_max("introCuts1.caption")) == (40, 30)
-    checks.set_text_at(theme, "outroCuts3.action", "뭉치가 곁에서 통통 튄다")
-    assert theme["outroCuts"][2]["action"] == "뭉치가 곁에서 통통 튄다"
+    checks.set_text_at(theme, "outroCuts3.action", "뭉치가 곁에서 몸을 살짝 흔든다")
+    assert theme["outroCuts"][2]["action"] == "뭉치가 곁에서 몸을 살짝 흔든다"
     assert checks.text_max("outroCuts3.action") == checks.CUT_TEXT_MAX
 
 
@@ -704,7 +728,7 @@ def say(text: str, speaker: str = "지호") -> list[dict[str, str]]:
 
 
 def four(text: str, speaker: str = "지호") -> list[dict[str, str]]:
-    """기본 대화 4줄 중 첫 줄만 바꾼 대화 줄(#782 테마 짜임: 모든 학년 4~5줄)."""
+    """기본 대화 4줄 중 첫 줄만 바꾼 대화 줄(모든 학년 2~6줄, 사용자 결정 2026-11-29)."""
     base = [x.model_dump() for x in dialogue().lines]
     return [{"speaker": speaker, "text": text}, *base[1:]]
 
@@ -713,8 +737,11 @@ DIALOGUE_CASES: list[tuple[str, str, Callable[[], dict], list[str]]] = [
     ("valid mon", "MON", lambda: dlg(), []),
     ("valid fri", "FRI", lambda: dlg(), []),
     ("five lines ok", "TUE", lambda: dlg(lines=say("응") + four("가자")), []),
-    ("too many lines", "TUE", lambda: dlg(lines=say("응") * 2 + four("가자")), ["LINE_COUNT"]),
-    ("too few lines", "MON", lambda: dlg(lines=four("가자")[1:]), ["LINE_COUNT"]),
+    # 사용자 결정 2026-11-29: 모든 학년 2~6줄
+    ("six lines ok", "TUE", lambda: dlg(lines=say("응") * 2 + four("가자")), []),
+    ("two lines ok", "MON", lambda: dlg(lines=four("가자")[2:]), []),
+    ("too many lines", "TUE", lambda: dlg(lines=say("응") * 3 + four("가자")), ["LINE_COUNT"]),
+    ("too few lines", "MON", lambda: dlg(lines=four("가자")[3:]), ["LINE_COUNT"]),
     ("unknown speaker", "MON", lambda: dlg(lines=four("여기야", "할머니")), ["SPEAKER"]),
     # 단서는 미션을 마친 뒤 보여 주므로 대화 줄이 그날 허용 값을 말하면 안 됨
     (
@@ -794,7 +821,7 @@ def test_hook_problems_catch_answer_example_and_clue_conclusion() -> None:
     assert checks.hook_problems(theme, "FRI", HOOK["FRI"], draft_of("ANALYZE"), overlap) == []
     early = checks.hook_problems(theme, "FRI", "흙 자국을 풀려면 도와줄래?", draft_of(), overlap)
     assert early == ["CLUE_EARLY 그날 단서 결론(허용 값 ['흙'])"]
-    example = "미끄러웠으니 천천히 걸어야 해. 도와줄래?"  # 예시 답과 12자 넘게 겹침
+    example = "나비를 쫓았으니, 산책 손님도 봤을 거야. 도와줄래?"  # 예시 답과 12자 넘게 겹침
     assert checks.hook_problems(theme, "FRI", example, draft_of(), overlap) == [
         "LEAK EXAMPLE_ANSWER"
     ]
@@ -921,12 +948,12 @@ def test_elimination_summary_follows_table() -> None:
 
 def test_dialogue_lines_are_model_lines_only() -> None:
     """대화는 모델이 쓴 줄 그대로(#782 테마 짜임: 끝에 증거 발견 줄·수사 연결 문장을 붙이지 않음),
-    단서·앞 요일 요약 줄은 없음. 줄 수는 모든 학년 4~5줄."""
+    단서·앞 요일 요약 줄은 없음. 줄 수는 모든 학년 2~6줄(사용자 결정 2026-11-29)."""
     theme = valid_theme()
     lines = checks.dialogue_lines(dlg())
     assert lines == [x.model_dump() for x in dialogue().lines] and len(lines) == 4
     assert not any(x["clue"] in y["text"] for x in theme["days"] for y in lines)
-    assert set(checks.DIALOGUE_LINES.values()) == {(4, 5)}
+    assert set(checks.DIALOGUE_LINES.values()) == {(2, 6)}
 
 
 # ---------------------------------------------------------------- 검토·응답
@@ -1221,6 +1248,8 @@ def test_repair_logic_adds_answer_value_when_many_days_exclude_answer() -> None:
         if r.startswith(("LOGIC", "CONDITION"))
     ]
     for d in broken["days"]:
+        if checks.is_story(d["condition"]):  # #971 설계 v2: 수리가 HINT 대신 사건 단서로 바꿈
+            continue
         assert table[d["condition"]["feature"]][answer] in d["condition"]["allowed"]
 
 

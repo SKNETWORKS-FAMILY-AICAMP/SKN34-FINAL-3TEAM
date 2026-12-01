@@ -5,7 +5,7 @@
   학생 vs 전문가 평균 / 학생 vs 교사 / 교사 vs 전문가 평균 / 전문가1 vs 전문가2
 학생은 D①(증류 없음)과 증류 모델 두 개를 나란히 낸다. 숫자만 출력(글 내용 없음).
 
-사용 (Pod, /workspace/m2):
+사용 (ml/m2 폴더에서):
   uv run python scripts/compare_targets.py
 """
 

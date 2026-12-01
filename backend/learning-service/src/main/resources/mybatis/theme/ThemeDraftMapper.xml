@@ -167,6 +167,14 @@
         ORDER BY created_at
     </select>
 
+    <!-- #971 반복 막기: 그 학년 지난 주마다 초안 하나(채택한 것 먼저, 없으면 최근 것). 버린·실패 초안 뺌 -->
+    <select id="findRecentOutputs" resultMap="draft" flushCache="true" useCache="false">
+        SELECT DISTINCT ON (week_start) <include refid="columns"/> FROM theme_draft
+        WHERE grade = #{grade} AND week_start &gt;= #{from} AND week_start &lt; #{until}
+          AND status IN ('READY', 'ADOPTED') AND output IS NOT NULL
+        ORDER BY week_start DESC, (status = 'ADOPTED') DESC, created_at DESC
+    </select>
+
     <select id="findWeekInputs" resultType="com.sagomungchi.learning.theme.domain.ThemeDraftInput" flushCache="true" useCache="false">
         SELECT input FROM theme_draft WHERE week_start = #{weekStart} ORDER BY created_at
     </select>
@@ -189,6 +197,7 @@
     <update id="saveAttempt">
         UPDATE theme_draft
         SET status = #{d.status}, attempts = #{d.attempts},
+            input = #{d.input,typeHandler=com.sagomungchi.learning.theme.repository.ThemeDraftInputTypeHandler,jdbcType=OTHER},
             check_results = #{d.checkResults,typeHandler=com.sagomungchi.learning.theme.repository.ThemeFailuresTypeHandler,jdbcType=OTHER},
             output = #{d.output,typeHandler=com.sagomungchi.learning.theme.repository.ThemeDraftOutputTypeHandler,jdbcType=OTHER},
             failure_code = #{d.failureCode,jdbcType=VARCHAR},

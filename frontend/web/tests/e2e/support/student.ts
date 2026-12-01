@@ -8,14 +8,21 @@ export async function loginStudent(browser: Browser, parentPage: Page, nickname:
   { keepTour = false }: { keepTour?: boolean } = {}):
   Promise<{ context: BrowserContext; page: Page }> {
   await parentPage.getByRole('link', { name: '기기·PIN', exact: true }).click()
-  const pin = parentPage.getByRole('form', { name: `${nickname} PIN`, exact: true })
+  await parentPage.getByRole('button', { name: `${nickname} PIN 관리`, exact: true }).click()
+  const pinDialog = parentPage.getByRole('dialog', { name: `${nickname} PIN 관리`, exact: true })
+  const pin = pinDialog.getByRole('form', { name: `${nickname} PIN`, exact: true })
   await pin.getByLabel(`${nickname} 새 PIN`, { exact: true }).fill('4831')
   await pin.getByLabel(`${nickname} 새 PIN 확인`, { exact: true }).fill('4831')
   await pin.getByRole('button', { name: 'PIN 정하기', exact: true }).click()
-  await expect(pin.getByRole('status')).toContainText('PIN을 저장했습니다.')
+  await expect(pinDialog).toBeHidden()
+  await expect(parentPage.getByRole('status')).toContainText(`${nickname}의 PIN을 저장했습니다.`)
+  await expect(parentPage.getByRole('button', { name: `${nickname} PIN 관리`, exact: true })).toBeFocused()
+  await parentPage.getByRole('button', { name: '기기 연결', exact: true }).click()
+  const pairingDialog = parentPage.getByRole('dialog', { name: '새 학습 기기 연결', exact: true })
   const pairing = parentPage.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname.endsWith('/student-devices/pairings'))
-  await parentPage.getByRole('button', { name: '등록 코드 만들기', exact: true }).click()
+  await pairingDialog.getByRole('button', { name: '등록 코드 만들기', exact: true }).click()
   const { pairingCode } = await (await pairing).json()
+  await pairingDialog.getByRole('button', { name: '창 닫기', exact: true }).click()
   const context = await browser.newContext({ baseURL: new URL(parentPage.url()).origin })
   const page = await context.newPage()
   await page.goto('/student/login?code=' + encodeURIComponent(pairingCode))
@@ -102,16 +109,19 @@ async function writeAnswer(page: Page, text: string) {
  * llm-stub이 모든 요소를 답변 원문 인용으로 돌려주므로 정답 판정, 되묻기 질문은 llm-stub GeneratedQuestion 고정 문장이다.
  */
 export async function solveNarrative(page: Page, answer: string, { followup }: { followup?: string } = {}) {
-  const checked = page.getByText('정답을 확인했어요.')
+  // #1110: 되묻기 없이 정답으로 끝나면 큰 제목 "정답이야!"(되묻기가 있으면 칭찬 한 줄 "정답을 확인했어요.")
+  const checked = page.getByText(/^(정답을 확인했어요\.|정답이야!)$/)
   await writeAnswer(page, answer)
   await page.getByRole('button', { name: '다 썼어요' }).click()
   await expect(checked).toBeVisible({ timeout: 60_000 })
   if (followup) {
-    await page.getByRole('button', { name: '질문에 답하기' }).click()
-    await expect(page.getByText('한 걸음 더', { exact: true }).first()).toBeVisible()
+    // #1110 B: 다른 화면으로 가지 않고 피드백 아래 바로 이어 쓰기 칸에서 쓰고 보낸다(되묻기 종류 꼬리표는 칸 제목으로 옮김,
+    // 모든 요소를 찾았으면 제목은 되묻기 종류 "한 걸음 더")
     await expect(page.getByText('그렇게 생각한 까닭을 한 가지 더 이야기해 줄래요?').first()).toBeVisible()
-    await writeAnswer(page, followup)
-    await page.getByRole('button', { name: '더해서 보내기' }).click()
+    const reply = page.locator('#sw-inline-text')
+    await expect(page.locator('.sw-inline-title')).toHaveText('한 걸음 더')
+    await reply.fill(followup)
+    await page.getByRole('button', { name: '뭉치에게 보내기' }).click()
     // 피드백 상태 칸은 마지막 답 하나만 보여 준다: 덧붙인 답이 생긴 뒤 다시 정답 확인
     await expect(page.getByText(/덧붙인 답 1/)).toBeVisible()
     await expect(checked).toBeVisible({ timeout: 60_000 })
@@ -121,7 +131,8 @@ export async function solveNarrative(page: Page, answer: string, { followup }: {
   await expect(page.getByRole('heading', { name: /(정답|예시 답)과 비교해 보세요/ })).toBeAttached()
   await expect(page.getByRole('group', { name: '마무리 체크리스트' })).toBeVisible()
   await page.getByRole('button', { name: '보통이에요' }).click()
-  await page.getByRole('button', { name: '미션 완료하기' }).click()
+  // #1133: 이번 주 테마 문제를 처음 풀면 버튼이 "미션 완료하고 단서 받기"(다시 풀기·더 풀어 보기는 "미션 완료하기")
+  await page.getByRole('button', { name: /^미션 완료(하기|하고 단서 받기)/ }).click()
   // 미션 완료 화면(#807)에서 내 공책으로
   await page.getByRole('dialog', { name: '미션 완료!' }).getByRole('button', { name: '내 공책 보기' }).click()
   await page.waitForURL('**/student/journal**')

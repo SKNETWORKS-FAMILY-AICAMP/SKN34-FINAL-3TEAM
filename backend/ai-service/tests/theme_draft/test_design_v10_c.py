@@ -221,7 +221,7 @@ def test_future_events_are_read_from_the_intro() -> None:
 def test_event_later_clue_and_material_are_field_fixed() -> None:
     """5차 hand5 '대회에서 눈으로 직접 본', 7차 hand5 '대회장 안으로 간 시각'."""
     for key, text in (
-        ("clue", "내가 대회에서 눈으로 직접 본 할머니 떡은 잿빛이 아니었어!"),
+        ("clue", "내가 대회에서 눈으로 직접 본 할머니 떡은 회색빛이 아니었어!"),
         ("clue", "내 일지엔 그날 할머니의 떡이 대회장 안으로 간 시각이 적혀 있어!"),
         ("missionMaterial", "떡집 사장님의 말: 대회 날 떡 상자를 들고 무대 옆을 지나갔어요."),
     ):
@@ -229,10 +229,10 @@ def test_event_later_clue_and_material_are_field_fixed() -> None:
         assert bad and checks.fix_targets(bad) == {f"MON.{key}": bad}, text
     # 앞일 뜻·날짜·곳 이름은 됨
     for text in (
-        "대회에 낼 떡을 만들 때 내가 본 색은 잿빛이 아니었어!",
-        "대회 준비로 바쁜 할머니 떡은 잿빛이 아니었어!",
-        "대회 날짜를 적던 내가 본 떡은 잿빛이 아니었어!",
-        "대회장 앞 골목에서 내가 본 떡은 잿빛이 아니었어!",
+        "대회에 낼 떡을 만들 때 내가 본 색은 회색빛이 아니었어!",
+        "대회 준비로 바쁜 할머니 떡은 회색빛이 아니었어!",
+        "대회 날짜를 적던 내가 본 떡은 회색빛이 아니었어!",
+        "대회장 앞 골목에서 내가 본 떡은 회색빛이 아니었어!",
     ):
         assert not checks.event_later_hits(food_theme(), text), text
     # 앞으로의 행사가 없는 테마는 보지 않음(비밀 재료는 토요일 잔치·대회를 늘 앞일로)
@@ -293,3 +293,13 @@ def test_when_clue_saying_the_time_was_written_is_time_word() -> None:
     other = day_with(valid_theme(), "MON", clue="내가 본 보리 발자국은 젖어 있었고 그 시각도 봤어.")
     assert not reasons(other, "TIME_WORD")  # 시간 탐정만
     assert "'시각'·'몇 시'" in families.WHEN.rules
+
+
+def test_origin_object_other_subject_with_i_particle_is_not_the_child() -> None:
+    """r971-week3i wk1g6: '지호는 관리실 직원이 주운 …'에서 받침 뒤 주어 '이'를 몰라 아이를 주어로
+    잡아 INTRO_FOUND 오탐 → 고쳐 쓴 시작 이야기가 '손댄 적 없음'을 되풀이. 아이가 주운 말은 그대로
+    잡는다."""
+    text = "지호는 관리실 직원이 운동장에서 주운 털장갑을 바라보았어요."
+    assert not reasons({**origin_theme(), "intro": text}, "INTRO_FOUND")
+    picked = "지호는 같이 놀던 운동장에서 털장갑을 주웠어요."
+    assert reasons({**origin_theme(), "intro": picked}, "INTRO_FOUND")

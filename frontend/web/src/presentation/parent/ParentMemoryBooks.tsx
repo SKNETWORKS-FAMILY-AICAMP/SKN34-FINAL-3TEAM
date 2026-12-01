@@ -1,10 +1,10 @@
-import { BookOpen, Check, Download, Lock } from 'lucide-react'
+import { ArrowRight, BookOpen, Check, Download, Lock } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { openDownload } from '../../data/memoryBook/api.ts'
 import { useCreateMemoryBook, useMemoryBookDownload, useMemoryBookRounds, useReadTogether } from '../../data/memoryBook/queries.ts'
 import type { Child } from '../../domain/classroom.ts'
-import { memoryBookFailedReason, memoryBookFailure, memoryBookLockedNotice, memoryBookShelfLocked, readTogetherLabel } from '../../domain/memoryBook.ts'
+import { MEMORY_BOOK_SAMPLE_PDF, memoryBookFailedReason, memoryBookFailure, memoryBookLockedNotice, memoryBookShelfLocked, readTogetherLabel } from '../../domain/memoryBook.ts'
 import type { MemoryBookRoundItem } from '../../domain/memoryBook.ts'
 import { weekLabel } from '../../domain/retention.ts'
 
@@ -14,15 +14,22 @@ const SHELF_COLUMNS = 4
 /** 무료·프리미엄 비교표 자리(#998, 이용권·결제 화면 섹션 id). 책장 잠금 안내가 여기로 간다(user-flow #997) */
 const comparePath = (childId: string) => `/parent/billing?childId=${encodeURIComponent(childId)}#plan-compare`
 
-/** 책 표지: 회차 시작 그림이 있으면 그 그림, 없으면 테마 이름 첫 글자를 둔 빈 표지(꾸밈이라 읽지 않음) */
+/** 예시 그림책(PDF, #1131): 책을 아직 못 만드는 부모가 생김새를 미리 본다. 새 탭, 화면 읽기에는 지어낸 예시임을 함께 읽는다 */
+function SampleBookLink() {
+  return <a className="cj-secondary premium-compare-link" href={MEMORY_BOOK_SAMPLE_PDF} target="_blank" rel="noopener noreferrer">
+    예시 그림책 보기<span className="memory-shelf-sr"> (PDF, 지어낸 예시)</span>
+  </a>
+}
+
+/** Use the supplied image, or a readable title cover when no illustration exists. */
 function Cover({ round, lockedIssue }: { round: MemoryBookRoundItem; lockedIssue: boolean }) {
   const title = round.title || '이름 없는 테마'
   // 책처럼: 왼쪽 책등 띠, 아래쪽에 제목을 얹는다(제목은 화면 읽기에도 그대로 읽힘)
-  return <span className="memory-shelf-cover-wrap">
+  return <span className={`memory-shelf-cover-wrap${round.imageUrl ? '' : ' memory-shelf-text-cover'}`}>
     {round.imageUrl
       ? <img className="memory-shelf-cover" src={round.imageUrl} alt="" loading="lazy" />
-      : <span className="memory-shelf-cover memory-shelf-cover-blank" aria-hidden="true">{title.slice(0, 1)}</span>}
-    <strong className="memory-shelf-title">{title}</strong>
+      : <span className="memory-shelf-cover memory-shelf-cover-blank"><BookOpen size={28} aria-hidden="true" /><strong>{title}</strong></span>}
+    {round.imageUrl && <strong className="memory-shelf-title">{title}</strong>}
     {/* 무료라 발급이 잠긴 책: 책마다 문장을 반복하지 않고 표지 모서리 표시 하나로(화면 읽기는 "발급은 프리미엄") */}
     {lockedIssue && <span className="memory-shelf-badge"><Lock size={13} aria-hidden="true" /><span className="memory-shelf-sr">발급은 </span>프리미엄</span>}
     {/* 같이 읽은 책(#1026): 왼쪽 위, 자물쇠도 있으면(무료·보관 기간 지남) 한 줄 아래. 보관 기간이 지나도(EXPIRED) 이미 남긴 날짜는 보인다 */}
@@ -39,7 +46,8 @@ function Cover({ round, lockedIssue }: { round: MemoryBookRoundItem; lockedIssue
  * 아이 화면에는 없다(FN-DSH-01).
  */
 export function ParentMemoryBooks({ child }: { child: Child }) {
-  const rounds = useMemoryBookRounds(child.id)
+  const [page, setPage] = useState(0)
+  const rounds = useMemoryBookRounds(child.id, page)
   const create = useCreateMemoryBook(child.id)
   const download = useMemoryBookDownload(child.id)
   const readTogether = useReadTogether(child.id)
@@ -103,9 +111,7 @@ export function ParentMemoryBooks({ child }: { child: Child }) {
       <h2 id="parent-memory-books-h"><BookOpen size={20} aria-hidden="true" /> 추억 그림책</h2>
       <p>{!locked
         ? '아이가 한 주 테마를 모두 마쳐 받은 기념 액자마다, 그 주의 그림과 아이의 답을 엮은 그림책(PDF)을 발급할 수 있습니다.'
-        : items.length === 0
-          ? '아이가 한 주 테마를 모두 마쳐 받은 기념 액자가 책장에 꽂혀요. 최근 4주에는 새로 받은 액자가 없어요.'
-          : '아이가 한 주 테마를 모두 마쳐 받은 기념 액자가 책장에 꽂혀요. 무료 이용권에서는 최근 4주 표지를 볼 수 있어요.'}</p>
+        : '아이가 한 주 테마를 모두 마쳐 받은 기념 액자가 책장에 꽂혀요. 무료 이용권에서는 최근 4주 표지를 볼 수 있어요.'}</p>
       {rounds.isPending && <p role="status">불러오는 중입니다.</p>}
       {blocked && <p role="alert">{blocked}</p>}
       {/* 실패는 안내와 재시도를 먼저(user-flow 8절) */}
@@ -114,7 +120,9 @@ export function ParentMemoryBooks({ child }: { child: Child }) {
           회차 목록을 불러오지 못했습니다. <button type="button" disabled={rounds.isFetching} onClick={() => void rounds.refetch()}>다시 불러오기</button>
         </p>
       )}
-      {shelf && items.length === 0 && lockedCount === 0 && <p className="muted">아직 받은 기념 액자가 없습니다. 한 주 테마 다섯 문제를 모두 마치면 생깁니다.</p>}
+      {/* 유료 빈 책장은 예시 그림책 링크를 문장 뒤에(무료는 아래 안내 줄에 있음) */}
+      {shelf && items.length === 0 && lockedCount === 0 && <p className="muted">아직 받은 기념 액자가 없습니다. 한 주 테마 다섯 문제를 모두 마치면 생깁니다.{!locked && <> <SampleBookLink /></>}</p>}
+      {shelf && items.length === 0 && lockedCount > 0 && <p className="muted">최근 4주에는 새로 받은 액자가 없어요. 이전 회차의 액자 {lockedCount}개는 아래 잠긴 책으로 표시됩니다.</p>}
       {shelf && (items.length > 0 || lockedCount > 0) && (
         <ul className="memory-shelf" aria-label={locked ? '최근 4주 그림책 표지' : '그림책을 발급할 수 있는 회차'}>
           {items.map((round) => (
@@ -136,9 +144,15 @@ export function ParentMemoryBooks({ child }: { child: Child }) {
           ))}
         </ul>
       )}
+      {(page > 0 || shelf && shelf.totalElements > shelf.size) && <nav className="ws-actions" aria-label="그림책 책장 페이지">
+        <button type="button" disabled={page === 0 || rounds.isFetching} onClick={() => setPage(page - 1)}>이전 회차</button>
+        <span aria-live="polite">{page + 1}페이지</span>
+        <button type="button" disabled={rounds.isFetching || !!rounds.error || !shelf || (page + 1) * shelf.size >= shelf.totalElements}
+          onClick={() => setPage(page + 1)}>다음 회차</button>
+      </nav>}
       {shelf && locked && (
         <p className="memory-shelf-notice" role="note">
-          {memoryBookLockedNotice(lockedCount)} <Link to={comparePath(child.id)}>무료와 프리미엄 비교 보기</Link>
+          <span>{memoryBookLockedNotice(lockedCount)}</span><Link className="cj-secondary premium-compare-link" to={comparePath(child.id)}>프리미엄 혜택보기 <ArrowRight size={16} aria-hidden="true" /></Link><SampleBookLink />
         </p>
       )}
       {notice && <p role="alert">{notice}</p>}

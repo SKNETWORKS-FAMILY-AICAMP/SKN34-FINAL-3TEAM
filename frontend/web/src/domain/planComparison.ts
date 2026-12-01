@@ -31,9 +31,9 @@ function limited(product: Product, key: string, unit: string, featureKey?: strin
 }
 
 /** 이번 회차 그림책을 만들 수 없는 상품의 책장(무료, #999·#1000): 끝난 최근 4주 표지만 */
-export const MEMORY_BOOK_FREE = '최근 4주 표지 보기'
+export const MEMORY_BOOK_FREE = '표지만 · 최근 4주'
 /**
- * 추억 그림책 칸(#998 이슈 댓글 11/24 확정). 발급 안 되는 상품은 "최근 4주 표지 보기",
+ * 추억 그림책 칸(#998 이슈 댓글 11/24 확정). 발급 안 되는 상품은 "표지만 · 최근 4주"(#1131, 전 "최근 4주 표지 보기"는 혜택처럼 읽혀 바꿈),
  * 발급되는 상품은 "전체 보기 + 발급 하루 N권"(N = `limits.dailyMemoryBooks`, 상품 설명 `memoryBookLabel`과 같은 규칙:
  * 값이 없거나 잘못되면 숫자 없이 "전체 보기 + 발급", 0이면 발급 없이 "전체 보기").
  */
@@ -67,7 +67,7 @@ export function planComparison(free: Product, premium: Product): { price: { free
         both('주간 학습 수치'),
         paidOnly('한 주의 기록·이번 주 저녁 질문'),
         paidOnly('대표 답변 설명'),
-        row('리포트에 물어보기', p => limited(p, 'dailyConversations', '회')),
+        row('기록에 물어보기', p => limited(p, 'dailyConversations', '회')),
         row('추억 그림책', memoryBookCell, '한 주를 엮은 그림책'),
       ] },
     ],

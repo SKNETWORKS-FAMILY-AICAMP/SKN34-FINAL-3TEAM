@@ -43,3 +43,10 @@
 
 - 사용자 결정: 주간 서술·저녁 질문·대표 답변 상세 설명은 같은 LoRA Gemma 하나만 쓰고, 일반 LLM 설정이나 OpenAI 키가 있어도 리포트에 쓰지 않는다. 주소·설정 누락이나 장애는 실패로 처리하고 다른 모델로 대체하지 않는다(#733). 수치 리포트와 결정적 검증 실패 때의 템플릿 정책은 그대로
 - 당시에는 RunPod 엔드포인트(#751 키 `SAGOMUNGCHI_SLLM_SERVERLESS_GEMMA`·`..._KEY_GEMMA`)였고, #747(2026-11-18)부터 같은 LoRA를 SageMaker 실시간 엔드포인트로 부르며 RunPod 키와 콜드 대기용 시간 값(300·310·950초)은 지웠다. 지금 설정은 `REPORT_LLM_ENDPOINT`·`REPORT_LLM_COMPONENT`·`REPORT_LLM_REGION`(values, 비밀값 아님)과 report 대기 80·80·300초다([AI 보고서 24절](ai.md#24-리포트-gemma-sagemaker-호출-전환-747-2026-11-18))
+
+## 2026-11-29: sLLM 사용 근거와 학습 위치 표기 정리 (#1100)
+
+- sLLM 사용 근거(운영 기준): AI Hub 71818로 학습한 모델과 학생 글을 외부 LLM API(ChatGPT 등)로 보내지 않는다. 가중치를 자체 보유하고, 같은 계정·VPC의 서울 리전 SageMaker에서만 추론한다
+- 학습 위치 기록은 그대로 둔다: 초기 학습은 RunPod GPU Pod에서 했다(git 이력·`ml/sllm/results/`·이슈·PR 기록과 같음). Pod·네트워크 볼륨의 71818 원본·JSONL 가공본 잔여 여부 확인일은 #1100 댓글에 기록한다
+- `ml/sllm/scripts/`의 `/workspace/...` 기본값을 작업 폴더 기준 상대 경로(`data/`·`models/`·`outputs/`)로 바꾸고 "Pod 안에서만" 문구를 "학습 환경 안에서만"으로 고쳤다. `vllm_check.py`는 생성 원문 저장 위치를 `--samples-out`으로 받는다
+- API·계약·서비스 동작 변경은 없다. ai-service·report-service 호출, SageMaker 엔드포인트, 어댑터 파일은 그대로이고 재학습도 하지 않았다. 서울 리전(ap-northeast-2) 재학습은 후속 선택 사항

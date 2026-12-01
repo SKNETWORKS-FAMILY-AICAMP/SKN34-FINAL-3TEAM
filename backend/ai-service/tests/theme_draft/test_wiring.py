@@ -58,7 +58,8 @@ def test_configured_route_runs_graph_with_theme_llms(env: pytest.MonkeyPatch) ->
     assert status == 200 and body["failure"] is None
     assert body["versions"] == {"model": "gen-model", "prompt": "theme-draft@3"}
     assert len(body["missions"]) == 5 and len(body["dialogues"]) == 5
-    assert gen.count("GeneratedTheme") == 1 and review.count("GeneratedStoryReview") == 1
+    # #971 설계 v2: 마지막 글 검토 대신 요일 검토 5번
+    assert gen.count("GeneratedWeek") == 1 and review.count("GeneratedDayCheck") == 5
 
 
 def test_default_theme_models_differ() -> None:

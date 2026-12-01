@@ -36,10 +36,10 @@ class ThemeDraftRulesTest {
 
     @Test
     fun `자동 성취기준은 고른 유형은 그대로, 비운 유형은 최근 코드·이미 고른 코드를 빼고 교과 표에서 하나씩`() {
-        val korean = (1..8).map { standard("6국0$it-01", "국어") }
+        val korean = (1..8).map { standard("6국0$it-11", "국어") }
         val math = listOf(standard("6수01-01", "수학"), standard("6수01-02", "수학"))
         val chosen = ThemeMissionInput(ThinkingType.EVALUATE, InputType.ESSAY, listOf("6국01-01"))
-        val recent = listOf("6국02-01", "6국03-01", "6국04-01", "6수01-01")
+        val recent = listOf("6국02-11", "6국03-11", "6국04-11", "6수01-01")
 
         repeat(20) { seed ->
             val missions = ThemeDraftRules.autoStandards(grade, listOf(chosen), recent, pools(korean, math), Random(seed))!!
@@ -82,8 +82,10 @@ class ThemeDraftRulesTest {
 
     @Test
     fun `읽고 쓰기와 맞지 않는 성취기준은 학기 단계와 학년군 표에서 빠지고 관리자가 고르면 그대로 쓴다`() {
-        assertEquals(25, ThemeDraftRules.AUTO_EXCLUDED.size)
+        // #782 25개 + #971 사건과 이을 수 없는 29개(국어 태도 8·수학 식 규칙·내각 2·도형 19)
+        assertEquals(54, ThemeDraftRules.AUTO_EXCLUDED.size)
         assertEquals(13, ThemeDraftRules.AUTO_EXCLUDED.count { it.startsWith("4국01") || it.startsWith("6국01") }) // 듣기·말하기 전부
+        assertTrue("4국02-06" in ThemeDraftRules.AUTO_EXCLUDED && "6수03-19" in ThemeDraftRules.AUTO_EXCLUDED)
         val semesters = StandardSemesters(
             mapOf("4국01-05" to setOf("3-1"), "4국02-01" to setOf("3-1"), "4국02-02" to setOf("3-1"),
                 "4수03-07" to setOf("3-1"), "4수01-01" to setOf("3-1")),
@@ -107,38 +109,38 @@ class ThemeDraftRulesTest {
 
     @Test
     fun `이번 학기 후보가 최근 코드뿐이면 지난 학기 후보에서, 모든 단계가 최근 코드뿐이면 이번 학기에서 가장 오래전에 쓴 코드`() {
-        val now = (1..4).map { standard("4국0$it-02", "국어") } // 이번 학기
-        val earlier = now + (1..2).map { standard("4국0$it-01", "국어") } // 지난 학기까지
-        val math = listOf(standard("4수01-01", "수학"), standard("4수01-02", "수학"))
+        val now = (1..4).map { standard("4국0$it-12", "국어") } // 이번 학기
+        val earlier = now + (1..2).map { standard("4국0$it-11", "국어") } // 지난 학기까지
+        val math = listOf(standard("4수01-11", "수학"), standard("4수01-12", "수학"))
         val pools = mapOf("국어" to candidates(now, earlier), "수학" to candidates(math))
 
         // 이번 학기 국어 4개가 모두 최근 → 지난 학기 2개를 먼저, 나머지 두 유형은 이번 학기에서 가장 오래전에 쓴 것부터
-        val recent = listOf("4국03-02", "4수01-02", "4국01-02", "4국04-02", "4국02-02", "4국01-02") // 오래된 것부터, 4국01-02는 최근에 또 씀
+        val recent = listOf("4국03-12", "4수01-12", "4국01-12", "4국04-12", "4국02-12", "4국01-12") // 오래된 것부터, 4국01-02는 최근에 또 씀
         repeat(10) { seed ->
             val missions = ThemeDraftRules.autoStandards(ThemeGrade.G4, emptyList(), recent, pools, Random(seed))!!
             val korean = missions.filter { it.thinkingType != ThinkingType.SOLVE }.map { it.standardCodes.single() }
-            assertEquals(setOf("4국01-01", "4국02-01"), korean.take(2).toSet(), korean.toString()) // 분석하기·따져 보기: 최근이 아닌 지난 학기
-            assertEquals(listOf("4국03-02", "4국04-02"), korean.drop(2)) // 새로 만들기·돌아보기: 가장 오래전에 쓴 순(4국01-02는 마지막에 다시 써서 뒤)
-            assertEquals("4수01-01", missions[3].standardCodes.single()) // 최근이 아닌 것
+            assertEquals(setOf("4국01-11", "4국02-11"), korean.take(2).toSet(), korean.toString()) // 분석하기·따져 보기: 최근이 아닌 지난 학기
+            assertEquals(listOf("4국03-12", "4국04-12"), korean.drop(2)) // 새로 만들기·돌아보기: 가장 오래전에 쓴 순(4국01-02는 마지막에 다시 써서 뒤)
+            assertEquals("4수01-11", missions[3].standardCodes.single()) // 최근이 아닌 것
         }
         // 수학이 모두 최근이면 가장 오래전에 쓴 것
-        val allMath = ThemeDraftRules.autoStandards(ThemeGrade.G4, emptyList(), listOf("4수01-02", "4수01-01"), pools, Random(1))!!
-        assertEquals("4수01-02", allMath[3].standardCodes.single())
+        val allMath = ThemeDraftRules.autoStandards(ThemeGrade.G4, emptyList(), listOf("4수01-12", "4수01-11"), pools, Random(1))!!
+        assertEquals("4수01-12", allMath[3].standardCodes.single())
     }
 
     @Test
     fun `학기 단계가 최근 코드뿐이어도 학년군 표(위 학년 성취기준)로 넘어가지 않고, 학기 단계에 고를 코드가 없을 때만 학년군 표`() {
-        val now = (1..5).map { standard("4국0$it-01", "국어") } // 초3 1학기 = 배운 학기 전부
+        val now = (1..5).map { standard("4국0$it-11", "국어") } // 초3 1학기 = 배운 학기 전부
         val upper = (1..5).map { standard("4국0$it-09", "국어") } // 4학년에만 나오는 성취기준(학년군 표에만)
-        val math = listOf(standard("4수01-01", "수학"), standard("4수01-09", "수학"))
+        val math = listOf(standard("4수01-11", "수학"), standard("4수01-09", "수학"))
         val pools = mapOf("국어" to candidates(now, table = now + upper), "수학" to candidates(math.take(1), table = math))
-        val recent = listOf("4국05-01", "4국04-01", "4국03-01", "4국02-01", "4국01-01", "4수01-01") // 오래된 것부터
+        val recent = listOf("4국05-11", "4국04-11", "4국03-11", "4국02-11", "4국01-11", "4수01-11") // 오래된 것부터
 
         repeat(10) { seed ->
             val missions = ThemeDraftRules.autoStandards(ThemeGrade.G3, emptyList(), recent, pools, Random(seed))!!
             val korean = missions.filter { it.thinkingType != ThinkingType.SOLVE }.map { it.standardCodes.single() }
-            assertEquals(listOf("4국05-01", "4국04-01", "4국03-01", "4국02-01"), korean) // 위 학년 코드 대신 가장 오래전에 쓴 것부터
-            assertEquals("4수01-01", missions[3].standardCodes.single())
+            assertEquals(listOf("4국05-11", "4국04-11", "4국03-11", "4국02-11"), korean) // 위 학년 코드 대신 가장 오래전에 쓴 것부터
+            assertEquals("4수01-11", missions[3].standardCodes.single())
         }
         // 관리자가 학기 단계 국어를 다 지정했으면 그때만 학년군 표에서(최근이 아닌 것)
         val requested = listOf(ThemeMissionInput(ThinkingType.ANALYZE, InputType.NARRATIVE, now.map { it.code }))
@@ -283,6 +285,116 @@ class ThemeDraftRulesTest {
         assertEquals(listOf(ThemeDraftFixtures.CANDIDATES, ThemeDraftFixtures.ANSWER, "사라진 동물은 누구일까?", "FRI 단서"),
             listOf(story.candidates, story.answer, story.bigQuestion, story.answerClue))
         assertEquals(emptyList(), ThemeAnswerRules.errors(story, content.days)) // 관리자 저장 검사도 통과
+    }
+
+    @Test
+    fun `자동으로 고른 유형은 같은 학기 단계에서 후보를 더 붙여 최대 3개, 관리자가 고른 유형은 그대로 (#971)`() {
+        val korean = (1..8).flatMap { listOf(standard("6국0$it-11", "국어"), standard("6국0$it-12", "국어")) }
+        val math = listOf(standard("6수01-01", "수학"), standard("6수01-02", "수학"), standard("6수01-03", "수학"), standard("6수01-04", "수학"))
+        val chosen = ThemeMissionInput(ThinkingType.EVALUATE, InputType.ESSAY, listOf("6국01-01"))
+        val recent = listOf("6국02-11", "6수01-01")
+        repeat(10) { seed ->
+            val auto = ThemeDraftRules.autoStandards(grade, listOf(chosen), recent, pools(korean, math), Random(seed))!!
+            val missions = ThemeDraftRules.withCandidates(auto, listOf(chosen), recent, pools(korean, math), Random(seed))
+            assertEquals(chosen, missions[1]) // 관리자가 고른 유형은 그대로(후보 아님)
+            missions.filter { it.thinkingType != ThinkingType.EVALUATE }.forEachIndexed { i, m ->
+                assertEquals(3, m.standardCodes.size, m.toString())
+                assertTrue(m.candidate)
+                assertEquals(auto.filter { it.thinkingType != ThinkingType.EVALUATE }[i].standardCodes.single(), m.standardCodes.first())
+            }
+            val all = missions.flatMap { it.standardCodes }
+            assertEquals(all.size, all.toSet().size) // 요일끼리 겹치지 않음
+            // 최근 코드는 남는 게 없을 때만(수학 4개 중 최근이 아닌 3개로 채움)
+            assertTrue("6수01-01" !in missions[3].standardCodes, missions[3].toString())
+        }
+        // 후보가 모자라면 있는 만큼(아래 학년군은 쓰지 않음), 하나면 candidate 아님
+        val one = ThemeDraftRules.withCandidates(
+            ThemeDraftRules.autoStandards(grade, emptyList(), emptyList(), pools(korean, math.take(1)), Random(1))!!,
+            emptyList(), emptyList(), pools(korean, math.take(1)), Random(1),
+        )
+        assertEquals(listOf("6수01-01"), one[3].standardCodes)
+        assertTrue(!one[3].candidate)
+    }
+
+    @Test
+    fun `후보는 같은 단계 안에서 다른 영역 코드를 먼저 고르고, 단계 순서는 그대로 (#971)`() {
+        val current = listOf("4수03-22", "4수03-23", "4수03-17", "4수03-10", "4수01-05").map { standard(it, "수학") }
+        val earlier = listOf(standard("4수02-01", "수학"))
+        val thu = ThemeMissionInput(ThinkingType.SOLVE, InputType.ESSAY, listOf("4수03-22"))
+        repeat(10) { seed ->
+            val pools = mapOf("수학" to candidates(current, earlier))
+            val codes = ThemeDraftRules.withCandidates(listOf(thu), emptyList(), emptyList(), pools, Random(seed)).single().standardCodes
+            assertEquals(3, codes.size, codes.toString())
+            assertTrue("4수01-05" in codes, codes.toString()) // 이번 학기의 다른 영역
+            assertTrue("4수02-01" !in codes, codes.toString()) // 배운 학기 단계는 이번 학기가 모자랄 때만
+        }
+    }
+
+    @Test
+    fun `새로 만들기는 학년군 표현 글 성취기준만 최근 코드여도 고르고, 다른 유형은 그 코드를 쓰지 않으며 없으면 예전 방식 (#971)`() {
+        val korean = listOf("6국02-01", "6국03-03", "6국03-04", "6국04-01", "6국05-01", "6국02-02").map { standard(it, "국어") }
+        val math = listOf(standard("6수01-01", "수학"), standard("6수01-02", "수학"))
+        val recent = listOf("6국03-03", "6국03-04") // 둘 다 최근이어도 수요일은 그 안에서
+        repeat(10) { seed ->
+            val auto = ThemeDraftRules.autoStandards(grade, emptyList(), recent, pools(korean, math), Random(seed))!!
+            val missions = ThemeDraftRules.withCandidates(auto, emptyList(), recent, pools(korean, math), Random(seed))
+            val wed = missions.single { it.thinkingType == ThinkingType.CREATE }
+            assertEquals(setOf("6국03-03", "6국03-04"), wed.standardCodes.toSet(), wed.toString())
+            val others = missions.filter { it.thinkingType != ThinkingType.CREATE }.flatMap { it.standardCodes }
+            assertTrue(others.none { it in ThemeDraftRules.CREATE_STANDARDS.getValue("초5~6") }, others.toString())
+        }
+        // 초3·4: 하나뿐이라 후보 없이 그 코드
+        val g3 = listOf("4국02-02", "4국03-04", "4국04-01", "4국05-01").map { standard(it, "국어") }
+        val g3Auto = ThemeDraftRules.autoStandards(ThemeGrade.G3, emptyList(), emptyList(), pools(g3, listOf(standard("4수01-01", "수학"))), Random(1))!!
+        assertEquals(listOf("4국03-04"), g3Auto.single { it.thinkingType == ThinkingType.CREATE }.standardCodes)
+        // 표현 글 코드가 학기 단계·표에 없으면 예전 방식(최근이 아닌 아무 국어)
+        val plain = (1..5).map { standard("6국0$it-01", "국어") }
+        val fallback = ThemeDraftRules.autoStandards(grade, emptyList(), emptyList(), pools(plain, math), Random(1))!!
+        assertTrue(fallback.single { it.thinkingType == ThinkingType.CREATE }.standardCodes.single() in plain.map { it.code })
+    }
+
+    @Test
+    fun `국어 유형은 짝 표 코드만 고르고, 짝 코드가 없으면 다른 코드, 그것도 없으면 다른 유형 짝 코드라도 씀 (#971)`() {
+        val all = ThemeDraftRules.DAY_STANDARDS.values.flatMap { it.values }.flatten()
+        assertEquals(all.size, all.toSet().size) // 유형끼리 겹치지 않음
+        val paired = ThemeDraftRules.DAY_STANDARDS.mapValues { it.value.getValue("초5~6") }
+        val korean = (paired.values.flatten() + listOf("6국05-11", "6국06-11")).map { standard(it, "국어") }
+        val math = listOf(standard("6수01-01", "수학"), standard("6수01-02", "수학"))
+        repeat(10) { seed ->
+            val auto = ThemeDraftRules.autoStandards(grade, emptyList(), emptyList(), pools(korean, math), Random(seed))!!
+            val missions = ThemeDraftRules.withCandidates(auto, emptyList(), emptyList(), pools(korean, math), Random(seed))
+            missions.filter { it.thinkingType in paired }.forEach { m ->
+                assertTrue(m.standardCodes.all { it in paired.getValue(m.thinkingType) }, m.toString())
+            }
+        }
+        // 분석하기 짝(6국02-01)이 없으면 짝 아닌 코드에서
+        val noAnalyze = korean.filterNot { it.code == "6국02-01" }
+        val fallback = ThemeDraftRules.autoStandards(grade, emptyList(), emptyList(), pools(noAnalyze, math), Random(1))!!
+        assertTrue(fallback[0].standardCodes.single() in setOf("6국05-11", "6국06-11"), fallback.toString())
+        // 짝 아닌 코드도 없으면 다른 유형 짝 코드라도(고를 코드가 없어 초안을 못 만드는 일이 없게)
+        val onlyPaired = korean.filterNot { it.code == "6국02-01" || it.code.endsWith("-11") }
+        assertTrue(ThemeDraftRules.autoStandards(grade, emptyList(), emptyList(), pools(onlyPaired, math), Random(1)) != null)
+    }
+
+    @Test
+    fun `생성 결과가 고른 성취기준으로 입력을 바꾸고, 후보 밖이거나 없으면 그 요일 STANDARD_CODE로 거름 (#971)`() {
+        val input = ThemeDraftFixtures.input()
+        val thu = input.missions.single { it.thinkingType == ThinkingType.SOLVE }
+        val candidates = thu.copy(standardCodes = thu.standardCodes + listOf("9수99-01", "9수99-02"), candidate = true)
+        val withCandidates = input.copy(missions = input.missions.map { if (it.thinkingType == ThinkingType.SOLVE) candidates else it })
+        val output = ThemeDraftFixtures.output(input)
+        fun pick(codes: List<String>) = output.copy(missions = output.missions.map {
+            if (it.day == ThemeDay.THU) it.copy(standardCodes = codes) else it
+        })
+        val picked = ThemeDraftRules.chosenInput(withCandidates, pick(listOf("9수99-02")))
+        assertEquals(ThemeMissionInput(ThinkingType.SOLVE, thu.inputType, listOf("9수99-02"), false), picked.missions.single { it.thinkingType == ThinkingType.SOLVE })
+        assertEquals(input.missions.filter { it.thinkingType != ThinkingType.SOLVE }, picked.missions.filter { it.thinkingType != ThinkingType.SOLVE })
+        for (bad in listOf(listOf("없는코드"), emptyList(), listOf("9수99-01", "9수99-02"))) {
+            val kept = ThemeDraftRules.chosenInput(withCandidates, pick(bad))
+            assertEquals(candidates, kept.missions[3])
+            val reasons = ThemeDraftRules.learningFailures(pick(bad), kept, ThemeGrade.G5, emptyMap())
+            assertTrue(reasons.any { it.startsWith("THU STANDARD_CODE") }, reasons.toString())
+        }
     }
 
     private fun standard(code: String, subject: String) =

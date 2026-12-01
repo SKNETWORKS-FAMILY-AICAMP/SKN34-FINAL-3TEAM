@@ -318,12 +318,13 @@ Karpenter는 트래픽을 보지 않고 Pending Pod가 생길 때만 노드를 �
 - 경보: kind에서 실제 DLQ 적재 → 규칙 발생 → `aws-alerts` Firing·Resolved 수신(11-04). prod는 임시 규칙으로 수신 경로 확인(11-03)
 - trace: kind에서 명령 소비 → 동기 HTTP → 결과 이벤트 → 재시도·DLQ가 한 trace(span 67개). 로그인 사용자 요청 시작점은 미실행
 - 검증 도구: `infrastructure/gitops/charts/observability`의 `verify_chart.py`(격리 Docker에서 규칙 발생·회복)
+- A 계정 prod 경보 발생과 로그인 사용자 요청 trace는 11/26에 확인했다([9.38](#938-운영-확인-항목별-결과-886-2026-11-30))
 - 확인 필요: prod의 규칙 16개·Tempo 실제 적용 시각, core OTLP span 전송 404 경고 해소 여부
 - 남은 것: report(Python) 자체 HTTP 지표(ai는 [9.28](#928-ai-service-tracehttp-지표-1029-2026-11-25)), 임계값 실측 조정, 서비스별 담당 라우팅
 
 ## 9. AWS 데모 부하 시험 1차 (#361)
 
-2026-11-05, k6로 CloudFront → ALB → core에 단계별 부하. Karpenter·HPA 적용 전. 2차(#384)는 [9.14](#914-aws-데모-부하-시험-2차-hpakarpenter-확장축소-384-2026-11-18).
+2026-11-05, k6로 CloudFront → ALB → core에 단계별 부하. Karpenter·HPA 적용 전. 2차(#384)는 [9.14](#914-aws-데모-부하-시험-2차-hpakarpenter-확장축소-384-2026-11-18). learning 인덱스 뒤 3차(#1140)는 [9.39](#939-aws-데모-부하-시험-3차-learning-인덱스-뒤-재측정-1140-2026-12-01).
 
 조건: core replica 1(CPU limit 1, Hikari 풀 10), RDS db.t4g.small, LLM은 클러스터 안 스텁(지연 2.5~4초), 시험 계정 1개(자녀 3명). 시나리오 `evaluation/load/core-load.js`(browse 55%·learn 20%·notify 15%·analyze 10%).
 
@@ -2544,7 +2545,7 @@ prod 반영 뒤 1주 값을 여기에 남기고 경보가 필요한지만 적는
 - 확인: 확인 PR #1081(`.github/CODEOWNERS` 주석 한 줄, 병합하지 않음)에서 `reviewDecision=REVIEW_REQUIRED`·`mergeStateStatus=BLOCKED`, code owner `20220348-kim`에게 리뷰 요청. 관리자 계정의 `gh pr merge`도 "the base branch policy prohibits the merge"로 거부
 - 영향: develop → main 릴리스 PR도 작성자가 아닌 1명의 승인이 있어야 병합된다(B2)
 - #991 커밋 메시지(`c283a2b8`)의 깨진 사유·호환성 근거 원문은 이력 재작성 없이 [#1004 댓글](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-3TEAM/issues/1004#issuecomment-7184212482)에 남겼다. #991 본문 손 수정 때 빠진 호환성 근거 5행(data·api·events·ongoingLearning·payments)도 커밋 메시지에서 복원해 같이 적었다
-- 남은 것: 다른 code owner 승인 1명 뒤 병합 가능해지는지, 다음 cd-release digest PR 본문 한국어가 정상인지(#1004)
+- 남은 것: 다른 code owner 승인 1명 뒤 병합 가능해지는지, 다음 cd-release digest PR 본문 한국어가 정상인지(#1004) → 9.36에서 확인(#1084, digest PR #1090)
 
 ## 9.35 운영(A) 표현 분류 재학습 CronJob (#730, 2026-11-26)
 
@@ -2631,6 +2632,168 @@ kubectl -n app get job $job
 - `ListBucket`은 접두사 조건 없이 models 버킷 전체 목록을 볼 수 있다(처음 실행의 `NoSuchKey` 판정 때문, AWS README #730 절)
 - 실제 학습 시간·최고 메모리는 운영 모델로 재지 않았다. Job 기한 40분·상한 3Gi는 9.25 값 그대로다
 - B 전환(#809): 역할·Pod Identity·`INTERNAL_TOKEN_OPS`는 런북 1·3·6단계에 들어 있다. API 송신 대역은 "B 자원을 만든 뒤 바꿀 값"에 더했다. B에서 예약을 켤지는 B 야간 정지 계획에 맞춰 따로 정한다
+
+## 9.36 2차 릴리스 A 배포와 보호 규칙 첫 digest PR (#1084, 2026-11-26~27)
+
+1차 릴리스(#1072, digest PR #1077, `main-e98da448793a`) 다음 릴리스다. 에픽 #1064(학생 원문 공개 → 법정대리인 동의서 1.2 필수 동의)와 #730·#1088을 A에 올렸고, 9.34 보호 규칙이 걸린 뒤 처음 만든 digest PR로 #1004에서 넘어온 확인(#1084)을 마쳤다. API 경로 추가·삭제 없음(core 학생·학부모 `sharing-preferences` 3개는 `deprecated`, [core-gateway 38절](core-gateway.md#38-학생-원문-공개-비공개-차단-제거와-법정대리인-동의서-12-1061-2026-11-26)).
+
+| 단계 (KST) | 결과 |
+|---|---|
+| 릴리스 PR #1089 | `release/second-1126`(develop `08999f8a`과 같은 커밋) → main. 11/26 23:06 kty2001 승인 뒤 merge commit `44887ccd` |
+| RDS 수동 스냅샷 | `sagomungchi-before-main-44887ccdc754` available |
+| cd-release | [run 45836780423](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-3TEAM/actions/runs/45836780423) 23:13 시작, validate·publish·digest-pr 성공. 계획 JSON은 Git Bash·Python으로 만들어 ASCII `\uXXXX`로 넘김(CD README "digest PR 배포") |
+| digest PR #1090 | `main-44887ccdc754`(core·learning·ai·report-api·report-worker·tox-retrain). 본문 "revert 판단 자료"에 core `V60` 추가·API 계약 변경(경로 변화 없음)·fix-forward 안내가 자동으로 표시됨 |
+| 승인·병합 | `reviewDecision=APPROVED`(kty2001, PR 작성자가 아닌 code owner) 뒤 23:54 병합 |
+| Argo CD | 앱 전체 Synced/Healthy. migration Job `main-44887ccdc754` 3개 Complete, core Flyway v59 → v60. 실행 중 Pod digest가 `environments/prod/images`와 같음 |
+| 웹 | main `44887ccd` 빌드 → S3·CloudFront `/*` 무효화, 서빙 `index-DKoIi59i.js`가 빌드와 같음 |
+| 경로 확인 | 11/27 00:03 student-login 403(GUARDIAN 1.2 시행, fixture 학부모 재동의 전 의도된 차단) → 학부모 1.2 재동의 뒤 00:09 `ok=true` 6단계 통과 |
+| 야간 정지 복귀 | 01:00 정지(노드 0·RDS stopped) → 07:00·07:15 복귀, 08:53 앱 전체 Healthy·경로 확인 `ok=true` |
+
+#1084 확인 결과:
+
+- 한국어: #1090 본문의 사유와 호환성 근거 6행(schema·data·api·events·ongoingLearning·payments), digest 커밋 메시지 제목·본문 모두 깨지지 않았다. 손으로 고치지 않았다. #991(9.26.1)의 CP949 깨짐은 PR #1021의 UTF-8 예시·validate 거부 규칙 뒤로 다시 나오지 않았다
+- 승인 기록: 9.34 규칙으로 #1090에 작성자가 아닌 code owner 승인 1건이 남았다. #886 OPS-02(digest PR 승인·수행자·시점 기록)도 이 PR로 채웠다
+
+같은 배포에서 확인한 것:
+
+- #1088: Grafana 규칙 `llm-budget-80`·`llm-unpriced-calls`의 `noDataState`가 `OK`로 반영(LLM 경보 6개 모두 OK)
+- #730: 9.35.5 절차로 `tox-retrain-manual-1127` 실행, `last_read` → `label_count` → `skip reason=not_enough_labels count=0`, exit 0·Job Complete(65초). 9.35.6 한계(공개 데이터 묶음 없음, 라벨 200건 미만)는 그대로
+- 시연 계정: GUARDIAN 1.2 시행으로 기존 학부모는 자녀별 재동의 전까지 학생 로그인 403·학부모 화면 경고가 난다. 시연 학부모 1명(자녀 1명)을 웹 공개·동의 화면에서 재동의했다(#897)
+
+## 9.37 `student.parent_sharing_enabled` 삭제 (#1078 V61, 2026-11-29)
+
+9.33에서 남긴 학생 원문 공개 칼럼(V21, #206)을 지웠다. API 변경은 [core-gateway 39절](core-gateway.md#39-학생-원문-공개-호환-경로필드-삭제-1078-2026-11-29).
+
+| 바꾼 것 | 내용 | 근거 |
+|---|---|---|
+| `V61__drop_student_parent_sharing.sql` | `ALTER TABLE student DROP COLUMN parent_sharing_enabled` | `docs/README.md` DB migration·API 변경 규칙(#1076): 칼럼을 안 쓰게 바꾼 릴리스(#1089, digest PR #1090, 9.36)가 prod에 반영된 다음 릴리스에서 지운다. 직전 prod core `main-44887ccdc754`는 이 칼럼을 읽거나 쓰지 않는다 |
+| `scripts/verify_db_schema.py` | `PRIVATE_BY_DEFAULT_COLUMNS`에서 이 칼럼 삭제(`community_enabled`만 남음) | 칼럼 없음 |
+| local GitOps | `environments/local/core-service.yaml`의 `migration.revision` `v60` → `v61` | prod 쪽 migration 판 번호는 digest PR이 갱신 |
+
+- 잠금·데이터: PostgreSQL `DROP COLUMN`은 칼럼을 숨김 처리만 하고 테이블을 다시 쓰지 않는다. ACCESS EXCLUSIVE 잠금은 짧다. 칼럼 값(대부분 false)은 #1061부터 쓰지 않아 잃어도 영향이 없다
+- 되돌리기: core 앱은 Flyway를 시작 때 돌리지 않는다(`spring.flyway.enabled: false`). 직전 이미지가 이 칼럼을 쓰지 않으므로 앱 이미지 revert는 가능하다. 칼럼은 복구되지 않아 DB는 fix-forward로 처리한다. 릴리스 PR 본문에 "되돌릴 수 없음(칼럼 삭제)"을 적고 배포 담당에게 알린다
+
+## 9.38 운영 확인 항목별 결과 (#886, 2026-11-30)
+
+B 이전이 12/2 이후로 밀려(#809) 2026-11-26부터 확인 계정을 **A**로 바꿨다. 1차 릴리스(#1072, main `e98da448`, digest `main-e98da448793a`) 배포 뒤에 확인했다. B에서 다시 볼 항목은 #809 체크리스트에 있다. 판정은 [testing-ci 9.3](testing-ci.md#93-근거표)에 옮겼다.
+
+| 항목 | 상태 | 실행 시각(KST) | 결과 | 근거 |
+|---|---|---|---|---|
+| OPS-02 | 충족 | 11/26~27 | 1차 digest PR #1077은 main 보호 규칙(#1004) 전에 병합돼 승인 0건. 2차 digest PR #1090(`main-44887ccdc754`)은 보호 규칙 아래 kty2001 승인(APPROVED) 뒤 11/26 23:54 병합, Argo CD Synced/Healthy·migration Job 3개 Complete, 11/27 00:09 `verify_cd_deployment.py` `ok=true` 6단계 통과 | [9.36](#936-2차-릴리스-a-배포와-보호-규칙-첫-digest-pr-1084-2026-11-2627), [9.34](#934-main-보호-규칙-적용-1004-2026-11-26), #1090 댓글 |
+| OPS-03 | 미충족(사유) | — | 이전 digest로 되돌리기 리허설은 실행하지 않았다. 아래 사유 참고 | [9.26.6](#9266-858-revert-복구-확인), 통합 테스트 결과 결함 DEF-05 |
+| OPS-04 | 충족 | 11/26 16:10~16:16 | Argo 자동 동기화를 잠시 끄고 OTel Collector 0대 → 16:13 `demo-metrics-target-down`(Metrics target unavailable) Firing, Discord `aws-alerts` 16:14 수신 → 16:14 복구, 16:15 Normal → 16:16 자동 동기화 복구·전체 Synced/Healthy. 같은 시험에서 `llm-budget-80`이 데이터 없음으로 DatasourceNoData Firing(16:12)·Resolved 둘 다 Discord 수신(아래). 앱 Pod 재시작 0, 지표·trace 약 4분 공백. prod 규칙은 1차 릴리스로 22개 | #886 본문·11/26 댓글 |
+| OPS-05 | 충족 | 11/26 | 시연 계정(smoke601a, 부하1 초5) 학생이 목요일 문제 답을 제출 → trace `32c7f34a4357e178837930b88c256ada` 한 개에 core `POST /api/v1/answers/{answerId}/feedback` → learning `POST /internal/answers/{answerId}/feedback`(judgment·followup 저장) → ai `POST /internal/judgments`·`/internal/followups` → `llm JUDGMENT`·`llm FOLLOWUP`. 분석 대화도 core → learning → ai → `llm ANALYSIS` 한 trace | #886 본문, [9.28](#928-ai-service-tracehttp-지표-1029-2026-11-25)(#1029) |
+| PRF-03 | 충족 | 11/26 임시 예약, 11/29~30 실제 창 | 아래 표 | #886 11/30 댓글, [9.13 콜드 시간과 예약 확장](#콜드-시간과-예약-확장) |
+| PRF-01 | 미실행(선택) | — | B 부하 재측정은 하지 않았다. 지금 판정은 A·kind 실측 기록 그대로다 | [testing-ci 9.3](testing-ci.md#93-근거표) PRF-01 줄 |
+
+수행 구분은 모두 배포(A) 확인이다(NFR-QA-04).
+
+**OPS-03 사유**
+
+- 11/24 A에서 digest PR을 되돌린 확인(#1008, 복구 #1010)이 실패했다. 이전 digest로 돌아가자 report-api PreSync가 실패했고(옛 Alembic이 지금 DB revision을 모름), 웹이 부르는 `GET /api/v1/students/me/weekly-theme`가 404였다. 통합 테스트 결과(`사고뭉치-전체-테스트-통합결과-20261130.xlsx`, 결함·개선 시트)에 DEF-05(케이스 OPS-03-02, 심각도 높음, 상태 조사 중)로 남아 있고, 개선 조치는 "다음 되돌리기 전 schema·경로 호환 확인"이다. 실행 기록은 [9.26.6](#9266-858-revert-복구-확인)
+- 1차 릴리스에는 core migration V58·V59가 있어 9.26.6 판단 기준상 digest revert가 아니라 fix-forward 대상이다. 그래서 이번 릴리스에서는 리허설을 보류했다. migration 없는 배포가 생기면 그때 하거나 사유를 다시 기록한다(testing-ci 9.4)
+- 진행 중 학습·결제 영향 기록도 이 리허설과 함께 남는 항목이다
+
+**PRF-03 실행 기록**
+
+| 시각(KST) | 동작 | 결과 |
+|---|---|---|
+| 11/26 17:33 | 임시 예약 `prf03-test-out`(1대) | DesiredCopyCount 1, 17:41 CurrentCopyCount 1·InService |
+| 11/26 17:49 | 임시 예약 `prf03-test-in`(0대) | 17:49:52 Desired·Current 0. 임시 예약 2개는 지우고 `explanation-window-out`(일 23:30)·`explanation-window-in`(월 02:00)만 남김, min/max 0 |
+| 11/29(일) 23:30:01 | `explanation-window-out`: 최소·최대 1 → 사본 1 | Successful |
+| 11/30(월) 02:00:43 | `explanation-window-in`: 최소·최대 0 → 사본 0 | Successful |
+| 11/30 확인 시점 | IC `sagomungchi-demo-explanation-ic` | InService, 현재 사본 0 / 목표 0 |
+
+- 두 예약 작업이 `Asia/Seoul` 기준으로 그대로 동작했다
+- 창이 열린 동안 설명 호출은 0건이었다. 11/23 주 주간 리포트가 11/25 시연 준비(시험 시계) 때 이미 만들어져 있어서, 월요일 0시 작업이 기존 리포트를 재사용하고 새 리포트를 만들지 않았다. 0대에서 켜진 뒤 실제 호출까지 이어지는 확인은 12/7(월) 0시 B 배치로 미룬다
+
+**같은 확인에서 나온 것**
+
+- OPS-04 시험의 `llm-budget-80` DatasourceNoData는 `noDataState`가 경보로 설정돼 있어 지표 수집이 끊긴 동안 울린 것이고, 실제 비용 80% 초과가 아니다. 2차 릴리스에서 #1088로 LLM 경보 6개의 `noDataState`를 `OK`로 바꿨다([9.36](#936-2차-릴리스-a-배포와-보호-규칙-첫-digest-pr-1084-2026-11-2627))
+
+## 9.39 AWS 데모 부하 시험 3차: learning 인덱스 뒤 재측정 (#1140, 2026-12-01)
+
+9.14(#384)에서 DB 부하의 약 82%였던 learning 쿼리 두 개에 인덱스 3개(#775, learning V22)를 넣은 뒤, A 계정에서 같은 조건으로 다시 쟀다. 인덱스 효과는 그동안 kind 실행 계획(3,300 → 13ms, [learning 41절](learning.md#41-학습-기록되묻기-조회-인덱스-775-2026-11-18))으로만 확인했었다. 측정은 2026-12-01 01:28~01:57 KST.
+
+### 9.39.1 조건
+
+| 항목 | 2차(11-18) | 3차(12-01) |
+|---|---|---|
+| 진입 주소 | CloudFront 기본 도메인 | `https://www.sagomungchi.co.kr` (같은 CloudFront → ALB → core) |
+| 시나리오 | `core-load.js` browse 55%·learn 20%·notify 15%·analyze 10%, 30초 증가 + 5분 유지 | 같음 |
+| 단계 | 50~1000 VU | 200·300·400·600 VU. 400·600은 2차와 같이 `P95_API_MS=10000`·`MAX_API_ERROR_RATE=0.05` |
+| 시험 계정 | `load21`~`load214`(초5 자녀 3명씩 42명) | `load31`~`load314`(같은 구성). 자녀마다 결제 없는 시험 구독(7일, 분석 하루 5,000회)·보호자 공유 켬 |
+| LLM | 클러스터 안 스텁(2.5~4초), ai `OPENAI_BASE_URL`만 스텁 | 같음 |
+| RDS | `db.t4g.small` | 같음. learning V22 인덱스 적용(`followup`·`hint_usage` 인덱스 존재를 `pg_indexes`로 확인) |
+| HPA·풀 | core·learning·ai 최소 1·최대 3·CPU 70%, Hikari 10 | 같음(바꾸지 않음) |
+| 시작 전 | — | RDS CPU 5~6%, CPU 크레딧 576(상한) |
+
+### 9.39.2 단계별 결과
+
+괄호는 2차(9.14.2) 같은 단계 값이다.
+
+| 항목 | 200 | 300 | 400 | 600 |
+|---|---|---|---|---|
+| RDS CPU 최대 (%) | 32 (58) | **52** (72) | **68** (98) | 91 (98) |
+| API p95 (ms) | 233 (238) | **322** (1,042) | **331** (1,984) | 1,363 (4,935) |
+| API 오류 | 6/22,156 | 14/32,791 | 4/43,772 | 28/57,296 |
+| 판정 SSE p95 (초) | 7.8 (7.7) | 7.8 (9.6) | 7.8 (13.2) | 9.9 (22.7) |
+| 학습 성공 | 1,170/1,170 | 1,764/1,764 | 2,347/2,347 | 2,920/2,920 |
+| 분석 성공 | 135/135 | 198/198 | 266/266 | 392/393 |
+| 전체 요청 | 23,661 | 34,983 | 46,645 | 60,929 |
+| DB 풀 대기 최대 core/learning | 0/0 | 0/0 (—/18) | 0/14 (—/36) | 21/48 |
+| RDS 연결 최대 | 67 | 68 | 68 | 68 |
+
+- 300명 RDS CPU가 72 → 52%, API p95가 1,042 → 322ms로 줄었다. 2차에서 포화였던 400명이 68%로 내려갔다.
+- 2차는 400명과 600명의 요청 수가 약 3.8만으로 같았다(처리량 한계, 9.14.2). 3차는 인원에 비례해 4.7만 → 6.1만으로 늘었다.
+- 600명은 동작하지만(오류 0.05%, 학습 100%) RDS CPU가 5분 내내 90~91%였고 API p95가 1초 기준을 넘었다. 200~400명의 CPU 증가가 거의 직선이라 80% 안쪽 여유는 대략 450~500명이다.
+- CPU 크레딧은 최저 560, `CPUSurplusCreditsCharged`는 0이었다. 600명 부하가 몇 시간 이어지면 t4g 기준선(20%)으로 크레딧이 줄어든다.
+- 판정 p95 7.8초는 스텁 지연 두 번(판정·되묻기)이 포함된 값이라 DB 영향이 아니다.
+
+### 9.39.3 Performance Insights (01:30~01:55, 5분 평균 / 최대 AAS)
+
+| 구분 | 값 |
+|---|---|
+| 사용자 | core_app 0.69 / 1.88, learning_app 0.63 / 1.98. 2차는 learning이 대부분(9.14.6) |
+| 대기 | CPU 0.69 / 2.15, `Client:ClientRead` 0.24, `Lock:transactionid` 0.15 / 0.57, `IO:WalSync` 0.14, `LWLock:WALWrite` 0.10 |
+| 상위 SQL 1 | learning 학습 기록 목록(`attempt` + 미션 제목 + EXISTS 하위 쿼리) 0.28 / 1.18 |
+| 상위 SQL 2 | core `user_account … FOR UPDATE`(`AccountAccessService.lockParent`) 0.18 / 0.69 |
+| 상위 SQL 3 | `COMMIT` 0.15 |
+| 상위 SQL 4·5 | core 현재 동의서 조회(`ConsentAccessMapper`의 `current_documents`·`current_guardian`) 0.13 + 0.08 |
+
+- 인덱스 뒤에도 학습 기록 목록은 1위지만, DB 부하가 core·learning으로 고르게 나뉘었다.
+- 보호자 행 잠금 경합은 시험 계정 14개에 VU가 몰린 구조라 실제보다 크게 나왔을 수 있다.
+- 추가 개선 후보와 검토는 #1141.
+- PI 원자료는 7일 보존이라 측정 직후 JSON으로 저장했다(작업자 PC 결과 폴더).
+
+### 9.39.4 시험 도구에서 고친 것
+
+| 문제 | 조치 |
+|---|---|
+| `collect_metrics.py` Prometheus 조회가 모두 `CalledProcessError`. Prometheus Pod에 `kube-state-metrics` 사이드카가 붙어 `kubectl exec`의 기본 컨테이너가 바뀜 | `-c prometheus` 지정. 수정본으로 A 클러스터 600명 구간 조회 확인(JVM·DB 풀 지표 수집, 오류 0) |
+| `core-load.js` `setupTimeout` 60초가 계정 14개(보호자 14 + 학생 PIN 42 로그인 + 미션 조회)에 부족해 첫 실행이 시작되지 못함 | 기본 300초, `SETUP_TIMEOUT`으로 변경 가능 |
+| Argo CD selfHeal이 `kubectl set env`를 되돌림(#859 이후) | README에 ApplicationSet·루트·앱 자동 동기화 정지·복구 절차 추가 |
+
+### 9.39.5 운영 변경과 원복
+
+| 변경 | 원복·정리 | 확인 |
+|---|---|---|
+| ApplicationSet `applicationsSync: create-delete`, 루트·`prod-ai-service` 자동 동기화 해제(01:05) | 필드 제거·`automated` 복구(02:00) | 앱 18개 Synced/Healthy |
+| `llm-stub` Deployment·Service·NetworkPolicy 2개(01:07) | 같은 파일로 delete | `part-of=load-test` 자원 0 |
+| ai `OPENAI_BASE_URL`=스텁(01:08) | `OPENAI_BASE_URL-` | 값 없음, rollout 완료 |
+| 시험 구독 42건(`product_snapshot.demoAccount=load-20261201`) | 해지·이용 기간 당일 종료 | CANCELED 42 |
+| 시험 계정 `load31`~`load314`(자녀 42명) | **남겨 둠**(재측정용, `is_demo`라 집계 제외) | — |
+| 일회용 DB Pod·ConfigMap | 실행마다 delete | 0 |
+
+- 바꾸지 않은 것: HPA·Hikari·NodePool 값, RDS 사양. 부하로 Karpenter 노드 1대와 HPA 3개까지 늘었고 이후 자동 축소에 맡겼다.
+- 비용: 단가 기준 약 $1~1.5(A 종료 지연 고정비가 대부분, 추가 노드 약 $0.06, 요청 요금 $0.2~0.5, RDS 초과 크레딧 0).
+
+### 9.39.6 한계
+
+- 가상 사용자는 1~3초마다 요청해 실제 학생보다 훨씬 무겁다. "600명"은 실사용자 600명이 아니다.
+- LLM은 스텁이라 실제 LLM 지연·비용은 빠졌다. 임베딩은 실제 OpenAI를 불렀다(소량).
+- 2단계(`db.t4g.medium` 비교)는 400명이 68%라 하지 않았다.
+- 시험 계정이 14개라 보호자 단위 잠금·이용 기록 경합은 실제보다 크다.
 
 ## 10. 근거 링크
 

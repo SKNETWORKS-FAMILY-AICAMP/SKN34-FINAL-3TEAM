@@ -8,7 +8,7 @@ checkpoints/e545_clean 는 시드 42·43이 같은 폴더를 써서 마지막(�
 학생 글·지시문·주제 이름은 출력하지 않음(주제는 T01.. 번호로). 숫자만 results/e545/error_*.csv 에
 저장.
 
-사용 (Pod, /workspace/m2):  uv run python scripts/error_545.py --seed 43
+사용 (ml/m2 폴더에서):  uv run python scripts/error_545.py --seed 43
 """
 
 import argparse

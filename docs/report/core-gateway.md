@@ -51,7 +51,7 @@
 - 기본 기간은 Asia/Seoul 오늘 포함 7일. scope를 본문에 명시하면 해당 범위에 대한 사용자 확인으로 취급. 자녀 변경은 새 대화, 기간 변경은 `scope.changed=true`. 이력은 정확히 같은 자녀·기간의 완료 메시지 최근 10쌍(20 turn `{role,text}`)만 전달, 질문 1,000자
 - P25(#392): 일일 리포트에서 만든 대화는 리포트 ID·판을 저장해 그날로 고정하고, 메시지마다 core가 report에서 그 판을 읽어 ai 요청에 넣는다(범위 변경 없음, 다른 날은 새 대화)
 - SSE `status → delta* → result | clarification | error → done`. delta는 저장하지 않음. result는 scope 일치·verification 플래그 true·source 및 근거 식별자 형식을 검사(숫자/인용 대조·TEMPLATE 생성은 AI 책임). `verification.contentAllowed`가 명시되어 false/잘못된 형식이면 확정하지 않음(값이 없는 기존 두 플래그 계약은 보존). done 이후 DB 확정 후 공개. EOF·잘못된 순서·중복 terminal은 실패
-- clarification은 AI `{reason,message,current}`를 공개 `{question,options:[],reason,current}`로 변환. 사용자에게 없는 자녀·기간 선택지를 만들어 주지 않음
+- clarification은 AI `{reason,message,current,options?}`를 공개 `{question,options,reason,current}`로 변환. options는 ai가 `DIFFERENT_PERIOD`에서 질문한 기간을 날짜로 정한 경우의 그 기간 하나뿐이고(#1123), 자녀가 current와 다르거나 다른 reason에 options가 오면 `AI_INVALID_RESPONSE`. 다른 자녀 선택지는 만들지 않음
 - AI의 answerVersion이 null이면 현재 learning 응답의 실제 버전 사용(ID/기간 검사 유지). 시작일 이전 최초 답변은 evidence의 학생/시도/답변/버전·종료일 검증 뒤 해당 시도가 기간별 attempts 목록에 실제 포함되는지 확인
 - 시간: 첫 AI 이벤트 20초, 전체 120초(heartbeat 15초는 첫 응답에 포함하지 않음). 연결 종료·권한 소실·삭제·시간 초과 시 HTTP body를 닫고 작업 thread를 interrupt. 실패는 같은 message 행 FAILED, retry_count로 시도 fencing. 저장 확정 이후 연결 종료는 완료 메시지를 FAILED로 되돌리지 않음
 - 보호자 계정 → 학생 → 대화 잠금으로 시작/확정/취소 직렬화, 동시에 하나의 RUNNING만. 삭제된 행은 UPDATE만 하므로 재생성하지 않음. 원문 전송은 emitter lock → DB 잠금 순서로 삭제와 직렬화, 외부 AI/learning HTTP는 트랜잭션 밖
@@ -1168,5 +1168,44 @@ ROLLBACK;
 
 ### 남은 것
 
-- 호환 경로·필드와 `student.parent_sharing_enabled` 삭제는 #1078(#1061 릴리스와 #1062 배포 뒤)
+- 호환 경로·필드와 `student.parent_sharing_enabled` 삭제는 #1078(#1061 릴리스와 #1062 배포 뒤). [39절](#39-학생-원문-공개-호환-경로필드-삭제-1078-2026-11-29)
 - 웹 학생 공개 설정 화면·비공개 안내 제거와 첫 둘러보기 고지는 #1062, 데이터 스크립트 호출 제거는 #1063(PR #1066, 이 PR 뒤 병합)
+
+## 39. 학생 원문 공개 호환 경로·필드 삭제 (#1078, 2026-11-29)
+
+38절에서 호환용으로 남긴 경로·필드·칼럼을 지웠다. 착수 조건: #1061·#1062·#1060이 들어간 2차 릴리스(#1089, digest PR #1090)가 prod에 반영됨([infra 9.36](infra.md#936-2차-릴리스-a-배포와-보호-규칙-첫-digest-pr-1084-2026-11-2627)). 웹은 #1062부터 이 경로를 부르지 않고 필드를 읽지 않으며, report는 #1060부터 내부 프로필 필드를 읽지 않는다. migration은 [infra 9.37](infra.md#937-studentparent_sharing_enabled-삭제-1078-v61-2026-11-29).
+
+### API
+
+| 구분 | 바뀐 것 |
+|---|---|
+| 경로 삭제 | `GET·PUT /students/me/sharing-preferences`(학생), `GET /children/{childId}/sharing-preferences`(학부모). 지금은 404 |
+| 응답 필드 삭제 | 리포트 상세 `parentSharingEnabled`, 내부 학생 프로필(`GET /internal/students/{studentId}/profile`)의 `parentSharingEnabled`. 내부 프로필은 `{studentId, nickname, grade}` |
+| 계약 | `contracts/openapi/core-service.yaml`에서 위 경로 3개, `StudentSharingPreference`, `ReportDetail`·`InternalStudentProfile`의 `parentSharingEnabled` 삭제 |
+
+### 구현
+
+- 삭제: `StudentSharingController`, `StudentLearningContextService`의 `SharingPreference`·`ownSharing`·`parentSharing`. 남은 `requireLinked`는 기존 호출처 그대로
+- `ReportQueryService.detail`이 응답에 상수 true를 넣던 줄과 `InternalStudentProfile.parentSharingEnabled` 기본값 삭제
+- `V61__drop_student_parent_sharing.sql`로 `student.parent_sharing_enabled` 삭제
+
+### 시험
+
+- 삭제: `StudentSharingHttpTest`
+- `InternalStudentProfileDatabaseTest`·`InternalStudentProfileHttpTest`: 응답 필드 `{studentId, nickname, grade}`
+- `ReportHttpTest`: 기대 응답에서 필드 삭제. `ReportEntitlementIntegrationTest`: 리포트 상세에 `parentSharingEnabled`가 없음을 확인
+- scripts: `test_student_profile_contract`(필드 집합), `test_account_management_contract`(내부 프로필 설명에 필드 없음), `test_admin_operations_contract`(ReportDetail 정규화 삭제), `verify_db_schema.py`(비공개 기본값 칼럼 목록에서 삭제)
+- web e2e: 칼럼이 있을 때만 값을 켜던 임시 함수 `allowParentOriginals`와 호출 삭제(`tests/e2e/support/memoryBook.ts` 등). sharing-preferences를 부르지 않는지 보는 web 회귀 방지 시험과, 옛 필드를 무시하는지 보는 report 시험은 그대로 둠
+
+### 되돌리기
+
+- 직전 prod core(`main-44887ccdc754`)는 이 칼럼을 읽거나 쓰지 않고, 웹은 두 릴리스 모두 경로를 부르지 않아 앱 이미지 revert는 가능하다. 되돌리면 호환 경로가 다시 생길 뿐이다
+- 칼럼은 복구되지 않으므로 DB는 fix-forward(infra 9.37)
+
+## 40. 결제·탈퇴 이용권 만료 판정 시계 통일 (#1082 CI 후속, 2026-11-28)
+
+- `PaymentIntegrationTest`는 `paymentClock`을 2026-10-28로 고정하지만 탈퇴 가능 여부 SQL은 DB의 `CURRENT_TIMESTAMP`를 사용했다. 합성 이용권의 만료 시각인 2026-11-28 09:00 KST 이후에는 결제 권한은 유효하고 탈퇴만 허용되는 서로 다른 판정으로 `ci-core-service`와 `core-contracts`가 함께 실패했다.
+- `WithdrawalEligibilityService`도 `paymentClock`을 주입받고 현재 시각을 repository·MyBatis에 전달한다. 만료일 09:00 KST 경계, 자동 갱신 중·갱신 실패·미처리 환불·진행 중 결제의 탈퇴 차단 조건은 유지한다. API·DB 스키마 변경은 없다.
+- 실제 PostgreSQL 통합 검사에 만료 1초 전·정확한 만료 시각·1초 후와 만료 뒤 자동 갱신/갱신 실패 차단을 추가했다. 원래 실패한 상품 스냅숏·권한 검사도 그대로 유지한다.
+- 로컬 `PaymentIntegrationTest` 41개와 `AccountHttpTest` 9개, 총 50개 통과(격리된 PostgreSQL 컨테이너). 외부 PG는 합성 대역을 사용했다.
+- 2026-11-29 중단했던 전체 검증 재개: core 787개 통과·기존 별도 실행 조건 3개 제외, 실패·오류 0개. JAR 빌드와 실제 생성 산출물의 core 계약 검사 9종 통과([testing-ci 11.1절](testing-ci.md#111-중단-후-로컬-전체-검증-2026-11-29)).

@@ -11,7 +11,7 @@ import java.time.LocalDate
 
 /**
  * 테마 초안 주기 생성·주간 자동 (class-diagram 4.4, state-diagram 3.5.1, #438). 스케줄 수신만 하고 처리는 ThemeDraftService.
- * 작업마다 스케줄러 스레드 하나(spring.task.scheduling.pool.size 5)라 생성이 ai를 16분 기다려도 다른 작업이 밀리지 않음
+ * 작업마다 스케줄러 스레드 하나(spring.task.scheduling.pool.size 5)라 생성이 ai를 27분 기다려도 다른 작업이 밀리지 않음
  */
 @Component
 class ThemeDraftScheduler(

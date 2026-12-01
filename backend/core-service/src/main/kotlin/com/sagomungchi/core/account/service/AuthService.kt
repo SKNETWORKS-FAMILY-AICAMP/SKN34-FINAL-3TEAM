@@ -132,7 +132,8 @@ class AuthService(
 
     private fun passwordLogin(realm: Realm, secret: String, clientIp: String, previousRefresh: String?, find: () -> PasswordCredential?): IssuedAuth {
         val attempt = UUID.randomUUID().toString()
-        val reserved = loginLimiter.reserve(clientIp, attempt)
+        // 한도·시간창은 여기서 정하고, 비교는 예약과 원자적이어야 하므로 저장소 연산 안에서 한다 (#1106)
+        val reserved = loginLimiter.reserve(clientIp, attempt, properties.loginLimitPerIp, properties.loginLimitWindow)
             ?: throw BusinessException(HttpStatus.SERVICE_UNAVAILABLE, "LOGIN_UNAVAILABLE", "지금은 로그인을 처리할 수 없습니다. 잠시 뒤 다시 시도해 주세요.")
         if (!reserved)
             throw BusinessException(HttpStatus.TOO_MANY_REQUESTS, "LOGIN_RATE_LIMITED", "로그인 요청이 많습니다. 잠시 뒤 다시 시도해 주세요.")

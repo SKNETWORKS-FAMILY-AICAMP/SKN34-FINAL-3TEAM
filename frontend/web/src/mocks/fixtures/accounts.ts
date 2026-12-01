@@ -73,11 +73,23 @@ export const consentDocuments: ConsentDocument[] = [
     required: true,
   },
 ]
-/** 개정 전 문서(V39 PRIVACY 1.1·V25 GUARDIAN 1.0). 상태 시연 "동의 문서 개정(재동의)"의 기존 동의 이력에만 쓴다 */
+/** 개정 전 문서(V39 PRIVACY 1.1·V25 GUARDIAN 1.0). 상태 시연 "동의 문서 개정(재동의)"과 기본 이력의 옛 버전 기록(#1115)에 쓴다 */
 export const previousConsentDocuments: ConsentDocument[] = [
   { ...consentDocuments[1], documentId: '00000000-0000-4000-8000-000004150002', version: '1.1' },
   { ...consentDocuments[2], documentId: '00000000-0000-4000-8000-000002350003', version: '1.0' },
 ]
+/** 선택 동의 COMMUNITY(P20). 앱 목업의 GET /consent-documents는 retention 핸들러가 이 문서를 현재 문서에 더해 돌려준다. */
+export const communityConsentDocument: ConsentDocument = {
+  documentId: 'community-v1',
+  kind: 'COMMUNITY',
+  version: '1.0',
+  title: '풀이 공유 커뮤니티 이용 동의(선택)',
+  content:
+    '자녀가 마무리한 미션 답을 같은 미션을 마무리한 다른 학생에게 별명으로 보여 줍니다. 반응은 정해진 문구만 쓰고 순위·인기순은 없습니다. 언제든 철회할 수 있고, 철회하면 공유물은 바로 비공개가 됩니다. 개발 시연 문구입니다.',
+  required: false,
+}
+/** 지금 시행 중인 문서 전체(앱 목업 GET /consent-documents와 같음). 철회 판정(409 CONSENT_NOT_CURRENT, #1115)이 쓴다. */
+export const currentConsentDocuments: ConsentDocument[] = [...consentDocuments, communityConsentDocument]
 export const mockConsentHistory = new Map<string, ConsentHistory[]>()
 // core 규칙: 현재 문서에 대한 최신 이력이 동의여야 한다. 이력은 최신순이라 종류별 첫 행이 현재 문서가 아니면 재동의 대상
 const currentAgreed = (entry: ConsentHistory | undefined) =>

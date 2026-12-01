@@ -7,14 +7,14 @@ AWS 데모 환경(CloudFront → ALB → core)에 k6로 부하를 주어 core·N
 | `core-load.js` | k6 시나리오. 한 번 실행이 VU 단계 하나다 |
 | `prepare_accounts.py` | ID·비밀번호 시험 계정 준비(가입·동의·자녀·기기·PIN)와 비밀 파일 작성 (#415) |
 | `run-stage.ps1` | 한 단계 실행: k6 → 같은 시간대 서버 지표 수집. 로그·결과를 결과 폴더에 남긴다 |
-| `collect_metrics.py` | Prometheus(core·learning JVM, DB 풀, HTTP, RabbitMQ)·CloudWatch(RDS, ALB, NAT)·Pod 재시작 수집. ALB·NAT는 데모를 다시 만들면 ID가 바뀌므로 `LOAD_ALB_DIM`·`LOAD_NAT_ID`로 덮어쓴다 |
+| `collect_metrics.py` | Prometheus(core·learning JVM, DB 풀, HTTP, RabbitMQ)·CloudWatch(RDS, ALB, NAT)·Pod 재시작 수집. ALB·NAT는 데모를 다시 만들면 ID가 바뀌므로 `LOAD_ALB_DIM`·`LOAD_NAT_ID`로 덮어쓴다. Prometheus Pod에 `kube-state-metrics` 사이드카가 있어 `-c prometheus`로 조회한다 |
 | `llm-stub.k8s.yaml` | 데모 `app` 네임스페이스용 LLM 스텁 Deployment·Service·NetworkPolicy |
 | `llm_latency.py` | 실제 LLM 조건 응답 시간 실측(#630). 동시 1명으로 판정·되묻기·분석 대화·추억 검색·설명·주간 리포트 재생성·테마 초안을 core 경로로 한 건씩 보내 완료까지 시간을 JSONL에 남기고 `summary`로 p50·p95·최대를 낸다. access 토큰이 만료되면 다시 로그인한다. AWS는 `LOAD_API_BASE`·`LOAD_API_HOST`·`LOAD_ORIGIN`을 CloudFront 주소로 준다 |
 | `llm_usage_window.sql` | 측정 구간 `core_db.llm_usage`의 호출 종류별 LLM 1회 지연·토큰·비용(대역 제외, 단가 등록 전 행은 #651 단가로 다시 계산) |
 
 실제 LLM 조건 실측(#630) 절차·결과는 [`docs/report/infra.md` 9.10](../../docs/report/infra.md#910-실제-llm-조건-로컬-응답-시간-실측-630-2026-11-16)와 [`docs/report/ai.md` 19절](../../docs/report/ai.md#19-실제-llm-조건-응답-시간원가-산식-630-2026-11-16)에 있다. 비밀 파일은 `prepare_accounts.py` 형식이고 kind는 `--host api.sagomungchi.local --origin http://localhost:5173`을 준다.
 
-1차 결과와 해석은 [`docs/report/infra.md#9-aws-데모-부하-시험-1차-361`](../../docs/report/infra.md#9-aws-데모-부하-시험-1차-361), HPA·Karpenter 확장·축소를 본 2차(#384)는 [`docs/report/infra.md#914-aws-데모-부하-시험-2차-hpakarpenter-확장축소-384-2026-11-18`](../../docs/report/infra.md#914-aws-데모-부하-시험-2차-hpakarpenter-확장축소-384-2026-11-18)에 있다.
+1차 결과와 해석은 [`docs/report/infra.md#9-aws-데모-부하-시험-1차-361`](../../docs/report/infra.md#9-aws-데모-부하-시험-1차-361), HPA·Karpenter 확장·축소를 본 2차(#384)는 [`docs/report/infra.md#914-aws-데모-부하-시험-2차-hpakarpenter-확장축소-384-2026-11-18`](../../docs/report/infra.md#914-aws-데모-부하-시험-2차-hpakarpenter-확장축소-384-2026-11-18)에에, learning 인덱스(#775) 뒤 같은 조건 3차 재측정(#1140)은 [`docs/report/infra.md#939-aws-데모-부하-시험-3차-learning-인덱스-뒤-재측정-1140-2026-12-01`](../../docs/report/infra.md#939-aws-데모-부하-시험-3차-learning-인덱스-뒤-재측정-1140-2026-12-01)에 있다.
 
 ## 시나리오
 
@@ -105,6 +105,7 @@ pwsh -NoProfile -File evaluation/load/run-stage.ps1 -Vus 10 `
 | `ANALYZE_RATIO` | 0.1 | 분석 대화 VU 비율. 0이면 분석 시나리오 끔 |
 | `P95_ANALYSIS_MS` | 60000 | 분석 SSE 완료 p95 목표. 넘어도 보고만 함 |
 | `NOTIFY_HOLD_S` | 120 | 알림 SSE를 붙잡는 시간 (서버는 5분에 닫음) |
+| `SETUP_TIMEOUT` | `300s` | k6 `setup()` 제한. 계정마다 보호자·학생 로그인을 하므로 계정 14개에서 60초를 넘었다(#1140) |
 | `MISSION_INPUT_TYPES` | `NARRATIVE,ESSAY,SOLUTION_STEPS` | 학습 시나리오가 쓰는 미션 입력 방식. 판정 동시성 상한은 자녀 수 × 미션 수 |
 
 처음에는 `-e VUS=1 -e HOLD=30s`로 한 번 돌려 흐름이 맞는지 확인한다.
@@ -131,6 +132,16 @@ pwsh -NoProfile -File evaluation/load/run-stage.ps1 -Vus 10 `
 ## LLM 스텁
 
 실제 LLM 비용·지연 편차를 빼기 위해 시험 동안 ai-service를 `infrastructure/stubs/llm-stub`으로 돌린다. `LLM_STUB_DELAY_MS`·`LLM_STUB_JITTER_MS`로 응답 지연(기본값 + 0~지터 균등)을 준다. 데모 클러스터 배포·ai-service 전환·원복은 승인을 받은 뒤 하나씩 실행하고, 실행한 명령과 결과는 `docs/report/`에 남긴다. 시험 중에는 데모의 AI 답변이 시험용 문장으로 바뀌므로 팀에 공지한 시간대에만 한다.
+
+## Argo CD 자동 동기화 (prod, #859 이후)
+
+prod는 Argo CD가 `selfHeal`로 매니페스트를 되돌린다. `kubectl set env`로 ai `OPENAI_BASE_URL`을 바꾸면 곧 원래 값으로 돌아가므로 시험 동안만 자동 동기화를 끈다(#1140, 2026-12-01). 앱 Application은 ApplicationSet `sagomungchi-prod-apps`가 만들고, ApplicationSet은 루트 앱 `sagomungchi-prod-root`가 관리한다. 그래서 세 곳을 모두 바꿔야 한다.
+
+1. 시작 전 `spec.syncPolicy`를 파일로 남긴다(루트·`prod-ai-service`·ApplicationSet).
+2. 루트 앱 `spec.syncPolicy.automated`를 지운다.
+3. ApplicationSet에 `spec.syncPolicy.applicationsSync: create-delete`를 넣는다. 이 값이 없으면 앱의 `automated`를 지워도 ApplicationSet이 바로 다시 넣는다.
+4. `prod-ai-service`의 `spec.syncPolicy.automated`를 지우고, 30초 뒤에도 빈 값인지 확인한다.
+5. 시험 뒤 역순으로 복구한다: ApplicationSet `applicationsSync` 필드 제거 → `prod-ai-service`·루트 `automated` 복구 → 앱 전부 `Synced/Healthy` 확인.
 
 ## 시험 뒤 정리
 

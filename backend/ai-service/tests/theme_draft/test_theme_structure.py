@@ -1,7 +1,7 @@
 """#782 테마 짜임(사용자 결정 2026-11-19, 기준안 — 확인 전).
 
 - 줄거리가 요일마다 오늘 온 까닭(dayStep)을 씀: 그날·앞 요일 단서 결과를 말하지 않음, 비면 REQUIRED
-- 대화는 모델이 처음부터 끝까지(4~5줄), 마지막 줄은 뭉치, 앞 요일 단서 결과는 PREV_CLUE
+- 대화는 모델이 처음부터 끝까지(2~6줄), 마지막 줄은 뭉치, 앞 요일 단서 결과는 PREV_CLUE
 - 서술·논술 예시 답은 학년 문장 수 상한(EXAMPLE_LONG, 예시 답만 고쳐 쓰기)
 - 예전 저장본(부분 다시 생성 재료)은 dayStep이 없어도 읽힘
 - 후보를 빼지 않는 날은 사건 단서(STORY: 후보 이름·특징 값 없이 사건이 어떻게 벌어졌는지), 앞 요일과
@@ -65,14 +65,15 @@ def test_prev_values_skip_own_day_and_later_days() -> None:
 
 def test_day_step_rules_in_plan_fix_and_dialogue_prompts() -> None:
     # #782 설계 v7: 모델이 오늘 여기 온 까닭을 쓰고 지어냄·자기 이름을 코드가 봄
-    assert "- dayStep: 오늘 이 장소에 온 까닭 한 줄" in prompts.PLAN_SYSTEM
-    assert "DAY_STEP_MADE" in prompts.PLAN_SYSTEM and "SELF_NAME" in prompts.PLAN_SYSTEM
+    # #971 새 흐름: 오늘 온 까닭 칸은 없고 대화가 첫 줄부터(자기 이름 금지는 대화 규칙)
+    assert "- dayStep:" not in prompts.PLAN_SYSTEM
+    assert "자기를 이름으로 부르지 않는다" in prompts.PLAN_SYSTEM
     assert "DAY_STEP_LINK" not in prompts.PLAN_SYSTEM
     rules = " ".join(prompts.fix_rules(valid_theme(), "FRI.dayStep"))
     assert "앞 요일 단서 결과 낱말 ['젖음', '없음']" in rules and "['흙']" in rules
     user = prompts.dialogue_user(valid_theme(), "TUE", _draft("EVALUATE"), GRADE, [])
     assert f"오늘 온 까닭(오늘 여기 온 까닭, ① 재료): {STEP['TUE']}" in user
-    assert "줄 수: 4~5줄" in user
+    assert "줄 수: 2~6줄" in user
     # 쓰지 말 낱말에 앞 요일 단서 값도
     assert "젖음" in prompts.avoid_words(valid_theme(), "WED")
 
@@ -186,7 +187,8 @@ def test_story_clue_fix_rules_and_mission_line() -> None:
     assert "사건 단서다" in rules and "STORY_VALUE" in rules
     extra = prompts.mission_extra(valid_theme(), "THU", GRADE, [])
     assert "오늘 단서는 사건 단서다" in extra and "오늘 단서가 다루는 특징" not in extra
-    assert "STORY(사건 단서)" in prompts.PLAN_SYSTEM and "CLUE_REPEAT" in prompts.PLAN_SYSTEM
+    # #971 설계 v2: HINT 줄(CLUE_REPEAT 안내 포함)은 빠지고 빼지 않는 날은 사건 단서만
+    assert "STORY(사건 단서)" in prompts.PLAN_SYSTEM and "FRAME_HINT" in prompts.PLAN_SYSTEM
     assert "금요일(FRI) 단서에서 빠져" in prompts.PLAN_SYSTEM
 
 
@@ -224,7 +226,7 @@ def test_dialogue_prompt_has_no_fixed_lines() -> None:
 # ---------------------------------------------------------------- 단서 글
 def test_clue_rule_is_a_found_scene_with_value_word() -> None:
     plan = prompts.PLAN_SYSTEM
-    assert "clue는 그날 미션 방식대로 한 줄 말로 쓴다" in plan  # #782 미션 방식별 단서 꼴
+    assert "clue는 학생이 그날 문제를 풀어 그 자료(증거)에서 알게 된 사실 한 줄" in plan  # #971
     assert "코드가 첫 단서에는 그때의 시각을" not in plan
 
 
@@ -267,7 +269,7 @@ def test_example_answer_sentence_limit_by_grade_only_for_written_answers() -> No
 def test_long_example_is_fixed_alone_with_max_sentences() -> None:
     """예시 답이 길면 예시 답만 고쳐 쓰고(EXAMPLE_ONLY) 고쳐 쓰기 요청에 문장 수 상한을 줌."""
     long = "보리는 길을 따라 달려갔다. " * 6
-    short = "보리는 비가 그쳐 신나서 달려갔어."
+    short = "보리는 비가 그쳐 신나서 공터로 달려갔어요."  # #971 EXAMPLE_NEXT: 다음 행동 낱말
 
     def draft(n: int, d: str | None) -> Any:
         if d == "MON":

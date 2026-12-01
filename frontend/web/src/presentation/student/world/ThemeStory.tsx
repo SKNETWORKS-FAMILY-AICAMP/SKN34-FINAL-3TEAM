@@ -11,6 +11,7 @@ import { ErrorNotice } from '../../shared/ClassroomParts.tsx'
 import { Companion } from './Companion.tsx'
 import { useLook } from './lookContext.ts'
 import { josa } from './themeWeek.ts'
+import { CandidateFace } from './themeWeekParts.tsx'
 import './theme-week.css'
 
 /** 화면 가득 먼저 재생할 것이 있는지: 영상, 또는 그림 + 움직임(카메라·문구). 목업처럼 영상 파일이 없어도 그림 장면을 영상처럼 먼저 보여 준다 */
@@ -32,13 +33,11 @@ const media = (theme: WeeklyTheme, kind: StoryKind) =>
  * 움직임 줄이기면 화면 가득 재생 없이 바로 이야기(정지 그림), 그림·영상을 못 불러오면 그것만 빼고 글로(#440 "이미지 로딩 실패 대체 표시",
  * 그림 없는 수동 테마와 같은 모양).
  */
-export function ThemeStory({ child, kind, onHome, onAlbum, onCommunity, continuing = false }: {
+export function ThemeStory({ child, kind, onHome, onAlbum, onCommunity }: {
   child: Child
   kind: StoryKind
   /** 닫기(시작 이야기를 '오늘 문제 풀기'에서 열었으면 부모가 그 문제 안내로 이어감) */
   onHome: () => void
-  /** 시작 이야기 뒤 문제로 이어가는지(버튼 문구) */
-  continuing?: boolean
   onAlbum: () => void
   onCommunity: () => void
 }) {
@@ -101,43 +100,55 @@ export function ThemeStory({ child, kind, onHome, onAlbum, onCommunity, continui
         <header className="tw-head">
           <div>
             <p className="tw-kicker">이번 주 테마{theme.reused ? ' · 지난 테마를 다시 만나요' : ''}</p>
-            <h1 ref={head} tabIndex={-1} className="tw-story-title">{theme.title}</h1>
+            <h1 ref={head} tabIndex={-1} className="st-title-mix tw-story-title">{theme.title}</h1>
           </div>
           {canPlay && <button type="button" className="tw-go tw-go-plain tw-go-small" onClick={() => setStage('video')}>{m.video ? '시작 영상 다시 보기' : '시작 장면 다시 보기'}</button>}
         </header>
-        <div className="tw-story-body">
-          <section aria-label="시작 이야기" className="tw-story-main">
-            {(m.image || (!canPlay && m.video)) && (
-              <div className="tw-story-art">
-                <StoryArt m={m} label={label} still={canPlay} onImageError={() => fail(m.image)} onVideoError={() => fail(m.video)} />
+        {/* 시안 story_v2(#1110): 왼쪽 큰 그림(오른쪽 아래 뭉치 얼굴 + 말풍선) + 그림 아래 한 주 안내 세 칸 | 오른쪽 크림 수수께끼 묶음 + 시작 단추.
+            네 덩어리를 형제로 두고(글 순서 = 768 이하 쌓는 순서: 그림 → 수수께끼 → 안내 → 단추) 넓은 화면은 격자 칸으로 놓는다 */}
+        <div className="tw-story-body tw-intro-grid">
+          {(m.image || (!canPlay && m.video)) ? (
+            <div className="tw-story-art">
+              <StoryArt m={m} label={label} still={canPlay} onImageError={() => fail(m.image)} onVideoError={() => fail(m.video)} />
+              <div className="tw-story-hello">
+                <p>나랑 같이 단서를 모아 보자!</p>
+                <span className="tw-story-hello-face" aria-hidden="true"><Companion kind={companion} worn={worn} size={64} decorative /></span>
               </div>
-            )}
-            <p className="tw-story-text">{m.text}</p>
-          </section>
-          <aside className="tw-story-side" aria-label="이번 주 수수께끼">
-            {theme.bigQuestion && (
-              <div className="tw-answer-card">
-                <span>이번 주 수수께끼</span>
-                <strong className="tw-story-q">{theme.bigQuestion}</strong>
-                {theme.candidates.length > 0 && (
-                  <ul className="tw-chip-list" aria-label="후보">
-                    {theme.candidates.map((c) => <li key={c}>{c}</li>)}
+            </div>
+          ) : (
+            // 시작 이야기 글(테마 데이터)은 그림이 없을 때만 보여 준다
+            <p className="tw-story-text tw-story-alone">{m.text}</p>
+          )}
+          {theme.bigQuestion && (
+            <section className="tw-answer-card" aria-label="이번 주 수수께끼">
+              <span>이번 주 수수께끼</span>
+              <strong className="tw-story-q">{theme.bigQuestion}</strong>
+              {theme.candidates.length > 0 && (
+                <>
+                  <span className="tw-suspects-label">후보 {theme.candidates.length}명 · 단서로 한 명씩 제외해 가요</span>
+                  <ul className="tw-suspects" aria-label="후보">
+                    {theme.candidates.map((c) => <li key={c}><CandidateFace name={c} size={44} />{c}</li>)}
                   </ul>
-                )}
-              </div>
-            )}
-            <p className="tw-story-how">월요일부터 금요일까지 하루에 한 문제씩 열려요. 문제를 마칠 때마다 단서가 하나씩 생기고, 금요일에 정답을 골라요.</p>
-            {/* 무료 일요일(테마 닫힘)에는 다시 보기만: 서버가 INTRO 기록을 받지 않고(409 THEME_STORY_NOT_ALLOWED) 시작할 문제도 없어 홈으로만(#487 45행) */}
-            <button type="button" className="tw-go tw-go-big" disabled={record.isPending}
-              onClick={() => {
-                if (theme.introSeen || themeClosed(theme)) return onHome()
-                record.mutate('INTRO', { onSettled: onHome })
-              }}>
-              {themeClosed(theme) ? '홈으로' : continuing ? '이번 주 시작하기 · 오늘 문제로 →' : '이번 주 시작하기 →'}
-            </button>
-          </aside>
+                </>
+              )}
+            </section>
+          )}
+          {/* 한 주 안내(#1110 fix2_story → story_v2): 번호 동그라미 세 칸 가로 */}
+          <ol className="tw-steps" aria-label="이번 주 하는 법">
+            <li>월~금, 하루에 한 문제</li>
+            <li>풀 때마다 단서 1개</li>
+            <li>금요일에 정답 고르기</li>
+          </ol>
+          {/* 무료 일요일(테마 닫힘)에는 다시 보기만: 서버가 INTRO 기록을 받지 않고(409 THEME_STORY_NOT_ALLOWED) 시작할 문제도 없어 홈으로만(#487 45행) */}
+          <button type="button" className="tw-go tw-go-big" disabled={record.isPending}
+            onClick={() => {
+              if (theme.introSeen || themeClosed(theme)) return onHome()
+              record.mutate('INTRO', { onSettled: onHome })
+            }}>
+            {themeClosed(theme) ? '홈으로' : '이번 주 시작하기 →'}
+          </button>
         </div>
-        {/* 시작 이야기의 뭉치 장식은 뺌(사용자 의견 2026-11-16 "뭉치가 왜 있는지도 모르겠어", 시작 이야기 시안 없음). 이야기의 끝은 시안 Ending대로 둠 */}
+        {/* 예전 뭉치 장식(화면 구석)은 뺀 채로 둔다(사용자 의견 2026-11-16 "뭉치가 왜 있는지도 모르겠어"). 대신 story_v2 시안대로 그림 오른쪽 아래에 말풍선과 함께 둔다 */}
       </main>
     )
 

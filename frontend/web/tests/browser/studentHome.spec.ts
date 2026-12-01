@@ -52,7 +52,8 @@ async function week(page: Page, plan: { weekday: number; days: string; pick?: 'c
 
 const chips = (page: Page) => page.getByRole('list', { name: '이번 주 진행' })
 const chip = (page: Page, day: string) => chips(page).getByRole('listitem', { name: new RegExp(`^${day}요일 `) })
-const chipButtons = (page: Page) => chips(page).getByRole('button')
+// 요일 칸 중 문제를 여는 단추(#1110: 단서가 열린 칸은 '단서 보기' 단추라 뺀다)
+const chipButtons = (page: Page) => chips(page).getByRole('button', { name: /문제/ })
 const missedCard = (page: Page) => page.getByRole('button', { name: /^아직 안 푼 문제/ })
 const NO_PAYMENT = /결제|구매|이용권|프리미엄/
 
@@ -77,7 +78,7 @@ test('#882 일반 목록에서 내려간 미션을 주간 홈·주말 다시 풀
   })
   await expect(page.getByRole('heading',{name:'게시 주간의 지도'})).toBeVisible()
   // 테마 문제는 오늘 장면을 거친다(#807). 게시본 요일에 대화가 없어 장면 없이 바로 답 쓰기
-  await page.getByRole('button',{name:/오늘 문제 풀기/}).click()
+  await page.getByRole('button',{name:/오늘 단서 찾기/}).click()
   await page.waitForURL('**/student/attempts/**')
   await expect(page.locator('.sw-question')).toContainText('MON 게시했던 질문')
   const key = await page.evaluate(async (id:string)=>{
@@ -105,12 +106,12 @@ test('#882 일반 목록에서 내려간 미션을 주간 홈·주말 다시 풀
 test('오늘 문제(목요일): 큰 버튼은 오늘 문제, 지난 날은 모두 풀어 카드가 없고 오늘 칩만 누를 수 있다', async ({ page }) => {
   await student(page)
   await homeState(page, 'today')
-  await expect(page.getByRole('button', { name: '오늘 문제 풀기', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '오늘 단서 찾기', exact: true })).toBeVisible()
   await expect(page.getByText('오늘 안에 풀면 +5 포인트')).toBeVisible()
   await expect(missedCard(page)).toHaveCount(0)
   await expect(chip(page, '수')).toHaveAccessibleName('수요일 그날 풀었어요')
   await expect(chip(page, '금')).toHaveAccessibleName('금요일 아직 안 열렸어요')
-  await expect(chipButtons(page)).toHaveText(['목오늘'])
+  await expect(chipButtons(page)).toHaveText(['?오늘'])
   await chips(page).getByRole('button', { name: '목요일 문제 풀기' }).click()
   await throughTodayScene(page)
 })
@@ -208,7 +209,8 @@ test('토요일: 큰 버튼은 주말 되돌아보기, 안 푼 금요일은 오�
   await student(page)
   await homeState(page, 'sat')
   await expect(page.getByRole('button', { name: /주말 되돌아보기/ })).toBeVisible()
-  await expect(missedCard(page)).toHaveAccessibleName(/^아직 안 푼 문제 1개 · 금요일 오늘까지 풀 수 있어요/)
+  // #1110 v2: 토요일은 안 푼 문제 카드가 뭉치 말풍선과 같은 말이라 빼고 요일 칸으로 연다
+  await expect(missedCard(page)).toHaveCount(0)
   await expect(chip(page, '금')).toHaveAccessibleName('금요일 아직 안 풀었어요, 오늘까지 풀 수 있어요')
   // 다시 풀기는 주말 되돌아보기에서(칩은 지금 새로 시작·이어서 할 수 있는 날만)
   await expect(chipButtons(page)).toHaveCount(1)
@@ -233,7 +235,8 @@ test('일요일(무료): 이번 주 테마가 끝났어요, 풀기·정답 고�
   await expect(chipButtons(page)).toHaveCount(0)
   await expect(page.getByText('토요일에 금요일 문제를 다시 풀면')).toHaveCount(0)
   // 시작 이야기 다시 보기는 되지만 "이번 주 시작하기"(열람 기록)는 없다
-  await page.getByRole('button', { name: '시작 이야기 다시 보기' }).click()
+  // #1110 v3: 시작 이야기 그림이 있으면 글자 링크 대신 카드("시작 이야기 보기")
+  await page.getByRole('button', { name: /^시작 (이야기|영상) (다시 )?보기$/ }).click()
   await page.getByRole('button', { name: '건너뛰기 →' }).click()
   await expect(page.getByRole('button', { name: /이번 주 시작하기/ })).toHaveCount(0)
   await page.getByRole('button', { name: '홈으로', exact: true }).click()
@@ -255,7 +258,8 @@ test('일요일(프리미엄): 토요일과 같이 안 푼 문제 풀기·되돌
 
   await week(page, { weekday: 6, days: 'DDDD-' }, true)
   await expect(page.getByRole('button', { name: /주말 되돌아보기/ })).toBeVisible()
-  await expect(missedCard(page)).toHaveAccessibleName(/오늘까지 풀 수 있어요/)
+  await expect(missedCard(page)).toHaveCount(0)
+  await expect(chip(page, '금')).toHaveAccessibleName('금요일 아직 안 풀었어요, 오늘까지 풀 수 있어요')
   await expect(page.getByRole('main')).not.toContainText(NO_PAYMENT)
   await chips(page).getByRole('button', { name: '금요일 문제 풀기' }).click()
   await throughTodayScene(page)
@@ -294,12 +298,50 @@ test('단서 모음 후보 카드: 엔딩 전에는 푼 요일 단서만, 엔딩
   const owl = page.getByRole('list', { name: '부엉이 선생님에 대해 알아낸 것' })
   await expect(owl.getByRole('listitem')).toHaveCount(4)
   await expect(owl).not.toContainText('엔딩 뒤 공개')
+  await expect(page.locator('.tw-board-pill', { hasText: /남은 후보 \d+명/ })).toHaveCount(1)
+  await expect(page.locator('.tw-stamp-answer')).toHaveCount(0)
+  // 말풍선 접기 단추는 "알겠어"(#1110), 접으면 "도와줘"로 다시 부른다
+  await page.getByRole('button', { name: '알겠어', exact: true }).click()
+  await expect(page.getByRole('button', { name: '동행 캐릭터 부르기', exact: true })).toBeVisible()
   await go(page, '/student/home')
   await week(page, { weekday: 5, days: 'DD-DD', pick: 'correct' })
   await go(page, '/student/theme/clues')
   await expect(owl.getByRole('listitem')).toHaveCount(5)
+  // 엔딩 뒤(#1110): 머리 알약 "정답을 찾았어요", 정답 카드에 알약 대신 "정답!" 도장(화면 읽기도 읽음)
+  await expect(page.locator('.tw-board-pill', { hasText: '정답을 찾았어요' })).toHaveCount(1)
+  const answerCard = page.locator('.tw-cands > li[data-answer]')
+  await expect(answerCard).toHaveCount(1)
+  await expect(answerCard).toContainText('부엉이 선생님')
+  await expect(answerCard.getByText('정답!', { exact: true })).toBeVisible()
+  await expect(page.getByText('정답이었어요')).toHaveCount(0)
   await expect(owl.getByRole('listitem').filter({ hasText: '엔딩 뒤 공개' })).toHaveCount(1)
   // 요일별 단서의 건너뛴 수요일 칸도 엔딩 뒤에는 "마치면 열려요" 대신 후보 카드를 가리킴
   await expect(page.getByText('수요일 문제를 마치면 열려요.')).toHaveCount(0)
   await expect(page.locator('.tw-clue-top').filter({ hasText: '못 얻은 단서' })).toHaveCount(1)
+})
+
+// #1131 확인 필요 3번(사용자 결정 2026-11-30): 틀린 채 엔딩(틀린 뒤 토요일에 금요일 문제를 다시 풀어 마무리, 다시 고르지 않음)이면
+// 맞힌 것처럼 들리는 말 없이 "정답을 확인했어요". 정답 카드 "정답!" 도장은 정답을 알려 주는 표시라 그대로
+test('단서 모음: 틀린 채 엔딩이면 머리 알약은 "정답을 확인했어요", 말풍선도 맞힌 것처럼 말하지 않는다', async ({ page }) => {
+  await student(page)
+  await week(page, { weekday: 5, days: 'DDDDD', pick: 'wrong' })
+  // 고른 뒤 토요일에 금요일 문제를 다시 풀어 마무리한 것으로(목업 엔딩 조건: 금요일 완료가 토·일, 고른 시각 뒤)
+  await page.evaluate(async () => {
+    const retention = await import('/src/mocks/fixtures/retention.ts' as string)
+    const { queryClient } = await import('/src/data/queryClient.ts' as string)
+    const state = retention.retentionState
+    const weekKey = Object.keys(state.picks)[0]
+    const later = new Date(Date.parse(state.picks[weekKey].at) + 60_000).toISOString()
+    for (const key of Object.keys(state.completions)) if (key.startsWith(`${weekKey}:`)) state.completions[key] = { weekday: 5, at: later }
+    state.storyViews.push(`${weekKey}:OUTRO`)
+    retention.persistRetention()
+    await queryClient.invalidateQueries()
+  })
+  await go(page, '/student/theme/clues')
+  await expect(page.locator('.tw-board-pill', { hasText: '정답을 확인했어요' })).toHaveCount(1)
+  await expect(page.getByText('정답을 찾았어요')).toHaveCount(0)
+  await expect(page.locator('.tw-cands > li[data-answer]').getByText('정답!', { exact: true })).toBeVisible()
+  const bubble = page.locator('.tw-bubble')
+  await expect(bubble).toContainText('정답은 부엉이 선생님이었어!')
+  await expect(bubble).not.toContainText(/찾았|맞혔|맞췄/)
 })

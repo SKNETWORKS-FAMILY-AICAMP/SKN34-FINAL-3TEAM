@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.equalToJson
+import com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath
 import com.github.tomakehurst.wiremock.client.WireMock.okJson
 import com.github.tomakehurst.wiremock.client.WireMock.post
 import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
@@ -77,7 +78,7 @@ class ThemeDraftAiClientTest {
     @BeforeEach
     fun start() {
         server.start()
-        // 다른 내부 호출 대기 2초, 테마 ai 호출만 1초로 줄여 따로 적용되는지 확인 (실제 값 35초·16분)
+        // 다른 내부 호출 대기 2초, 테마 ai 호출만 1초로 줄여 따로 적용되는지 확인 (실제 값 35초·27분)
         val properties = AppProperties(
             AppProperties.Internal("ai-token", Duration.ofSeconds(1), Duration.ofSeconds(2)), mapOf("ai" to server.baseUrl()),
             themeDraft = AppProperties.ThemeDraft(aiReadTimeout = Duration.ofSeconds(1), lease = Duration.ofSeconds(2)),
@@ -125,6 +126,21 @@ class ThemeDraftAiClientTest {
     }
 
     @Test
+    fun `지난 테마는 비면 칸을 보내지 않고, 있으면 주(ISO 문자열)·주제·정답·호칭을 보냄(#971)`() {
+        server.stubFor(post(urlEqualTo("/internal/theme-drafts")).willReturn(okJson(response)))
+        val past = AiRecentTheme(LocalDate.of(2026, 11, 9), "줄거리: 무엇을 타고 왔을까", "버스", listOf("마을 소식지 편집자"))
+
+        client.generate(request.copy(recentThemes = listOf(past)))
+
+        server.verify(
+            postRequestedFor(urlEqualTo("/internal/theme-drafts")).withRequestBody(matchingJsonPath(
+                "$.recentThemes[0]",
+                equalToJson("""{"weekStart":"2026-11-09","topic":"줄거리: 무엇을 타고 왔을까","answer":"버스","helpers":["마을 소식지 편집자"]}"""),
+            )),
+        )
+    }
+
+    @Test
     fun `끝내 실패한 200은 theme null과 failure를 읽음, 5xx·4xx·계약 밖 본문은 미션 초안과 같은 분류`() {
         server.stubFor(post(urlEqualTo("/internal/theme-drafts")).willReturn(okJson(
             """{"theme":null,"missions":[],"dialogues":[],"images":{},"videos":{},"motions":{},"warnings":[],
@@ -165,13 +181,13 @@ class ThemeDraftAiClientTest {
     }
 
     @Test
-    fun `테마 호출 대기는 app·theme-draft·ai-read-timeout을 따로 씀 (기준안 16분, 리스 18분)`() {
+    fun `테마 호출 대기는 app·theme-draft·ai-read-timeout을 따로 씀 (27분, 리스 30분 — #971 2026-11-26)`() {
         server.stubFor(post(urlEqualTo("/internal/theme-drafts")).willReturn(okJson(response).withFixedDelay(1500)))
 
         assertEquals("AI_TIMEOUT", assertThrows<AiCallException> { client.generate(request) }.failureCode)
         val defaults = AppProperties.ThemeDraft()
-        assertEquals(Triple(Duration.ofMinutes(16), Duration.ofMinutes(18), 3), Triple(defaults.aiReadTimeout, defaults.lease, defaults.maxAttempts))
-        assertThrows<IllegalArgumentException> { AppProperties.ThemeDraft(aiReadTimeout = Duration.ofMinutes(20)) } // 리스가 대기보다 짧음
+        assertEquals(Triple(Duration.ofMinutes(27), Duration.ofMinutes(30), 3), Triple(defaults.aiReadTimeout, defaults.lease, defaults.maxAttempts))
+        assertThrows<IllegalArgumentException> { AppProperties.ThemeDraft(aiReadTimeout = Duration.ofMinutes(31)) } // 리스가 대기보다 짧음
     }
 
     @Test

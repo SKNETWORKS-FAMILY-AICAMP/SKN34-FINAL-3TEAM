@@ -10,7 +10,7 @@ import {
   mockAccounts,
   mockIdentity,
   mockAccountChildren,
-  consentDocuments, previousConsentDocuments,
+  consentDocuments, previousConsentDocuments, currentConsentDocuments,
   mockConsentHistory, mockConsentRequired, mockGuardianConsentRequired,
   mockPasswordParents, mockPasswordLogin,
   workspaceScenario as mode,
@@ -57,15 +57,32 @@ export function fixtureConsent(document: ConsentDocument, studentId: string | nu
   return { consentId: `msw-consent-${crypto.randomUUID()}`, subjectUserId: mockIdentity.userId, studentId,
     document, agreed, status: agreed ? 'AGREED' : 'WITHDRAWN', agreedAt: now, withdrawnAt: agreed ? null : now }
 }
+/** 기본 이력의 개정 전 기록이 동의된 때. 지금 문서 기록(now)보다 이르다. */
+const PREVIOUS_AGREED_AT = '2026-09-01T00:00:00.000Z'
 export async function consentRows() {
   let rows = mockConsentHistory.get(mockIdentity.email)
   if (!rows) {
     // Existing demo accounts/children are explicitly pre-consented synthetic fixtures.
     rows = docs.filter((d) => d.kind !== 'GUARDIAN').map((d) => fixtureConsent(d))
-    for (const c of await store.children()) rows.push(fixtureConsent(docs.find((d) => d.kind === 'GUARDIAN')!, c.id))
+    const children = await store.children()
+    for (const c of children) rows.push(fixtureConsent(docs.find((d) => d.kind === 'GUARDIAN')!, c.id))
+    // #1115 개정 전 버전 기록: PRIVACY 1.1에 동의한 뒤 지금 1.2에 다시 동의했고, 둘째 자녀는 GUARDIAN 1.0 뒤 1.2에 다시 동의했다.
+    // 서버 목록처럼 최신순이라 지금 문서 기록 뒤에 둔다. 옛 기록은 철회 요청 시 409 CONSENT_NOT_CURRENT.
+    const [privacy, guardian] = previousConsentDocuments
+    const previous = (document: ConsentDocument, studentId: string | null): ConsentHistory => ({ ...fixtureConsent(document, studentId), agreedAt: PREVIOUS_AGREED_AT })
+    if (children[1]) rows.push(previous(guardian, children[1].id))
+    rows.push(previous(privacy, null))
     mockConsentHistory.set(mockIdentity.email, rows)
   }
   return rows
+}
+/**
+ * core ConsentService.withdraw(#1114)와 같은 판정: 현재 시행 문서의, 같은 문서·같은 대상(계정 또는 자녀) 기록 중
+ * 목록 맨 앞(최신)이 아니면 철회할 수 없다. 이미 철회한 기록은 부르기 전에 걸러 200으로 돌려준다.
+ */
+export function withdrawalConflict(rows: readonly ConsentHistory[], entry: ConsentHistory) {
+  const latest = rows.find((c) => c.document.documentId === entry.document.documentId && c.studentId === entry.studentId)
+  return latest !== entry || !currentConsentDocuments.some((d) => d.documentId === entry.document.documentId)
 }
 /** 상태 시연 "동의 문서 개정(재동의)": 지금 계정이 개정 전 PRIVACY·GUARDIAN에만 동의한 상태(core V54 적용 직후와 같음) */
 export function reviseMockConsents() {
@@ -109,7 +126,7 @@ async function conversationGuard(request: Request, id: string) {
   if (conversationOwners.has(id) && conversationOwners.get(id) !== mockIdentity.email) fail('NOT_FOUND', '본인의 대화를 찾을 수 없습니다.', 404)
   const child = await parentChild(request, c.childId)
   if (request.method === 'POST' && !mockPremium(child.id))
-    fail('USAGE_LIMIT_REACHED', '무료 플랜은 분석 대화를 제공하지 않습니다.', 429)
+    fail('USAGE_LIMIT_REACHED', '무료 플랜은 기록에 물어보기를 제공하지 않습니다.', 429)
   return c
 }
 async function reportGuard(request: Request, id: string) {
@@ -305,10 +322,16 @@ export const parentHandlers = [
   })),
   http.post('/api/v1/me/consents/:consentId/withdrawal', ({ request, params }) => respond(async () => {
     parentGuard(request)
-    const entry = (await consentRows()).find((c) => c.consentId === params.consentId)
-    if (!entry) fail('FORBIDDEN', '본인의 동의만 철회할 수 있습니다.', 403)
-    if (entry!.status !== 'WITHDRAWN') { entry!.status = 'WITHDRAWN'; entry!.withdrawnAt = new Date().toISOString() }
-    return entry!
+    const rows = await consentRows()
+    const entry = rows.find((c) => c.consentId === params.consentId)
+    if (!entry) return fail('FORBIDDEN', '본인의 동의만 철회할 수 있습니다.', 403)
+    if (entry.status === 'WITHDRAWN') return entry // 버전과 관계없이 같은 행(서버와 같음)
+    // 서버 오류 응답(Problems.of)과 같은 필드: type·title·status·code·instance·traceId. 이력은 바꾸지 않는다.
+    if (withdrawalConflict(rows, entry)) throw new ApiError({ type: 'https://sagomungchi.dev/errors/consent-not-current',
+      title: '현재 시행 중인 문서의 동의만 철회할 수 있습니다.', status: 409, code: 'CONSENT_NOT_CURRENT',
+      instance: new URL(request.url).pathname, traceId: crypto.randomUUID().replaceAll('-', '') })
+    entry.status = 'WITHDRAWN'; entry.withdrawnAt = new Date().toISOString()
+    return entry
   })),
   http.post('/api/v1/auth/signup', ({ request }) =>
     respond(async () => {
@@ -536,7 +559,7 @@ export const parentHandlers = [
       const body = (await request.json()) as Scope & { reportId?: string },
         c = await parentChild(request, body.childId)
       if (!mockPremium(c.id))
-        fail('USAGE_LIMIT_REACHED', '무료 플랜은 분석 대화를 제공하지 않습니다.', 429)
+        fail('USAGE_LIMIT_REACHED', '무료 플랜은 기록에 물어보기를 제공하지 않습니다.', 429)
       // 일일 리포트 고정 대화(FN-RPT-16, P25): 그 리포트의 자녀·대상일·최신 판으로 고정
       const fixed = body.reportId ? reports.get(body.reportId)?.at(-1) : undefined
       if (body.reportId && (!fixed || fixed.periodType !== 'DAILY' || fixed.childId !== c.id))
@@ -548,7 +571,7 @@ export const parentHandlers = [
         childId: c.id,
         ...(fixed ? { reportId: fixed.reportId, reportRevision: fixed.revision } : {}),
         period: { from: scope.from, to: scope.to },
-        title: '새 분석 대화',
+        title: '새 기록에 물어보기',
         createdAt: new Date().toISOString(),
         messages: [],
       }

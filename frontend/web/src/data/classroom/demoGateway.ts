@@ -17,6 +17,7 @@ import type {
   Child,
   DemoScenario,
   Feedback,
+  FeedbackElement,
   Mission,
   Period,
   Reflection,
@@ -236,6 +237,24 @@ export function createDemoGateway({ premium = (childId: string) => childId === '
       }
     })
   }
+  /**
+   * 목업 서술형 기본 결과의 생각 요소(#1110: 피드백 칩이 화면에 보이게). 찾음 2개(근거 구절은 실제 답 글에서 자른 것) + 아직 1개.
+   * 이름은 목업 자리 표시이고, 실서버는 learning이 준 요소 이름을 그대로 보여 준다
+   */
+  function narrativeElements(text: string): FeedbackElement[] {
+    const sentences = text.split(/(?<=[.!?。])\s+/).map((v) => v.trim()).filter(Boolean)
+    const words = text.trim().split(/\s+/)
+    const half = Math.max(1, Math.ceil(words.length / 2))
+    const [first, second] = sentences.length > 1 ? [sentences[0], sentences[1]] : [words.slice(0, half).join(' '), words.slice(half).join(' ')]
+    const found = (elementId: string, label: string, quote: string): FeedbackElement =>
+      quote ? { elementId, label, satisfied: true, quote: quote.slice(0, 50), sourceType: 'AI_OBSERVATION' }
+        : { elementId, label, satisfied: false, quote: null, sourceType: 'AI_OBSERVATION' }
+    return [
+      found('opinion', '내 생각 표현', first),
+      found('reason', '까닭 연결', second ?? ''),
+      { elementId: 'more', label: '까닭 하나 더', satisfied: false, quote: null, sourceType: 'AI_OBSERVATION' },
+    ]
+  }
   function nextFeedback(a: Attempt): Feedback {
     const last = a.answers.at(-1)!,
       correct = last.inputType === 'CHOICE' && last.text.includes('잎의 색과 크기')
@@ -262,7 +281,9 @@ export function createDemoGateway({ premium = (childId: string) => childId === '
         trial: !correct,
         heldReason: result === 'HELD' ? 'UNVERIFIED_SCOPE' : undefined,
         elements:
-          result === 'HELD'
+          result === 'HELD' && last.inputType === 'NARRATIVE'
+            ? narrativeElements(last.text)
+            : result === 'HELD'
             ? []
             : [
                 {

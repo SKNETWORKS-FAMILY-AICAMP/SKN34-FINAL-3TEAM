@@ -30,7 +30,11 @@ class RuleJudgeTest {
         val threeQuarters = rational(3, 4)
         listOf("3/4", "0.75", "4분의 3", "4분의3", "6/8", " 3 / 4 ").forEach { assertEquals(threeQuarters, math.normalize(it), it) }
         listOf("1 3/4", "1과 4분의 3", "1와 4분의 3", "1 4분의 3", "1.75").forEach { assertEquals(rational(7, 4), math.normalize(it), it) }
+        // #1134: 학생이 대분수를 "1과 3/4"로 쓰면 1로 읽어 틀림 처리하던 것
+        listOf("1과 3/4", "1와 3/4", "1과3/4").forEach { assertEquals(rational(7, 4), math.normalize(it), it) }
+        assertTrue(mathCorrect("1과 5/12", "17/12"))
         assertEquals(rational(-3, 2), math.normalize("-1 1/2"))
+        assertEquals(rational(-3, 2), math.normalize("-1과 1/2"))
         assertEquals(rational(1000, 1), math.normalize("1,000원"))
     }
 

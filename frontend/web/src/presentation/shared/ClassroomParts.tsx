@@ -1,14 +1,20 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useContext, useEffect, useRef } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
-import { useSession } from '../auth/sessionContext.ts'
+import { AuthContext, useSession } from '../auth/sessionContext.ts'
 import { roleStart } from '../../domain/navigation.ts'
 import { ApiError } from '../../data/apiClient.ts'
 import { isDemo } from '../../data/classroom/useClassroom.ts'
 import type { Mission } from '../../domain/classroom.ts'
 
-export function ErrorNotice({ error, retry }: { error: unknown; retry?: () => void }) {
+/**
+ * technical: 오류 코드·확인 번호(개발·문의용)를 "문제 자세히 보기"로 접어 보일지(#1093). 기본은 로그인 역할이 학생이 아니면 보임.
+ * 학생 화면(학생 로그인, 또는 로그인 전 /student 화면)에서는 코드·확인 번호를 숨기고 설명(detail)만 접지 않고 바로 보여 준다.
+ */
+export function ErrorNotice({ error, retry, technical }: { error: unknown; retry?: () => void; technical?: boolean }) {
+  const auth = useContext(AuthContext)
+  const showTechnical = technical ?? !(auth?.session?.role === 'STUDENT' || window.location.pathname.startsWith('/student'))
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     // 관리자 화면(#917): 처리 중에도 초점은 단추에 남으므로, 새 오류 글이 보이는 영역 밖이면 보이게 스크롤한다(이미 보이면 움직이지 않음). 초점은 옮기지 않는다.
@@ -29,10 +35,12 @@ export function ErrorNotice({ error, retry }: { error: unknown; retry?: () => vo
       {error instanceof TypeError && (
         <p>연결이 원활하지 않습니다. 잠시 후 다시 시도해 주세요.</p>
       )}
-      {(problem?.code || problem?.detail || error instanceof Error) && <details className="error-details"><summary>문제 자세히 보기</summary>
-        {problem?.detail && <p>{problem.detail}</p>}
-        <small>{problem?.code ?? (error instanceof Error ? error.message : '')}{problem?.traceId ? ` · 확인 번호 ${problem.traceId}` : ''}</small>
-      </details>}
+      {showTechnical
+        ? (problem?.code || problem?.detail || error instanceof Error) && <details className="error-details"><summary>문제 자세히 보기</summary>
+          {problem?.detail && <p>{problem.detail}</p>}
+          <small>{problem?.code ?? (error instanceof Error ? error.message : '')}{problem?.traceId ? ` · 확인 번호 ${problem.traceId}` : ''}</small>
+        </details>
+        : problem?.detail && /[가-힣]/.test(problem.detail) && <p>{problem.detail}</p>}
       {problem?.missingFields?.length ? (
         <ul aria-label="게시 누락 항목">
           {problem.missingFields.map((field) => (
@@ -269,28 +277,51 @@ export function ActivityPaper({ mission, text = '' }: { mission: Mission; text?:
     />
   )
 }
-export function MemoCanvas() {
+/** 메모 그림 한 획. erase면 지우개 획(그린 것을 지움) */
+export type MemoStroke = { color: string; erase: boolean; points: { x: number; y: number }[] }
+const MEMO_INK = '#4487af'
+/**
+ * 그림 메모(저장하지 않음). 속성을 주지 않으면 예전 모양 그대로(파란 펜, "마지막 획 지우기", 안내 글).
+ * 학생 생각 메모 쪽지(#1110 help)는 선 목록을 밖에 두고(strokes, 탭을 바꾸거나 쪽지를 닫아도 남게) 펜 색·지우개를 고르며
+ * 도구 단추는 쪽지 쪽에서 그린다(tools=false). 밖에서 선 목록을 바꾸면 redraw 값을 바꿔 다시 그리게 한다.
+ */
+export function MemoCanvas({ strokes, color = MEMO_INK, erase = false, redraw = 0, tools = true }: {
+  strokes?: { current: MemoStroke[] }
+  color?: string
+  erase?: boolean
+  redraw?: number
+  tools?: boolean
+} = {}) {
   const ref = useRef<HTMLCanvasElement>(null),
-    lines = useRef<{ x: number; y: number }[][]>([]),
+    own = useRef<MemoStroke[]>([]),
     active = useRef(false)
+  const lines = strokes ?? own
+  // 펜 색·지우개는 새 획을 시작할 때 읽는다(렌더 중 ref를 건드리지 않게 effect에서 넣음)
+  const pen = useRef({ color, erase })
+  useEffect(() => { pen.current = { color, erase } }, [color, erase])
+  // 캔버스·선 목록(ref)만 쓴다. 선 목록이 바뀔 때만 새 함수
+  const paint = useCallback(() => {
+    const c = ref.current
+    if (!c) return
+    const r = c.getBoundingClientRect()
+    c.width = Math.round(r.width * 2)
+    c.height = Math.round(r.height * 2)
+    const ctx = c.getContext('2d')!
+    ctx.clearRect(0, 0, c.width, c.height)
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    for (const s of lines.current) {
+      ctx.globalCompositeOperation = s.erase ? 'destination-out' : 'source-over'
+      ctx.strokeStyle = s.color
+      ctx.lineWidth = s.erase ? 28 : 5
+      ctx.beginPath()
+      s.points.forEach((p, i) => (i ? ctx.lineTo(p.x * c.width, p.y * c.height) : ctx.moveTo(p.x * c.width, p.y * c.height)))
+      ctx.stroke()
+    }
+    ctx.globalCompositeOperation = 'source-over'
+  }, [lines])
   useEffect(() => {
     const c = ref.current!
-    const ctx = c.getContext('2d')!
-    const paint = () => {
-      const r = c.getBoundingClientRect()
-      c.width = Math.round(r.width * 2)
-      c.height = Math.round(r.height * 2)
-      ctx.strokeStyle = '#4487af'
-      ctx.lineWidth = 5
-      ctx.lineCap = 'round'
-      for (const points of lines.current) {
-        ctx.beginPath()
-        points.forEach((p, i) =>
-          i ? ctx.lineTo(p.x * c.width, p.y * c.height) : ctx.moveTo(p.x * c.width, p.y * c.height),
-        )
-        ctx.stroke()
-      }
-    }
     const p = (e: PointerEvent) => {
       const r = c.getBoundingClientRect()
       return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }
@@ -298,12 +329,12 @@ export function MemoCanvas() {
     const down = (e: PointerEvent) => {
       c.setPointerCapture(e.pointerId)
       active.current = true
-      lines.current.push([p(e)])
+      lines.current.push({ color: pen.current.color, erase: pen.current.erase, points: [p(e)] })
       e.preventDefault()
     }
     const move = (e: PointerEvent) => {
       if (!active.current) return
-      lines.current.at(-1)!.push(p(e))
+      lines.current.at(-1)!.points.push(p(e))
       paint()
     }
     const up = () => {
@@ -313,7 +344,7 @@ export function MemoCanvas() {
     c.addEventListener('pointermove', move)
     c.addEventListener('pointerup', up)
     c.addEventListener('pointercancel', up)
-    const observer = new ResizeObserver(paint)
+    const observer = new ResizeObserver(() => paint())
     observer.observe(c)
     return () => {
       observer.disconnect()
@@ -322,38 +353,31 @@ export function MemoCanvas() {
       c.removeEventListener('pointerup', up)
       c.removeEventListener('pointercancel', up)
     }
-  }, [])
+  }, [lines, paint])
+  // 밖에서 선 목록을 바꾸면(하나 지우기·다 지우기) 다시 그린다
+  useEffect(() => { paint() }, [redraw, paint])
   return (
     <div className="ux-memo-drawing">
       <canvas
         ref={ref}
         aria-label="그림 연습"
       />
-      <button
-        type="button"
-        className="cj-secondary"
-        onClick={() => {
-          lines.current.pop()
-          const c = ref.current!
-          c.dispatchEvent(new Event('pointerup'))
-          const ctx = c.getContext('2d')!
-          ctx.clearRect(0, 0, c.width, c.height)
-          ctx.strokeStyle = '#4487af'
-          ctx.lineWidth = 5
-          for (const points of lines.current) {
-            ctx.beginPath()
-            points.forEach((p, i) =>
-              i
-                ? ctx.lineTo(p.x * c.width, p.y * c.height)
-                : ctx.moveTo(p.x * c.width, p.y * c.height),
-            )
-            ctx.stroke()
-          }
-        }}
-      >
-        마지막 획 지우기
-      </button>
-      <small>그림은 이 화면을 나가면 사라져요.</small>
+      {tools && (
+        <>
+          <button
+            type="button"
+            className="cj-secondary"
+            onClick={() => {
+              lines.current.pop()
+              ref.current?.dispatchEvent(new Event('pointerup'))
+              paint()
+            }}
+          >
+            마지막 획 지우기
+          </button>
+          <small>그림은 이 화면을 나가면 사라져요.</small>
+        </>
+      )}
     </div>
   )
 }

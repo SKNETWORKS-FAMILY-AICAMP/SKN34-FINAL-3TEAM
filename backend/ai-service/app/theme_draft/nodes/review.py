@@ -1,22 +1,21 @@
 """review_story: 검토 모델(생성과 다른 모델)이 글 전체를 여섯 항목으로 본다.
 
-- #782 설계 v13: 검토 호출 전에 같은 주 같은 약속 줄을 코드가 세어 뒤 요일 대화만 한 번 다시 만든다
-  (TALK 길, 테마마다 한 번)
+- #971: 글 검토 NEXT_FIT(이어 가기 기준 FOLLOW_RULE)이 FAIL인 이어 가기 날은 지문·다음 행동·할 일
+  칸을 고쳐 쓴 뒤 그 요일 미션·대화부터 다시(FOLLOW 길, 요일마다 한 번). #782 v13 가의 따로 부르던
+  판정(돕는 사람 판정 → 이어 가기 판정)은 작은 확인 1~3차에서 거의 통과시키고 글 검토가 짚어 호출만
+  늘려 뺐다 — 그 지시문(FOLLOW_JUDGE_SYSTEM)은 측정 판정이 그래프 밖에서 따로 씀. 부탁 날 약속 줄
+  검사(같은 주 같은 약속 PROMISE_SAME·약속 줄만 틀린 요일 promiseDays TALK 길)는 약속 줄이 없어져 뺌
 
 FAIL이면 해당 부분만 다시 만들고 다시 검토한다(재검토 상한 theme_review_max_rerun, 마감 확인).
 - CLUE_LOGIC만(ANSWER_HINT·SAFETY 없이) 처음 나오면 → 지목된 요일 단서 문장만 고쳐 쓰고(fix_clues)
   다시 검토. 실측 2026-11-11 글 20건에서 줄거리를 다시 만든 8건 중 6건이 CLUE_LOGIC이고 그 절반은
   단서 문장이 조건을 덜 말한 것("따뜻한 곳" → "바닥이 따뜻한 곳")이었는데, 줄거리부터 다시 만들면
   미션·대화까지 약 5분이 더 들어 영상이 마감에 걸림. 이 재검토 1번은 상한에 넣지 않음
-- #782 설계 v12: FAIL이 CLUE_LOGIC뿐이고 그 요일이 모두 약속 줄만 틀린 요일(promiseDays)이면 → 그
-  요일 대화만 다시 만들고(generate_dialogue, 검토 사유를 처음부터 넣음) 다시 검토. 첫 번 재검토는
-  상한에 넣지 않음(talk_fixed). 9차 측정 글 검토 실패 50 중 27이 약속 줄이었는데 단서를 고치고
-  두 번째에 줄거리를 다시 만들어 시간·호출이 늘었음
 - CLUE_LOGIC(두 번째)·ANSWER_HINT·SAFETY → 이야기 틀·단서 문제라 줄거리부터
 - STANDARD_FIT·GRADE_VOCAB → 그 요일 미션·대화(요일이 없으면 다섯 요일)
-- #782 설계 v13: HELPER_FIT(부탁 날 돕는 사람의 일이 그 장소와 동떨어지거나 아이 답이 안 쓰임) →
-  그 요일 돕는 사람·일 칸을 고쳐 쓰고(fix_helpers) 그 요일 미션·대화부터. 부분 다시 생성과 부탁 날이
-  없는 판정은 경고로
+- NEXT_FIT(이어 가기 날 지문이 사건과 무관·답이 다음 행동을 정하지 않음·단서가 그곳에서 나오지
+  않음) → 그 요일 지문·다음 행동·할 일·장면 칸을 고쳐 쓰고(fix_follow) 그 요일 미션·대화부터.
+  부분 다시 생성·이어 가기 날이 없는 판정·이미 한 번 고친 요일은 경고로
 형식만 틀리면 검토만 다시. 끝내 FAIL이면 failure REVIEW. 마지막 검토의 WARN은 warnings.
 부분 다시 생성(#537)에서는 다시 만들 미션 요일만 다시 보낼 수 있고,
 줄거리·단서·대상 밖 요일을 고치라는
@@ -25,25 +24,50 @@ FAIL이면 해당 부분만 다시 만들고 다시 검토한다(재검토 상�
 
 from langgraph.runtime import Runtime
 
-from app.llm.base import LlmError, LlmUnavailable
 from app.theme_draft.checks import (
-    ASK,
     DAYS,
+    FOLLOW,
+    FREE,
     REVIEW_IDS,
     check_review,
+    free_day,
     helper_use_day,
     mission_way,
-    same_week_promises,
     theme_day,
 )
-from app.theme_draft.models import GeneratedHelperJudge, GeneratedStoryReview
+from app.theme_draft.models import GeneratedStoryReview
 from app.theme_draft.nodes import DEADLINE_REASON, THEME_CALL_TYPE, ThemeContext, ThemeState
 from app.theme_draft.regen import OUTSIDE_REASON, outside_targets
 
 PLAN_ROUTE = {"CLUE_LOGIC", "ANSWER_HINT", "SAFETY"}
 DAY_ROUTE = {"STANDARD_FIT", "GRADE_VOCAB"}
-# #782 설계 v13: HELPER_FIT이 FAIL인 부탁 날에서 고쳐 쓰는 줄거리 칸(그 요일 미션·대화는 다시)
-HELPER_FIELDS = ("helper", "helperUse", "missionHook", "missionMaterial", "sceneNote")
+# #971: NEXT_FIT이 FAIL인 이어 가기 날에서 고쳐 쓰는 줄거리 칸(그 요일 미션·대화는 다시). 아이
+# 글이 가는 곳(helperUse)은 쓴 글을 읽을 사람 날만
+FOLLOW_FIELDS = (
+    "missionMaterial",
+    "nextTarget",
+    "missionHook",
+    "sceneNote",
+    "helper",
+    "helperUse",
+)
+
+
+# #971 새 흐름(자유) 요일에서 NEXT_FIT이 FAIL이면 고쳐 쓰는 칸(그날 대화는 fix_follow가 비워
+# 새로 씀)
+FREE_FIELDS = (
+    "missionMaterial",
+    "question",
+    "clue",
+    "sceneNote",
+    "helper",
+    "discovery",
+    "clueLink",
+)
+# #971 한 묶음(사용자 결정 2026-11-24 "경고보다 실패로"): 자유 요일 NEXT_FIT은 같은 요일을 이만큼
+# 고쳐 쓰고 그래도 FAIL이면 테마 실패(경고로 두면 관리자가 놓쳤을 때 억지 날이 학생에게 나감)
+FREE_FIX_MAX = 2  # 기준안
+STUCK_REASON = "NEXT_FIT_STUCK 고쳐 쓴 뒤에도 미션 결과가 그날 단서로 이어지지 않음"
 
 
 def review_reason(item: dict) -> str:
@@ -53,27 +77,6 @@ def review_reason(item: dict) -> str:
 async def review_story(state: ThemeState, runtime: Runtime[ThemeContext]) -> ThemeState:
     ctx = runtime.context
     dialogues = {d: lines for d, lines in (state.get("dialogues") or {}).items() if lines}
-    # #782 설계 v13: 같은 주 같은 약속 줄은 검토 호출 전에 코드가 세어 뒤 요일 대화만 한 번 다시
-    # (요일 대화를 따로 동시에 만들어 서로 못 봄, 11·12·13차 매번 1~2건)
-    if (
-        not state.get("promise_deduped")
-        and (same := same_week_promises(state["theme"], dialogues))
-        and not outside_targets(state, "TALK", list(same))
-        and ctx.can_regenerate()
-    ):
-        return {
-            "talk_seed": same,
-            "talk_keep": True,
-            "promise_deduped": True,
-            "review_route": "TALK",
-        }
-    # #782 설계 v13 가: 돕는 사람 판정(측정 판정과 같은 말, 테마마다 한 번). 억지 요일은 돕는
-    # 사람·일 칸을 고쳐 쓰고 그 요일 미션·대화부터 다시(검토 호출은 그 뒤에)
-    judged: ThemeState = {}
-    if not state.get("helper_fixed") and not state.get("partial") and ctx.can_regenerate():
-        judged = await judge_helpers(ctx, state, dialogues)
-        if judged.get("review_route"):  # 억지 요일이 있으면 HELPER 길(글 검토는 그 뒤에)
-            return judged
     generated = await ctx.review_llm.generate(
         system=ctx.prompt.body.REVIEW_SYSTEM,
         user=ctx.prompt.body.review_user(ctx.request, state["theme"], state["drafts"], dialogues),
@@ -87,18 +90,75 @@ async def review_story(state: ThemeState, runtime: Runtime[ThemeContext]) -> The
     )
     runs = state.get("review_runs", 0) + 1
     fails, warns, shape = check_review(generated.data.model_dump(), REVIEW_IDS)
-    # 판정을 이번에 했으면(억지 없음) 글 검토 HELPER_FIT은 경고로
-    fails, warns = settle_helper_fit({**state, **judged}, fails, warns)
-    out: ThemeState = {"review_runs": runs, "review_warnings": warns, **judged}
+    # #971 역할 나누기: 새 흐름 요일만 짚은 단서 논리·미리 알려 줌은 그 요일 묶음 고쳐 쓰기로(아래
+    # 실패 판정·경고 처리도 같은 길로 셈)
+    fails = [day_level(state, x) for x in fails]
+    if stuck := stuck_free_days(state, fails):  # #971 한 묶음: 경고 대신 실패
+        reasons = [*(review_reason(x) for x in fails), f"{STUCK_REASON} {stuck}"]
+        # r971-s6 hand3: 요일을 두 번 고쳐도 안 되는 것은 뼈대 문제(줄거리 종류 설정 등)일 수
+        # 있어 뼈대부터 한 번만 다시(나눈 구조라 뼈대·요일 묶음이 2~3분) — 그래도 안 되면 실패
+        # #971(사용자 2026-11-24 "사람이 할일을 제일 줄여줄수있게"): 뼈대까지 다시 해도 막힌 자유
+        # 요일은 테마를 버리지 않고 그 요일만 '확인 필요'(관리자가 그 요일만 다시 만들기)
+        if state.get("frame_redone") and all(x["id"] == "NEXT_FIT" for x in fails):
+            return {
+                "review_runs": runs,
+                "review_warnings": [*warns, *fails],
+                "review_reasons": [],
+                "review_route": "PASS",
+            }
+        if not state.get("frame_redone") and ctx.can_regenerate():
+            feedback = [*(state.get("plan_feedback") or []), ("REVIEW", reasons)]
+            return {
+                "review_runs": runs,
+                "review_warnings": warns,
+                "review_reasons": reasons,
+                "plan_feedback": feedback,
+                "plan_attempts": 0,
+                "follow_fixed_days": [],
+                "frame_redone": True,
+                "review_route": "PLAN",
+            }
+        return {
+            "review_runs": runs,
+            "review_warnings": warns,
+            "review_reasons": reasons,
+            "failure": {"stage": "REVIEW", "reasons": reasons},
+            "review_route": "FAIL",
+        }
+    # 이미 고친 요일·부분 다시 생성의 NEXT_FIT은 경고로
+    fails, warns = settle_next_fit(state, fails, warns)
+    out: ThemeState = {"review_runs": runs, "review_warnings": warns}
     if not fails and not shape:
         return {**out, "review_reasons": [], "review_route": "PASS"}
     reasons = shape or [review_reason(x) for x in fails]
     out["review_reasons"] = reasons
-    # 단서만 고친 재검토·대화만 다시 만든 첫 재검토(#782 설계 v12)는 상한에 넣지 않음(싼 길)
-    spare = (1 if state.get("clue_fixed") else 0) + (1 if state.get("talk_fixed") else 0)
+    # 단서만 고친 재검토는 상한에 넣지 않음(싼 길)
+    spare = 1 if state.get("clue_fixed") else 0
+    # #971: 재검토 상한에 걸려도 남은 것이 자유 요일 문제(NEXT_FIT 길)뿐이면 그 요일 '확인 필요'로
+    if (
+        runs > ctx.settings.theme_review_max_rerun + spare
+        and not shape
+        and fails
+        and all(x["id"] == "NEXT_FIT" for x in fails)
+    ):
+        return {
+            **out,
+            "review_warnings": [*warns, *fails],
+            "review_reasons": [],
+            "review_route": "PASS",
+        }
     if runs > ctx.settings.theme_review_max_rerun + spare:
         return {**out, "failure": {"stage": "REVIEW", "reasons": reasons}, "review_route": "FAIL"}
     if not ctx.can_regenerate():
+        # #971(사람 할 일 최소): 마감에 걸려도 남은 것이 자유 요일 문제(NEXT_FIT 길)뿐이면 테마를
+        # 버리지 않고 그 요일 '확인 필요'(r971-s11 hand3·new5 780~820초에 실패)
+        if not shape and fails and all(x["id"] == "NEXT_FIT" for x in fails):
+            return {
+                **out,
+                "review_warnings": [*warns, *fails],
+                "review_reasons": [],
+                "review_route": "PASS",
+            }
         return {
             **out,
             "failure": {"stage": "REVIEW", "reasons": [*reasons, DEADLINE_REASON]},
@@ -107,8 +167,7 @@ async def review_story(state: ThemeState, runtime: Runtime[ThemeContext]) -> The
     if shape:  # 형식만 틀리면 검토만 다시
         return {**out, "review_route": "AGAIN"}
     result = route_fails(state, out, fails, reasons)
-    todo = result.get("days_todo") or list(result.get("talk_seed") or {})
-    if outside_targets(state, result["review_route"], todo):
+    if outside_targets(state, result["review_route"], result.get("days_todo") or []):
         # 부분 다시 생성(#537): 고르지 않은 줄거리·단서·요일은 바꾸지 않고 실패로 끝냄
         return {
             **out,
@@ -118,88 +177,69 @@ async def review_story(state: ThemeState, runtime: Runtime[ThemeContext]) -> The
     return result
 
 
-async def judge_helpers(
-    ctx: ThemeContext, state: ThemeState, dialogues: dict[str, list[dict]]
-) -> ThemeState:
-    """부탁 날을 측정 판정과 같은 말로 판정해 억지 요일이 있으면 HELPER 길(review_route 있음),
-    없으면 {"helper_fixed": True}만(호출한 쪽이 글 검토를 이어 함). 어느 쪽이든 helper_fixed를 세워
-    테마마다 한 번만 부름(그 뒤 글 검토 HELPER_FIT은 경고). 판정 호출이 실패하면 건너뜀."""
-    days = ask_days(state, None)
-    if not days:
-        return {"helper_fixed": True}
-    try:
-        generated = await ctx.review_llm.generate(
-            system=ctx.prompt.body.HELPER_JUDGE_SYSTEM,
-            user=ctx.prompt.body.helper_judge_user(
-                state["theme"], state.get("drafts") or {}, dialogues, days
-            ),
-            output=GeneratedHelperJudge,
-            call_type=THEME_CALL_TYPE,
-            prompt_version=ctx.prompt.version,
-            max_tokens=ctx.settings.theme_review_max_tokens,
-            deadline=ctx.deadline,
-            timeout=ctx.settings.theme_llm_timeout,
-            max_retries=ctx.settings.theme_llm_retries,
-        )
-    except (LlmError, LlmUnavailable):
-        return {"helper_fixed": True}
-    forced = [x for x in generated.data.items if x.flow == "FORCED" and x.day in days]
-    if not forced:
-        return {"helper_fixed": True}
-    fails = [
-        {"id": "HELPER_FIT", "verdict": "FAIL", "days": [x.day], "reason": x.reason} for x in forced
-    ]
-    return route_fails(state, {}, fails, [review_reason(x) for x in fails])
-
-
-def ask_days(state: ThemeState, days: list[str] | None) -> list[str]:
-    """days(비면 다섯 요일) 중 부탁 날."""
+def follow_days(state: ThemeState, days: list[str] | None) -> list[str]:
+    """days(비면 다섯 요일) 중 이어 가기 날."""
     theme = state.get("theme") or {}
-    ask = {d.get("day") for d in theme.get("days") or [] if mission_way(d) == ASK}
-    return [d for d in DAYS if d in ask and (not days or d in days)]
+    follow = {d.get("day") for d in theme.get("days") or [] if mission_way(d) in (FOLLOW, FREE)}
+    return [d for d in DAYS if d in follow and (not days or d in days)]
 
 
-def settle_helper_fit(
+def fixed_out(state: ThemeState, day: str) -> bool:
+    """그 요일 NEXT_FIT 고쳐 쓰기를 다 썼는지(자유 요일 FREE_FIX_MAX번, 예전 이어 가기 날 한 번)."""
+    limit = FREE_FIX_MAX if free_day(theme_day(state.get("theme") or {}, day)) else 1
+    return list(state.get("follow_fixed_days") or []).count(day) >= limit
+
+
+def stuck_free_days(state: ThemeState, fails: list[dict]) -> list[str]:
+    """NEXT_FIT FAIL 중 고쳐 쓰기를 다 쓴 자유 요일(#971 한 묶음 — 테마 실패). 부분 다시 생성은
+    예전처럼 경고(settle_next_fit, 줄거리를 바꾸지 않음 #537)."""
+    if state.get("partial"):
+        return []
+    days = [d for x in fails if x["id"] == "NEXT_FIT" for d in follow_days(state, x.get("days"))]
+    theme = state.get("theme") or {}
+    return [d for d in dict.fromkeys(days) if free_day(theme_day(theme, d)) and fixed_out(state, d)]
+
+
+def settle_next_fit(
     state: ThemeState, fails: list[dict], warns: list[dict]
 ) -> tuple[list[dict], list[dict]]:
-    """HELPER_FIT FAIL 중 고칠 부탁 날이 없는 것(수사 날만 짚음), 부분 다시 생성(줄거리를 바꾸지
-    않음, #537), 이미 한 번 고친 뒤(helper_fixed)의 것은 경고로 남긴다(#782 설계 v13). 두 번째
-    FAIL을 실패로 두면 v13 전에는 통과하던 테마가 재검토 상한에 걸려 실패함."""
+    """NEXT_FIT FAIL 중 고칠 이어 가기 날이 없는 것(수사 날만 짚음), 부분 다시 생성(줄거리를 바꾸지
+    않음, #537), 이미 한 번 고친 요일(follow_fixed_days)의 것은 경고로 남긴다(#782 설계 v13
+    HELPER_FIT과 같은 방식, #971 작은 확인 3차부터 요일마다 한 번 — 월요일을 고친 뒤 처음 짚힌
+    금요일이 경고로만 남았음). 같은 요일 두 번째 FAIL을 실패로 두면 재검토 상한에 걸려 실패함."""
     keep: list[dict] = []
     for x in fails:
-        if x["id"] == "HELPER_FIT" and (
-            state.get("partial") or state.get("helper_fixed") or not ask_days(state, x.get("days"))
-        ):
-            warns = [*warns, x]
-        else:
+        if x["id"] != "NEXT_FIT":
             keep.append(x)
+            continue
+        todo = [] if state.get("partial") else follow_days(state, x.get("days"))
+        open_days = [d for d in todo if not fixed_out(state, d)]
+        if open_days:
+            keep.append({**x, "days": open_days})
+        if not open_days or len(open_days) < len(todo):
+            warns = [*warns, x]
     return keep, warns
 
 
-def promise_only_days(fails: list[dict]) -> list[str]:
-    """FAIL이 CLUE_LOGIC 하나뿐이고 그 요일이 모두 약속 줄만 틀린 요일(promiseDays)이면 그 요일들
-    (#782 설계 v12). 아니면 빈 목록."""
-    if len(fails) != 1 or fails[0]["id"] != "CLUE_LOGIC":
-        return []
-    days, promise = fails[0].get("days") or [], fails[0].get("promiseDays") or []
-    return [d for d in DAYS if d in days] if days and set(days) <= set(promise) else []
+def day_level(state: ThemeState, item: dict) -> dict:
+    """새 흐름 요일만 짚은 CLUE_LOGIC·ANSWER_HINT는 그 요일 묶음 고쳐 쓰기(NEXT_FIT 길)로 바꾼다."""
+    theme = state.get("theme") or {}
+    days = item.get("days") or []
+    if (
+        item["id"] in ("CLUE_LOGIC", "ANSWER_HINT")
+        and days
+        and not state.get("partial")
+        and all(free_day(theme_day(theme, d)) for d in days)
+    ):
+        return {**item, "id": "NEXT_FIT", "reason": f"{item['id']} {item.get('reason')}"}
+    return item
 
 
 def route_fails(
     state: ThemeState, out: ThemeState, fails: list[dict], reasons: list[str]
 ) -> ThemeState:
-    """FAIL 항목 → 다시 만들 곳(TALK 그 요일 대화만·CLUE 단서만·PLAN 줄거리부터·DAYS 그 요일)."""
-    # #782 설계 v12: 약속 줄만 틀리면 단서·줄거리가 아니라 그 요일 대화만 다시(9차 글 검토 실패
-    # 50 중 27이 약속 줄인데 단서를 고치고 두 번째에 줄거리를 다시 만들어 시간·호출이 늚)
-    if talk := promise_only_days(fails):
-        seed = {d: [review_reason(fails[0])] for d in talk}
-        return {
-            **out,
-            "talk_seed": seed,
-            "talk_fixed": True,
-            "talk_keep": False,
-            "review_route": "TALK",
-        }
+    """FAIL 항목 → 다시 만들 곳(CLUE 단서만·PLAN 줄거리부터·FOLLOW 지문·다음 행동 칸부터·DAYS 그
+    요일)."""
     clue = [x for x in fails if x["id"] == "CLUE_LOGIC"]
     if (
         clue
@@ -212,16 +252,23 @@ def route_fails(
             for d in days
         }
         return {**out, "fix_targets": targets, "review_route": "CLUE"}
+    # 새 흐름 요일만 짚은 단서 논리·미리 알려 줌은 review_story가 그 요일 묶음 고쳐 쓰기(NEXT_FIT
+    # 길)로 바꿔 둠 — 여기 남은 것은 요일이 없는 것(시작·끝 이야기 등)·SAFETY·예전 날
     if any(x["id"] in PLAN_ROUTE for x in fails):
         feedback = [*(state.get("plan_feedback") or []), ("REVIEW", reasons)]
         return {**out, "plan_feedback": feedback, "plan_attempts": 0, "review_route": "PLAN"}
-    # #782 설계 v13: 돕는 사람의 일이 그 장소와 동떨어지거나 아이 답이 안 쓰이면 그 요일 돕는 사람·
-    # 일 칸을 고쳐 쓰고(fix_helpers) 그 요일 미션·대화부터 다시(미션만 다시 만들면 못 고침)
-    helper = [x for x in fails if x["id"] == "HELPER_FIT"]
-    helper_days = list(dict.fromkeys(d for x in helper for d in ask_days(state, x.get("days"))))
-    route_ids = DAY_ROUTE | {"HELPER_FIT"}
+    # #971: 이어 가기 날 지문이 사건과 무관하거나 답이 다음 행동을 정하지 않으면 그 요일 지문·다음
+    # 행동 칸을 고쳐 쓰고(fix_follow) 그 요일 미션·대화부터 다시(미션만 다시 만들면 못 고침)
+    follow = [x for x in fails if x["id"] == "NEXT_FIT"]
+    fixed = list(state.get("follow_fixed_days") or [])
+    follow_day = [
+        d
+        for d in dict.fromkeys(d for x in follow for d in follow_days(state, x.get("days")))
+        if not fixed_out(state, d)
+    ]
+    route_ids = DAY_ROUTE | {"NEXT_FIT"}
     days = {d for x in fails if x["id"] in DAY_ROUTE for d in (x.get("days") or DAYS)}
-    todo = [d for d in DAYS if d in days or d in helper_days]
+    todo = [d for d in DAYS if d in days or d in follow_day]
     seed = {
         d: [
             review_reason(x)
@@ -230,21 +277,20 @@ def route_fails(
         ]
         for d in todo
     }
-    if helper_days:
+    if follow_day:
         targets = {
-            f"{d}.{k}": [review_reason(x) for x in helper if not x.get("days") or d in x["days"]]
+            f"{d}.{k}": [review_reason(x) for x in follow if not x.get("days") or d in x["days"]]
             for d in DAYS
-            if d in helper_days
-            for k in HELPER_FIELDS
-            # 아이 답의 쓰임은 국어 부탁 날만 쓰는 칸(그 밖의 날은 빈 문자열)
+            if d in follow_day
+            for k in (FREE_FIELDS if free_day(theme_day(state["theme"], d)) else FOLLOW_FIELDS)
             if k != "helperUse" or helper_use_day(state["theme"], theme_day(state["theme"], d))
         }
         return {
             **out,
             "fix_targets": targets,
-            "helper_fixed": True,
+            "follow_fixed_days": [*fixed, *follow_day],
             "days_todo": todo,
             "mission_seed": seed,
-            "review_route": "HELPER",
+            "review_route": "FOLLOW",
         }
     return {**out, "days_todo": todo, "mission_seed": seed, "review_route": "DAYS"}

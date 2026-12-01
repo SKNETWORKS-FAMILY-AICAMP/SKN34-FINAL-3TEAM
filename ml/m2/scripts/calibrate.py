@@ -15,10 +15,10 @@
 - 연구 조사 6-2: 다른 연구의 개선폭을 우리 기대치로 쓰지 않는다. 이 실험이 그 숫자를 우리 데이터로
 재는 것
 
-실행 (RunPod):
+실행:
     uv run python scripts/calibrate.py --dataset descriptive --with-keyword \
-        --model /workspace/models/m2-klue-narrative/2.0
-    uv run python scripts/calibrate.py --dataset essay --model /workspace/models/m2-klue-essay/2.0
+        --model checkpoints/m2-klue-narrative/2.0
+    uv run python scripts/calibrate.py --dataset essay --model checkpoints/m2-klue-essay/2.0
 동작 확인 (PC CPU, 1~3분):
     uv run python scripts/calibrate.py --dataset descriptive --with-keyword \
         --model <2.0 폴더> --limit-prompts 1 --ks 16 --epochs 1 --eval-limit 40

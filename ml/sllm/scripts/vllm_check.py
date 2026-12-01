@@ -6,11 +6,11 @@
 3. 생각 끄기: 학습 때 프롬프트와 enable_thinking=False 프롬프트가 같은지
 4. 해설 품질 지표 (eval_lora.py와 같은 채점) + Unsloth 결과(eval_samples.jsonl)와 겹침
 
-화면에는 숫자만 찍는다. 생성 원문은 --samples-out에만 저장한다 (Pod 안에서만 보기).
+화면에는 숫자만 찍는다. 생성 원문은 --samples-out에만 저장한다 (학습 환경 안에서만 보기).
 
 vLLM은 Unsloth와 패키지가 부딪히니 따로 만든 가상환경의 python으로 돌린다:
-    /workspace/vllm-env/bin/python vllm_check.py                       # 16비트 원본
-    /workspace/vllm-env/bin/python vllm_check.py --model /workspace/models/gemma-awq --tag awq
+    vllm-env/bin/python vllm_check.py                       # 16비트 원본
+    vllm-env/bin/python vllm_check.py --model models/gemma-awq --tag awq
 """
 
 import argparse
@@ -58,12 +58,13 @@ def prepare_adapter(src: Path, dst: Path) -> None:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--model", default="/workspace/models/gemma-4-26b-qat")
+    p.add_argument("--model", default="models/gemma-4-26b-qat")
     p.add_argument("--tag", default="bf16", help="결과 파일 이름에 붙는 꼬리")
-    p.add_argument("--adapter", type=Path, default=Path("/workspace/outputs/explain-lora/adapter"))
-    p.add_argument("--vllm-adapter", type=Path, default=Path("/workspace/outputs/explain-lora/adapter-vllm"))
-    p.add_argument("--data", type=Path, default=Path("/workspace/data/jsonl/valid.jsonl"))
-    p.add_argument("--unsloth-samples", type=Path, default=Path("/workspace/outputs/eval_samples.jsonl"))
+    p.add_argument("--adapter", type=Path, default=Path("outputs/explain-lora/adapter"))
+    p.add_argument("--vllm-adapter", type=Path, default=Path("outputs/explain-lora/adapter-vllm"))
+    p.add_argument("--data", type=Path, default=Path("data/jsonl/valid.jsonl"))
+    p.add_argument("--unsloth-samples", type=Path, default=Path("outputs/eval_samples.jsonl"))
+    p.add_argument("--samples-out", type=Path, default=None, help="생성 원문 저장 위치 (기본: outputs/vllm_samples_<tag>.jsonl)")
     p.add_argument("--n", type=int, default=50)
     p.add_argument("--max-new", type=int, default=800)
     p.add_argument("--max-model-len", type=int, default=4096)
@@ -136,11 +137,11 @@ def main() -> None:
                 f1 = statistics.mean(bigram_f1(a, b) for a, b in pairs)
                 print(f"Unsloth와 비교 [{name}] 완전히 같음 {exact}/{len(pairs)}, 글자 2-gram F1 {f1:.3f}")
 
-    out = Path(f"/workspace/outputs/vllm_samples_{args.tag}.jsonl")
+    out = args.samples_out or Path(f"outputs/vllm_samples_{args.tag}.jsonl")
     with out.open("w", encoding="utf-8") as f:
         for r, a, b in zip(recs, outs["lora"], outs["base"]):
             f.write(json.dumps({"id": r["id"], "lora": a, "base": b}, ensure_ascii=False) + "\n")
-    print(f"\n생성 원문: {out} (Pod 안에서만 보기)")
+    print(f"\n생성 원문: {out} (학습 환경 안에서만 보기)")
 
 
 if __name__ == "__main__":

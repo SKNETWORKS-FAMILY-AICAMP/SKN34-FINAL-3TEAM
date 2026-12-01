@@ -17,6 +17,7 @@ import com.sagomungchi.learning.theme.ThemeDraftFixtures
 import com.sagomungchi.learning.theme.client.AiThemeDraftRequest
 import com.sagomungchi.learning.theme.client.AiThemeRegenerate
 import com.sagomungchi.learning.theme.client.ThemeDraftAiClient
+import com.sagomungchi.learning.theme.domain.GeneratedThemeMission
 import com.sagomungchi.learning.theme.domain.ThemeContent
 import com.sagomungchi.learning.theme.domain.ThemeDay
 import com.sagomungchi.learning.theme.domain.ThemeDayMission
@@ -71,6 +72,7 @@ class ThemeDraftServiceTest : PostgresRepositoryTest() {
     @Autowired lateinit var semesters: StandardSemesters
     @Autowired lateinit var planner: ThemeWeekPlanner
     @Autowired lateinit var media: ThemeDraftMediaService
+    @Autowired lateinit var seeds: ThemeTopicSeeds
     @MockitoBean lateinit var ai: ThemeDraftAiClient
 
     private val admin = UUID.randomUUID()
@@ -97,12 +99,19 @@ class ThemeDraftServiceTest : PostgresRepositoryTest() {
         val auto = missions - missions[1]
         val table = jdbc.queryForList("SELECT code FROM achievement_standard WHERE subject = '국어' AND grade_band = '초5~6'", String::class.java).toSet()
         val math = jdbc.queryForList("SELECT code FROM achievement_standard WHERE subject = '수학' AND grade_band = '초5~6'", String::class.java).toSet()
-        assertTrue(auto.filter { it.thinkingType != ThinkingType.SOLVE }.all { it.standardCodes.single() in table - "6국01-02" }, auto.toString())
-        assertTrue(missions[3].standardCodes.single() in math)
+        // #971: 자동 유형은 후보(맨 앞이 #536 규칙으로 고른 코드), 관리자가 고른 유형은 후보 아님
+        // 짝 표(#971 2026-11-27)가 하나뿐인 유형(초5·6 분석하기 6국02-01)은 후보 없이 그 코드
+        assertTrue(auto.all { it.candidate == (it.standardCodes.size > 1) && it.standardCodes.size <= ThemeDraftRules.STANDARD_CANDIDATES }, auto.toString())
+        val paired = ThemeDraftRules.DAY_STANDARDS.mapValues { it.value.getValue("초5~6") }
+        assertTrue(auto.filter { it.thinkingType in paired }.all { m -> m.standardCodes.all { it in paired.getValue(m.thinkingType) } }, auto.toString())
+        assertTrue(!missions[1].candidate)
+        assertTrue(auto.filter { it.thinkingType != ThinkingType.SOLVE }.all { it.standardCodes.all { c -> c in table - "6국01-02" } }, auto.toString())
+        assertTrue(missions[3].standardCodes.all { it in math })
         assertEquals(listOf(InputType.NARRATIVE, InputType.NARRATIVE, InputType.SOLUTION_STEPS, InputType.NARRATIVE), auto.map { it.inputType })
-        assertEquals(4, auto.map { it.standardCodes.single() }.toSet().size)
+        val all = auto.flatMap { it.standardCodes }
+        assertEquals(all.size, all.toSet().size) // 요일끼리 후보도 겹치지 않음
         val semester = ThemeSemester.of(ThemeGrade.G5, nextWeek) // #536: 주제가 있는 관리자 요청도 그 학년·학기 후보 풀
-        assertTrue(auto.all { semesters.covers(it.standardCodes.single(), semester) }, "$semester $auto")
+        assertTrue(auto.all { semesters.covers(it.standardCodes.first(), semester) }, "$semester $auto")
 
         fun rejects(changed: ThemeDraftCommand) = assertCode(400, "VALIDATION_FAILED") { service.request(changed) }
         rejects(command(weekStart = nextWeek.plusDays(1))) // 월요일 아님
@@ -131,20 +140,36 @@ class ThemeDraftServiceTest : PostgresRepositoryTest() {
         // #782: 자동으로 고르지 않는 성취기준(AUTO_EXCLUDED)은 후보 풀에서 빠짐
         fun pool(subject: String) = missions.standardsOf(subject, "초3~4").map { it.code }
             .filter { semesters.covers(it, semester) && it !in ThemeDraftRules.AUTO_EXCLUDED }
+        // #971(사용자 결정 2026-11-27): 국어 유형은 짝 표 코드만, 수요일(4국03-04)은 최근에 썼어도 고름
+        val create = ThemeDraftRules.CREATE_STANDARDS.getValue("초3~4")
         val korean = pool("국어")
         val math = pool("수학")
-        val (recent, rest) = korean.take(korean.size - 4) to korean.takeLast(4)
-        recent.chunked(recent.size / 4 + 1).forEachIndexed { index, codes ->
-            seedDraft(ThemeGrade.G3, nextWeek.minusWeeks(index + 1L), codes, math.drop(1))
-        }
-        seedDraft(ThemeGrade.G3, nextWeek.minusWeeks(5), rest, emptyList()) // 4주 밖
-        seedDraft(ThemeGrade.G4, nextWeek, rest, emptyList()) // 다른 학년
+        val paired = listOf(ThinkingType.ANALYZE, ThinkingType.EVALUATE, ThinkingType.REFLECT)
+            .associateWith { t -> ThemeDraftRules.DAY_STANDARDS.getValue(t).getValue("초3~4").filter { it in korean }.sorted() }
+            .filterValues { it.isNotEmpty() }
+        val fresh = paired.mapValues { it.value.last() } // 유형마다 최근에 안 쓴 짝 코드 하나만 남김
+        seedDraft(ThemeGrade.G3, nextWeek.minusWeeks(1), paired.values.flatMap { it.dropLast(1) } + create, math.drop(1))
+        seedDraft(ThemeGrade.G3, nextWeek.minusWeeks(5), fresh.values.toList(), emptyList()) // 4주 밖
+        seedDraft(ThemeGrade.G4, nextWeek, fresh.values.toList(), emptyList()) // 다른 학년
 
         val draft = service.request(command(grade = ThemeGrade.G3, missions = emptyList()))
 
-        val codes = draft.input.missions.filter { it.thinkingType != ThinkingType.SOLVE }.map { it.standardCodes.single() }
-        assertEquals(rest.toSet(), codes.toSet())
-        assertEquals(math.first(), draft.input.missions[3].standardCodes.single())
+        val first = draft.input.missions.associate { it.thinkingType to it.standardCodes.first() }
+        assertTrue(paired.isNotEmpty())
+        assertEquals(fresh, paired.keys.associateWith(first::getValue))
+        assertEquals(create.single(), first.getValue(ThinkingType.CREATE))
+        assertEquals(math.first(), draft.input.missions[3].standardCodes.first())
+    }
+
+    @Test
+    fun `짝 표는 학년·학기마다 국어 유형별로 그때까지 배운 코드가 하나 이상 (#971)`() {
+        for (g in ThemeGrade.entries) for (week in listOf(LocalDate.of(2027, 4, 5), LocalDate.of(2027, 10, 4))) {
+            val soFar = ThemeSemester.soFar(g, week)
+            ThemeDraftRules.DAY_STANDARDS.forEach { (type, bands) ->
+                val codes = bands.getValue(ThemeDraftRules.gradeBand(g))
+                assertTrue(codes.any { code -> soFar.any { semesters.covers(code, it) } }, "$g $week $type")
+            }
+        }
     }
 
     @Test
@@ -162,8 +187,11 @@ class ThemeDraftServiceTest : PostgresRepositoryTest() {
 
         val draft = service.request(command(grade = ThemeGrade.G3, missions = emptyList()))
 
+        // 고른 코드(맨 앞)는 이번 학기에서 가장 오래전에 쓴 것. #971 덧붙인 후보는 배운 학기까지(위 학년은 없음)
+        val first = draft.input.missions.map { it.standardCodes.first() }
+        assertTrue(first.all { semesters.covers(it, semester) }, "$semester $first")
         val codes = draft.input.missions.flatMap { it.standardCodes }
-        assertTrue(codes.all { semesters.covers(it, semester) }, "$semester $codes") // 이번 학기에서 가장 오래전에 쓴 것
+        assertTrue(codes.all { code -> soFar.any { semesters.covers(code, it) } }, "$soFar $codes")
         assertTrue(codes.none { it in upper }, codes.toString())
     }
 
@@ -183,8 +211,10 @@ class ThemeDraftServiceTest : PostgresRepositoryTest() {
             val band = ThemeDraftRules.gradeBand(it.grade).take(2)
             val codes = it.input.missions.flatMap { m -> m.standardCodes }
             assertTrue(codes.all { code -> code.startsWith(if (band == "초3") "4" else "6") }, it.input.toString())
-            val semester = ThemeSemester.of(it.grade, nextWeek) // #536: 그 학년·학기 성취기준만(시드·대응표 실제 값)
-            assertTrue(codes.all { code -> semesters.covers(code, semester) }, "$semester $codes")
+            val semester = ThemeSemester.of(it.grade, nextWeek) // #536: 고른 코드(맨 앞)는 그 학년·학기 성취기준
+            assertTrue(it.input.missions.all { m -> semesters.covers(m.standardCodes.first(), semester) }, "$semester $codes")
+            val soFar = ThemeSemester.soFar(it.grade, nextWeek) // #971 덧붙인 후보는 배운 학기까지
+            assertTrue(codes.all { code -> soFar.any { s -> semesters.covers(code, s) } }, "$soFar $codes")
         }
         assertEquals(3, auto.mapNotNull { it.input.topic }.toSet().size) // 같은 주 다른 학년과 겹치지 않음
         verifyNoInteractions(ai)
@@ -194,7 +224,7 @@ class ThemeDraftServiceTest : PostgresRepositoryTest() {
     fun `주제 씨앗은 같은 학년 최근 장소를 피하고(다른 학년·기간 밖은 상관없음) 관리자가 쓴 주제는 그대로`() {
         val week = nextWeek
         val season = Season.of(week)
-        val data = ThemeTopicSeeds.PLACES
+        val data = seeds.places
         fun topicOf(place: ThemePlace): String {
             val event = place.eventsIn(season).first()
             val branch = data.branchesOf(place.type, event).first()
@@ -205,7 +235,7 @@ class ThemeDraftServiceTest : PostgresRepositoryTest() {
         // 4주 역할 금지·직전 주 종류에 걸리지 않게 5주 전부터
         (inSeason - rest.toSet()).forEachIndexed { index, place -> seedTopic(ThemeGrade.G4, week.minusWeeks(index % 20 + 5L), topicOf(place)) }
         rest.forEach {
-            seedTopic(ThemeGrade.G4, week.minusWeeks(ThemeTopicSeeds.RECENT_WEEKS + 1), topicOf(it)) // 기간 밖
+            seedTopic(ThemeGrade.G4, week.minusWeeks(seeds.recentWeeks + 1), topicOf(it)) // 기간 밖
             seedTopic(ThemeGrade.G5, week.minusWeeks(1), topicOf(it)) // 다른 학년
         }
 
@@ -220,7 +250,7 @@ class ThemeDraftServiceTest : PostgresRepositoryTest() {
     @Test
     fun `주제 씨앗은 같은 학년 직전 주 줄거리 종류와 최근 4주 역할을 피함 (#634)`() {
         val week = nextWeek
-        val data = ThemeTopicSeeds.PLACES
+        val data = seeds.places
         fun topicOf(type: StoryType, roleName: String? = null): String {
             val place = data.places.first { it.type == type && it.eventsIn(Season.of(week)).isNotEmpty() }
             val event = place.eventsIn(Season.of(week)).first()
@@ -239,7 +269,7 @@ class ThemeDraftServiceTest : PostgresRepositoryTest() {
     }
 
     @Test
-    fun `생성 1회 통과하면 READY, ai 입력은 학년·주·주제·유형별 성취기준 문장·요소·입력 방식이고 리스는 18분`() {
+    fun `생성 1회 통과하면 READY, ai 입력은 학년·주·주제·유형별 성취기준 문장·요소·입력 방식이고 리스는 30분`() {
         val draft = service.request(command())
         val claimedAt = Instant.parse("2026-11-11T18:00:00Z")
         var lease: Instant? = null
@@ -250,7 +280,7 @@ class ThemeDraftServiceTest : PostgresRepositoryTest() {
 
         assertTrue(service.generateNext(claimedAt))
 
-        assertEquals(claimedAt.plus(Duration.ofMinutes(18)), lease)
+        assertEquals(claimedAt.plus(Duration.ofMinutes(30)), lease)
         val saved = drafts.findById(draft.id)!!
         assertEquals(Triple(DraftStatus.READY, 1, ThemeDraftFixtures.VERSIONS), Triple(saved.status, saved.attempts, saved.versions))
         assertNull(saved.leaseUntil)
@@ -279,6 +309,26 @@ class ThemeDraftServiceTest : PostgresRepositoryTest() {
 
         val saved = drafts.findById(draft.id)!!
         assertEquals(Triple(DraftStatus.GENERATING, 0, null), Triple(saved.status, saved.attempts, saved.output))
+    }
+
+    @Test
+    fun `ai 응답 처리 중 예상 밖 예외면 AI_BAD_RESPONSE 시도로 세어 리스를 풀고, 상한이면 FAILED`() {
+        val draft = service.request(command())
+        val good = ThemeDraftFixtures.output(drafts.findById(draft.id)!!.input)
+        // 역직렬화가 목록 안 null을 통과시킨 응답(learning 검사에서 NullPointerException)
+        @Suppress("UNCHECKED_CAST")
+        val broken = good.copy(missions = good.missions.map { if (it.day == ThemeDay.MON) null else it } as List<GeneratedThemeMission>)
+        given(ai.generate(anyRequest())).willReturn(ThemeDraftFixtures.response(broken))
+
+        assertTrue(service.generateNext(Instant.now()))
+        val first = drafts.findById(draft.id)!!
+        assertEquals(listOf(DraftStatus.GENERATING, 1, null, "AI_BAD_RESPONSE"), listOf(first.status, first.attempts, first.leaseUntil, first.failureCode))
+
+        repeat(2) { assertTrue(service.generateNext(Instant.now())) }
+        val failed = drafts.findById(draft.id)!!
+        assertEquals(Triple(DraftStatus.FAILED, 3, "AI_BAD_RESPONSE"), Triple(failed.status, failed.attempts, failed.failureCode))
+        assertFalse(service.generateNext(Instant.now())) // 더 맡지 않음(유료 호출 반복 없음)
+        verify(ai, times(3)).generate(anyRequest())
     }
 
     @Test
@@ -455,7 +505,7 @@ class ThemeDraftServiceTest : PostgresRepositoryTest() {
         val all = service.list(null, null, 0, 20).items
         assertEquals(all.sortedByDescending { it.createdAt }.map { it.draftId }, all.map { it.draftId })
 
-        val view = ThemeDraftService(drafts, ai, missions, themes, properties, clock, TestAssets.urls, semesters, planner, media).view(drafts.findById(ready.id)!!)
+        val view = ThemeDraftService(drafts, ai, missions, themes, properties, clock, TestAssets.urls, semesters, planner, media, seeds).view(drafts.findById(ready.id)!!)
         assertEquals(ThemeDraftRules.SCENES, view.scenes.map { it.scene })
         view.scenes.forEach {
             assertTrue(it.imageUrl!!.startsWith(TestAssets.BASE + ThemeDraftFixtures.key(it.scene) + "?"), it.imageUrl)
