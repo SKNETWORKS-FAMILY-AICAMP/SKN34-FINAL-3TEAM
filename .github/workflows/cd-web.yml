@@ -193,11 +193,28 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/web/package-lock.json
-      - name: 빌드 (공개 환경값 없음, 런북과 같음)
+      - name: 빌드 (공개 결제 클라이언트 키만 전달)
         if: env.MODE == 'deploy'
         working-directory: frontend/web
+        # 토스 클라이언트 키는 화면 번들에 들어가는 공개 값이다. Environment prod 변수에서 읽고,
+        # vite.config.ts가 TOSSPAYMENTS_CLIENT_KEY·TOSS_TEST_BILLING_CLIENT_KEY를 import.meta.env로 넘긴다.
+        # 비어 있으면 결제 단추가 "결제 준비 중"으로 비활성이다(ParentPayments·PaymentManagement).
+        env:
+          TOSSPAYMENTS_CLIENT_KEY: ${{ vars.TOSSPAYMENTS_CLIENT_KEY }}
+          TOSS_TEST_BILLING_CLIENT_KEY: ${{ vars.TOSS_TEST_BILLING_CLIENT_KEY }}
         run: |
           set -euo pipefail
+          # 테스트 키만 허용한다. 운영 키(live_)나 다른 형식이 들어오면 빌드 전에 멈춘다(값은 출력하지 않음)
+          case "${TOSSPAYMENTS_CLIENT_KEY:-}" in
+            ""|test_gck_*) ;;
+            *) echo "TOSSPAYMENTS_CLIENT_KEY는 test_gck_로 시작하는 테스트 키만 허용합니다" >&2; exit 1 ;;
+          esac
+          case "${TOSS_TEST_BILLING_CLIENT_KEY:-}" in
+            ""|test_ck_*) ;;
+            *) echo "TOSS_TEST_BILLING_CLIENT_KEY는 test_ck_로 시작하는 테스트 키만 허용합니다" >&2; exit 1 ;;
+          esac
+          echo "결제위젯 클라이언트 키: $([ -n "${TOSSPAYMENTS_CLIENT_KEY:-}" ] && echo 있음 || echo '없음(결제 준비 중)')"
+          echo "빌링 클라이언트 키: $([ -n "${TOSS_TEST_BILLING_CLIENT_KEY:-}" ] && echo 있음 || echo '없음(카드 등록 비활성)')"
           npm ci
           npm run build
           test -s dist/index.html
