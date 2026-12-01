@@ -14,6 +14,7 @@ async function parentServer(context: BrowserContext, periodType: 'DAILY' | 'WEEK
   const report: WeeklyReport = { reportId: 'report-1', childId, period, periodType, revision: 1, status: 'COMPLETED', state: 'OK',
     revisions: [{ revision: 1 }], inclusionRule: '합성 리포트 검증 자료', metrics: [], thinkingTypes: [], changes: [], reflections: [], quotes: [], problems: [], narrative: null, verification: { numbersMatched: true, quotesMatched: true } }
   const controls = { originalVersion: 1, evidenceAvailable: true, evidenceFails: false, evidenceText: '나무가 그늘을 만들어 줍니다.', answerText: '합성 기록으로 확인한 답변입니다.', waitForEvidence: null as Promise<void> | null, latestRevision: 1, omitSources: false, waitForReply: null as Promise<void> | null, extraReports: [] as WeeklyReport[] }
+  const ratings = { requested: false, responseStatus: 204 }
   const metric = { label: '답변 제출 시도 수', formula: '집계 대상 시도 수', period, count: 6, numerator: 6, denominator: 6, value: null, sourceType: 'RECORD' as const, state: 'OK' as const }
   if (withHighlights) {
     report.metrics = [metric, { ...metric, label: '다른 활동', formula: '다른 집계 기준' }]
@@ -56,7 +57,7 @@ async function parentServer(context: BrowserContext, periodType: 'DAILY' | 'WEEK
     if (path === '/conversations') {
       if (request.method() === 'POST' && body.reportId) { conversation.reportId = body.reportId; conversation.reportRevision = controls.latestRevision }
       if (request.method() === 'POST' && body.from && body.to) conversation.period = { from: body.from, to: body.to }
-      return json(request.method() === 'POST' ? conversation : { items: [] })
+      return json(request.method() === 'POST' ? conversation : { items: conversation.messages.length ? [conversation] : [] })
     }
     if (path.match(/^\/conversations\/conversation-1\/messages\/[^/]+\/evidence$/)) {
       if (controls.waitForEvidence) await controls.waitForEvidence
@@ -65,10 +66,20 @@ async function parentServer(context: BrowserContext, periodType: 'DAILY' | 'WEEK
         : json({ items: [{ attemptId: 'attempt-1', answerId: 'answer-1', answerVersion: controls.originalVersion, missionTitle: '나무가 하는 일', kind: 'ANSWER', available: controls.evidenceAvailable, quote: controls.evidenceAvailable ? controls.evidenceText : null }] })
     }
     if (path === '/conversations/conversation-1') return json(conversation)
+    const ratingTarget = path.match(/^\/conversations\/conversation-1\/messages\/([^/]+)\/rating$/)
+    if (ratingTarget && request.method() === 'PUT') {
+      const message = conversation.messages.find(item => item.messageId === ratingTarget[1])
+      if (!message?.feedbackRequested || (body.rating !== 'GOOD' && body.rating !== 'BAD'))
+        return json({ status: 422, code: 'VALIDATION_FAILED', title: '평가할 수 없는 답변입니다.' }, 422)
+      if (ratings.responseStatus !== 204) return json({}, ratings.responseStatus)
+      message.rating = body.rating
+      return route.fulfill({ status: 204 })
+    }
     if (path === '/conversations/conversation-1/messages') {
       if (controls.waitForReply) await controls.waitForReply
       const result: ConversationMessage = { messageId: `message-${conversation.messages.length + 1}`, question: body.question, status: 'COMPLETED', answer: controls.answerText, source: 'LLM',
         scope: { childId, ...conversation.period, changed: false }, recordCount: 6, metrics: withHighlights && !controls.omitSources ? [metric] : [], evidence: withHighlights && !controls.omitSources ? [{ attemptId: 'attempt-1', answerId: 'answer-1', available: false }] : [], verification: { numbersMatched: true, quotesMatched: true, contentAllowed: true } }
+      if (ratings.requested) Object.assign(result, { feedbackRequested: true, rating: null })
       conversation.messages.push(result)
       return route.fulfill({ contentType: 'text/event-stream', body: 'event: result\ndata: ' + JSON.stringify(result) + '\n\nevent: done\ndata: {}\n\n' })
     }
@@ -78,8 +89,52 @@ async function parentServer(context: BrowserContext, periodType: 'DAILY' | 'WEEK
     if (path.endsWith('/attempts')) return json({ childId, period, items: [], page: 0, size: 20, totalElements: 0 })
     return json({ status: 404, code: 'NOT_FOUND', title: '합성 검사에 없는 요청입니다.' }, 404)
   })
-  return { calls, period, controls, report, children, entitlement }
+  return { calls, period, controls, report, children, entitlement, ratings }
 }
+
+test('분석 답변 평가를 저장·변경하고 새로 열 때 저장된 값과 미평가 질문을 표시한다 (#1162)', async ({ page, context }) => {
+  const { calls, ratings } = await parentServer(context)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`/parent/report?view=chat&childId=${childId}`)
+  const input = page.getByRole('textbox', { name: '기록에 대한 질문' })
+  const prompt = '이 답변이 마음에 드시나요?'
+  const ratingGroup = (question: string) => page.locator('article').filter({ hasText: question })
+  const submit = async (question: string) => {
+    await input.fill(question)
+    await page.getByRole('button', { name: '질문 보내기' }).click()
+    const answer = ratingGroup(question)
+    await expect(answer.getByText('합성 기록으로 확인한 답변입니다.')).toBeVisible()
+    return answer
+  }
+
+  const legacy = await submit('예전 답변이에요')
+  await expect(legacy.getByRole('group', { name: '답변 평가' })).toHaveCount(0)
+  ratings.requested = true
+  const rated = await submit('평가할 답변이에요')
+  await expect(rated.getByText(prompt)).toBeVisible()
+  await rated.getByRole('button', { name: '도움이 되지 않았어요' }).click()
+  await expect(rated.getByText('평가해 주셔서 감사합니다.')).toBeVisible()
+  await expect(rated.getByRole('button', { name: '도움이 되지 않았어요' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(rated.getByRole('link', { name: '이 결과 오류 신고' })).toBeVisible()
+  await rated.getByRole('button', { name: '도움이 됐어요' }).click()
+  await expect(rated.getByRole('button', { name: '도움이 됐어요' })).toHaveAttribute('aria-pressed', 'true')
+  const unrated = await submit('아직 평가하지 않은 두 번째 답변')
+  await expect(unrated.getByText(prompt)).toBeVisible()
+  expect(calls.filter(call => call.path.endsWith('/rating')).map(call => [call.path, call.method, call.body])).toEqual([
+    ['/conversations/conversation-1/messages/message-2/rating', 'PUT', { rating: 'BAD' }],
+    ['/conversations/conversation-1/messages/message-2/rating', 'PUT', { rating: 'GOOD' }],
+  ])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+
+  await page.reload({ waitUntil: 'commit' })
+  await page.getByRole('button', { name: /학습 질문/ }).click()
+  await expect(rated.getByRole('button', { name: '도움이 됐어요' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(unrated.getByText(prompt)).toBeVisible()
+  ratings.responseStatus = 200
+  await unrated.getByRole('button', { name: '도움이 됐어요' }).click()
+  await expect(unrated.getByRole('group', { name: '답변 평가' })).toHaveCount(0)
+  await expect(unrated.getByText('합성 기록으로 확인한 답변입니다.')).toBeVisible()
+})
 
 for (const tier of ['FREE', 'PREMIUM'] as const) for (const width of [1440, 390]) test(`리포트 0건에도 ${tier} ${width}px에서 주간·일일 화면을 유지한다`, async ({ page, context }, info) => {
   const { calls, entitlement } = await parentServer(context)

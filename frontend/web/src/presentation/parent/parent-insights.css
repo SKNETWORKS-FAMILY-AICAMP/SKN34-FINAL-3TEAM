@@ -376,6 +376,7 @@
     grid-template-rows: auto minmax(0, 1fr);
   }
   #class-journal .ws-parent-fullscreen .parent-insights-fullscreen .pc-layout > aside { max-height: 22dvh; }
+  #class-journal .ws-parent-fullscreen .pc-layout > aside .pc-history-list { flex: none; overflow: visible; }
   #class-journal .ws-parent-fullscreen .pc-layout > aside [role=note] p { margin: 0 0 4px; }
   #class-journal .ws-parent-fullscreen .pc-welcome { min-height: 0; padding: 0; }
   #class-journal .ws-parent-fullscreen .pc-welcome h3 { margin: 6px 0 4px; }
@@ -397,6 +398,13 @@
   color: var(--pd-accent-ink); box-shadow: none; font-size: 12px; text-underline-offset: 4px;
 }
 #class-journal .ws-parent .pc-answer-actions button:not(:disabled):hover { box-shadow: none; text-decoration: underline; }
+#class-journal .ws-parent .pc-answer-rating { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+#class-journal .ws-parent .pc-answer-rating button {
+  min-inline-size: 36px; border: 1px solid var(--pd-line); border-radius: 8px; padding: 4px; font-size: 16px;
+}
+#class-journal .ws-parent .pc-answer-rating button[aria-pressed="true"] {
+  border-color: var(--pd-accent-ink); background: var(--pd-accent-ink); color: white;
+}
 #class-journal .ws-parent .cj-modal-layer:has(.pc-originals) { padding: 24px 12px; align-items: center; }
 #class-journal .ws-parent .cj-modal:has(.pc-originals) { width: min(720px, 100%); max-width: 100%; max-height: calc(100dvh - 48px); }
 #class-journal .ws-parent .pc-originals-intro { margin: 0 0 24px; color: var(--pd-muted); font-size: 14px; }

@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Conversation, MessageResult, Scope, StreamState } from '../../domain/parent.ts'
+import type { Conversation, ConversationRating, MessageResult, Scope, StreamState } from '../../domain/parent.ts'
 import type { DeletionScope } from '../../domain/service.ts'
 import { parentApi } from './api.ts'
 import { guardianTransfers } from '../guardianTransfers.ts'
@@ -169,6 +169,21 @@ export function useMessageEvidence() {
       control.run(signal => hasEvidence ? parentApi.messageEvidence(conversationId, messageId, signal) : Promise.resolve({ items: [] })),
   }), [control])
   return { ...actions, busy }
+}
+
+export function useConversationRating(childId: string, conversationId: string, messageId: string) {
+  const cache = useQueryClient()
+  const queryKey = ['parent', 'conversation', childId, conversationId]
+  return useMutation({
+    mutationFn: (rating: ConversationRating) => parentApi.rateMessage(conversationId, messageId, rating),
+    onSuccess: (_, rating) => {
+      cache.setQueryData<Conversation>(queryKey, current => current && {
+        ...current,
+        messages: current.messages.map(message => message.messageId === messageId ? { ...message, rating } : message),
+      })
+      void cache.invalidateQueries({ queryKey, exact: true })
+    },
+  })
 }
 
 /** 리포트 표시 설정: 현재 설정 조회, 변경안 요청, 확정. 진행 중에는 새 요청을 받지 않는다. */
