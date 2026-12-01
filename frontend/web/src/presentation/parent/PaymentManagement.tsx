@@ -21,8 +21,9 @@ function date(value: string | null) {
 }
 export function SubscriptionCard({ value: s }: { value: PaymentSubscription }) {
   const active = ['ACTIVE', 'RENEWAL_FAILED'].includes(s.status)
-  const entitlement = useChildEntitlement(s.childId, active)
-  const refundPending = knownEntitlement(entitlement)?.refundPending
+  const consentReady = useSession().session?.nextAction !== 'CONSENT_REQUIRED'
+  const entitlement = useChildEntitlement(s.childId, active && consentReady)
+  const refundPending = consentReady ? knownEntitlement(entitlement)?.refundPending : undefined
   const navigate = useNavigate()
   const [agree, setAgree] = useState(false), [change, setChange] = useState<boolean | null>(null)
   const billingAvailable = mockPaymentMode || /^test_ck_/.test(billingClientKey)
@@ -39,7 +40,8 @@ export function SubscriptionCard({ value: s }: { value: PaymentSubscription }) {
   return <article className="payment-panel subscription-current"><h3>{s.product?.name ?? '이용권'} · {subscriptionLabels[s.status] ?? '상태 확인 필요'}</h3>
     <dl><div><dt>이용 기간</dt><dd>{date(s.periodStart)} ~ {date(s.periodEnd)} 09:00 KST</dd></div><div><dt>자동 갱신</dt><dd>{s.autoRenew ? '사용 중' : '사용 안 함'}</dd></div><div><dt>다음 결제</dt><dd>{date(s.nextBillingDate)}{s.nextBillingDate ? ' 09:00 KST' : ''}</dd></div><div><dt>갱신 금액</dt><dd>{s.product ? won(s.product.price) : '확인 필요'}</dd></div><div><dt>결제수단</dt><dd>{s.billingRegistered ? '등록됨' : '미등록'}</dd></div></dl>
     {s.status === 'RENEWAL_FAILED' && <p role="status">갱신 결제에 실패했습니다. 재청구 {s.renewalRetryCount}회 / 최대 3회. 유예 종료 {date(s.graceUntil)}. 다음 재시도 {date(s.nextBillingDate)}{s.autoRenew ? ' 09:00 KST' : ' · 자동 갱신 중단'}. 유예 중 이용은 유지되며, 모두 실패하면 해지됩니다.</p>}
-    {active && <QueryFeedback query={entitlement} />}
+    {active && consentReady && <QueryFeedback query={entitlement} />}
+    {active && !consentReady && <p>필수 동의 후 이용권 상세 확인과 결제수단 변경을 할 수 있어요. <Link to="/parent/settings?section=sharing">동의 확인하기</Link></p>}
     {active && <details className="subscription-controls"><summary>결제수단·자동 갱신 관리</summary><label className="payment-agreement"><input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} />결제수단을 등록하면 표시된 금액으로 매월 자동 갱신되는 데 동의합니다.</label>
       <button disabled={refundPending !== false || !agree || register.isPending || !billingAvailable} onClick={() => void register.mutateAsync(undefined).catch(() => {})}>{s.billingRegistered ? '결제수단 변경' : '자동결제 수단 등록'}</button>
       {!billingAvailable && <p role="note">지금 자동결제를 이용할 수 없어요. <Link to="/parent/support">결제 문의하기</Link></p>}

@@ -15,16 +15,20 @@ export function ConsentFields({
   documents,
   value,
   onChange,
+  expanded = false,
+  disabled = false,
 }: {
   documents: ConsentDocument[]
   value: Consent[]
   onChange: (v: Consent[]) => void
+  expanded?: boolean
+  disabled?: boolean
 }) {
   return (
     <div className="ws-stack">
       {documents.map((d) => (
         <div key={d.documentId}>
-          <details>
+          <details open={expanded}>
             <summary>
               {d.title} · v{d.version} · {d.required ? '필수' : '선택'}
             </summary>
@@ -36,6 +40,7 @@ export function ConsentFields({
               type="checkbox"
               checked={!!value.find((c) => c.documentId === d.documentId && c.version === d.version)?.agreed}
               required={d.required}
+              disabled={disabled}
               onChange={(e) =>
                 onChange([
                   ...value.filter((c) => c.documentId !== d.documentId),

@@ -1,4 +1,5 @@
-import { useContext, useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ArrowUp } from 'lucide-react'
 // 메뉴 이동 때는 자녀·기간 같은 쿼리만 이어가고, 화면 안에서 연 리포트(reportId)는 버린다.
 // 남기면 메뉴를 눌러도 같은 리포트 상세가 다시 열려 목록으로 못 돌아간다.
 function menuSearch(search: string, parent = false) {
@@ -224,6 +225,7 @@ export function Workspace({
           </nav>}
           {expiredModal}
           {menuOpen && <Modal title="학부모 메뉴" onClose={() => setMenuOpen(false)}><div className="ws-parent-menu">{menu}<div className="ws-menu-actions" onClick={event => { if ((event.target as Element).closest('button')) setMenuOpen(false) }}>{logout}</div><ServiceLinks role={session?.role} onNavigate={navigateFromMenu} /></div></Modal>}
+          <ParentScrollTop />
         </div>
       </div>
     )
@@ -248,6 +250,21 @@ export function Workspace({
     </div>
   )
 }
+function ParentScrollTop() {
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    const update = () => setVisible(window.scrollY > 280)
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [])
+  if (!visible) return null
+  return <button type="button" className="parent-scroll-top" aria-label="맨 위로 이동" title="맨 위로" onClick={() => {
+    document.getElementById('parent-main')?.focus({ preventScroll: true })
+    window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+  }}><ArrowUp size={22} aria-hidden="true" /></button>
+}
+
 export function QueryFeedback({
   query,
 }: {

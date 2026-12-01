@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import type { Session, DemoScenario } from '../../domain/classroom.ts'
@@ -10,6 +10,8 @@ import { AuthContext } from './sessionContext.ts'
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
+  const currentSession = useRef(session)
+  useEffect(() => { currentSession.current = session }, [session])
   const [ready, setReady] = useState(false)
   const [loginPath, setLoginPath] = useState<'/login' | '/student/login'>('/login')
   const [selected, setSelected] = useState('')
@@ -23,7 +25,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const stopStudentActivity = watchStudentActivity()
     let revision = 0
     let active = true
-    const clear = () => { setSession(null); setSelected(''); queryClient.clear(); setRestoreError('') }
+    const clear = () => { currentSession.current = null; setSession(null); setSelected(''); queryClient.clear(); setRestoreError('') }
     const parentEntry = () => {
       setLoginPath('/login'); revision++; clear(); setReady(true); setExpired(false)
       const target = adultLoginPath(window.location.pathname)
@@ -43,7 +45,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       })
     }
     const expire = () => { setLoginPath('/login'); revision++; clear(); setReady(true); setExpired(true) }
-    const restore = async (fresh: boolean) => {
+    const restore = async (fresh: boolean, background = false) => {
       const entry = !fresh && landingLoginEntry(window.location.pathname, window.location.search)
       if (entry) {
         // 다른 역할의 이전 세션으로 되돌아가지 않고, 선택한 기존 로그인·가입 폼을 연다 (#724).
@@ -61,11 +63,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
       if (!fresh && window.location.pathname.startsWith('/student/') && !hasAccessToken()) { studentEntry(); return }
       const current = ++revision
-      setReady(false)
+      if (!background) setReady(false)
       try {
         if (fresh) await waitForPendingRefresh()
         const next = await restoreSession(fresh)
-        if (active && current === revision) { setSession(next); setLoginPath(next.role === 'STUDENT' ? '/student/login' : '/login'); setExpired(false) }
+        if (active && current === revision) { currentSession.current = next; setSession(next); setLoginPath(next.role === 'STUDENT' ? '/student/login' : '/login'); setExpired(false) }
       } catch (error) {
         if (!active || current !== revision) return
         if (error instanceof ApiError && error.problem.status === 401) {
@@ -80,6 +82,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       } finally { if (active && current === revision) setReady(true) }
     }
     const changed = () => { setLoginPath('/login'); clear(); void restore(true) }
+    let checkingConsent = false
+    const consentRequired = () => {
+      if (checkingConsent || currentSession.current?.nextAction === 'CONSENT_REQUIRED') return
+      checkingConsent = true
+      // 동의 오류는 로그아웃이 아니다. 허용된 문의·결제 화면과 입력 상태를 유지한다.
+      void restore(true, true).finally(() => { checkingConsent = false })
+    }
     const stop = watchAuthChange((mode) => {
       if (mode === 'STUDENT') studentEntry()
       else if (mode === 'LOGOUT') {
@@ -90,7 +99,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     window.addEventListener('sagomungchi:student-auth-required', studentEntry)
     window.addEventListener('sagomungchi:parent-login-required', parentEntry)
     window.addEventListener('sagomungchi:session-changed', changed)
-    window.addEventListener('sagomungchi:consent-required', changed)
+    window.addEventListener('sagomungchi:consent-required', consentRequired)
     void restore(false)
     return () => {
       active = false
@@ -100,7 +109,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('sagomungchi:student-auth-required', studentEntry)
       window.removeEventListener('sagomungchi:parent-login-required', parentEntry)
       window.removeEventListener('sagomungchi:session-changed', changed)
-      window.removeEventListener('sagomungchi:consent-required', changed)
+      window.removeEventListener('sagomungchi:consent-required', consentRequired)
     }
   }, [navigate, retry])
   return <AuthContext.Provider value={{ session, setSession, ready, loginPath, selected, setSelected, expired, setExpired, scenario, setScenario }}>

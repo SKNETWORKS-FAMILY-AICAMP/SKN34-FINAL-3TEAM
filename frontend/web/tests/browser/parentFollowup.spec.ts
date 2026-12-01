@@ -38,7 +38,7 @@ test('withdrawal cancellation sends nothing; failure stays open and one retry sa
   await expect(dialog).not.toContainText('RETRY_SYNTHETIC')
   await dialog.getByRole('button', { name: '동의 철회하기', exact: true }).click()
   await expect(dialog).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: '서윤 법정대리인 재동의' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '법정대리인 동의 재동의', exact: true })).toBeVisible()
   await page.evaluate(() => dispatchEvent(new Event('audit-withdrawal')))
   await expect(page.locator('html')).toHaveAttribute('data-withdrawal-calls', '2')
   const menu = page.getByRole('button', { name: '학부모 메뉴 열기', exact: true })
