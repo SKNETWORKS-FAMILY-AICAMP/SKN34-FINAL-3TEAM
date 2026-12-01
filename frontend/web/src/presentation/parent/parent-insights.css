@@ -376,6 +376,7 @@
     grid-template-rows: auto minmax(0, 1fr);
   }
   #class-journal .ws-parent-fullscreen .parent-insights-fullscreen .pc-layout > aside { max-height: 22dvh; }
+  #class-journal .ws-parent-fullscreen .pc-layout > aside .pc-history-list { flex: none; overflow: visible; }
   #class-journal .ws-parent-fullscreen .pc-layout > aside [role=note] p { margin: 0 0 4px; }
   #class-journal .ws-parent-fullscreen .pc-welcome { min-height: 0; padding: 0; }
   #class-journal .ws-parent-fullscreen .pc-welcome h3 { margin: 6px 0 4px; }

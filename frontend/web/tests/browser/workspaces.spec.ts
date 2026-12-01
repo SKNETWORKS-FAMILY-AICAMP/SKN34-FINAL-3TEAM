@@ -247,10 +247,11 @@ test('학부모 기록에 물어보기 예시 질문은 고른 질문을 현재 
 test('분석 답변 평가 목업은 지정한 답변의 평가만 저장한다 (#1162)', async ({ page }) => {
   await login(page)
   await page.goto('/parent/report?view=chat')
-  await page.getByRole('combobox', { name: '상태 시연' }).selectOption('analysis-rating')
   const prompt = page.getByText('이 답변이 마음에 드시나요?', { exact: true })
   const input = page.getByRole('textbox', { name: '기록에 대한 질문' })
   const send = page.getByRole('button', { name: '질문 보내기' })
+  await expect(input).toBeVisible()
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('sagomungchi:workspace-scenario', { detail: 'analysis-rating' })))
   await input.fill('가상 기록에서 무슨 활동을 했나요?')
   await send.click()
   await expect(prompt).toBeVisible()
