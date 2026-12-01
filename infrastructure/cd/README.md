@@ -373,7 +373,7 @@ aws iam put-role-policy --profile $profile --role-name sagomungchi-demo-github-c
 Remove-Item -LiteralPath $policy
 ```
 
-3. GitHub 저장소 변수(Settings → Secrets and variables → Actions → Variables, Repository): `CD_WEB_ROLE_ARN` = `arn:aws:iam::<B 계정>:role/sagomungchi-demo-github-cd-web`, `WEB_BUCKET` = `sagomungchi-demo-<B 계정>-web`(이름만), `WEB_DISTRIBUTION_ID` = B 배포 ID. `CD_AWS_REGION`(Repository)과 `CD_BASE_URL`(Environment `prod`)은 cd-release 것을 같이 쓴다. 선택: `CD_WEB_SMOKE_ON_PUSH` = `true`면 push 실행도 경로 확인을 한다(기본 끔).
+3. GitHub 저장소 변수(Settings → Secrets and variables → Actions → Variables, Repository): `CD_WEB_ROLE_ARN` = `arn:aws:iam::<B 계정>:role/sagomungchi-demo-github-cd-web`, `WEB_BUCKET` = `sagomungchi-demo-<B 계정>-web`(이름만), `WEB_DISTRIBUTION_ID` = B 배포 ID. `CD_AWS_REGION`(Repository)과 `CD_BASE_URL`(Environment `prod`)은 cd-release 것을 같이 쓴다. 선택: `CD_WEB_SMOKE_ON_PUSH` = `true`면 push 실행도 경로 확인을 한다(기본 끔). 결제 화면을 쓰려면 Environment `prod` 변수에 토스 공개 클라이언트 키 `TOSSPAYMENTS_CLIENT_KEY`(`test_gck_…`, 결제위젯)와 필요하면 `TOSS_TEST_BILLING_CLIENT_KEY`(`test_ck_…`, 카드 등록)를 넣는다. 빌드 단계가 두 값을 웹 빌드에 넘기고 `test_` 키가 아니면 멈춘다. 비어 있으면 결제 단추가 "결제 준비 중"으로 비활성이다. 서버 키는 Secrets Manager `sagomungchi/demo/app/payment`에 따로 둔다.
 
 - 권한: 웹 버킷 `s3:ListBucket`, `s3:PutObject`(버킷 전체 객체), `s3:GetObject`·`s3:GetObjectVersion`(`index.html`만, 버전 기록과 되돌리기), CloudFront `CreateInvalidation`·`GetInvalidation`(그 배포만). 삭제 권한은 없다. 버킷이 SSE-S3라 KMS 권한은 필요 없다.
 - trust: deploy job이 `environment: prod`를 쓰므로 OIDC `sub`의 context가 `ref:refs/heads/main`이 아니라 `environment:prod`다. 그래서 cd-release 역할 trust를 그대로 쓰지 않고 `…:environment:prod:job_workflow_ref:…/cd-web.yml@refs/heads/main`을 맞춘다. Environment `prod`의 Deployment branches가 `main`만이라 main 제한도 유지된다. 저장소 OIDC subject 설정은 바꾸지 않는다.
