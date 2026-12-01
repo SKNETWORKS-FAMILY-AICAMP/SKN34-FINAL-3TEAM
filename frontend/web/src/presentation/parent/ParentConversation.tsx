@@ -13,6 +13,7 @@ import type { ReportContext } from './ParentInsights.tsx'
 import type { ReportAnswer } from '../../domain/reportHighlight.ts'
 import { ReportEvidenceItems } from './ReportEvidenceItems.tsx'
 import { PremiumFeaturePreview } from './PremiumFeaturePreview.tsx'
+import { ConversationOriginals } from './ConversationOriginals.tsx'
 export function ParentConversation({
   child,
   scope,
@@ -182,7 +183,7 @@ export function ParentConversation({
                       </button>}
                       {!!m.evidence?.length && <button type="button" onClick={() => {
                         if (id) setProof({ conversationId: id, messageId: m.messageId })
-                      }}>답변 근거 보기</button>}
+                      }}>원문 보기</button>}
                       <ReportProblem targetType="ANALYSIS" targetId={m.messageId} />
                     </div>
                   </footer>
@@ -272,13 +273,8 @@ export function ParentConversation({
         </section>
       </div>
       {proof && (
-        <Modal title="답변 근거" scrollIndicator onClose={() => setProof(null)}>
-          <EvidenceQuery
-            queryKey={['message-evidence', child.id, proof.conversationId, proof.messageId]}
-            load={(signal) =>
-              parentApi.messageEvidence(proof.conversationId, proof.messageId, signal)
-            }
-          />
+        <Modal title="원문 보기" scrollIndicator onClose={() => setProof(null)}>
+          <ConversationOriginals childId={child.id} conversationId={proof.conversationId} messageId={proof.messageId} />
         </Modal>
       )}
     </>

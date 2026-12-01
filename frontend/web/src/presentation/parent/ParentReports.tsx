@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ReportExplanations, reportExplanationItems } from './ReportExplanations.tsx'
 import { DailyReportSummary } from './DailyReportSummary.tsx'
+import { EmptyParentReport } from './EmptyParentReport.tsx'
 import { dailyReportGroups, type DailyActivitySelection } from '../../domain/dailyReportNavigation.ts'
 import type { Child, Metric } from '../../domain/classroom.ts'
 import { scheduledDayLine, answerTimeLine, difficultyText, type DailyProblem, type WeeklyReport, type ReportItem, type ReportPeriodType, type ThemeSummary } from '../../domain/parent.ts'
@@ -88,7 +89,7 @@ export function ParentReports({
           periodPicker={<ReportPeriodPicker items={items} selected={active} onSelect={chooseReport} />}
         />
       </div>
-    ) : reports.data && !reports.error && <p>아직 볼 수 있는 리포트가 없습니다.</p>}
+    ) : reports.data && !reports.error && <EmptyParentReport key={`empty-report-${child.id}`} today={today} />}
     <ParentMemoryBooks key={child.id} child={child} />
   </>
 }

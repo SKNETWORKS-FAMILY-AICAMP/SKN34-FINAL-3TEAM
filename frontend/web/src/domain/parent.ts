@@ -235,6 +235,15 @@ export function validPeriod(p: Period) {
     p.from <= p.to
   )
 }
+/** 달력 날짜가 속한 월요일~일요일. 기기의 시간대·서머타임에 영향받지 않는다. */
+export function weekOf(day: string): Period | null {
+  if (!validPeriod({ from: day, to: day })) return null
+  const date = new Date(day + 'T00:00:00Z')
+  date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7)
+  const from = date.toISOString().slice(0, 10)
+  date.setUTCDate(date.getUTCDate() + 6)
+  return { from, to: date.toISOString().slice(0, 10) }
+}
 export function metricText(m: Metric) {
   if (typeof m.count !== 'number' || !Number.isFinite(m.count)) return '확인되지 않음'
   if (m.value !== null && (typeof m.value !== 'number' || !Number.isFinite(m.value)))

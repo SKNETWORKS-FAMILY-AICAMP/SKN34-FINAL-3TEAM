@@ -318,6 +318,11 @@
 #class-journal .ws-parent .consent-document-reader dd{margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 #class-journal .ws-parent .consent-document-reader>h3{font-size:18px;margin:0 0 16px}
 #class-journal .ws-parent .consent-document-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.95;max-height:none;overflow:visible;padding:0}
+#class-journal .ws-parent .consent-agreement-dialog{max-width:72ch;margin:0 auto}
+#class-journal .ws-parent .consent-agreement-dialog>p{margin:0 0 16px;line-height:1.7}
+#class-journal .ws-parent .consent-agreement-dialog .ws-consent-content{max-height:none;overflow:visible;white-space:pre-wrap;font-size:16px;line-height:1.8}
+#class-journal .ws-parent .consent-agreement-dialog .ws-consent-check{min-height:44px;font-size:16px;line-height:1.6}
+#class-journal .ws-parent .consent-agreement-dialog .cj-modal-actions{margin-top:24px}
 @media(max-width:640px){#class-journal .ws-parent .consent-document-reader{padding:0 0 16px}#class-journal .ws-parent .consent-document-reader>dl{padding:16px}#class-journal .ws-parent .consent-document-reader>dl>div{grid-template-columns:1fr;gap:4px}}
 #class-journal .ws-parent .report-count-list{margin:0;display:grid}
 #class-journal .ws-parent .report-count-list>div{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:16px 0;border-bottom:1px solid #e5ebe1}

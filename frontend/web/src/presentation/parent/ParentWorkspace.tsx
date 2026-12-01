@@ -9,7 +9,7 @@ import { displayPeriods } from '../../data/classroom/useClassroom.ts'
 import type { Child, Period } from '../../domain/classroom.ts'
 import { gradeLabel } from '../../domain/grade.ts'
 import type { Scope } from '../../domain/parent.ts'
-import { validPeriod } from '../../domain/parent.ts'
+import { validPeriod, weekOf } from '../../domain/parent.ts'
 import { Workspace, QueryFeedback } from '../common/Workspace.tsx'
 import { ParentInsights } from './ParentInsights.tsx'
 import { DateFilter } from './ActivityExplorer.tsx'
@@ -34,9 +34,13 @@ export function ParentWorkspace() {
   const consentReady = session?.nextAction !== 'CONSENT_REQUIRED'
   const children = useParentQuery(['children'], signal => parentApi.children(signal), consentReady)
   const childId = params.get('childId') ?? ''
-  const scope: Scope = { childId, from: params.get('from') ?? displayPeriods.recentPeriod.from, to: params.get('to') ?? displayPeriods.recentPeriod.to }
-  const child = consentReady ? children.data?.items.find(c => c.id === childId) : undefined
   const page = location.pathname.split('/')[2] ?? 'journal'
+  const weeklyChat = (page === 'report' && params.get('view') === 'chat' || ['analysis', 'chat'].includes(page)) && !params.get('askReportId')
+  const defaultPeriod = weeklyChat ? displayPeriods.thisWeek : displayPeriods.recentPeriod
+  const requested = { from: params.get('from') ?? defaultPeriod.from, to: params.get('to') ?? defaultPeriod.to }
+  const week = weeklyChat ? weekOf(requested.from) : null
+  const scope: Scope = { childId, ...(week ?? requested) }
+  const child = consentReady ? children.data?.items.find(c => c.id === childId) : undefined
   const hasPeriod = ['journal', 'analysis', 'report'].includes(page)
   function select(c: Child, p: Period = scope) {
     const next = new URLSearchParams(params)
@@ -44,15 +48,16 @@ export function ParentWorkspace() {
     setParams(next); setSelected(c.id); localStorage.setItem('sagomungchi:last-child', c.id)
   }
   useEffect(() => {
-    if (!consentReady || !children.data || params.get('childId')) return
-    const last = localStorage.getItem('sagomungchi:last-child')
-    const c = children.data.items.find(c => c.id === last) ?? children.data.items[0]
-    if (c) {
-      const next = new URLSearchParams(params)
-      next.set('childId', c.id); next.set('from', scope.from); next.set('to', scope.to)
-      setParams(next, { replace: true })
+    if (!consentReady) return
+    const next = new URLSearchParams(params)
+    if (!params.get('childId') && children.data) {
+      const last = localStorage.getItem('sagomungchi:last-child')
+      const c = children.data.items.find(c => c.id === last) ?? children.data.items[0]
+      if (c) { next.set('childId', c.id); next.set('from', scope.from); next.set('to', scope.to) }
     }
-  }, [consentReady, children.data, params, setParams, scope.from, scope.to])
+    if (weeklyChat && validPeriod({ from: scope.from, to: scope.to })) { next.set('from', scope.from); next.set('to', scope.to) }
+    if (next.toString() !== params.toString()) setParams(next, { replace: true })
+  }, [consentReady, children.data, params, setParams, scope.from, scope.to, weeklyChat])
   // 리포트·기록에 물어보기는 사이드바 한 칸(/parent/report)이고, 화면 안 '리포트 | 기록에 물어보기' 전환은 view=chat으로 구분한다.
   if (page === 'analysis' || page === 'chat') {
     const next = new URLSearchParams(params); next.set('view', 'chat')

@@ -5,6 +5,7 @@ import pytest
 from app.analysis_agent import templates
 from app.analysis_agent.calculators import Computation, Source, compute
 from app.analysis_agent.models import Evidence, Metric
+from app.analysis_agent.verification import verify
 from tests.analysis_agent.records_fixture import SCOPE, metric, records
 
 PERIOD_LINE = "조회 기간은 2026-10-20부터 2026-10-26까지예요."
@@ -51,13 +52,50 @@ def test_fallback_answer_without_sources_has_no_quote_block() -> None:
 
 
 def test_fallback_evidence_is_cut_and_limited() -> None:
-    long_text = "가" * 100
+    long_text = "가" * 300
     computation = Computation([], [source(i, long_text) for i in range(7)], 7)
     evidence = templates.fallback_evidence(computation)
     assert len(evidence) == 5
-    assert all(e.quote == "가" * 60 for e in evidence)
+    assert all(e.quote == "가" * 200 for e in evidence)
     assert [e.answer_id for e in evidence] == [f"a-{i}" for i in range(5)]
     assert computation.sources[0].evidence.quote == long_text  # 원본은 그대로
+
+
+@pytest.mark.parametrize(
+    "original,expected",
+    [
+        ("가" * 200, "가" * 200),  # 상한 안의 원문은 그대로
+        ("가" * 130 + ". " + "나" * 100, "가" * 130 + "."),
+        ("가" * 130 + "。 " + "나" * 100, "가" * 130 + "。"),
+        ("가" * 150 + "\n" + "나" * 100, "가" * 150),
+        ("가" * 170 + " " + "나" * 100, "가" * 170),
+        ("짧은 문장. " + "가" * 250, "짧은 문장. " + "가" * 193),
+    ],
+)
+def test_excerpt_preserves_original_and_prefers_a_nearby_boundary(original, expected) -> None:
+    computation = Computation([], [source(0, original)], 1)
+    evidence = templates.fallback_evidence(computation)[0]
+    assert evidence.quote == expected
+    assert original.startswith(evidence.quote)
+    assert len(evidence.quote) <= 200
+
+
+def test_partial_notice_is_outside_the_verified_quote() -> None:
+    short = "나는 나무를 심으면 좋겠다고 생각합니다."
+    computation = Computation(
+        [],
+        [source(0, "가" * 250), source(1, short)],
+        2,
+        extra_numbers={"2026", "10", "20", "26"},
+    )
+    answer = templates.fallback_answer("AI_UNAVAILABLE", computation, SCOPE)
+    assert f"「{'가' * 200}」 (원문 일부)" in answer
+    assert answer.endswith(f"「{short}」")
+    assert answer.count("원문 일부") == 1
+    assert all("원문 일부" not in item.quote for item in templates.fallback_evidence(computation))
+    checked = verify(answer, computation)
+    assert checked.passed
+    assert [item.answer_id for item in checked.evidence] == ["a-0", "a-1"]
 
 
 @pytest.mark.parametrize(

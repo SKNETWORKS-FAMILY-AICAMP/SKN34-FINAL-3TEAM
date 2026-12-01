@@ -19,6 +19,10 @@ test('기록 팝업 필터·원문 복귀·반응형 @responsive', async ({page}
  const b=(await picker.boundingBox())!, v=page.viewportSize()!
  expect(b.x).toBeGreaterThanOrEqual(0);expect(b.x+b.width).toBeLessThanOrEqual(v.width);expect(b.y+b.height).toBeLessThanOrEqual(v.height)
  await page.screenshot({path:info.outputPath('date-filter.png')})
+ await picker.getByRole('button',{name:'2026-10-06',exact:true}).click()
+ await picker.getByRole('button',{name:'2026-10-13',exact:true}).click()
+ await expect(picker.getByLabel('시작 날짜',{exact:true})).toHaveValue('2026-10-06')
+ await expect(picker.getByLabel('종료 날짜',{exact:true})).toHaveValue('2026-10-13')
  await page.keyboard.press('Escape');await expect(picker).toHaveCount(0);await expect(dialog).toBeVisible()
  await expect(dialog.getByRole('button',{name:'날짜 필터'})).toBeFocused()
  await dialog.getByRole('button',{name:'유형 필터'}).click()

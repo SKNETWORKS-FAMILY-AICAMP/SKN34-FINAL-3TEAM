@@ -7,14 +7,14 @@ import { useParentQuery } from '../../data/parent/queries.ts'
 import { useConsentMutation } from '../../data/parent/consents.ts'
 import { restoreSession } from '../../data/classroom/useClassroom.ts'
 import { useSession } from '../auth/sessionContext.ts'
-import { ConsentFields } from './AccountForms.tsx'
+import { ConsentAgreementDialog } from './ConsentAgreementDialog.tsx'
 import { COMMUNITY_CONSENT_ANCHOR, GUARDIAN_CONSENT_ANCHOR } from './consentLinks.ts'
 import { QueryFeedback } from '../common/Workspace.tsx'
 import { formatKoreanDateTime } from '../common/dateTime.ts'
 import { FileText, ChevronRight } from 'lucide-react'
 import { ErrorNotice, Modal } from '../shared/ClassroomParts.tsx'
 import type { Child } from '../../domain/classroom.ts'
-import type { Consent, ConsentHistory } from '../../domain/parent.ts'
+import type { Consent, ConsentDocument, ConsentHistory } from '../../domain/parent.ts'
 import { isAccountDocument } from '../../domain/parent.ts'
 
 export function ConsentSettings({ child }: { child?: Child }) {
@@ -22,17 +22,17 @@ export function ConsentSettings({ child }: { child?: Child }) {
   const documents = useParentQuery(['consents'], (signal) => parentApi.documents(signal))
   const cache = useQueryClient()
   const save = useConsentMutation(parentApi.saveConsents, refreshState), withdraw = useConsentMutation(parentApi.withdrawConsent, refreshState)
-  const [choices, setChoices] = useState<Consent[]>([]), [notice, setNotice] = useState('')
-  const [accountChoices, setAccountChoices] = useState<Consent[]>([])
+  const [notice, setNotice] = useState('')
+  const [agreement, setAgreement] = useState<{ documents: ConsentDocument[]; childId?: string; subject: string } | null>(null)
   const [reading, setReading] = useState<{ title: string; version: string; content?: string; agreedAt?: string; withdrawnAt?: string } | null>(null)
   const [refreshError, setRefreshError] = useState<unknown>(null)
   const [confirmWithdrawal, setConfirmWithdrawal] = useState<ConsentHistory | null>(null)
   const withdrawing = useRef(false)
-  const guardianForm = useRef<HTMLFormElement>(null), { hash } = useLocation()
+  const guardianCard = useRef<HTMLElement>(null), { hash } = useLocation()
   useEffect(() => {
     if (hash === `#${GUARDIAN_CONSENT_ANCHOR}` && child?.guardianConsentRequired && !history.isPending && !documents.isPending) {
-      guardianForm.current?.scrollIntoView?.({ block: 'start' })
-      guardianForm.current?.focus({ preventScroll: true })
+      guardianCard.current?.scrollIntoView?.({ block: 'start' })
+      guardianCard.current?.focus({ preventScroll: true })
     }
   }, [hash, child?.guardianConsentRequired, history.isPending, documents.isPending])
   const { setSession } = useSession()
@@ -45,10 +45,30 @@ export function ConsentSettings({ child }: { child?: Child }) {
     return !!entry?.agreed && entry.status === 'AGREED'
   }
   const known = !!documents.data && !!history.data && !documents.error && !history.error
-  const accountRequired = known && accountDocuments.some(doc => doc.required && !agreedTo(doc.documentId, null))
-  const guardianRequired = known && !!child && documents.data!.items.some(doc => doc.kind === 'GUARDIAN' && !agreedTo(doc.documentId, child.id))
-  const effectiveAccountChoices = accountDocuments.map(doc => accountChoices.find(choice => choice.documentId === doc.documentId && choice.version === doc.version)
-    ?? { documentId: doc.documentId, version: doc.version, agreed: agreedTo(doc.documentId, null) })
+  function openAgreement(doc: ConsentDocument) {
+    if (!known || busy) return
+    save.reset()
+    setAgreement(doc.kind === 'GUARDIAN'
+      ? { documents: [doc], childId: child!.id, subject: child!.nickname }
+      : { documents: accountDocuments.filter(d => d.documentId === doc.documentId || d.required && !agreedTo(d.documentId, null)), subject: '보호자 계정' })
+  }
+  async function saveAgreement(choices: Consent[]) {
+    if (!agreement) return
+    try {
+      // The account API requires all current documents; retain existing agreements explicitly.
+      const consents = agreement.childId ? choices : [...choices, ...accountDocuments.filter(doc => !choices.some(choice => choice.documentId === doc.documentId))
+        .map(doc => ({ documentId: doc.documentId, version: doc.version, agreed: agreedTo(doc.documentId, null) }))]
+      await save.mutateAsync({ childId: agreement.childId, consents })
+      setAgreement(null)
+    } catch (error) {
+      if (error instanceof ApiError && error.problem.code === 'CONSENT_DOCUMENT_CHANGED') {
+        setAgreement(null)
+        save.reset()
+        setNotice('동의 문서가 변경되었습니다. 재동의 버튼을 눌러 최신 문서를 확인해 주세요.')
+      }
+      throw error
+    }
+  }
   async function confirmWithdraw() {
     if (!confirmWithdrawal || withdrawing.current) return
     withdrawing.current = true
@@ -72,8 +92,6 @@ export function ConsentSettings({ child }: { child?: Child }) {
       const next = await restoreSession(true)
       setSession(next)
       if (next.nextAction !== 'CONSENT_REQUIRED') await cache.fetchQuery({ queryKey: ['parent', 'children'], queryFn: ({ signal }) => parentApi.children(signal) })
-      setChoices([])
-      setAccountChoices([])
       setNotice('동의 상태를 저장했습니다. 삭제·탈퇴는 별도 요청이 필요합니다.')
     } catch (error) { setRefreshError(error) }
   }
@@ -92,33 +110,16 @@ export function ConsentSettings({ child }: { child?: Child }) {
       const current = currentEntry(doc.documentId, doc.kind === 'GUARDIAN' ? child!.id : null)
       const agreed = current?.agreed && current.status === 'AGREED'
       const state = history.isPending ? '확인 중' : history.error ? '확인할 수 없음' : agreed ? '동의함' : current?.status === 'WITHDRAWN' ? '철회함 · 다시 동의 필요' : latest ? '새 버전 동의 필요' : '동의 필요'
-      return <article className="parent-consent-entry" key={doc.documentId}>
+      return <article className="parent-consent-entry" key={doc.documentId} id={doc.kind === 'GUARDIAN' ? GUARDIAN_CONSENT_ANCHOR : undefined} ref={doc.kind === 'GUARDIAN' ? guardianCard : undefined} tabIndex={doc.kind === 'GUARDIAN' ? -1 : undefined}>
         <header><h4>{doc.title} <small>v{doc.version}</small></h4><span className="consent-state">{state}</span></header>
         <p>현재 문서 · 적용 대상 {doc.kind === 'GUARDIAN' ? child?.nickname : '보호자 계정'}</p>
         <button type="button" className="consent-document-trigger" aria-haspopup="dialog" onClick={() => setReading({title: doc.title, version: doc.version, content: doc.content, agreedAt: current?.agreedAt, withdrawnAt: current?.withdrawnAt ?? undefined})}><FileText size={18} aria-hidden="true"/><span>동의 문서·이력 보기</span><ChevronRight size={18} aria-hidden="true"/></button>
-        {agreed && <footer className="consent-entry-actions"><button className="cj-secondary" disabled={busy || !known || history.isPending} onClick={() => {
-          withdraw.reset(); setConfirmWithdrawal(current)
-        }}>{doc.title} 철회</button></footer>}
+        <footer className="consent-entry-actions"><button className="cj-secondary" aria-haspopup="dialog" disabled={busy || !known} onClick={() => {
+          if (agreed) { withdraw.reset(); setConfirmWithdrawal(current) }
+          else openAgreement(doc)
+        }}>{doc.title} {agreed ? '철회' : latest ? '재동의' : '동의'}</button></footer>
       </article>
     })}
-    {accountRequired && <form className="ws-form account-consent-form" aria-label="보호자 계정 재동의" onSubmit={e => {
-      e.preventDefault()
-      void save.mutateAsync({ consents: effectiveAccountChoices }).catch(() => {})
-    }}>
-      <h3>보호자 계정 재동의</h3>
-      <p>현재 필수 동의서를 확인해 주세요. 저장하면 이 설정 화면에서 계속 이용할 수 있습니다.</p>
-      <ConsentFields documents={accountDocuments} value={effectiveAccountChoices} onChange={setAccountChoices} />
-      <button disabled={busy || !known}>계정 동의 저장</button>
-    </form>}
-    {guardianRequired && child && <form id={GUARDIAN_CONSENT_ANCHOR} ref={guardianForm} tabIndex={-1} className="ws-form guardian-consent-form" onSubmit={(e) => {
-      e.preventDefault()
-      void save.mutateAsync({ childId: child.id, consents: choices }).catch(() => {})
-    }}>
-      <h3>{child.nickname} 법정대리인 재동의</h3>
-      <QueryFeedback query={documents} />
-      {documents.data && !documents.error && <ConsentFields documents={documents.data.items.filter((d) => d.kind === 'GUARDIAN')} value={choices} onChange={setChoices} />}
-      <button disabled={!known || busy}>법정대리인 동의 저장</button>
-    </form>}
     <details className="consent-history-list"><summary>전체 동의·철회 이력 ({entries.length}건)</summary>
       <p>기록 당시의 상태를 그대로 표시합니다. 이전 버전의 ‘동의함’은 현재 문서의 동의 완료를 뜻하지 않습니다.</p>
       {entries.map(entry => <article className="parent-consent-entry" key={entry.consentId}>
@@ -128,10 +129,11 @@ export function ConsentSettings({ child }: { child?: Child }) {
         <button type="button" className="consent-document-trigger" aria-haspopup="dialog" onClick={() => setReading({title: entry.document.title, version: entry.document.version, content: entry.document.content, agreedAt: entry.agreedAt, withdrawnAt: entry.withdrawnAt ?? undefined})}>이 버전의 문서 보기</button>
       </article>)}
     </details>
-    <ErrorNotice technical={false} error={withdraw.error ?? save.error ?? refreshError} />
+    <ErrorNotice technical={false} error={withdraw.error ?? (agreement ? null : save.error) ?? refreshError} />
     {refreshError != null && <button onClick={() => { void refreshState() }}>저장 후 상태 다시 확인</button>}
     {notice && <p role="status">{notice}</p>}
     {child && <CommunityConsent child={child} />}
+    {agreement && <ConsentAgreementDialog documents={agreement.documents} subject={agreement.subject} busy={busy} error={save.error} onSave={saveAgreement} onClose={() => setAgreement(null)} />}
     {confirmWithdrawal && <Modal title="동의를 철회할까요?" onClose={() => { if (!withdrawing.current) setConfirmWithdrawal(null) }}>
       <div className="consent-withdraw-confirm">
         <p><strong>{confirmWithdrawal.document.title} v{confirmWithdrawal.document.version}</strong></p>
@@ -162,6 +164,8 @@ function CommunityConsent({ child }: { child: Child }) {
   const documents = useParentQuery(['consents'], (signal) => parentApi.documents(signal))
   const save = useConsentMutation(parentApi.saveConsents), withdraw = useConsentMutation(parentApi.withdrawConsent)
   const busy = useIsMutating({ mutationKey: ['parent', 'consent-write'] }) > 0
+  const [agreement, setAgreement] = useState<ConsentDocument | null>(null)
+  const [notice, setNotice] = useState('')
   const doc = documents.data?.items.find((d) => d.kind === 'COMMUNITY')
   const current = history.data?.items.find((e) => e.document.kind === 'COMMUNITY' && e.studentId === child.id && e.document.documentId === doc?.documentId && e.document.version === doc?.version)
   const agreed = !!current && current.agreed && current.status === 'AGREED'
@@ -172,7 +176,7 @@ function CommunityConsent({ child }: { child: Child }) {
   return <section id={COMMUNITY_CONSENT_ANCHOR} ref={ref} className="community-consent-panel" aria-labelledby="community-consent-h">
     <QueryFeedback query={history} />
     <header className="community-consent-heading"><div><h3 id="community-consent-h">풀이 공유 커뮤니티</h3><p>{child.nickname}의 커뮤니티 이용 설정</p></div><span className="consent-optional">선택 동의</span></header>
-    {blocked && <p role="note">법정대리인 동의를 먼저 마쳐 주세요. 위의 법정대리인 재동의를 저장하면 커뮤니티 동의를 할 수 있습니다.</p>}
+    {blocked && <p role="note">법정대리인 동의를 먼저 마쳐 주세요. 위 동의 항목의 재동의 버튼으로 동의하면 커뮤니티 동의를 할 수 있습니다.</p>}
     {!blocked && <QueryFeedback query={documents} />}
     {!blocked && documents.data && !documents.error && !doc && <p role="note">커뮤니티 동의 문서를 아직 받지 못했습니다. 잠시 뒤 다시 확인해 주세요.</p>}
     {!blocked && doc && <>
@@ -185,14 +189,29 @@ function CommunityConsent({ child }: { child: Child }) {
           커뮤니티 동의 철회
         </button>
       ) : (
-        <button className="cj-secondary" disabled={busy || history.isPending || !!history.error} onClick={() => {
-          void save.mutateAsync({ childId: child.id, consents: [{ documentId: doc.documentId, version: doc.version, agreed: true }] }).catch(() => {})
+        <button className="cj-secondary" aria-haspopup="dialog" disabled={busy || history.isPending || !!history.error} onClick={() => {
+          save.reset(); setNotice(''); setAgreement(doc)
         }}>
-          커뮤니티 이용에 동의
+          {current ? '커뮤니티 이용 재동의' : '커뮤니티 이용에 동의'}
         </button>
       )}
       </div>
     </>}
-    <ErrorNotice technical={false} error={save.error ?? withdraw.error} />
+    <ErrorNotice technical={false} error={(agreement ? null : save.error) ?? withdraw.error} />
+    {notice && <p role="status">{notice}</p>}
+    {agreement && <ConsentAgreementDialog documents={[agreement]} subject={child.nickname} busy={busy} error={save.error} onClose={() => setAgreement(null)} onSave={async consents => {
+      try {
+        await save.mutateAsync({ childId: child.id, consents })
+        setAgreement(null)
+        setNotice('')
+      } catch (error) {
+        if (error instanceof ApiError && error.problem.code === 'CONSENT_DOCUMENT_CHANGED') {
+          setAgreement(null)
+          save.reset()
+          setNotice('동의 문서가 변경되었습니다. 동의 버튼을 눌러 최신 문서를 확인해 주세요.')
+        }
+        throw error
+      }
+    }} />}
   </section>
 }
