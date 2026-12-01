@@ -1,6 +1,6 @@
 {
   "image": {
     "repository": "453569741021.dkr.ecr.ap-northeast-2.amazonaws.com/sagomungchi/scoring-service",
-    "digest": "sha256:bec277857d70af4354f91591c398302672924f466d92a16c63976367f2d123d7"
+    "digest": "sha256:7bd1ff6a17d2b6cdb8cd703c4b4001f52edb349213990b00bf0a89dfadaad556"
   }
 }
