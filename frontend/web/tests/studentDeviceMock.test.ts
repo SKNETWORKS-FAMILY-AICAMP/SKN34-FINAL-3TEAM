@@ -9,7 +9,8 @@ const { setupServer } = await import('msw/node')
 const { studentDeviceHandlers } = await import('../src/mocks/handlers/studentDevice.ts')
 const { parentHandlers } = await import('../src/mocks/handlers/parent.ts')
 const { studentHandlers } = await import('../src/mocks/handlers/student.ts')
-const { deviceState, setDeviceScenario } = await import('../src/mocks/fixtures/studentDevice.ts')
+const { deviceState, hashPin, setDeviceScenario } = await import('../src/mocks/fixtures/studentDevice.ts')
+const { mockAccountChildren } = await import('../src/mocks/fixtures/accounts.ts')
 
 const server = setupServer(...studentDeviceHandlers, ...parentHandlers, ...studentHandlers)
 server.listen({ onUnhandledFrame: 'error' })
@@ -44,7 +45,7 @@ const login = (childId: string, pin: string) =>
   call('/auth/student/login', { method: 'POST', body: JSON.stringify({ childId, pin }) })
 
 test('미등록 기기: 프로필·PIN 로그인 모두 STUDENT_DEVICE_INVALID', async () => {
-  deviceState.currentDeviceId = null
+  deviceState.currentDeviceIds = []
   assert.equal((await call('/auth/student/profiles')).body.code, 'STUDENT_DEVICE_INVALID')
   const r = await login('demo-seoyun', '4831')
   assert.equal(r.status, 401)
@@ -141,6 +142,36 @@ test('명시적 가상 학생 준비 후 5090 로그인: 오입력은 거절하�
   assert.equal(entered.status, 200)
   assert.equal(entered.body.role, 'STUDENT')
   assert.equal((await call('/children', { token: entered.body.accessToken })).status, 403)
+})
+
+test('다른 보호자 등록을 남긴 채 같은 보호자의 등록을 교체하고 한 기기만 해제한다', async () => {
+  deviceState.currentDeviceIds = []
+  await parentLogin()
+  await setPin('demo-seoyun', '4831')
+  const guardian = 'other-guardian@example.test'
+  const child = { id: 'other-guardian-child', nickname: '새봄', grade: 3, birthYear: 2017 }
+  mockAccountChildren.set(guardian, [child])
+  deviceState.pins[child.id] = { hash: await hashPin(child.id, '5729'), failed: 0, locked: false }
+  const register = (pairingCode: string) =>
+    call('/auth/student/devices', { method: 'POST', body: JSON.stringify({ pairingCode, label: '공용 기기' }) })
+  const first = await register((await pair(['demo-seoyun'])).pairingCode)
+  deviceState.pairings.B987TEST = { owner: guardian, children: [child], expiresAt: Date.now() + 5000 }
+  assert.equal((await register('B987TEST')).status, 201)
+  const profiles = async () => (await call('/auth/student/profiles')).body.items.map((p: { childId: string }) => p.childId).sort()
+  assert.deepEqual(await profiles(), ['demo-seoyun', child.id])
+  assert.equal((await login('demo-seoyun', '4831')).body.child.childId, 'demo-seoyun')
+  assert.equal((await login(child.id, '5729')).body.child.childId, child.id)
+
+  await parentLogin()
+  const replaced = await register((await pair(['demo-seoyun'])).pairingCode)
+  assert.equal(replaced.status, 201)
+  assert.equal(deviceState.currentDeviceIds.length, 2)
+  assert.ok(deviceState.devices.find(d => d.deviceId === first.body.deviceId)?.revokedAt)
+  assert.deepEqual(await profiles(), ['demo-seoyun', child.id])
+  assert.equal((await call(`/student-devices/${replaced.body.deviceId}`, { method: 'DELETE', token: parentToken })).status, 204)
+  assert.deepEqual(await profiles(), [child.id])
+  assert.equal((await login('demo-seoyun', '4831')).body.code, 'STUDENT_DEVICE_INVALID')
+  assert.equal((await login(child.id, '5729')).body.child.childId, child.id)
 })
 
 test('시연 기기 준비 실패·잘못된 응답에서는 PIN을 성공 결과로 내보내지 않는다', async (t) => {

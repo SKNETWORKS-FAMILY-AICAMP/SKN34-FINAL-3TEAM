@@ -24,7 +24,7 @@ const code = (e: unknown) => (e instanceof ApiError ? e.problem.code : '')
 
 /**
  * 자녀 기기 진입 (P01 개정, FN-ACC-05). 학부모가 등록한 기기에서만 프로필·PIN 화면이 열린다.
- * 미등록·해제·만료 기기(401 STUDENT_DEVICE_INVALID)에는 PIN 화면 대신 코드 등록 화면만 보인다.
+ * 미등록 기기에는 코드 등록 화면, 등록 기기에는 다른 보호자의 등록을 추가하는 경로를 제공한다.
  *
  * 화면(#648, 설계 캔버스 Login·LoginSingle = SC-02-001~003): 밝은 하늘 틀 + 흰 종이 한 장에 한 단계씩.
  * 등록은 크림 카드 폼, 자녀 선택은 기울인 프로필 카드, PIN은 왼쪽 인사(솜뭉치)·오른쪽 키패드 카드.
@@ -33,9 +33,21 @@ const code = (e: unknown) => (e instanceof ApiError ? e.problem.code : '')
  */
 export function DeviceLogin() {
   const [registered, setRegistered] = useState(false)
+  const [adding, setAdding] = useState(false)
   const profiles = useDeviceProfiles()
   const cache = useQueryClient()
+  const [params, setParams] = useSearchParams()
+  const location = useLocation()
   const unregistered = code(profiles.error) === 'STUDENT_DEVICE_INVALID'
+  const pairingCode = params.get('code')
+  const knownDevice = profiles.data !== undefined && !profiles.error
+  const registering = unregistered || adding || pairingCode !== null
+  const closeRegistration = () => {
+    setAdding(false)
+    if (pairingCode !== null) {
+      setParams((p) => { p.delete('code'); return p }, { replace: true, state: location.state })
+    }
+  }
   return (
     <div id="class-journal">
       <div className="cj-app-student">
@@ -49,13 +61,23 @@ export function DeviceLogin() {
               {isDemo && <DemoDeviceScenario onApplied={() => void cache.invalidateQueries({ queryKey: ['student-device'] })} />}
             </div>
           )}
+          {knownDevice && !registering && (
+            <button type="button" className="sl-pill" onClick={() => setAdding(true)}>
+              다른 보호자 기기 추가 등록
+            </button>
+          )}
           <GuardianLogin />
         </div>
         <main className="sl-main" aria-busy={profiles.isPending}>
           {profiles.isPending ? (
             <p className="sl-note" role="status">이 기기를 확인하고 있어요.</p>
-          ) : unregistered ? (
-            <Registration onRegistered={() => setRegistered(true)} />
+          ) : registering ? (
+            <Registration
+              key={pairingCode ?? ''}
+              initialCode={pairingCode ?? ''}
+              onCancel={knownDevice ? closeRegistration : undefined}
+              onRegistered={() => { setRegistered(true); closeRegistration() }}
+            />
           ) : profiles.error instanceof ApiError && profiles.error.problem.status === 404 ? (
             // 백엔드에 기기·PIN API(명세 3.11)가 아직 없을 때. 원시 404 대신 동석 진입을 안내한다.
             <div className="sl-center">
@@ -77,15 +99,14 @@ export function DeviceLogin() {
   )
 }
 
-function Registration({ onRegistered }: { onRegistered: () => void }) {
-  const [params, setParams] = useSearchParams()
-  const location = useLocation()
-  const [value, setValue] = useState(normalizePairingCode(params.get('code') ?? ''))
+function Registration({ initialCode, onRegistered, onCancel }: {
+  initialCode: string
+  onRegistered: () => void
+  onCancel?: () => void
+}) {
+  const [value, setValue] = useState(normalizePairingCode(initialCode))
   const [label, setLabel] = useState('')
-  const register = useDeviceRegistration(() => {
-    onRegistered()
-    setParams((p) => { p.delete('code'); return p }, { replace: true, state: location.state })
-  })
+  const register = useDeviceRegistration(onRegistered)
   const normalized = normalizePairingCode(value)
   // core는 빈 이름·80자 초과를 VALIDATION_FAILED로 거부한다(StudentAuthService.register). 보내기 전에 막고 이유를 알려 준다
   const name = label.trim()
@@ -142,6 +163,9 @@ function Registration({ onRegistered }: { onRegistered: () => void }) {
           {register.isPending ? '등록하는 중' : '이 기기 등록하기'}
         </button>
         <ErrorNotice error={register.error} />
+        {onCancel && (
+          <button type="button" className="sl-pill" disabled={register.isPending} onClick={onCancel}>취소</button>
+        )}
       </form>
     </div>
   )

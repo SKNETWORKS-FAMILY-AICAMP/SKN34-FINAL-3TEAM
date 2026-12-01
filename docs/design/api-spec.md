@@ -22,7 +22,7 @@
 
 ### 1.2 인증·권한
 - 인증: `Authorization: Bearer <accessToken>`. access token은 메모리 보관, refresh token은 httpOnly·Secure·SameSite=Strict 쿠키
-- 학생 기기 자격증명: 학부모가 등록한 기기에만 httpOnly·Secure·SameSite=Strict 쿠키(`student_device`, path `/api/v1/auth/student`)로 발급. PIN 로그인에만 사용하며 그 자체로 API 접근 권한 없음 (P01, 3.11)
+- 학생 기기 자격증명: 등록 기기 자격증명 최대 4개를 httpOnly·Secure·SameSite=Strict 쿠키(`student_device`, path `/api/v1/auth/student`)에 담는다. PIN 로그인에만 사용하며 그 자체로 API 접근 권한 없음 (P01, 3.11)
 - 역할: `STUDENT`, `PARENT`, `ADMIN`. 관리자 권한은 승인 계정에만 부여, 가입 시 선택 불가 (FBN-02)
 - 관리자 세부 권한
 
@@ -943,7 +943,8 @@ If-Match: "7"
   - 기본 등록 방식은 학부모 기기에서 코드·QR 발급 → 자녀 기기에서 입력·스캔. 로그인이 Google OAuth(#36)이므로 학부모가 자녀 기기에서 직접 로그인하면 브라우저에 Google 세션이 남을 수 있어 비권장
   - 부득이 자녀 기기에서 학부모가 로그인한 경우 클라이언트가 발급 직후 등록 API를 호출하고 학부모 세션을 로그아웃하며, Google 계정 로그아웃을 안내한다
 - 등록 `POST /auth/student/devices`
-  - 요청 `{pairingCode, label}` → 응답 `201 {deviceId, children:[{childId,nickname}]}` + `Set-Cookie: student_device=<랜덤 256bit>`
+  - 요청 `{pairingCode, label}` → 응답 `201 {deviceId, children:[{childId,nickname}]}` + `Set-Cookie: student_device=<기기 자격증명 목록>`. 브라우저가 기존 쿠키를 보내면 유효한 다른 보호자 자격증명을 보존하고 새 256bit 난수를 끝에 추가한다. 값은 점으로 구분하며 최근 4개까지 담는다. 기존 단일 자격증명도 사용할 수 있다.
+  - 같은 보호자가 재등록하면 이 브라우저의 이전 기기 등록을 해제하고 교체한다. 한 보호자의 페어링 코드에는 자녀를 최대 3명 넣을 수 있다.
   - 서버는 토큰 해시만 저장, 등록일부터 고정 만료 90일(설정값, 사용 시 연장 없음). 코드 오류·만료·재사용은 `400 PAIRING_CODE_INVALID`, IP 단위 시도 제한
 - PIN 로그인 `POST /auth/student/login`
 ```jsonc
@@ -954,7 +955,7 @@ If-Match: "7"
 // 401
 { "code": "STUDENT_PIN_INVALID", "status": 401, "remainingAttempts": 2 }
 ```
-  - 검사 순서: 기기 쿠키 유효(해시 일치·미해제·미만료) → 자녀가 기기에 등록됨 → 기기 소유 학부모와 `LINKED`·`student ACTIVE`·필수 동의 유지 → PIN 설정 → 잠금 아님 → PIN 일치
+  - 검사 순서: 쿠키의 유효한 등록(해시 일치·미해제·미만료) 중 자녀가 포함된 기기를 선택 → 기기 소유 학부모와 `LINKED`·`student ACTIVE`·필수 동의 유지 → PIN 설정 → 잠금 아님 → PIN 일치
   - 기기·자녀 불일치는 `401 STUDENT_DEVICE_INVALID`, 연결·동의 문제는 `403 CHILD_NOT_LINKED`
   - 불일치 시 `pin_failed_count` 증가, 5회째 `pin_locked_at` 기록 후 `423 STUDENT_PIN_LOCKED`. 성공 시 실패 횟수 0, 기기 `last_used_at` 갱신
   - refresh token 미발급. PIN·동석 학생 모두 유효한 Bearer로 `POST /auth/student/renew`를 호출해 미사용 허용 시간(기본 30분)을 연장한다. 만료 후에는 PIN 재입력(저장된 초안 보존). 학생 토큰 권한은 동석 경로와 동일
@@ -965,6 +966,7 @@ If-Match: "7"
 - 학부모 화면의 실제 PIN 상태: `GET /children` 각 항목에 `pinSet`(설정 여부)·`pinLocked`(5회 실패 잠금 여부)를 반환한다. PIN 원문·해시·실패 횟수는 반환하지 않음
 - 기기 등록·해제·PIN 설정은 `audit_log` 기록 (FN-ACC-10). PIN 잠금 시 학부모 알림은 미정
 - 응답 형식: 프로필 `{items:[{childId,nickname,pinSet,pinLocked}]}`, 기기 목록 `{items:[{deviceId,label,children:[{childId,nickname}],createdAt,lastUsedAt,expiresAt}]}`(해제 기기 제외). PIN 설정·변경은 204(잠금 해제 포함), 별도 해제 API 없음
+- 프로필은 현재 사용 가능한 각 등록의 자녀를 `childId` 기준으로 합친다. 등록이 전부 무효이면 401, 유효한 자격증명은 있으나 연결이나 동의 조건을 충족하는 등록이 없으면 403을 반환한다.
 - PIN 변경은 활성 보호자 세션·현재 자녀 권한으로 처리하며 추가 재인증 grant를 요구하지 않는다. 해시 변경·잠금 해제·감사는 같은 트랜잭션이다.
 - 한도: 등록은 IP별, 페어링 발급은 보호자별 10분간 20회(설정 가능). 초과 429 `RATE_LIMITED`, Redis 장애 503 `STUDENT_AUTH_UNAVAILABLE`. IP는 직전 연결이 사설 대역(신뢰 프록시)일 때만 X-Forwarded-For를 오른쪽부터 해석한 첫 비신뢰 주소로 판정 (운영 조건 [아키텍처](architecture.md) 4.3)
 - 코드 소비는 Redis 원자적 GET+DEL. 이후 DB 등록이 실패해도 코드는 복원하지 않음(새 코드 발급)

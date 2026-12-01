@@ -3,17 +3,19 @@ import { http } from 'msw/http'
 import { ApiError } from '../../data/apiClient.ts'
 import type { Child } from '../../domain/classroom.ts'
 import { normalizePairingCode, pinProblem } from '../../domain/studentDevice.ts'
+import type { StudentProfile } from '../../domain/studentDevice.ts'
 import { fixtureStore as store } from '../fixtures/student.ts'
 import { mockAccountChildren, mockIdentity, mockConsentRequired, mockGuardianConsentRequired } from '../fixtures/accounts.ts'
 import {
   DEVICE_TTL_MS,
   MAX_PIN_FAILURES,
   PAIRING_TTL_MS,
-  currentDevice,
+  currentDevices,
   deviceState,
   hashPin,
   newPairingCode,
   persistDeviceState,
+  registerMockDevice,
 } from '../fixtures/studentDevice.ts'
 import { respond, startDeviceStudentSession } from './student.ts'
 import { fail, page, parentChild, parentGuard, mockChildConsentMetadata } from './parent.ts'
@@ -32,6 +34,10 @@ const save = async <T,>(action: () => Promise<T>, status = 200) =>
 
 const deviceInvalid = (): never =>
   fail('STUDENT_DEVICE_INVALID', '이 기기는 학습용으로 등록되어 있지 않아요.', 401)
+const childUnavailable = (): never =>
+  fail('CHILD_NOT_LINKED', '보호자 연결·동의를 확인해 주세요.', 403)
+const currentConsent = (owner: string, childId: string) =>
+  !mockConsentRequired(owner) && !mockGuardianConsentRequired(childId, owner)
 
 function pinStatus(childId: string) {
   const p = deviceState.pins[childId]
@@ -48,7 +54,7 @@ export const studentDeviceHandlers = [
       createdAt: new Date(now).toISOString(), expiresAt: new Date(now + DEVICE_TTL_MS).toISOString(),
       lastUsedAt: null, revokedAt: null }
     deviceState.devices.push(device)
-    deviceState.currentDeviceId = device.deviceId
+    deviceState.currentDeviceIds = [device.deviceId]
     return { deviceId: device.deviceId }
   }, 201)),
 
@@ -135,7 +141,7 @@ export const studentDeviceHandlers = [
     }, 204),
   ),
 
-  // ── 자녀 기기 (기기 쿠키 대신 개발용 currentDeviceId) ──
+  // ── 자녀 기기 (기기 쿠키 대신 개발용 currentDeviceIds) ──
   http.post('/api/v1/auth/student/devices', ({ request }) =>
     save(async () => {
       const data = (await request.json()) as { pairingCode: string; label: string }
@@ -159,8 +165,7 @@ export const studentDeviceHandlers = [
         expiresAt: new Date(now + DEVICE_TTL_MS).toISOString(),
         revokedAt: null,
       }
-      deviceState.devices.push(device)
-      deviceState.currentDeviceId = device.deviceId
+      registerMockDevice(device, now)
       return {
         deviceId: device.deviceId,
         children: pairing!.children.map((c) => ({ childId: c.id, nickname: c.nickname })),
@@ -171,14 +176,24 @@ export const studentDeviceHandlers = [
   http.get('/api/v1/auth/student/profiles', () =>
     respond(async () => {
       if (sharedDeviceDemo) return demoRequest('/profiles')
-      const d = currentDevice() ?? deviceInvalid()
-      const owned = mockAccountChildren.get(d.owner) ?? []
-      return page(
-        d.childIds
-          .map((id) => owned.find((c) => c.id === id))
-          .filter((c) => !!c)
-          .map((c) => ({ childId: c.id, nickname: c.nickname, pinSet: !!deviceState.pins[c.id], pinLocked: !!deviceState.pins[c.id]?.locked })),
-      )
+      const devices = currentDevices().reverse()
+      if (!devices.length) deviceInvalid()
+      const profiles = new Map<string, StudentProfile>()
+      let available = false
+      for (const device of devices) {
+        const owned = mockAccountChildren.get(device.owner) ?? []
+        const children = device.childIds.flatMap((id) => {
+          const child = owned.find((c) => c.id === id)
+          return child && currentConsent(device.owner, id) ? [child] : []
+        })
+        if (children.length !== device.childIds.length) continue
+        available = true
+        for (const child of children) {
+          if (!profiles.has(child.id)) profiles.set(child.id, { childId: child.id, nickname: child.nickname, ...pinStatus(child.id) })
+        }
+      }
+      if (!available) childUnavailable()
+      return page([...profiles.values()])
     }),
   ),
 
@@ -191,13 +206,14 @@ export const studentDeviceHandlers = [
         const accessToken = startDeviceStudentSession(result.child, result.children)
         return { accessToken, role: 'STUDENT', child: { childId: result.child.id, nickname: result.child.nickname, grade: result.child.grade, birthYear: result.child.birthYear } }
       }
-      const d = currentDevice() ?? deviceInvalid()
       const { childId, pin } = (await request.json()) as { childId: string; pin: string }
-      if (!d.childIds.includes(childId)) deviceInvalid()
+      const matches = currentDevices().reverse().filter((device) => device.childIds.includes(childId))
+      if (!matches.length) deviceInvalid()
+      const d = matches.find((device) =>
+        currentConsent(device.owner, childId) && mockAccountChildren.get(device.owner)?.some((c) => c.id === childId),
+      ) ?? childUnavailable()
       const owned = mockAccountChildren.get(d.owner) ?? []
-      const child = owned.find((c) => c.id === childId)
-      if (!child || mockConsentRequired(d.owner) || mockGuardianConsentRequired(childId, d.owner))
-        fail('CHILD_NOT_LINKED', '보호자 연결·동의를 확인해 주세요.', 403)
+      const child = owned.find((c) => c.id === childId)!
       const p = deviceState.pins[childId]
       if (!p) fail('STUDENT_PIN_NOT_SET', '아직 PIN이 없어요. 보호자와 함께 시작해 주세요.', 409)
       if (p!.locked) fail('STUDENT_PIN_LOCKED', 'PIN이 잠겼어요. 보호자에게 다시 정해 달라고 해 주세요.', 423)
@@ -216,11 +232,11 @@ export const studentDeviceHandlers = [
       }
       p!.failed = 0
       d.lastUsedAt = new Date().toISOString()
-      const accessToken = startDeviceStudentSession(child!, owned)
+      const accessToken = startDeviceStudentSession(child, owned)
       return {
         accessToken,
         role: 'STUDENT',
-        child: { childId: child!.id, nickname: child!.nickname, grade: child!.grade, birthYear: child!.birthYear },
+        child: { childId: child.id, nickname: child.nickname, grade: child.grade, birthYear: child.birthYear },
       }
     }),
   ),

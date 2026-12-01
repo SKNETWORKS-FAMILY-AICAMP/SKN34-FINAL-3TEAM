@@ -110,7 +110,8 @@ class StudentDeviceAuthTest : PostgresRepositoryTest() {
         return reauth.issue(identity,start.challengeId).reauthToken
     }
     private fun set(identity: AuthenticatedAccount,c: UUID,pin: String="4831")=pins.set(identity,c,pin)
-    private fun device(identity: AuthenticatedAccount,c: UUID)=service.register(service.pairing(identity,listOf(c)).pairingCode,"합성 기기",UUID.randomUUID().toString())
+    private fun device(identity: AuthenticatedAccount,c: UUID,cookie: String?=null)=
+        service.register(service.pairing(identity,listOf(c)).pairingCode,"합성 기기",UUID.randomUUID().toString(),cookie)
     private fun code(expected: String, block: () -> Unit) { assertEquals(expected,assertFailsWith<BusinessException>(block=block).code) }
     private fun count(sql: String,vararg args: Any)=jdbc.queryForObject(sql,Int::class.java,*args)!!
     private fun <T> concurrent(n: Int, action: () -> T): List<T> = Executors.newFixedThreadPool(n).use { pool ->
@@ -252,6 +253,78 @@ class StudentDeviceAuthTest : PostgresRepositoryTest() {
         code("STUDENT_DEVICE_INVALID") { service.login(d.credential,c,"4831") }
         val next=device(p.identity,c);service.revoke(p.identity,next.deviceId)
         code("STUDENT_DEVICE_INVALID") { service.login(next.credential,c,"4831") }
+    }
+
+    @Test fun `HTTP registration adds another guardian and either child can login until its own device is revoked`() {
+        val a=parent().identity
+        val b=parent().identity
+        val first=child(a.account.id)
+        val second=child(b.account.id)
+        set(a,first)
+        set(b,second,"5729")
+        val original=device(a,first)
+        val pairing=service.pairing(b,listOf(second))
+        val response=mvc.post("/api/v1/auth/student/devices") {
+            header("Origin","http://localhost:5173");header("X-Requested-With","XMLHttpRequest")
+            cookie(Cookie("student_device",original.credential))
+            contentType=MediaType.APPLICATION_JSON
+            content=json.writeValueAsString(mapOf("pairingCode" to pairing.pairingCode,"label" to "공용 기기"))
+        }.andExpect { status { isCreated() } }.andReturn().response
+        val combined=response.getHeader("Set-Cookie")!!.substringAfter("student_device=").substringBefore(';')
+        assertEquals(2,combined.split('.').size)
+        assertTrue(combined.startsWith(original.credential + "."))
+        assertEquals(setOf(first,second),service.profiles(combined).map { it.childId }.toSet())
+        assertEquals(a.account.id,auth.authenticate(service.login(combined,first,"4831").accessToken).account.id)
+        assertEquals(b.account.id,auth.authenticate(service.login(combined,second,"5729").accessToken).account.id)
+
+        service.revoke(a,original.deviceId)
+        assertEquals(second,service.profiles(combined).single().childId)
+        code("STUDENT_DEVICE_INVALID") { service.login(combined,first,"4831") }
+        assertEquals(second,service.login(combined,second,"5729").child.id)
+    }
+
+    @Test fun `registering the same guardian replaces only its former entry and audits revocation`() {
+        val a=parent().identity
+        val b=parent().identity
+        val first=child(a.account.id)
+        val second=child(b.account.id)
+        val original=device(a,first)
+        val combined=device(b,second,original.credential)
+        val replacement=device(a,first,combined.credential)
+
+        assertEquals(2,replacement.credential.split('.').size)
+        assertEquals(setOf(first,second),service.profiles(replacement.credential).map { it.childId }.toSet())
+        assertEquals(replacement.deviceId,service.list(a).single().deviceId)
+        assertEquals(combined.deviceId,service.list(b).single().deviceId)
+        code("STUDENT_DEVICE_INVALID") { service.profiles(original.credential) }
+        assertEquals(1,count("SELECT count(*) FROM audit_log WHERE actor_user_id=? AND action='STUDENT_DEVICE_REVOKED'",a.account.id))
+
+        jdbc.update("UPDATE student_device SET expires_at=now()-interval '1 second',created_at=now()-interval '90 days' WHERE id=?",replacement.deviceId)
+        val renewed=device(a,first,replacement.credential)
+        assertEquals(renewed.deviceId,service.list(a).single().deviceId)
+        assertEquals(combined.deviceId,service.list(b).single().deviceId)
+    }
+
+    @Test fun `cookie retains the last four registrations and skips unavailable guardian credentials`() {
+        val guardians=List(5) { parent().identity }
+        val children=guardians.map { child(it.account.id) }
+        var cookie: String?=null
+        val registrations=guardians.zip(children).map { (guardian,id) ->
+            device(guardian,id,cookie).also { cookie=it.credential }
+        }
+        val combined=registrations.last().credential
+        assertEquals(4,combined.split('.').size)
+        assertEquals(children.drop(1).toSet(),service.profiles(combined).map { it.childId }.toSet())
+        code("STUDENT_DEVICE_INVALID") { service.profiles("invalid.$combined") }
+        val lastCredential=combined.substringAfterLast('.')
+        assertEquals(children.last(),service.profiles("invalid.$lastCredential.$lastCredential").single().childId)
+        assertEquals(children.first(),service.profiles(registrations.first().credential).single().childId)
+
+        val consentId=jdbc.queryForObject("SELECT id FROM consent WHERE subject_user_id=? AND student_id=?",
+            UUID::class.java,guardians.last().account.id,children.last())!!
+        consents.withdraw(guardians.last().account.id,consentId)
+        assertEquals(children.subList(1,4).toSet(),service.profiles(combined).map { it.childId }.toSet())
+        code("CHILD_NOT_LINKED") { service.profiles(lastCredential) }
     }
     @Test fun `PIN concurrent failures stop at five reset unlocks and successful login resets counter`() {
         val p=parent();val c=child(p.identity.account.id);val d=device(p.identity,c)
