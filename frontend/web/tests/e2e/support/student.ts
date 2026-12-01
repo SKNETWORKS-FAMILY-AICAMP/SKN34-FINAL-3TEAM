@@ -131,7 +131,8 @@ export async function solveNarrative(page: Page, answer: string, { followup }: {
   await expect(page.getByRole('heading', { name: /(정답|예시 답)과 비교해 보세요/ })).toBeAttached()
   await expect(page.getByRole('group', { name: '마무리 체크리스트' })).toBeVisible()
   await page.getByRole('button', { name: '보통이에요' }).click()
-  await page.getByRole('button', { name: '미션 완료하기' }).click()
+  // #1133: 이번 주 테마 문제를 처음 풀면 버튼이 "미션 완료하고 단서 받기"(다시 풀기·더 풀어 보기는 "미션 완료하기")
+  await page.getByRole('button', { name: /^미션 완료(하기|하고 단서 받기)/ }).click()
   // 미션 완료 화면(#807)에서 내 공책으로
   await page.getByRole('dialog', { name: '미션 완료!' }).getByRole('button', { name: '내 공책 보기' }).click()
   await page.waitForURL('**/student/journal**')
