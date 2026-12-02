@@ -40,7 +40,7 @@ data class ThemeDraftInput(val topic: String?, val missions: List<ThemeMissionIn
 
 /**
  * 실패 한 묶음 (check_results[].failures[]). stage는 ai `THEME`·`MISSION`·`REVIEW`·`IMAGE`, learning 검사 `LEARNING`,
- * AI 호출 실패 `AI_CALL`(사유는 실패 코드). ai 요청 previousFailures[]와 같은 모양
+ * AI 호출 실패 `AI_CALL`(사유는 실패 코드, 알면 그 뒤에 사유 한 줄 #1169). ai 요청 previousFailures[]와 같은 모양
  */
 data class ThemeFailure(val stage: String, val reasons: List<String>)
 
@@ -127,8 +127,8 @@ sealed interface ThemeDraftAttempt {
      */
     data class CheckFailed(val output: ThemeDraftOutput?, val failures: List<ThemeFailure>, val versions: DraftVersions?) : ThemeDraftAttempt
 
-    /** AI 호출 실패 (failureCode는 판정과 같은 AI_*) */
-    data class AiFailed(val failureCode: String) : ThemeDraftAttempt
+    /** AI 호출 실패 (failureCode는 판정과 같은 AI_*). detail은 사유 한 줄(#1169, ai 상태·외부 모델·제공자 상태 또는 전송 오류), 없으면 null */
+    data class AiFailed(val failureCode: String, val detail: String? = null) : ThemeDraftAttempt
 }
 
 /**
@@ -210,7 +210,8 @@ class ThemeDraft(
             }
             is ThemeDraftAttempt.AiFailed -> {
                 failureCode = result.failureCode
-                checkResults = checkResults + ThemeAttemptFailures(attempts, listOf(ThemeFailure(AI_CALL, listOf(result.failureCode))))
+                val reasons = listOfNotNull(result.failureCode, result.detail?.takeIf { it.isNotBlank() })
+                checkResults = checkResults + ThemeAttemptFailures(attempts, listOf(ThemeFailure(AI_CALL, reasons)))
                 if (attempts >= maxAttempts) status = DraftStatus.FAILED
             }
         }

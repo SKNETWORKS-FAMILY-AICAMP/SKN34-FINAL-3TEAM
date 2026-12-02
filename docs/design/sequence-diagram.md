@@ -1862,12 +1862,12 @@ sequenceDiagram
     C->>L: POST /internal/admin/theme-drafts (요청 감사)
     L->>LDB: 학년·주·성취기준·입력 방식 확인, 비운 유형은 자동 규칙·비운 주제는 주제 씨앗으로 채움 → theme_draft GENERATING (ADMIN)
     L-->>AW: 202 ThemeDraft {draftId, status} (core 경유, 결과 감사)
-  else 주간 자동 (기준안 수요일 03:00 KST)
-    L->>LDB: 다음 주 G3·G4·G5·G6 theme_draft GENERATING (AUTO, 학년마다 겹치지 않는 주제 씨앗) ON CONFLICT DO NOTHING (그 학년·주 게시 테마가 있으면 건너뜀)
+  else 주간 자동 (#1169 학년별: G3 월 02:00·G4 월 04:00·G5 수 02:00·G6 수 04:00 KST)
+    L->>LDB: 실행일 다음 주 그 학년 theme_draft GENERATING (AUTO, 같은 주 다른 학년과 겹치지 않는 주제 씨앗) ON CONFLICT DO NOTHING (그 학년·주 게시 테마가 있으면 건너뜀)
   end
 
   loop ThemeDraftScheduler 주기 (기준안 10초)
-    L->>LDB: GENERATING·리스 없음/만료 초안 하나 조건부 UPDATE로 점유 (lease 기준안 18분)
+    L->>LDB: GENERATING·리스 없음/만료 초안 하나 조건부 UPDATE로 점유 (lease 기준안 18분). 리스가 유효한 다른 GENERATING 초안이 있으면 점유 안 함(#1169, 레플리카 전체 1건)
     L->>A: POST /internal/theme-drafts {gradeMin=gradeMax, weekStart, topic, missions[유형별 성취기준·요소 code·입력 방식], previousFailures}
     A->>A: 그래프 1회 (실패한 부분만 다시 생성, ai 마감 기준안 15분)
     A->>S3: 장면 7개 그림·영상 저장 (theme-drafts/{실행 ID}/{장면})

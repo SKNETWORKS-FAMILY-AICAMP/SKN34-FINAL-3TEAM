@@ -3520,3 +3520,14 @@ r971-cand10(10테마) 직접 판정: 치명 결함 없는 테마 7/10, 결함 16
 - 저장 결과(무료): 새 검사 기준을 저장 풀이 미션 2530개에 돌림. 최근 189개 중 걸림 13(글 9·여러 값 4), 숫자 148·분수 28 중 잘못 걸림 0. 전체 2530개에서도 숫자·분수 잘못 걸림 0.
 - ai-service 시험 전체 `pytest tests`: 1767개 통과(고치기 전 `tests/theme_draft`·`tests/mission_draft` 1006개 통과 → 새 시험 더해 통과, 실패 0). `ruff check .`·`ruff format --check .` 통과.
 - 실제 생성(유료)은 하지 않았다. 모델이 판단을 예시 답으로 옮기고 검토가 통과시키는지는 다음 테마 생성 또는 승인받은 한 번의 확인 실행에서 본다. 비교할 숫자: 걸림 13/189 → 0, 예시 답 고쳐 쓰기 횟수, 문제 초안 고쳐 쓰기 횟수, 미션 실패 수.
+
+## 32. 테마 초안 영상 컷 처리 상한·실패 사유 로그 (#1169, 2026-12-02)
+
+learning 쪽(생성 레플리카 전체 1건·학년별 주간 자동 일정·`check_results` 사유)은 [learning 54장](learning.md#54-테마-초안-생성-레플리카-전체-1건학년별-주간-자동-일정ai-호출-실패-사유-1169-2026-12-02).
+
+- 문제: 12/2 B 운영 실측에서 테마 초안 1건만으로 ai 메모리 최고 1009Mi(한도 1Gi, 쉬는 상태 약 185Mi). `generate_videos`가 컷을 `asyncio.gather`로 한꺼번에 돌리고 컷마다 멈춤 확인·장면 뽑기(ffmpeg)를 `asyncio.to_thread`로 동시에 실행해, Veo 컷을 받은 직후 로컬 처리가 한꺼번에 겹친 구간이 고점이었다(추정, 단계 로그가 없어 시각만 대조). 또 실패한 초안의 503 원인(외부 모델 실패인지)을 알 수 없었고, 앱 INFO 로그(`theme video …`)가 운영에 나오지 않았다(uvicorn은 자기 로거만 설정).
+- 바꾼 것 — 컷 처리 상한: 설정 `theme_video_cut_concurrency`(기준안 2, 1~12). 컷 로컬 처리(멈춤 확인·장면 뽑기·표정 두 장·달리기 합성·움직이는 그림·이어 붙이기)를 실행마다 세마포어 하나 안에서 돌린다. Veo 생성·대기와 검토 LLM 호출은 상한 밖이라 동시 그대로여서 걸리는 시간은 거의 같다(로컬 처리는 컷마다 수 초, ai CPU 한도 0.5코어라 2개 넘게 겹쳐도 빨라지지 않음). 상한을 둔 뒤 단독 1건 최고 메모리는 운영 반영 뒤 다시 잰다(아직 안 잼).
+- 바꾼 것 — 실패 사유: `LlmUnavailable`에 `model`(부른 외부 모델)·`status`(마지막 제공자 HTTP 상태, 알 때만)를 더했다(`status_error`가 만든 `LlmError.status`에서 옴, 그림·Veo 클라이언트도 같은 값). 테마 그래프가 502·503으로 끝나면 `theme draft failed run=… status=… code=… model=… provider_status=…` WARNING 로그와 응답 본문 선택 칸 `upstream{model?, status?, code}`을 남긴다(그래프 전체 마감 초과는 `code: THEME_GRAPH_TIMEOUT`). 프롬프트·생성 글·비밀값은 넣지 않는다. 계약은 `contracts/openapi/ai-service.yaml` `ThemeUpstreamFailure`, api-spec 4.2.
+- 바꾼 것 — 단계 로그: 앱 로거(`app.*`)를 INFO로 표준 오류에 내보내고(`configure_logging`), 테마 그래프 노드마다 `theme stage start/end run=… stage=… day=… elapsed=…`, 실행 시작·끝 `theme draft start/end`를 남긴다. 운영에서 메모리 고점과 단계 시각을 맞춰 볼 수 있게.
+- 근거: 이슈 #1169. 운영 자원(메모리·CPU 한도·HPA 축소 지연)은 #1168, 12분 동기 요청의 비동기화는 범위 밖.
+- 시험: `test_media_graph.py` `test_video_cut_local_work_is_capped`(영상 대역으로 컷 12개, 상한 2면 로컬 처리가 동시에 최대 2개, 상한 12면 2개 넘게 겹침), `test_graph.py` `test_llm_failure_reason_in_log_and_upstream`(제공자 529 → 503 `upstream` 모델·상태·코드와 WARNING 로그, 형식 밖 응답 → 502 `upstream`).

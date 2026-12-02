@@ -17,6 +17,7 @@ import com.sagomungchi.learning.theme.domain.ThemeGrade
 import org.apache.ibatis.annotations.Mapper
 import org.apache.ibatis.annotations.Param
 import org.springframework.stereotype.Repository
+import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
@@ -86,14 +87,15 @@ interface ThemeDraftMapper {
     fun findInputs(@Param("grade") grade: ThemeGrade, @Param("from") from: LocalDate, @Param("until") until: LocalDate): List<ThemeDraftInput>
     fun findWeekInputs(@Param("weekStart") weekStart: LocalDate): List<ThemeDraftInput>
     fun findRecentOutputs(@Param("grade") grade: ThemeGrade, @Param("from") from: LocalDate, @Param("until") until: LocalDate): List<ThemeDraftRow>
+    fun lockGeneration(): Int
     fun claimNext(@Param("now") now: Instant, @Param("leaseUntil") leaseUntil: Instant): ThemeDraftRow?
     fun saveAttempt(@Param("d") draft: ThemeDraft, @Param("claimedLease") claimedLease: Instant): Int
     fun updateState(@Param("d") draft: ThemeDraft): Int
 }
 
 /**
- * 테마 초안 (class-diagram 4.4 ThemeDraftRepository, ERD 4.2.1 theme_draft, #438). 미션 초안 저장소와 같은 방식이라 트랜잭션은 시작하지 않음:
- * claimNext·saveAttempt는 문장 하나씩 커밋되고, 채택·버리기·다시 생성은 서비스 트랜잭션 안에서 행을 잠근다
+ * 테마 초안 (class-diagram 4.4 ThemeDraftRepository, ERD 4.2.1 theme_draft, #438). 미션 초안 저장소와 같은 방식이라 트랜잭션은 claimNext만
+ * (점유 차례 잠금 + 점유 UPDATE, #1169): saveAttempt는 문장 하나로 커밋되고, 채택·버리기·다시 생성은 서비스 트랜잭션 안에서 행을 잠근다
  */
 @Repository
 class ThemeDraftRepository(private val mapper: ThemeDraftMapper) {
@@ -134,9 +136,15 @@ class ThemeDraftRepository(private val mapper: ThemeDraftMapper) {
 
     /**
      * GENERATING이고 리스가 없거나 지난 초안 하나를 조건부 UPDATE로 점유(가장 먼저 요청한 것부터).
-     * SKIP LOCKED라 레플리카가 같은 주기에 돌아도 같은 초안을 잡지 않음
+     * SKIP LOCKED라 레플리카가 같은 주기에 돌아도 같은 초안을 잡지 않음.
+     * #1169: 리스가 유효한 다른 생성 중 초안이 있으면 점유하지 않아 레플리카 전체에서 생성은 1건(ai 한 파드에 영상 처리가 겹쳐 OOM).
+     * 점유 차례를 advisory 잠금으로 맞춰(이 트랜잭션은 잠금과 UPDATE 둘뿐) 두 레플리카가 서로의 점유를 못 보고 동시에 잡는 틈을 막음
      */
-    fun claimNext(now: Instant, leaseUntil: Instant): ThemeDraft? = mapper.claimNext(now, leaseUntil)?.draft()
+    @Transactional
+    fun claimNext(now: Instant, leaseUntil: Instant): ThemeDraft? {
+        mapper.lockGeneration()
+        return mapper.claimNext(now, leaseUntil)?.draft()
+    }
 
     /** 점유한 리스 값이 그대로일 때만 저장. 리스가 지나 다른 작업이 잡았으면 false(늦은 작업이 덮어쓰지 않음) */
     fun saveAttempt(draft: ThemeDraft, claimedLease: Instant): Boolean = mapper.saveAttempt(draft, claimedLease) == 1

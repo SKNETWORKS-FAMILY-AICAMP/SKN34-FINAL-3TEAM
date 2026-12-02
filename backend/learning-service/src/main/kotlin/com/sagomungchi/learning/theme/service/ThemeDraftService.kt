@@ -115,10 +115,11 @@ class ThemeDraftService(
     }
 
     /**
-     * 주간 자동 (기준안 수요일 03:00 KST, 사용자 결정 2026-11-10): 그 주 G3~G6 각 1개(AUTO). 그 학년·주에 게시 테마가 있으면 건너뜀.
-     * 부분 UK + ON CONFLICT DO NOTHING이라 레플리카가 같이 돌아도 학년·주당 하나. 한 학년이 실패해도 나머지는 만듦. 만든 개수를 돌려줌
+     * 주간 자동 (#1169 학년별 일정, 기준안 G3 월 02:00·G4 월 04:00·G5 수 02:00·G6 수 04:00 KST): 그 주 grades 각 1개(AUTO, 기본 G3~G6).
+     * 그 학년·주에 게시 테마가 있으면 건너뜀. 부분 UK + ON CONFLICT DO NOTHING이라 레플리카가 같이 돌아도 학년·주당 하나.
+     * 한 학년이 실패해도 나머지는 만듦. 만든 개수를 돌려줌
      */
-    fun createWeekly(weekStart: LocalDate): Int = ThemeGrade.entries.count { grade ->
+    fun createWeekly(weekStart: LocalDate, grades: Collection<ThemeGrade> = ThemeGrade.entries): Int = grades.count { grade ->
         try {
             planner.autoIfOpen(grade, weekStart) {
                 autoInput(grade, weekStart, null, emptyList())?.let { input ->
@@ -287,8 +288,8 @@ class ThemeDraftService(
         val response = try {
             aiClient.generate(aiRequest(draft, standards, regenerate))
         } catch (error: AiCallException) {
-            log.warn("theme draft {} ai call failed: {}", draft.id, error.failureCode)
-            return ThemeDraftAttempt.AiFailed(error.failureCode)
+            log.warn("theme draft {} ai call failed: {} {}", draft.id, error.failureCode, error.detail.orEmpty())
+            return ThemeDraftAttempt.AiFailed(error.failureCode, error.detail)
         }
         // 응답 처리 중 예상 밖 예외(목록 안 null 등)도 시도로 센다: 안 세면 GENERATING으로 남아 리스마다 유료 호출을 끝없이 반복
         return try {
