@@ -9144,6 +9144,73 @@ paths:
         schema:
           type: string
           format: uuid
+  /conversations/{conversationId}/messages/{messageId}/rating:
+    put:
+      tags:
+      - Conversations
+      operationId: put_conversations_conversationId_messages_messageId_rating
+      description: '답변 평가 저장(#1161, 에픽 #1160). feedbackRequested가 true인 완료 LLM·LLM_RETRY
+        답변에 GOOD·BAD를 저장하고, 다시 보내면 바꾼다(같은 값은 변화 없음). 본문 없이 204. 확인 순서: 학부모 세션(403
+        FORBIDDEN) → 대화 존재(404 NOT_FOUND) → 본인 대화(다른 학부모 403 FORBIDDEN) → 자녀 연결·동의(403)
+        → 대화 안의 메시지(404 NOT_FOUND) → 평가 요청 여부(422 VALIDATION_FAILED) → 값(400 VALIDATION_FAILED).
+        저장한 값이 바뀌면 core 카운터 llm.user.ratings(call_type=analysis·rating·prompt_version)를 1 늘린다.'
+      responses:
+        '204':
+          description: 저장함(변경 없음 포함)
+        '400':
+          description: rating이 GOOD·BAD가 아님(VALIDATION_FAILED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: 다른 학부모의 대화이거나 권한 없음(FORBIDDEN·CHILD_NOT_LINKED 등)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 대화 또는 그 대화의 메시지 없음(NOT_FOUND)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 평가를 요청하지 않은 메시지(VALIDATION_FAILED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/LearningProblem'
+      parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - rating
+              properties:
+                rating:
+                  type: string
+                  enum:
+                  - GOOD
+                  - BAD
   /conversations/{conversationId}/messages/{messageId}/evidence:
     get:
       tags:
@@ -10468,10 +10535,18 @@ components:
       - evidence
       - verification
       - recordCount
+      - feedbackRequested
       properties:
         messageId:
           type: string
           format: uuid
+        feedbackRequested:
+          type: boolean
+          description: 'core가 완료 저장 때 정한 평가 질문 여부(#1161). LLM·LLM_RETRY 답변만
+            app.analysis.rating-sample-rate 확률로 true, TEMPLATE은 항상 false. web은 true일 때만 평가를 묻는다'
+        rating:
+          type: 'null'
+          description: 아직 평가 전이라 result에서는 항상 null(#1161). 저장한 평가는 대화 상세 메시지의 rating
         answer:
           type: string
           minLength: 1
@@ -10573,6 +10648,8 @@ components:
             type: object
           notice:
             type: 'null'
+          feedbackRequested:
+            const: false
       - required:
         - notice
         properties:
@@ -10582,6 +10659,8 @@ components:
             type: 'null'
           notice:
             type: object
+          feedbackRequested:
+            const: false
     AnalysisNotice:
       type: object
       additionalProperties: false
@@ -10760,6 +10839,19 @@ components:
         correctionNotice:
           type: boolean
           description: 이 답변에 쓰인 판정 중 일부가 정정됨 (FN-SUP-03). 답변 내용은 바꾸지 않음
+        feedbackRequested:
+          type: boolean
+          description: 'core가 평가 질문 표본으로 정한 LLM·LLM_RETRY 답변(#1161). 규칙 응답·범위 확인·실패·V62 이전
+            메시지는 false'
+        rating:
+          type:
+          - string
+          - 'null'
+          enum:
+          - GOOD
+          - BAD
+          - null
+          description: 학부모가 저장한 평가(#1161). 아직 평가하지 않았거나 평가 대상이 아니면 null
     AnalysisConversation:
       type: object
       required:
