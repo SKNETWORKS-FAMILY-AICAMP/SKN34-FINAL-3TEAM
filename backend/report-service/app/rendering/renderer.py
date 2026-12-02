@@ -23,6 +23,12 @@ THINKING_LABELS = {
     "REFLECT": "돌아보기",
 }
 STATE_LABELS = {"OK": "기록 있음", "NO_RECORD": "기록 없음", "INSUFFICIENT_SAMPLE": "표본 부족"}
+JUDGMENT_LABELS = {
+    "CORRECT": "확인",
+    "PARTIAL": "일부 확인",
+    "RETHINK": "다시 생각하기",
+    "HELD": "판정 보류",
+}
 SOURCE_LABELS = {
     "RECORD": "학습 기록",
     "RULE": "규칙",
@@ -125,6 +131,7 @@ class ReportRenderer:
             metric_labels=METRICS,
             thinking_labels=THINKING_LABELS,
             state_labels=STATE_LABELS,
+            judgment_labels=JUDGMENT_LABELS,
             source_labels=SOURCE_LABELS,
             difficulty_labels=DIFFICULTY_LABELS,
             theme_day_label=theme_day_label,
@@ -218,7 +225,7 @@ class ReportRenderer:
                     [
                         "",
                         "## " + safe(problem["title"]),
-                        "판정: " + safe(problem["judgment"] or "판정 대기"),
+                        "판정: " + JUDGMENT_LABELS.get(problem["judgment"], "판정 대기"),
                     ]
                 )
                 if theme := problem.get("theme"):

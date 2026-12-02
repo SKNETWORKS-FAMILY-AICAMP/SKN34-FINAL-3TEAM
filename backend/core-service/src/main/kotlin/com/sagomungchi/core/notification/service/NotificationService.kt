@@ -61,7 +61,7 @@ class NotificationService(private val repository: NotificationRepository, privat
             else -> "${name}가 완성되었습니다."
         }
         val value = Notification(UUID.randomUUID(), userId, childId, type, sourceEventId, title,
-            if (failed) "/parent/report?childId=$childId" else "/parent/report?childId=$childId&reportId=$reportId", null, OffsetDateTime.now())
+            "/parent/report?childId=$childId&reportId=$reportId", null, OffsetDateTime.now())
         if (repository.insert(value)) events.publishEvent(NotificationStored(value.id, userId))
     }
     @Transactional(propagation = Propagation.MANDATORY)

@@ -139,9 +139,15 @@ test('분석 답변 평가를 저장·변경하고 새로 열 때 저장된 값�
 for (const tier of ['FREE', 'PREMIUM'] as const) for (const width of [1440, 390]) test(`리포트 0건에도 ${tier} ${width}px에서 주간·일일 화면을 유지한다`, async ({ page, context }, info) => {
   const { calls, entitlement } = await parentServer(context)
   if (tier === 'FREE') Object.assign(entitlement, { status: 'FREE', conversationEnabled: false, narrativeEnabled: false })
-  await context.route(`**/children/${childId}/reports?**`, route => route.fulfill({ json: { items: [] } }))
+  let listRequests = 0
+  // All-status requests omit the query string; match the endpoint itself.
+  await context.route(url => url.pathname === `/api/v1/children/${childId}/reports`, route => {
+    listRequests++
+    return route.fulfill({ json: { items: [] } })
+  })
   await page.setViewportSize({ width, height: 1000 })
   await page.goto(`/parent/report?childId=${childId}`)
+  await expect.poll(() => listRequests).toBeGreaterThan(0)
   const area = page.getByRole('region', { name: '리포트 내용', exact: true })
   await expect(area.getByRole('status')).toContainText('완료된 주간 리포트 0건')
   await expect(area.getByRole('status').locator('p')).toHaveText('아직 볼 수 있는 리포트가 없어요.')
@@ -197,13 +203,16 @@ test('리포트 조회 대기·오류를 0건으로 표시하지 않고 실제 �
   let release!: () => void
   const waiting = new Promise<void>(resolve => { release = resolve })
   let mode: 'waiting' | 'error' | 'empty' | 'ready' = 'waiting'
-  await context.route(`**/children/${childId}/reports?**`, async route => {
+  let listRequests = 0
+  await context.route(url => url.pathname === `/api/v1/children/${childId}/reports`, async route => {
+    listRequests++
     if (mode === 'waiting') await waiting
     return mode === 'error' ? route.fulfill({ status: 503, json: { code: 'UNAVAILABLE', title: '리포트 목록을 불러오지 못했습니다.' } })
       : route.fulfill({ json: { items: mode === 'ready' ? [report] : [] } })
   })
   await page.goto(`/parent/report?childId=${childId}`)
   await expect(page.getByRole('heading', { name: '별빛의 학습 리포트' })).toBeVisible()
+  await expect.poll(() => listRequests).toBeGreaterThan(0)
   await expect(page.locator('.report-empty')).toHaveCount(0)
   mode = 'error'; release()
   await expect(page.getByRole('alert').filter({ hasText: '리포트 목록을 불러오지 못했습니다.' })).toBeVisible()
