@@ -306,6 +306,17 @@ class AdminOperationsContracts(unittest.TestCase):
                         reviewed['properties'].pop(added); reviewed['required'].remove(added)
                     self.assertIn({'type':'null'},reviewed['properties']['callType'].pop('oneOf'))
                     reviewed['properties']['callType']={'$ref':'#/components/schemas/CallType'}
+                # #1179 sums only recorded tokens and costs and counts calls without tokens; retain the earlier fingerprints.
+                if section=='paths' and name=='/admin/ai-usage':
+                    summed='토큰·비용은 기록된 호출만 더하고 빠진 호출은 unmeasuredTokenCalls·unpricedCalls로 센다(#1179).'
+                    self.assertIn(summed,reviewed['get']['description'])
+                    reviewed['get']['description']=reviewed['get']['description'].replace(summed,'미산정 비용이 포함되면 costUsd는 null이다.')
+                if section=='schemas' and name=='UsageSummary':
+                    self.assertEqual(reviewed['properties'].pop('unmeasuredTokenCalls')['minimum'],0)
+                    reviewed['required'].remove('unmeasuredTokenCalls')
+                    for tokens in ['inputTokens','outputTokens']:
+                        self.assertIn('#1179',reviewed['properties'][tokens]['description'])
+                        reviewed['properties'][tokens]['description']='미기록 호출이 있으면 null'
                 # #764 separates externally billed calls from unpriced ones; retain the original usage fingerprints.
                 if section=='paths' and name=='/admin/ai-usage':
                     original,added=reviewed['get']['description'].split(' 서비스 밖에서 따로 청구되는')
