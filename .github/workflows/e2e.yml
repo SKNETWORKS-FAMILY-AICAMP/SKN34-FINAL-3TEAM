@@ -40,7 +40,14 @@ jobs:
       - working-directory: frontend/web
         run: npm ci
       - working-directory: frontend/web
-        run: npx playwright install --with-deps chromium
+        # Ubuntu 패키지 서버 연결 시간 초과로 설치만 실패하는 경우가 있어 최대 3번 시도한다
+        run: |
+          for attempt in 1 2 3; do
+            npx playwright install --with-deps chromium && exit 0
+            echo "::warning::Playwright 설치 실패($attempt/3), 30초 뒤 다시 시도"
+            sleep 30
+          done
+          exit 1
       - working-directory: frontend/web
         run: npm run test:e2e
       - name: 실패 시 서비스 로그 수집
