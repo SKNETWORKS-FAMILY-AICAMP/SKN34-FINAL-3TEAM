@@ -29,7 +29,8 @@ class ConversationService(private val repository: ConversationRepository, privat
     private val records: LearningRecordService, private val tx: TransactionTemplate, private val json: ObjectMapper,
     private val events: org.springframework.context.ApplicationEventPublisher,
     private val reports: com.sagomungchi.core.report.service.ReportQueryService,
-    private val corrections: com.sagomungchi.core.support.service.CorrectionNoticeService) {
+    private val corrections: com.sagomungchi.core.support.service.CorrectionNoticeService,
+    private val ratingSampler: AnswerRatingSampler, private val ratingMetrics: AnswerRatingMetrics) {
 
     fun parent(): UUID {
         val context = UserContextHolder.currentOrNull()
@@ -307,8 +308,12 @@ class ConversationService(private val repository: ConversationRepository, privat
     }
     fun complete(ticket: AnalysisTicket, result: AnalysisResult?, clarification: JsonNode?) {
         locked(ticket.parent, ticket.conversation.id) {
+            // #1161: only LLM answers are sampled for a rating question; the public result carries the same decision.
+            val requested = ratingSampler.requested(result?.source)
+            result?.requestFeedback(requested)
             val row = ticket.message.copy(status = "COMPLETED", answer = result?.answer, source = result?.source,
-                recordCount = result?.recordCount, failureCode = result?.failureCode, completedAt = OffsetDateTime.now())
+                recordCount = result?.recordCount, failureCode = result?.failureCode, completedAt = OffsetDateTime.now(),
+                promptVersion = result?.promptVersion, modelVersion = result?.modelVersion, feedbackRequested = requested, rating = null)
             val values = MessageJson(clarification, result?.metrics, result?.verification, result?.fallback, result?.notice)
             if (!repository.finish(row, ticket.message.retryCount, values)) conflict()
             result?.evidence?.forEach {
@@ -320,6 +325,26 @@ class ConversationService(private val repository: ConversationRepository, privat
             true
         }
     }
+    /**
+     * 답변 평가 저장(#1161, api-spec 2.4). 다른 학부모의 대화는 403, 없는 대화·메시지는 404, 평가를 요청하지 않은 메시지는 422.
+     * 같은 값을 다시 보내면 바꾸지 않고, 값이 바뀐 저장만 커밋 뒤 카운터에 센다.
+     */
+    fun rate(id: UUID, messageId: UUID, rating: String?) {
+        val parent = parent()
+        val owner = repository.find(id) ?: missing()
+        if (owner.parentUserId != parent) forbidden()
+        val saved = locked(parent, id) {
+            val message = repository.message(messageId)?.takeIf { it.conversationId == id } ?: missing()
+            if (message.status != "COMPLETED" || !message.feedbackRequested || message.source !in AnswerRatingSampler.RATED_SOURCES)
+                throw BusinessException(HttpStatus.UNPROCESSABLE_ENTITY, "VALIDATION_FAILED", "평가를 요청한 답변만 평가할 수 있습니다.")
+            if (rating !in RATINGS) invalid("답변 평가는 GOOD 또는 BAD입니다.")
+            val changed = message.rating != rating
+            if (changed && !repository.rate(message.id, rating!!)) conflict()
+            RatingSaved(changed, message.promptVersion)
+        }
+        if (saved.changed) ratingMetrics.record(rating!!, saved.promptVersion)
+    }
+    private data class RatingSaved(val changed: Boolean, val promptVersion: String?)
     fun evidence(id: UUID, messageId: UUID): Map<String, Any> {
         val parent = parent()
         val owned = locked(parent, id) { conversation ->
@@ -386,6 +411,7 @@ class ConversationService(private val repository: ConversationRepository, privat
         "clarification" to row.clarification, "recordCount" to row.recordCount,
         "fallback" to (row.fallback ?: row.failureCode?.takeIf { row.source == "TEMPLATE" }?.let { mapOf("reason" to it) }),
         "notice" to row.notice, "correctionNotice" to corrected,
+        "feedbackRequested" to row.feedbackRequested, "rating" to row.rating,
         "failureCode" to row.failureCode?.takeIf { row.status == "FAILED" }, "retryable" to (row.status == "FAILED"),
         "evidence" to repository.evidence(row.id).map { mapOf("evidenceId" to it.id,"kind" to it.kind, "attemptId" to it.attemptId, "answerId" to it.answerId, "answerVersion" to it.answerVersion) })
     private fun instant(value: String): java.time.Instant = try { java.time.OffsetDateTime.parse(value).toInstant() }
@@ -409,5 +435,6 @@ class ConversationService(private val repository: ConversationRepository, privat
     }
     private fun invalidAi(): Nothing = throw BusinessException(HttpStatus.BAD_GATEWAY, "AI_INVALID_RESPONSE", "AI 분석 결과가 계약과 다릅니다.")
     private fun invalidLearning(): Nothing = throw BusinessException(HttpStatus.BAD_GATEWAY, "LEARNING_INVALID_RESPONSE", "근거 기록 응답이 계약과 다릅니다.")
+    private companion object { val RATINGS = setOf("GOOD", "BAD") }
     private fun forbidden(): Nothing = throw BusinessException(HttpStatus.FORBIDDEN, "FORBIDDEN", "현재 연결·동의가 있는 학부모만 사용할 수 있습니다.")
 }

@@ -22,6 +22,7 @@ interface ConversationMapper {
     fun retry(@Param("id") id: UUID, @Param("generation") generation: Int): Int
     fun finish(@Param("row") row: MessageRow, @Param("generation") generation: Int, @Param("json") json: MessageJson): Int
     fun fail(@Param("id") id: UUID, @Param("generation") generation: Int, @Param("code") code: String, @Param("now") now: OffsetDateTime): Int
+    fun rate(@Param("id") id: UUID, @Param("rating") rating: String, @Param("now") now: OffsetDateTime): Int
     fun evidence(id: UUID): List<EvidenceRow>
     fun insertEvidence(row: EvidenceRow): Int
 }
@@ -40,6 +41,8 @@ class ConversationRepository(private val mapper: ConversationMapper) {
     /** 완료 저장. jsonb 칸은 [row]가 아니라 [json]으로 받아 mapper가 그대로 바인딩한다(#947) */
     fun finish(row: MessageRow, generation: Int, json: MessageJson) = mapper.finish(row, generation, json) == 1
     fun fail(id: UUID, generation: Int, code: String) = mapper.fail(id, generation, code, OffsetDateTime.now()) == 1
+    /** 평가 저장(#1161). 완료됐고 평가를 요청한 메시지만 바꾼다 */
+    fun rate(id: UUID, rating: String) = mapper.rate(id, rating, OffsetDateTime.now()) == 1
     fun evidence(id: UUID) = mapper.evidence(id)
     fun insertEvidence(row: EvidenceRow) { check(mapper.insertEvidence(row) == 1) }
 }

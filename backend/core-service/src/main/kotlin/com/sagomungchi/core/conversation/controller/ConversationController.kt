@@ -17,6 +17,7 @@ import java.util.UUID
 
 data class CreateConversation(val childId: UUID, val from: LocalDate? = null, val to: LocalDate? = null, val reportId: UUID? = null)
 data class MessageScope(val childId: UUID? = null, val from: LocalDate, val to: LocalDate)
+data class RateMessage(val rating: String? = null)
 data class SendMessage(@field:NotBlank @field:Size(max = 1000) val question: String, val scope: MessageScope? = null)
 
 @RestController
@@ -46,6 +47,12 @@ class ConversationController(private val conversations: ConversationService, pri
     @PostMapping("/api/v1/conversations/{conversationId}/messages/{messageId}/retry", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
     fun retry(@PathVariable conversationId: UUID, @PathVariable messageId: UUID): ResponseEntity<SseEmitter> =
         response(streams.open(conversations.prepare(conversationId, null, null, messageId)))
+
+    /** #1161: 평가를 요청한 LLM 답변에 GOOD·BAD 저장(다시 보내면 변경) */
+    @PutMapping("/api/v1/conversations/{conversationId}/messages/{messageId}/rating")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun rate(@PathVariable conversationId: UUID, @PathVariable messageId: UUID, @RequestBody request: RateMessage) =
+        conversations.rate(conversationId, messageId, request.rating)
 
     @GetMapping("/api/v1/conversations/{conversationId}/messages/{messageId}/evidence")
     fun evidence(@PathVariable conversationId: UUID, @PathVariable messageId: UUID) = conversations.evidence(conversationId, messageId)

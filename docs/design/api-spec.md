@@ -397,6 +397,7 @@ core는 학생 본인 확인 뒤 learning `POST /internal/attempts/{id}/word-hel
 | POST | `/conversations/{conversationId}/messages` | 학부모 | **SSE**. 질문 → 범위 확인 → 기록 조회·계산 → 숫자·인용 대조 → 확정 답변. 범위 변경 시 `scope` 동봉 | AGT-02~06, AGT-08~10 | 핵심 |
 | POST | `/conversations/{conversationId}/messages/{messageId}/retry` | 학부모 | **SSE**. 실패한 질문 재처리 | AGT-10 | 핵심 |
 | GET | `/conversations/{conversationId}/messages/{messageId}/evidence` | 학부모 | 답변 근거(미션·답변 시점·원문, 전후 답변 연결) | AGT-07 | 핵심 |
+| PUT | `/conversations/{conversationId}/messages/{messageId}/rating` | 학부모 | 답변 평가 `{rating: GOOD\|BAD}` → 204. 평가를 요청한(`feedbackRequested`) 답변만, 다시 보내면 변경(아래 답변 평가, #1161) | — (에픽 #1160) | 선택 |
 | GET | `/agent/example-questions?childId` | 학부모 | 예시 질문(숫자·유형별 활동·아이가 쓴 생각·전후 변화·돌아보기), 가능 여부 표시. 현재 구현은 고정 5문항이며 기록 유무 하나로 모두의 가능 여부를 정함(수학 점검 질문 없음) | AGT-12 | 선택 |
 | GET | `/conversations/{id}/report-template` | 학부모 | 현재 확정 리포트 표시 설정 `{settings, revision}` (#209) | — (기능 명세 #209 절) | — |
 | POST | `/conversations/{id}/report-template/proposals` | 학부모 | 자연어 요청 `{question}` → 변경안 `{proposalId, settings, expiresAt}` 또는 `{clarification}`. 분석 사용량 차감 (#209) | — (기능 명세 #209 절) | — |
@@ -406,6 +407,10 @@ core는 학생 본인 확인 뒤 learning `POST /internal/attempts/{id}/word-hel
 - 대화 이력은 이용 중 보관, 탈퇴·자녀 삭제 시 파기. 삭제된 근거는 `available: false` (P09)
 - 일일 리포트 고정 대화(FN-RPT-16, P25, #392): `{childId, reportId}`이면 그 일일 리포트의 자녀·대상일·최신 판으로 고정(`from = to =` 대상일). `reportId`와 `from`·`to`를 함께 보내면 400. 응답·목록·대화 상세에 `reportId`·`reportRevision`(일반 대화는 null) 포함, core `conversation.report_id`·`report_revision`에 저장. 확인 순서: 자녀 연결·이용권(무료 `429 USAGE_LIMIT_REACHED`) → core `report_job`으로 일일·같은 자녀 확인 → report 최신 판 조회(`COMPLETED`만). 주간 리포트·다른 자녀·없는 리포트·미완료 리포트는 `422 CONVERSATION_REPORT_INVALID`. 메시지마다 core가 report `/internal/reports/{reportId}?revision`(4.4)으로 그 판을 읽어 ai 요청 `report`에 요약(지표 개수, 문제별 제목·맥락·판정·확인 요소. 원문·인용 없음)으로 넣는다(ai → report 직접 호출 없음, 열람 기록 없음). 고정 대화에 다른 기간 `scope`를 보내면 400, 질문 속 다른 날은 ai 범위 확인(`DIFFERENT_PERIOD`)이 새 대화로 안내. 리포트 조회 실패는 메시지 `FAILED`(`REPORT_UNAVAILABLE` 등, 차감 유지). 프리미엄은 분석 대화 하루 30회 공유
 - 대조 실패·LLM 장애 시 LLM 답변을 보내지 않고 규칙 응답 모드 결과를 보냄 (3.3, FN-AGT-06·10, P16)
+- 답변 평가(#1161, 에픽 #1160): core가 완료 저장 때 `source`가 `LLM`·`LLM_RETRY`인 답변만 `app.analysis.rating-sample-rate`(기본 0.2, 환경 변수 `ANALYSIS_RATING_SAMPLE_RATE`) 확률로 평가 질문 대상으로 정한다. 규칙 응답(`TEMPLATE`)·범위 확인·실패는 대상이 아니다. SSE `result`(3.3)와 대화 상세 메시지에 `feedbackRequested`(boolean)·`rating`(`GOOD`·`BAD`·null)을 넣고, web은 `feedbackRequested`가 true인 LLM 답변에만 "이 답변이 마음에 드시나요?"를 보인다. 대화 이력을 다시 열면 상세의 `rating`으로 상태를 복원하고 아직 답하지 않은 질문도 다시 보인다
+  - `PUT .../rating` 확인 순서: 학부모 세션(403 `FORBIDDEN`) → 대화 존재(404 `NOT_FOUND`) → 본인 대화(다른 학부모 403 `FORBIDDEN`) → 자녀 연결·동의(403) → 그 대화의 메시지(404 `NOT_FOUND`) → 평가 요청 여부(완료·`feedbackRequested`·LLM 출처가 아니면 422 `VALIDATION_FAILED`) → 값(`GOOD`·`BAD`가 아니면 400 `VALIDATION_FAILED`). 성공은 본문 없는 204이며 같은 값 재전송도 204(변화 없음)
+  - 저장은 `conversation_message.rating`·`rated_at`(ERD 3.2.1, 이력 없이 덮어씀). 저장한 값이 바뀌면 core OTel 카운터 `llm.user.ratings`(속성 `call_type=analysis`·`rating`·`prompt_version`)를 1 늘린다(architecture 4.6). 원문·학부모/학생 ID·메시지 ID는 지표에 넣지 않는다(NFR-SEC-05)
+  - BAD 사유 입력은 없다. 문제 신고는 기존 오류 신고(2.7 `POST /error-reports`, `targetType: ANALYSIS`)를 쓴다
 
 ### 2.5 리포트 (FN-RPT)
 | Method | Path | 역할 | 설명 | FN | 우선순위 |
@@ -822,7 +827,10 @@ data: {
                "sourceType":"RECORD","state":"OK" }],
   "evidence":[{"kind":"ANSWER","attemptId":"t-7","missionTitle":"...","answerId":"a-102","answerVersion":2,"quote":"...","available":true}],
   "verification":{"numbersMatched":true,"quotesMatched":true},
-  "recordCount":5
+  "recordCount":5,
+  "source":"LLM",
+  "feedbackRequested":true, // core 표본 지정(#1161). TEMPLATE은 항상 false
+  "rating":null             // result에서는 항상 null, 저장한 평가는 대화 상세의 rating
 }
 
 event: done
@@ -1654,6 +1662,8 @@ core는 생성 후 4시간 이상 QUEUED/RUNNING을 기본 1분마다 점검한�
 ### 5.10 #41 분석 대화 구현 계약
 
 대화·SSE·범위 확인·payment 소비 port·차감 정책은 [#41 계약](../report/core-gateway.md#5-분석-대화-계약-41167)을 따른다. 일일 한도는 Redis 카운터가 아니라 결제 사용 이력(`payment_premium_usage`)의 KST 일자 집계로 판정한다([#225](../report/core-gateway.md#분석-대화-사용량-db-이관-구현-225)). 내부 history는 `{role:USER|ASSISTANT,text}`이며 core messageId를 요청에 추가한다. 같은 대화의 자녀는 고정하며 자녀 변경은 새 대화로 확인한다. 기간 명시는 사용자 확인이고 동일 기간 완료 이력만 AI에 전달한다.
+
+#1161 답변 평가: 표본 지정은 core 완료 저장(`ConversationService.complete`) 한 곳에서 하고 같은 결정을 공개 `result`에 싣는다. ai `result.versions`(`prompt`·`model`)는 공개 응답에서 빼고 `conversation_message.prompt_version`·`model_version`에 저장해 버전별 만족도 비교에 쓴다(값이 없거나 100자를 넘으면 NULL). 평가 저장 규칙은 2.4 답변 평가.
 
 #41 보완(P08): 시작일 이전 답변은 현재 기간의 집계 대상 시도에 포함되는 경우에만 비교 근거로 허용하며 종료일 이후 답변은 거부한다. AI가 contentAllowed를 보내면 false인 결과는 확정하지 않는다.
 

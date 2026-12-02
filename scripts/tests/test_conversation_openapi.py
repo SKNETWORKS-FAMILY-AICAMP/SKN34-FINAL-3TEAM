@@ -12,10 +12,10 @@ class ConversationOpenApiTests(unittest.TestCase):
 
     def test_public_controller_paths_match_contract(self):
         source = (ROOT / "backend/core-service/src/main/kotlin/com/sagomungchi/core/conversation/controller/ConversationController.kt").read_text(encoding="utf-8")
-        actual = {(method.lower(), path.removeprefix("/api/v1")) for method, path in re.findall(r'@(Get|Post)Mapping\("([^\"]+)"', source)}
+        actual = {(method.lower(), path.removeprefix("/api/v1")) for method, path in re.findall(r'@(Get|Post|Put)Mapping\("([^\"]+)"', source)}
         expected = {(method, path) for path, operations in self.spec["paths"].items() for method, op in operations.items() if isinstance(op, dict) and "Conversations" in op.get("tags", [])}
         self.assertEqual(actual, expected)
-        self.assertEqual(7, len(expected))
+        self.assertEqual(8, len(expected))
 
     def test_stream_has_no_json_success_and_retry_path_has_two_owned_ids(self):
         path = "/conversations/{conversationId}/messages/{messageId}/retry"

@@ -122,7 +122,9 @@ class ReportExplanationsForAnalysisTest {
             mock(com.sagomungchi.core.learning.service.LearningRecordService::class.java),
             mock(org.springframework.transaction.support.TransactionTemplate::class.java), json,
             mock(org.springframework.context.ApplicationEventPublisher::class.java), reports,
-            mock(CorrectionNoticeService::class.java))
+            mock(CorrectionNoticeService::class.java),
+            com.sagomungchi.core.conversation.service.AnswerRatingSampler(com.sagomungchi.core.conversation.service.AnalysisRatingProperties()),
+            com.sagomungchi.core.conversation.service.AnswerRatingMetrics(io.opentelemetry.api.OpenTelemetry.noop().getMeter("test")))
         val day = LocalDate.parse("2026-11-20")
         val pinned = ConversationRow(UUID.randomUUID(), UUID.randomUUID(), student, day, day, OffsetDateTime.now(), OffsetDateTime.now(),
             reportId = UUID.randomUUID(), reportRevision = 1)

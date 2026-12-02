@@ -372,13 +372,16 @@ erDiagram
     jsonb metrics "NULL 허용 · Metric[]"
     jsonb verification "NULL 허용 · numbersMatched, quotesMatched"
     int record_count "NULL 허용"
-    varchar prompt_version "NULL 허용"
-    varchar model_version "NULL 허용"
+    varchar prompt_version "NULL 허용 · ai result versions.prompt"
+    varchar model_version "NULL 허용 · ai result versions.model"
     varchar failure_code "NULL 허용"
     int retry_count
     varchar trace_id "NULL 허용"
     timestamptz created_at
     timestamptz completed_at "NULL 허용"
+    boolean feedback_requested "평가 질문 표본 여부 · 기본 false"
+    varchar rating "NULL 허용 · CHECK[GOOD|BAD]"
+    timestamptz rated_at "NULL 허용 · rating과 함께"
   }
   message_evidence {
     uuid id PK
@@ -465,6 +468,8 @@ erDiagram
 ### 3.2.1 분석 대화 저장 규칙 (#41)
 
 기존 conversation/message/evidence 스키마를 사용하며 마이그레이션을 추가하지 않는다. retry_count를 실행 세대 fencing 값으로 사용하고 실패/취소는 UPDATE만 수행한다. clarification은 COMPLETED(답변 NULL), delta는 미저장이다. 한도는 `payment_premium_usage`의 `CONVERSATION`·`RESERVED/USED` 행 KST 일자 집계다(#225, 마이그레이션 없음, 기존 `ix_payment_usage_refund` 인덱스 사용). [계약](../report/core-gateway.md#5-분석-대화-계약-41167).
+
+답변 평가(V62, #1161, 에픽 #1160): 완료 저장 때 `source`가 `LLM`·`LLM_RETRY`인 답변만 `app.analysis.rating-sample-rate`(기본 0.2) 확률로 `feedback_requested = true`로 정한다. 규칙 응답(`TEMPLATE`)·범위 확인·실패는 항상 false이고, 실패 뒤 재시도는 완료 때 다시 정한다. 같은 저장에서 ai `result.versions`의 프롬프트·모델 버전을 `prompt_version`·`model_version`에 남긴다(버전별 만족도 비교용, 없으면 NULL). `rating`(`GOOD`·`BAD`)·`rated_at`은 평가 저장 API가 채우고 다시 보내면 덮어쓴다(이력 없음). `ck_conversation_message_rating`이 값을, `ck_conversation_message_rating_requested`가 "평가는 요청한 메시지에만, 시각과 함께"를 지킨다. `feedback_requested`의 기본값 false는 묻지 않는 쪽으로 닫힌 값이라 기본값 금지 규칙의 예외다(V62 이전 메시지·평가 칸을 모르는 삽입 경로는 평가 질문 없음). 학부모·학생 ID와 원문은 평가 칸에 따로 두지 않는다.
 
 ### 3.2.2 REPORT 재처리 관계 (#47)
 
