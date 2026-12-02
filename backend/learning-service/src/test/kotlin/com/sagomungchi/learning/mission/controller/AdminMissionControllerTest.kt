@@ -83,7 +83,10 @@ class AdminMissionControllerTest(@Autowired private val mockMvc: MockMvc) {
             jsonPath("$.items[0].missionId") { value(missionId.toString()) }
             jsonPath("$.totalElements") { value(11) }
             jsonPath("$.counts.length()") { value(4) }
-            jsonPath("$.filteredCounts[?(@.status == 'DRAFT')].count") { value(listOf(11)) }
+            jsonPath("$.filteredCounts.length()") { value(4) }
+            jsonPath("$.filteredCounts[0].status") { value("DRAFT") }
+            jsonPath("$.filteredCounts[0].count") { value(11) }
+            jsonPath("$.filteredCounts[1].count") { value(0) }
         }
     }
 

@@ -19,7 +19,7 @@ function date(value: string | null) {
   if (!value) return '예정 없음'
   return value.includes('T') ? koreanDate.format(new Date(value)) : value
 }
-function SubscriptionCard({ value: s, consentReady }: { value: PaymentSubscription; consentReady: boolean }) {
+function SubscriptionCard({ value: s, consentReady, planName }: { value: PaymentSubscription; consentReady: boolean; planName?: string }) {
   const active = ['ACTIVE', 'RENEWAL_FAILED'].includes(s.status)
   const entitlement = useChildEntitlement(s.childId, active && consentReady)
   const refundPending = consentReady ? knownEntitlement(entitlement)?.refundPending : undefined
@@ -36,7 +36,7 @@ function SubscriptionCard({ value: s, consentReady }: { value: PaymentSubscripti
     await window.TossPayments!(billingClientKey).payment({ customerKey: setup.customerKey }).requestBillingAuth({ method: 'CARD', successUrl: location.origin + '/payment/billing/success', failUrl: location.origin + '/payment/billing/fail' })
   })
   const renewal = useParentMutation((enabled: boolean) => paymentApi.autoRenew(s.subscriptionId, enabled))
-  return <article className="payment-panel subscription-current"><h3>{s.product?.name ?? '이용권'} · {subscriptionLabels[s.status] ?? '상태 확인 필요'}</h3>
+  return <article className="payment-panel subscription-current"><h3>{planName ?? s.product?.name ?? '이용권'} · {subscriptionLabels[s.status] ?? '상태 확인 필요'}</h3>
     <dl><div><dt>이용 기간</dt><dd>{date(s.periodStart)} ~ {date(s.periodEnd)} 09:00 KST</dd></div><div><dt>자동 갱신</dt><dd>{s.autoRenew ? '사용 중' : '사용 안 함'}</dd></div><div><dt>다음 결제</dt><dd>{date(s.nextBillingDate)}{s.nextBillingDate ? ' 09:00 KST' : ''}</dd></div><div><dt>갱신 금액</dt><dd>{s.product ? won(s.product.price) : '확인 필요'}</dd></div><div><dt>결제수단</dt><dd>{s.billingRegistered ? '등록됨' : '미등록'}</dd></div></dl>
     {s.status === 'RENEWAL_FAILED' && <p role="status">갱신 결제에 실패했습니다. 재청구 {s.renewalRetryCount}회 / 최대 3회. 유예 종료 {date(s.graceUntil)}. 다음 재시도 {date(s.nextBillingDate)}{s.autoRenew ? ' 09:00 KST' : ' · 자동 갱신 중단'}. 유예 중 이용은 유지되며, 모두 실패하면 해지됩니다.</p>}
     {active && consentReady && <QueryFeedback query={entitlement} />}
@@ -88,8 +88,8 @@ export function PaymentManagement({ child, section = 'all', entitlementQuery }: 
       <h2>현재 구독</h2>
       {child && consentReady && entitlementQuery ? <>
         <QueryFeedback query={entitlementQuery} />
-        {entitlement && (current ? <SubscriptionCard key={current.subscriptionId} consentReady={consentReady} value={{
-          ...current, product: entitlement.product, status: entitlement.status, autoRenew: entitlement.autoRenew,
+        {entitlement && (current ? <SubscriptionCard key={current.subscriptionId} consentReady={consentReady} planName={entitlement.product.name} value={{
+          ...current, status: entitlement.status, autoRenew: entitlement.autoRenew ?? current.autoRenew,
           periodEnd: entitlement.periodEnd ?? current.periodEnd, graceUntil: entitlement.graceUntil,
         }} /> : <CurrentEntitlement value={entitlement} />)}
       </> : <>
