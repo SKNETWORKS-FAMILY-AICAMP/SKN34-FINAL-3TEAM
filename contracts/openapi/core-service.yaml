@@ -4374,8 +4374,8 @@ paths:
             Set-Cookie:
               schema:
                 type: string
-              description: student_device=256bit 난수; HttpOnly; Secure(로컬 HTTP만 false); SameSite=Strict; Path=/api/v1/auth/student;
-                고정 90일 만료
+              description: student_device=등록 기기 자격증명(각 256bit 난수) 최대 4개를 점으로 연결; HttpOnly; Secure(로컬 HTTP만 false); SameSite=Strict; Path=/api/v1/auth/student;
+                등록별 고정 90일 만료
         default:
           $ref: '#/components/responses/LearningProblem'
         '400':

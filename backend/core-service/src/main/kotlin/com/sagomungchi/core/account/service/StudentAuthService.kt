@@ -52,7 +52,7 @@ class StudentAuthService(private val devices: StudentDeviceRepository, private v
             throw unavailable()
         }
     }
-    fun register(code: String,label: String,ip: String): Registered {
+    fun register(code: String,label: String,ip: String,cookie: String?=null): Registered {
         val clean=label.trim()
         if(clean.isBlank() || clean.length>80) throw validation()
         val pairing=redis {
@@ -63,31 +63,39 @@ class StudentAuthService(private val devices: StudentDeviceRepository, private v
         return requireNotNull(tx.execute {
             owner(pairing.parentId)
             val profiles=pairing.childIds.map { current(pairing.parentId,it) }
-            val credential=tokens.randomToken(); val now=now()
+            val now = now()
+            val retained = credentials(cookie).mapNotNull { raw ->
+                val previous = devices.byHash(tokens.hash(raw)) ?: return@mapNotNull null
+                if (previous.parentUserId != pairing.parentId) raw.takeIf { previous.usable(now) }
+                else {
+                    if (previous.revokedAt == null) revokeDevice(previous, now)
+                    null
+                }
+            }.takeLast(MAX_CREDENTIALS - 1)
+            val credential=tokens.randomToken()
             val device=StudentDevice(UUID.randomUUID(),pairing.parentId,tokens.hash(credential),clean,now,now.plus(properties.ttl),null,null)
             devices.insert(device,pairing.childIds)
             accounts.audit(pairing.parentId,"STUDENT_DEVICE_REGISTERED",device.id)
-            Registered(device.id,profiles.map { DeviceChild(it.id,it.nickname) },credential,device.expiresAt)
+            Registered(device.id,profiles.map { DeviceChild(it.id,it.nickname) },
+                (retained + credential).joinToString("."),device.expiresAt)
         })
     }
-    fun profiles(raw: String?): List<Profile> = requireNotNull(tx.execute {
-        val device=lockedDevice(raw)
+    fun profiles(raw: String?): List<Profile> = deviceResults(raw) { device ->
         devices.children(device.id).map { id ->
             val child=current(device.parentUserId,id); val pin=pins.state(id)
             Profile(child.id,child.nickname,pin.pinSet,pin.pinLocked)
         }
-    })
+    }.flatten().distinctBy { it.childId }.toList()
+
     fun login(raw: String?,childId: UUID,pin: String): LoggedIn {
-        val result=requireNotNull(tx.execute {
-            val device=lockedDevice(raw,childId)
-            if(childId !in devices.children(device.id)) throw invalidDevice()
+        val result=deviceResults(raw,childId) { device ->
             val child=current(device.parentUserId,childId)
             val attempt=pins.attempt(childId,pin)
-            if(!attempt.accepted) return@execute LoginOutcome(null,attempt)
+            if(!attempt.accepted) return@deviceResults LoginOutcome(null,attempt)
             val issued=auth.issueDeviceStudent(device.parentUserId,childId,device.id)
             devices.touch(device.id,now())
             LoginOutcome(LoggedIn(issued.accessToken,child),null)
-        })
+        }.first()
         result.attempt?.let { throw StudentPinFailure(it.code!!,it.remainingAttempts) }
         return requireNotNull(result.login)
     }
@@ -103,16 +111,49 @@ class StudentAuthService(private val devices: StudentDeviceRepository, private v
             val device=devices.find(id,true)
             if(device==null || device.parentUserId!=identity.account.id)
                 throw BusinessException(HttpStatus.NOT_FOUND,"NOT_FOUND","등록 기기를 찾을 수 없습니다.")
-            if(device.revokedAt==null) { devices.revoke(id,now()); accounts.audit(identity.account.id,"STUDENT_DEVICE_REVOKED",id) }
+            if(device.revokedAt==null) revokeDevice(device,now())
         }
     }
-    private fun lockedDevice(raw: String?, child: UUID?=null): StudentDevice {
-        if(raw.isNullOrBlank() || raw.length>128) throw invalidDevice()
-        val first=devices.byHash(tokens.hash(raw)) ?: throw invalidDevice()
-        if(!first.usable(now()) || (child!=null && child !in devices.children(first.id))) throw invalidDevice()
-        // Serialize with withdrawal, consent and child mutation; reread after acquiring owner lock.
-        owner(first.parentUserId)
-        return devices.find(first.id,true)?.takeIf { it.usable(now()) } ?: throw invalidDevice()
+    private fun revokeDevice(device: StudentDevice, now: OffsetDateTime) {
+        devices.revoke(device.id,now)
+        accounts.audit(device.parentUserId,"STUDENT_DEVICE_REVOKED",device.id)
+    }
+
+    private fun credentials(cookie: String?): List<String> {
+        if (cookie.isNullOrBlank() || cookie.length > MAX_COOKIE_LENGTH) return emptyList()
+        val values = cookie.split('.', limit = MAX_CREDENTIALS + 1)
+        if (values.size > MAX_CREDENTIALS) return emptyList()
+        return values.filter(CREDENTIAL_PATTERN::matches).distinct()
+    }
+
+    /** 기기별로 트랜잭션을 끝내 보호자 잠금이 겹치지 않게 한다. 로그인은 첫 PIN 시도에서 끝난다. */
+    private fun <T : Any> deviceResults(raw: String?, childId: UUID? = null, action: (StudentDevice) -> T): Sequence<T> = sequence {
+        var found = false
+        var denied: BusinessException? = null
+        for (credential in credentials(raw).asReversed()) {
+            val result = try {
+                tx.execute {
+                    val first = devices.byHash(tokens.hash(credential))?.takeIf { it.usable(now()) }
+                        ?: return@execute null
+                    if (childId != null && childId !in devices.children(first.id)) return@execute null
+                    // 탈퇴·동의 변경과 직렬화하고, 잠금을 얻은 뒤 기기와 자녀 매핑을 다시 읽는다.
+                    owner(first.parentUserId)
+                    val device = devices.find(first.id, true)?.takeIf { it.usable(now()) }
+                        ?: return@execute null
+                    if (childId != null && childId !in devices.children(device.id)) return@execute null
+                    action(device)
+                }
+            } catch (ex: BusinessException) {
+                if (ex.code != "CHILD_NOT_LINKED") throw ex
+                denied = ex
+                null
+            }
+            if (result != null) {
+                found = true
+                yield(result)
+            }
+        }
+        if (!found) throw (denied ?: invalidDevice())
     }
     private fun owner(id: UUID) {
         try { accountAccess.lockParent(id) } catch(ex: BusinessException) { throw childUnavailable() }
@@ -129,7 +170,13 @@ class StudentAuthService(private val devices: StudentDeviceRepository, private v
     private fun validation()=BusinessException(HttpStatus.BAD_REQUEST,"VALIDATION_FAILED","입력값을 확인해 주세요.")
     private fun childUnavailable()=BusinessException(HttpStatus.FORBIDDEN,"CHILD_NOT_LINKED","보호자·자녀 연결과 동의를 확인해 주세요.")
     private fun unavailable()=BusinessException(HttpStatus.SERVICE_UNAVAILABLE,"STUDENT_AUTH_UNAVAILABLE","기기 등록 서비스를 사용할 수 없습니다.")
-    private companion object { const val ALPHABET="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" }
+    private companion object {
+        const val ALPHABET="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+        const val MAX_CREDENTIALS=4
+        const val MAX_CREDENTIAL_LENGTH=128
+        const val MAX_COOKIE_LENGTH=MAX_CREDENTIALS*(MAX_CREDENTIAL_LENGTH+1)-1
+        val CREDENTIAL_PATTERN=Regex("[A-Za-z0-9_-]{1,$MAX_CREDENTIAL_LENGTH}")
+    }
 }
 
 class StudentPinFailure(code: String,val remainingAttempts: Int?) : BusinessException(

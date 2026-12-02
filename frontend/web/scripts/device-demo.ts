@@ -3,11 +3,13 @@ import { pinDemoChild, temporaryStudentPin } from '../src/mocks/fixtures/student
 import { randomBytes, randomInt, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
 import type { Child } from '../src/domain/classroom.ts'
 import { normalizePairingCode, pinProblem } from '../src/domain/studentDevice.ts'
+import type { StudentProfile } from '../src/domain/studentDevice.ts'
 
 const PREFIX = '/__demo/device'
 const COOKIE = 'sagomungchi_demo_device'
 const PAIRING_TTL = 10 * 60_000
 const DEVICE_TTL = 90 * 24 * 60 * 60_000
+const MAX_DEVICES = 4
 type Pin = { salt: string; hash: Buffer; failures: number }
 type Owner = { children: Child[]; pins: Map<string, Pin> }
 type Device = {
@@ -53,14 +55,16 @@ export function createDeviceDemo(now = Date.now) {
     const token = request.headers.get('Authorization')?.replace(/^Bearer /, '') ?? ''
     return owners.get(token) ?? fail(401, 'DEMO_OWNER_INVALID', '시연 서버가 다시 시작되었습니다. 화면을 새로 열어 주세요.')
   }
-  const deviceFor = (request: Request) => {
+  const registeredDevices = (request: Request) => {
     const credential = request.headers.get('Cookie')?.split(';').map((p) => p.trim())
       .find((p) => p.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1)
-    const d = credential ? devices.get(credential) : undefined
-    if (!d || d.revoked || Date.parse(d.expiresAt) <= now())
-      return fail(401, 'STUDENT_DEVICE_INVALID', '이 기기는 학습용으로 등록되어 있지 않아요.')
-    return d
+    const values = credential?.split('.', MAX_DEVICES + 1) ?? []
+    if (values.length > MAX_DEVICES) return []
+    return [...new Set(values)].flatMap(key => devices.get(key) ?? [])
   }
+  const usable = (d: Device) => !d.revoked && Date.parse(d.expiresAt) > now()
+  const currentDevices = (request: Request) => registeredDevices(request).filter(usable)
+  const deviceInvalid = () => fail(401, 'STUDENT_DEVICE_INVALID', '이 기기는 학습용으로 등록되어 있지 않아요.')
   const linked = (owner: Owner, id: string) => owner.children.find((c) => c.id === id)
     ?? fail(403, 'CHILD_NOT_LINKED', '보호자와 연결이 확인되지 않았어요.')
   const cookie = (request: Request, value: string, age = DEVICE_TTL / 1000) =>
@@ -158,20 +162,37 @@ export function createDeviceDemo(now = Date.now) {
             owner: pairing.owner, childIds: pairing.childIds, label,
             createdAt: new Date(now()).toISOString(), expiresAt: new Date(now() + DEVICE_TTL).toISOString(),
             lastUsedAt: null, revoked: false }
+          const retained = registeredDevices(request).filter((previous) => {
+            if (previous.owner !== d.owner) return usable(previous)
+            previous.revoked = true
+            return false
+          })
           devices.set(d.credential, d)
+          const credentials = [...retained.map(previous => previous.credential), d.credential].slice(-MAX_DEVICES)
           return json({ deviceId: d.deviceId, children: children.map((c) => ({ childId: c.id, nickname: c.nickname })) },
-            201, { 'Set-Cookie': cookie(request, d.credential) })
+            201, { 'Set-Cookie': cookie(request, credentials.join('.')) })
         }
         if (path === '/profiles' && request.method === 'GET') {
-          const d = deviceFor(request)
-          return json(page(d.childIds.filter((id) => d.owner.children.some((c) => c.id === id)).map((id) => ({
-            childId: id, nickname: linked(d.owner, id).nickname, pinSet: d.owner.pins.has(id),
-            pinLocked: (d.owner.pins.get(id)?.failures ?? 0) >= 5,
-          }))))
+          const registered = currentDevices(request).reverse()
+          if (!registered.length) deviceInvalid()
+          const profiles = new Map<string, StudentProfile>()
+          for (const d of registered) {
+            for (const id of d.childIds) {
+              const child = d.owner.children.find(c => c.id === id)
+              if (child && !profiles.has(id)) {
+                profiles.set(id, { childId: id, nickname: child.nickname, pinSet: d.owner.pins.has(id),
+                  pinLocked: (d.owner.pins.get(id)?.failures ?? 0) >= 5 })
+              }
+            }
+          }
+          return json(page([...profiles.values()]))
         }
         if (path === '/login' && request.method === 'POST') {
-          const d = deviceFor(request), data = await body(), childId = String(data.childId ?? '')
-          if (!d.childIds.includes(childId)) fail(401, 'STUDENT_DEVICE_INVALID', '이 기기에 등록된 자녀가 아니에요.')
+          const data = await body(), childId = String(data.childId ?? '')
+          const candidates = currentDevices(request).reverse().filter(d => d.childIds.includes(childId))
+          if (!candidates.length) deviceInvalid()
+          const d = candidates.find(device => device.owner.children.some(c => c.id === childId))
+            ?? fail(403, 'CHILD_NOT_LINKED', '보호자와 연결이 확인되지 않았어요.')
           const child = linked(d.owner, childId), pin = d.owner.pins.get(childId)
           if (!pin) fail(409, 'STUDENT_PIN_NOT_SET', '아직 PIN이 없어요. 보호자와 함께 시작해 주세요.')
           if (pin.failures >= 5) fail(423, 'STUDENT_PIN_LOCKED', 'PIN이 잠겼어요. 보호자에게 다시 정해 달라고 해 주세요.')
@@ -188,7 +209,7 @@ export function createDeviceDemo(now = Date.now) {
         if (path === '/scenario' && request.method === 'POST') {
           const value = (await body()).value
           if (value === 'device-reset') return json(null, 204, { 'Set-Cookie': cookie(request, '', 0) })
-          const d = deviceFor(request)
+          const d = currentDevices(request).at(-1) ?? deviceInvalid()
           if (value === 'device-revoked') d.revoked = true
           else if (value === 'device-expired') d.expiresAt = new Date(now() - 1).toISOString()
           else if (value === 'pin-not-set') d.childIds.forEach((id) => d.owner.pins.delete(id))

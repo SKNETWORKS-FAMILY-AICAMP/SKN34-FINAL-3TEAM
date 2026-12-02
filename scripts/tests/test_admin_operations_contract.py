@@ -47,6 +47,14 @@ class AdminOperationsContracts(unittest.TestCase):
                     response = operation['responses']['200']['content']['application/json']
                     self.assertEqual(response['schema'], {'$ref': '#/components/schemas/OwnPaymentTransactions'})
                     response['schema'] = {'$ref': '#/components/schemas/PaymentTransactions'}
+                # #1156 documents the credential list in the existing student device cookie.
+                if section == 'paths' and name == '/auth/student/devices':
+                    cookie = reviewed['post']['responses']['201']['headers']['Set-Cookie']
+                    attrs = 'HttpOnly; Secure(로컬 HTTP만 false); SameSite=Strict; Path=/api/v1/auth/student;'
+                    self.assertEqual(cookie['description'], (
+                        f'student_device=등록 기기 자격증명(각 256bit 난수) 최대 4개를 점으로 연결; {attrs} 등록별 고정 90일 만료'
+                    ))
+                    cookie['description'] = f'student_device=256bit 난수; {attrs} 고정 90일 만료'
                 # #1102 documents only the new 409 refusal of the withdrawal operation.
                 if section == 'paths' and name == '/me/consents/{consentId}/withdrawal':
                     conflict = reviewed['post']['responses']['409']
