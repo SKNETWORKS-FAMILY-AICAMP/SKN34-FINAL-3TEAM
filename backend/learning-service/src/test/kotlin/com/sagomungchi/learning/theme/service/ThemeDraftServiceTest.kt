@@ -43,6 +43,7 @@ import org.junit.jupiter.api.assertThrows
 import org.mockito.ArgumentCaptor
 import org.mockito.BDDMockito.given
 import org.mockito.Mockito.any
+import org.mockito.Mockito.reset
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
@@ -296,6 +297,33 @@ class ThemeDraftServiceTest : PostgresRepositoryTest() {
     }
 
     @Test
+    fun `리스가 유효한 생성 중 초안이 있으면 다음 초안을 잡지 않고 대기, 리스가 지난 초안은 막지 않음(#1169)`() {
+        val first = service.request(command())
+        val second = service.request(command(topic = "놀이터"))
+        val input = drafts.findById(first.id)!!.input
+        var nested: Boolean? = null
+        given(ai.generate(anyRequest())).willAnswer {
+            nested = service.generateNext(Instant.now()) // 첫 초안 생성 중 다음 주기(다른 레플리카와 같음)
+            ThemeDraftFixtures.response(ThemeDraftFixtures.output(input))
+        }
+
+        assertTrue(service.generateNext(Instant.now()))
+
+        assertEquals(false, nested)
+        verify(ai, times(1)).generate(anyRequest())
+        assertEquals(DraftStatus.GENERATING to null, drafts.findById(second.id)!!.let { it.status to it.leaseUntil })
+
+        // 작업이 죽어 리스만 남은 초안(지난 리스)은 다음 초안 점유를 막지 않고, 먼저 요청한 그 초안부터 다시 맡음
+        jdbc.update("UPDATE theme_draft SET lease_until = now() - interval '1 minute' WHERE id = ?", second.id)
+        val third = service.request(command(topic = "시장"))
+        reset(ai) // 다시 설정할 때 앞 응답(안에서 generateNext)이 한 번 더 돌지 않게
+        given(ai.generate(anyRequest())).willReturn(ThemeDraftFixtures.response(ThemeDraftFixtures.output(input)))
+        assertTrue(service.generateNext(Instant.now()))
+        assertEquals(1, drafts.findById(second.id)!!.attempts)
+        assertEquals(0, drafts.findById(third.id)!!.attempts)
+    }
+
+    @Test
     fun `리스가 지나 다른 작업이 다시 잡았으면 늦게 끝난 작업은 저장하지 않고 그 시도는 세지 않음`() {
         val draft = service.request(command())
         val input = drafts.findById(draft.id)!!.input
@@ -329,6 +357,22 @@ class ThemeDraftServiceTest : PostgresRepositoryTest() {
         assertEquals(Triple(DraftStatus.FAILED, 3, "AI_BAD_RESPONSE"), Triple(failed.status, failed.attempts, failed.failureCode))
         assertFalse(service.generateNext(Instant.now())) // 더 맡지 않음(유료 호출 반복 없음)
         verify(ai, times(3)).generate(anyRequest())
+    }
+
+    @Test
+    fun `AI 호출 실패 사유 한 줄은 AI_CALL 실패 코드 뒤에 남고 failureCode는 그대로(#1169)`() {
+        val draft = service.request(command())
+        given(ai.generate(anyRequest())).willThrow(AiCallException("AI_UNAVAILABLE", retryable = true, countsAsFailure = true,
+            detail = "ai 503 AI_UNAVAILABLE 모델 veo-3.1-fast-generate-001 상태 429 LLM_RATE_LIMITED"))
+
+        assertTrue(service.generateNext(Instant.now()))
+
+        val saved = drafts.findById(draft.id)!!
+        assertEquals("AI_UNAVAILABLE", saved.failureCode)
+        assertEquals(listOf(ThemeFailure(ThemeDraft.AI_CALL,
+            listOf("AI_UNAVAILABLE", "ai 503 AI_UNAVAILABLE 모델 veo-3.1-fast-generate-001 상태 429 LLM_RATE_LIMITED"))),
+            saved.checkResults.single().failures)
+        assertEquals(emptyList(), saved.previousFailures) // AI 호출 실패는 다음 생성 입력에 넣지 않음
     }
 
     @Test

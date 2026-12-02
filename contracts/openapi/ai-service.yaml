@@ -433,7 +433,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '502':
-          description: AI_BAD_RESPONSE (LLM이 형식에 맞는 응답을 끝내 만들지 못함). `retryable` 포함
+          description: AI_BAD_RESPONSE (LLM이 형식에 맞는 응답을 끝내 만들지 못함). `retryable` 포함, 선택 칸 `upstream`은 실패 사유(#1169)
           content:
             application/problem+json:
               schema:
@@ -445,8 +445,10 @@ paths:
                   properties:
                     retryable:
                       type: boolean
+                    upstream:
+                      $ref: '#/components/schemas/ThemeUpstreamFailure'
         '503':
-          description: AI_UNAVAILABLE (LLM 미설정·호출 실패·마감 15분 초과, 그래프 준비 전에는 retryable false) 또는 AI_PROMPT_VERSION_UNAVAILABLE. `retryable` 포함
+          description: AI_UNAVAILABLE (LLM 미설정·호출 실패·마감 초과, 그래프 준비 전에는 retryable false) 또는 AI_PROMPT_VERSION_UNAVAILABLE. `retryable` 포함, 선택 칸 `upstream`은 실패 사유(#1169, 그래프 실행 중 실패만)
           content:
             application/problem+json:
               schema:
@@ -458,6 +460,8 @@ paths:
                   properties:
                     retryable:
                       type: boolean
+                    upstream:
+                      $ref: '#/components/schemas/ThemeUpstreamFailure'
   /embeddings:
     post:
       summary: '지식 본문·질의, 추억 검색 문서·질문 임베딩 (api-spec 4.2.4, #464 계약 C6, 구현 #467·#565). 순서 보존, 사용량 callType은 purpose로 KNOWLEDGE_EMBEDDING·MEMORY_EMBEDDING'
@@ -2795,6 +2799,20 @@ components:
         required: [active]
         properties:
           active: {type: boolean, enum: [false]}
+    ThemeUpstreamFailure:
+      type: object
+      description: '테마 초안 502·503 실패 사유(#1169, 선택 칸). 실패한 외부 모델 호출의 모델 이름·제공자 HTTP 상태·오류 코드(`LLM_*`), 그래프 전체 마감 초과는 `code` `THEME_GRAPH_TIMEOUT`만. 아는 값만 담고 프롬프트·생성 글·비밀값은 없음. learning은 `checkResults`의 `AI_CALL` 사유 한 줄로 남김'
+      properties:
+        model:
+          type: string
+          example: gpt-6.1-terra
+        status:
+          type: integer
+          description: 제공자 HTTP 상태(상태 응답이 아니면 없음)
+          example: 529
+        code:
+          type: string
+          example: LLM_SERVER_ERROR
     Problem:
       type: object
       required:

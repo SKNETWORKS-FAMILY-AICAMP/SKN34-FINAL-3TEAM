@@ -5,6 +5,7 @@ reducer를 쓴다. 요일 값이 빈 목록·None이면 '그 요일 문제 없�
 (다시 만들어 통과하면 이전 값을 지운다).
 """
 
+import asyncio
 import operator
 import time
 from collections.abc import Callable
@@ -140,6 +141,13 @@ class ThemeContext:
     storage: ThemeStorage | None = None
     run_id: str = field(default_factory=new_run_id)  # S3 theme-drafts/{run_id}/
     mungchi: bytes = b""  # 기본 뭉치 그림(assets/mungchi-2d.png)
+    # 영상 컷 로컬 처리(ffmpeg) 동시 개수 상한(#1169, theme_video_cut_concurrency). 실행마다 하나
+    cut_slots: asyncio.Semaphore | None = None
+
+    def media_slot(self) -> asyncio.Semaphore:
+        if self.cut_slots is None:
+            self.cut_slots = asyncio.Semaphore(self.settings.theme_video_cut_concurrency)
+        return self.cut_slots
 
     @property
     def grade(self) -> int:

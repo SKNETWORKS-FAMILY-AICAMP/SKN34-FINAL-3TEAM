@@ -151,11 +151,11 @@ class OpenAIImageClient:
         except openai.APIConnectionError as exc:
             code = "LLM_TIMEOUT" if isinstance(exc, openai.APITimeoutError) else "LLM_CONNECTION"
             self._record(prompt_version, started, usage, code)
-            raise LlmUnavailable(code, retryable=True) from exc
+            raise LlmUnavailable(code, retryable=True, model=self.model) from exc
         except openai.APIStatusError as exc:
             code, retryable = image_status(exc.status_code)
             self._record(prompt_version, started, usage, code)
-            raise LlmUnavailable(code, retryable) from exc
+            raise LlmUnavailable(code, retryable, model=self.model, status=exc.status_code) from exc
         except LlmUnavailable as exc:
             self._record(prompt_version, started, usage, exc.code)
             raise
@@ -267,10 +267,10 @@ class VeoVideoClient:
                 url, json=body, headers={"Authorization": f"Bearer {token}"}
             )
         except httpx.HTTPError as exc:
-            raise LlmUnavailable("LLM_CONNECTION", retryable=True) from exc
+            raise LlmUnavailable("LLM_CONNECTION", retryable=True, model=self.model) from exc
         if response.status_code != 200:
             code, retryable = image_status(response.status_code)
-            raise LlmUnavailable(code, retryable)
+            raise LlmUnavailable(code, retryable, model=self.model, status=response.status_code)
         return response.json()
 
     async def generate(

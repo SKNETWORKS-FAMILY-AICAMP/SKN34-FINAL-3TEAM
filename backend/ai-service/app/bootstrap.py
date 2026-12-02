@@ -1,5 +1,6 @@
 """앱 조립: 예외 핸들러·내부 인증·라우터·AMQP 연결 수명 주기."""
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -140,7 +141,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             tracing.shutdown()
 
 
+def configure_logging() -> None:
+    """앱 로거(app.*) INFO를 표준 오류로(#1169). uvicorn은 자기 로거만 설정해 지금까지 앱 INFO가
+    운영에 나오지 않았고 WARNING만 형식 없이 남음. 루트 로거로도 전달해 시험의 caplog는 그대로."""
+    app_logger = logging.getLogger("app")
+    if app_logger.handlers:
+        return
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+    app_logger.addHandler(handler)
+    app_logger.setLevel(logging.INFO)
+
+
 def create_app() -> FastAPI:
+    configure_logging()
     # 문서 경로는 인증 미들웨어(/internal/만 검사) 밖이라 끈다 (#1053). 계약은 contracts/openapi
     app = FastAPI(
         title=get_settings().service_name,
