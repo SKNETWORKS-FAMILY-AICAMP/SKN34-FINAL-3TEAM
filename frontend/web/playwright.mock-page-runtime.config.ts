@@ -1,8 +1,9 @@
 import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({
-  testDir: './tests/browser',
-  testMatch: 'mockPageRuntime.spec.ts',
+  testDir: './tests/mock-page-runtime',
+  forbidOnly: Boolean(process.env.CI),
+  retries: process.env.CI ? 1 : 0,
   workers: 1,
   timeout: 30_000,
   reporter: 'list',
@@ -18,7 +19,7 @@ export default defineConfig({
     command: 'npm run dev -- --host 127.0.0.1 --port 5284 --strictPort',
     url: 'http://127.0.0.1:5284/login',
     reuseExistingServer: false,
-    env: { VITE_API_MOCK: 'true', VITE_SHARED_DEVICE_MOCK: 'false', VITE_PAGE_MOCK: 'true' },
+    env: { VITE_API_MOCK: 'true', VITE_SHARED_DEVICE_MOCK: 'false', VITE_PAGE_MOCK: 'true', VITE_PARENT_SPOTLIGHT_EXAMPLE: 'false' },
     timeout: 60_000,
   },
 })

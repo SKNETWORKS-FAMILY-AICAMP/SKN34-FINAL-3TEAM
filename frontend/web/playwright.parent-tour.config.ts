@@ -1,8 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({
-  testDir: './tests/browser',
-  testMatch: 'parentSpotlightTour.spec.ts',
+  testDir: './tests/parent-tour',
   fullyParallel: false,
   workers: 1,
   forbidOnly: Boolean(process.env.CI),

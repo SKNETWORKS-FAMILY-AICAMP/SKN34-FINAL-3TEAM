@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({
   testDir: './tests/browser',
+  outputDir: 'test-results/browser',
   fullyParallel: true,
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
@@ -23,7 +24,7 @@ export default defineConfig({
     command: 'npm run dev -- --host 127.0.0.1 --port 5271 --strictPort',
     url: 'http://127.0.0.1:5271/login',
     reuseExistingServer: false,
-    env: { VITE_API_MOCK: 'true', VITE_SHARED_DEVICE_MOCK: 'false' },
+    env: { VITE_API_MOCK: 'true', VITE_SHARED_DEVICE_MOCK: 'false', VITE_PAGE_MOCK: 'false', VITE_PARENT_SPOTLIGHT_EXAMPLE: 'false' },
     timeout: 60_000,
   },
 })
