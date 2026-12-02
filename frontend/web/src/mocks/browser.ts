@@ -89,12 +89,20 @@ export async function startMockWorker() {
     } catch { /* No handwritten explanation is substituted when the real output is missing. */ }
     reportDemo.seedStructuredReportDemo(cache)
   }
-  installMockEvents()
-  const worker = setupWorker(...mockHandlers)
-  await worker.start({
-    quiet: true,
-    onUnhandledFrame: 'bypass',
-  })
+  if (import.meta.env.VITE_PAGE_MOCK === 'true') {
+    // Long-lived local previews must not depend on the browser keeping a worker alive.
+    // Reuse the same MSW handlers in-page; an unhandled API stays a mock error instead
+    // of leaking a demo access token to the real backend proxy after worker suspension.
+    const { startSharedDemo } = await import('./sharedRuntime.ts')
+    await startSharedDemo()
+  } else {
+    installMockEvents()
+    const worker = setupWorker(...mockHandlers)
+    await worker.start({
+      quiet: true,
+      onUnhandledFrame: 'bypass',
+    })
+  }
   if (reportDemo.structuredReportDemoRequested()) {
     // Explicit local demo entry only, not a production authentication shortcut.
     const response = await fetch('/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
