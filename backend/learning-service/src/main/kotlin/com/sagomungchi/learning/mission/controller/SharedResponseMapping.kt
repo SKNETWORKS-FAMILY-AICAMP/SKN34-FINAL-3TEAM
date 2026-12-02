@@ -28,4 +28,4 @@ internal fun MissionResponse.Companion.from(mission: MissionView) = MissionRespo
 )
 
 internal fun MissionListItemResponse.Companion.from(item: MissionListItem) =
-    MissionListItemResponse.of(MissionResponse.from(item.mission), item.progress.status.name, item.progress.attemptId, item.position, item.total)
+    MissionListItemResponse.of(MissionResponse.from(item.mission), item.progress.status.name, item.progress.attemptId, item.progress.hasCompleted, item.position, item.total)

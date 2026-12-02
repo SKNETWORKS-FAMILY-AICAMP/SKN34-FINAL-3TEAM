@@ -3826,12 +3826,16 @@ components:
       allOf:
         - $ref: '#/components/schemas/Mission'
         - type: object
-          required: [status, attemptId, position, total]
+          required: [status, attemptId, hasCompleted, position, total]
           properties:
             status:
               type: string
               enum: [NOT_STARTED, IN_PROGRESS, COMPLETED]
+              description: 가장 최근 시도의 상태
             attemptId: {type: [string, 'null'], format: uuid}
+            hasCompleted:
+              type: boolean
+              description: 한 번이라도 학습 완료함. 다시 풀기 중(status IN_PROGRESS)에도 true. 커뮤니티 열람 조건과 같은 기준(#1178)
             position: {type: integer}
             total: {type: integer}
     MissionPage:

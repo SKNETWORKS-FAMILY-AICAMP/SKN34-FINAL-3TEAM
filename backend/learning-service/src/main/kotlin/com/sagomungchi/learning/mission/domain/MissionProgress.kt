@@ -6,6 +6,8 @@ import java.util.UUID
 data class MissionProgress(
     val status: ProgressStatus,
     val attemptId: UUID?,
+    /** 한 번이라도 학습 완료함. status는 가장 최근 시도라 다시 풀기 중이면 IN_PROGRESS여도 true(커뮤니티 열람 조건, #1178) */
+    val hasCompleted: Boolean = status == ProgressStatus.COMPLETED,
 ) {
     companion object {
         val NOT_STARTED = MissionProgress(ProgressStatus.NOT_STARTED, null)
