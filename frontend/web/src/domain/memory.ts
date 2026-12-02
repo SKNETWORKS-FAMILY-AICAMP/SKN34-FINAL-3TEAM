@@ -34,9 +34,16 @@ export interface MemoryCard {
   missions: MemoryMission[]
   score: number
 }
+/** learning이 실제로 거른 기간. api-spec 2.12 반영은 learning #1158에서, 그 전에는 목으로 개발. `to`는 미포함 */
+export interface MemoryPeriod {
+  from: string
+  to: string
+}
 export interface MemorySearch {
   state: MemorySearchState
   cards: MemoryCard[]
+  /** 기간 없이 찾았거나 기록이 없으면 null */
+  period: MemoryPeriod | null
 }
 
 export type MemoryExplanationState = 'GENERATED' | 'INSUFFICIENT' | 'FAILED'
@@ -102,7 +109,30 @@ export function readMemorySearch(raw: unknown): MemorySearch {
       }),
     }
   })
-  return { state, cards }
+  return { state, cards, period: state === 'NO_RECORDS' ? null : readPeriod(v.period) }
+}
+
+/** 달력에 있는 날짜만(2026-02-30 같은 값은 버림) */
+const realDate = (v: unknown): v is string => isoDate(v) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v
+/** 기간은 보조 정보라 형식이 어긋나면 결과는 두고 기간만 버린다(#1159) */
+function readPeriod(raw: unknown): MemoryPeriod | null {
+  const p = (raw ?? {}) as Record<string, unknown>
+  return realDate(p.from) && realDate(p.to) && p.from < p.to ? { from: p.from, to: p.to } : null
+}
+
+const WEEKDAYS = '일월화수목금토'
+/**
+ * 찾은 기간 글(사용자 결정 2026-12-01, user-flow 3.2): "10월 1일(목) ~ 10월 11일(일)". `to`는 미포함이라 하루 전까지.
+ * 올해(KST)가 아닌 날이 끼면 앞 날짜에 연도, 두 날짜의 해가 다르면 뒤 날짜에도 연도
+ */
+export function memoryPeriodLabel(period: MemoryPeriod, now = new Date()): string {
+  const day = (iso: string, days = 0) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000)
+  const from = day(period.from), last = day(period.to, -1)
+  const thisYear = new Date(now.getTime() + 9 * 3600_000).getUTCFullYear()
+  const year = from.getUTCFullYear() !== thisYear || last.getUTCFullYear() !== thisYear
+  const text = (d: Date, withYear: boolean) =>
+    `${withYear ? `${d.getUTCFullYear()}년 ` : ''}${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일(${WEEKDAYS[d.getUTCDay()]})`
+  return `${text(from, year)} ~ ${text(last, year && last.getUTCFullYear() !== from.getUTCFullYear())}`
 }
 
 /**

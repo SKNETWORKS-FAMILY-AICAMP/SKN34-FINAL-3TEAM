@@ -57,7 +57,19 @@ test('검색 결과 카드는 앨범 회차와 같아 회차 상세로 열리고
   const first = search.cards[0]
   assert.equal(first.title, title)
   assert.equal((await call(`/students/me/album/${first.themeId}/${first.weekStart}`)).status, 200)
-  assert.deepEqual(readMemorySearch((await call('/students/me/memories/search', { query: '우주선 발사대' })).data), { state: 'NO_RESULTS', cards: [] })
+  assert.deepEqual(readMemorySearch((await call('/students/me/memories/search', { query: '우주선 발사대' })).data), { state: 'NO_RESULTS', cards: [], period: null })
+})
+
+test('"지난주"를 넣으면 지난주 월~일을 기간으로 주고 그 주 회차만 찾는다(#1159)', async () => {
+  const album = (await call('/students/me/album')).data
+  const last = album.items.map((i: { weekStart: string }) => i.weekStart).sort().at(-1) as string
+  const only = readMemorySearch((await call('/students/me/memories/search', { query: '지난주' })).data)
+  assert.equal(only.state, 'RESULTS')
+  assert.deepEqual(only.cards.map((c) => c.weekStart), [last])
+  assert.equal(only.period?.from, last)
+  assert.equal((Date.parse(only.period!.to) - Date.parse(last)) / 86_400_000, 7)
+  const none = readMemorySearch((await call('/students/me/memories/search', { query: '지난주 우주선 발사대' })).data)
+  assert.deepEqual([none.state, none.period], ['NO_RESULTS', only.period])
 })
 
 test('보유 액자가 없으면 기록 없음, 형식 오류는 400', async () => {
