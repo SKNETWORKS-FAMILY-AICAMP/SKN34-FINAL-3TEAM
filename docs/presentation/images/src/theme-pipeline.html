@@ -21,7 +21,7 @@
   .st.gen { border-color: #2B8FCB; background: #EEF7FF; border-width: 3px; }
   .st.rev { border-color: #C99A00; background: #FFF8D6; border-width: 3px; }
   .st.code { border-color: #C2410C; background: #FFF4E8; border-width: 3px; }
-  .st.human { border-color: #3E8E2F; border-style: dashed; border-width: 3px; box-shadow: none; background: #EFF8EC; }
+  .st.human { border-color: #3E8E2F; border-width: 3px; background: #EFF8EC; }
   .st .no { position: absolute; left: -12px; top: -14px; width: 32px; height: 32px; border-radius: 50%; background: var(--line); color: #fff; font-size: 18px; display: flex; align-items: center; justify-content: center; }
   .st.gen .no { background: var(--sky); color: var(--ink); }
   .st.rev .no { background: var(--yellow); color: var(--ink); }
@@ -70,11 +70,11 @@ function stage(n, x, y, w, h, name, node, who, items) {
 const DY = 26;
 
 // 1줄: 글 단계(계획 → 검사 → 미션×5 → 대화×5 → 검토). 카드 폭 196, 사이 30
-const R1 = 164 + DY, H1 = 262, W1 = 196, X1 = [30, 256, 482, 708, 934];
+const R1 = 164 + DY, H1 = 246, W1 = 196, X1 = [30, 256, 482, 708, 934];
 stage(1, X1[0], R1, W1, H1, '계획', 'plan_theme', 'llm', [
   '줄거리·후보 4개', '요일별 단서 조건(후보 특징 표)', '증거 종류는 코드가 배정']);
 stage(2, X1[1], R1, W1, H1, '검사', 'check_theme', 'cd', [
-  '<b>단서 논리</b>: 특징 표로 판정, 정답만 남는지', '<b>금지 컷</b>: 대상이 나오면 안 되는 컷에 그 이름', '단서마다 빠지는 후보도 코드가 계산']);
+  '<b>단서 논리</b>: 정답만 남는지 표로 판정', '<b>금지 컷</b>: 숨길 컷에 대상 이름 금지', '단서마다 빠지는 후보도 코드가 계산']);
 stage(3, X1[2], R1, W1, H1, '미션<small>×5</small>', 'generate_mission', 'llm', [
   '요일마다 병렬', '생성 → 검사 → 검토', '수사 연결 문장을 문제 소재에 맞게 고쳐 씀']);
 stage(4, X1[3], R1, W1, H1, '대화<small>×5</small>', 'generate_dialogue', 'llm', [
@@ -82,8 +82,9 @@ stage(4, X1[3], R1, W1, H1, '대화<small>×5</small>', 'generate_dialogue', 'll
 stage(5, X1[4], R1, W1, H1, '검토', 'review_story', 'rev', [
   '이야기·단서·문제 확인', '사유에 따라 그 요일만 되돌림']);
 
-// 2줄: 그림·영상 단계 + 그래프 밖 사람. 카드 폭 252, 사이 30
-const R2 = 490 + DY, H2 = 186, W2 = 252, X2 = [30, 312, 594, 876];
+// 2줄: 그림·영상 단계 + 그래프 밖 사람. 카드 폭 252, 사이 30. 1줄과 합쳐 아래 여백까지 채움
+const PY = R1 + H1 + 32; // 통과 선 높이
+const R2 = PY + 32, H2 = 210, W2 = 252, X2 = [30, 312, 594, 876];
 stage(6, X2[0], R2, W2, H2, '그림', 'generate_images', 'llm', [
   '14장, 그림마다 검토', '실패한 그림만 다시']);
 stage(7, X2[1], R2, W2, H2, '영상', 'generate_videos', 'llm', [
@@ -100,7 +101,7 @@ X2.slice(0, 2).forEach(x => ax.push(`<path d="M${x + W2 + 3} ${R2 + H2 / 2} L${x
 ax.push(`<path d="M${X2[2] + W2 + 3} ${R2 + H2 / 2} L${X2[3] - 4} ${R2 + H2 / 2}" class="m" stroke-dasharray="7 5"/>`);
 // 검토 PASS → 그림
 const cx5 = X1[4] + W1 / 2, cx6 = X2[0] + W2 / 2;
-ax.push(`<path d="M${cx5} ${R1 + H1 + 5} L${cx5} ${458 + DY} L${cx6} ${458 + DY} L${cx6} ${R2 - 6}" class="m" fill="none"/>`);
+ax.push(`<path d="M${cx5} ${R1 + H1 + 5} L${cx5} ${PY} L${cx6} ${PY} L${cx6} ${R2 - 6}" class="m" fill="none"/>`);
 // 검사 → 계획(줄거리 다시), 검사 자기 고리(걸린 칸만), 검토 → 미션(그 요일만)
 const y0 = R1 - 4;
 ax.push(`<path d="M${X1[1] + 60} ${y0} C${X1[1] + 40} ${104 + DY}, ${X1[0] + 150} ${104 + DY}, ${X1[0] + 130} ${y0 - 2}" class="r"/>`);
@@ -119,7 +120,7 @@ add(`<svg class="abs" style="left:0;top:0" width="1160" height="740">
 add(`<div class="abs chip loop" style="left:86px;top:${84 + DY}px">줄거리 다시</div>`);
 add(`<div class="abs chip loop" style="left:316px;top:${84 + DY}px">걸린 칸만 고쳐 씀</div>`);
 add(`<div class="abs chip loop" style="left:680px;top:${64 + DY}px">틀린 요일만 다시</div>`);
-add(`<div class="abs chip" style="left:${X2[1] + W2 / 2}px;top:${444 + DY}px;transform:translateX(-50%);background:#fff;color:var(--ink);border:2px solid var(--line);font-size:16px">통과</div>`);
+add(`<div class="abs chip" style="left:${X2[1] + W2 / 2}px;top:${PY - 14}px;transform:translateX(-50%);background:#fff;color:var(--ink);border:2px solid var(--line);font-size:16px">통과</div>`);
 </script>
 </body>
 </html>

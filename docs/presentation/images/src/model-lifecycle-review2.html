@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>표현 분류 MLOps 고리</title>
+<!-- 39번 슬라이드 "등록은 자동, 활성화는 사람"(08 운영 · MLOps) 그림 자리(왼쪽 7.0×4.75in, 가로:세로 1.47) -->
+<!-- 검토 반영: model-lifecycle-review.html과 내용은 같고, 바로 앞 DevOps 장표(두 줄 띠)와 겹치지 않게 원형 고리로 배치. 가운데 부채꼴 = 학습·배포·추론 -->
+<!-- 메시지: 운영에서 나온 글이 다시 학습 데이터가 되는 고리. 등록까지는 기계, 승인은 사람 -->
+<!-- 카드 색: 사람 초록, 기계 하늘(둘 다 실선) -->
+<!-- 원천: docs/report/ai.md 3·11·12절, docs/report/learning.md(재학습), docs/design/api-spec.md 5.2,
+     backend/core-service/.../admin/service/ModelVersionService.kt, backend/scoring-service/app/preflight.py·model_registry.py,
+     ml/tox/scripts/retrain.py, infrastructure/gitops/charts/tox-retrain/ -->
+<!-- 색·글꼴: docs/presentation/theme-design.md 1절(학생 "맑은 하늘"), 카드·화살표 모양은 images/src/devops-flow.html과 같음 -->
+<!-- PNG 출력(2배 해상도):
+  chrome --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=2 --virtual-time-budget=3000 \
+    --window-size=1160,644 --screenshot=../model-lifecycle-review2.png file:///<절대경로>/model-lifecycle-review2.html -->
+<style>
+  :root { --ink:#0F3B36; --sub:#3F5A66; --line:#1F4E6B; --soft:#EEF7FF; --accent:#FF8A1F; --yellow:#FFD84D; --sky:#3EAFED; --green:#3E8E2F; --sh:0 4px 0 rgba(31,78,107,.18); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: var(--ink); font-family: 'Gowun Dodum', 'Malgun Gothic', sans-serif; }
+  #c { position: relative; width: 1160px; height: 644px; overflow: hidden; }
+  .abs { position: absolute; }
+  .t { font-family: 'Black Han Sans', 'Malgun Gothic', sans-serif; font-weight: 400; }
+  .frame { left: 8px; top: 8px; width: 1144px; height: 628px; border: 3px solid var(--line); border-radius: 18px; background: #FBFDFF; }
+  .band { border: 2px dashed #B9D3E3; border-radius: 16px; background: rgba(238,247,255,.55); }
+  .zone { background: var(--line); color: #fff; border-radius: 999px; padding: 3px 14px; font-size: 17px; }
+  .st { border: 3px solid #2B8FCB; border-radius: 14px; background: #EEF7FF; box-shadow: var(--sh); padding: 19px 14px 0; }
+  .st.human { border-color: var(--green); background: #EFF8EC; }
+  .st .no { position: absolute; left: -12px; top: -14px; width: 32px; height: 32px; border-radius: 50%; background: var(--sky); color: var(--ink); font-size: 18px; display: flex; align-items: center; justify-content: center; }
+  .st.human .no { background: #6DBF5A; }
+  .st .name { font-size: 25px; line-height: 1.1; }
+  .st ul { margin: 12px 0 0; padding: 0; list-style: none; }
+  .st li { font-size: 16px; line-height: 1.32; margin-bottom: 6px; padding-left: 13px; position: relative; letter-spacing: -.3px; word-break: keep-all; }
+  .st li::before { content: ''; position: absolute; left: 0; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--sky); }
+  .st.human li::before { background: var(--green); }
+  .chip { display: inline-block; border-radius: 999px; padding: 2px 11px; font-size: 15px; font-weight: 700; white-space: nowrap; }
+  .ppl { background: #EFF8EC; color: var(--ink); border: 2px solid var(--green); }
+  .mch { background: #EEF7FF; color: var(--ink); border: 2px solid #2B8FCB; }
+  .loop { background: #fff; color: var(--ink); border: 2px solid var(--accent); font-size: 15px; }
+  .ph { font-size: 21px; color: var(--line); text-anchor: middle; dominant-baseline: central; }
+  .hub { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .hub .t { font-size: 22px; line-height: 1.15; }
+  .hub div:last-child { font-size: 13px; line-height: 1.3; color: #C2580A; margin-top: 6px; word-break: keep-all; }
+</style>
+</head>
+<body>
+<div id="c">
+  <div class="abs frame"></div>
+  <div class="abs t" style="left:28px;top:20px;font-size:27px">표현 분류 모델이 다시 배우는 고리</div>
+  <div class="abs" style="right:28px;top:24px;display:flex;gap:8px">
+    <span class="chip ppl">사람</span><span class="chip mch">시스템</span>
+  </div>
+</div>
+<script>
+const c = document.getElementById('c');
+function add(html) { c.insertAdjacentHTML('beforeend', html); }
+function stage(n, x, y, w, h, name, human, items) {
+  add(`<div class="abs st ${human ? 'human' : ''}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">
+    <div class="no t">${n}</div>
+    <div class="t name">${name}</div>
+    <ul>${items.map(i => `<li>${i}</li>`).join('')}</ul></div>`);
+}
+
+// 고리: 가운데 원, 단계는 시계 방향(1 오른쪽 위 → 6 왼쪽 위)
+const CX = 580, CY = 361, R = 178;            // 고리 중심·반지름
+const RS = 150, RH = 74;                       // 부채꼴 바깥·가운데 원 반지름
+const A = [-60, 0, 60, 120, 180, 240];        // 단계 1~6 각도(도, 0 = 오른쪽, 시계 방향)
+const HUMAN = [true, false, false, true, false, false];
+const rad = d => d * Math.PI / 180;
+const pt = (d, r) => [CX + r * Math.cos(rad(d)), CY + r * Math.sin(rad(d))];
+
+// 카드: 오른쪽 열 1·2·3(위→아래), 왼쪽 열 6·5·4
+const CW = 340, CH = 150, CG = 32, CT = 104;   // CH: 설명 세 줄 카드 기준
+const XL = 34, XR = 1160 - 34 - CW;
+const ROWY = [0, 1, 2].map(i => CT + i * (CH + CG));
+const CARD = { 1: [XR, ROWY[0]], 2: [XR, ROWY[1]], 3: [XR, ROWY[2]], 6: [XL, ROWY[0]], 5: [XL, ROWY[1]], 4: [XL, ROWY[2]] };
+const TEXT = {
+  1: ['데이터', ['경계 구간 통과 답변, 신고로 숨긴 글만 모음', '신고 글은 자동 라벨, 경계 답변은 운영자가 라벨']],
+  2: ['재학습', ['주 1회, 새 라벨 200건 이상일 때만', '클러스터 안에서 학습 후 데이터 삭제', '지금 모델과 비교해 추천 여부 표시']],
+  3: ['등록', ['S3에 올린 뒤 SHA-256 해시 대조', '해시가 같을 때만 "승인&nbsp;대기"로 자동 등록']],
+  4: ['승인', ['운영자가 평가 근거를 보고 승인', '적용 범위와 승인 사유를 함께 기록']],
+  5: ['교체', ['활성화하면 scoring이 새 모델로 교체', '실패&nbsp;시 이전 모델 유지', '되돌리기는 승인된 버전으로만']],
+  6: ['추론 · 관측', ['scoring이 답변마다 표현 분류', 'Pod별 모델 로딩 결과를 core에 보고', '경계 구간 답변은 다음 학습용으로 저장']],
+};
+
+const g = [];
+// 부채꼴: 학습(1~3) · 배포(4·5) · 추론(6)
+const sector = (a1, a2, fill) => {
+  const [x1, y1] = pt(a1, RS), [x2, y2] = pt(a2, RS);
+  return `<path d="M${CX} ${CY} L${x1} ${y1} A${RS} ${RS} 0 ${a2 - a1 > 180 ? 1 : 0} 1 ${x2} ${y2} Z" fill="${fill}" stroke="#fff" stroke-width="4"/>`;
+};
+g.push(sector(-90, 90, '#DDF0FC'), sector(90, 210, '#DCE6EE'), sector(210, 270, '#FFF1C2'));
+[['학습', 0], ['배포', 150], ['추론', 240]].forEach(([t, d]) => {
+  const [x, y] = pt(d, (RS + RH) / 2 + 4);
+  g.push(`<text x="${x}" y="${y}" class="ph" font-family="Black Han Sans, Malgun Gothic">${t}</text>`);
+});
+// 카드로 가는 연결선
+[1, 2, 3, 4, 5, 6].forEach(n => {
+  const [nx, ny] = pt(A[n - 1], R), [cx, cy] = CARD[n];
+  const ex = cx < CX ? cx + CW : cx;
+  g.push(`<path d="M${nx} ${ny} L${ex} ${cy + CH / 2}" stroke="#9FB8C8" stroke-width="2" stroke-dasharray="4 4" fill="none"/>`);
+});
+// 고리 화살표: 단계 사이 호, 6 → 1은 주황(다시 학습)
+const GAPD = 10;
+A.forEach((a, i) => {
+  const b = i < 5 ? A[i + 1] : A[0] + 360;
+  const [x1, y1] = pt(a + GAPD, R), [x2, y2] = pt(b - GAPD, R);
+  g.push(`<path d="M${x1} ${y1} A${R} ${R} 0 0 1 ${x2} ${y2}" class="${i < 5 ? 'm' : 'r'}"/>`);
+});
+// 고리 위 번호
+A.forEach((a, i) => {
+  const [x, y] = pt(a, R);
+  g.push(`<circle cx="${x}" cy="${y}" r="17" fill="${HUMAN[i] ? '#6DBF5A' : '#3EAFED'}"/><text x="${x}" y="${y + 1}" font-size="18" fill="#0F3B36" text-anchor="middle" dominant-baseline="central" font-family="Black Han Sans, Malgun Gothic">${i + 1}</text>`);
+});
+add(`<svg class="abs" style="left:0;top:0" width="1160" height="644">
+  <defs>
+    <marker id="am" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1F4E6B"/></marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#FF8A1F"/></marker>
+  </defs>
+  <style>.m{stroke:#1F4E6B;stroke-width:3.5;fill:none;stroke-linecap:round;marker-end:url(#am)} .r{stroke:#FF8A1F;stroke-width:4.5;fill:none;stroke-linecap:round;marker-end:url(#ar)}</style>
+  ${g.join('\n')}
+</svg>`);
+// 가운데 원
+add(`<div class="abs hub" style="left:${CX - RH}px;top:${CY - RH}px;width:${RH * 2}px;height:${RH * 2}px;border-radius:50%;background:#fff;border:3px solid var(--line);box-shadow:var(--sh)">
+  <div class="t">표현 분류<br>모델</div><div>경계 답변·신고 글이<br>다시 학습 데이터로</div></div>`);
+// 카드
+[1, 2, 3, 4, 5, 6].forEach(n => stage(n, CARD[n][0], CARD[n][1], CW, CH, TEXT[n][0], HUMAN[n - 1], TEXT[n][1]));
+</script>
+</body>
+</html>

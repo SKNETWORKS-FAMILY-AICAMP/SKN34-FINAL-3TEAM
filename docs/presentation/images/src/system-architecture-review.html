@@ -10,11 +10,11 @@
 <!-- 표기 제외: Langfuse(미연결), report-worker KEDA(prod keda.enabled=false) -->
 <!-- PNG 출력(2배 해상도):
   chrome --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=2 --virtual-time-budget=3000 \
-    --window-size=2200,1240 --screenshot=../system-architecture-review.png file:///<절대경로>/system-architecture-review.html -->
+    --window-size=2345,1075 --screenshot=../system-architecture-review.png file:///<절대경로>/system-architecture-review.html -->
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; background: #fff; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; color: #1d2329; }
-  #c { position: relative; width: 2200px; height: 1240px; overflow: hidden; }
+  #c { position: relative; width: 2345px; height: 1075px; overflow: hidden; }
   .h1 { position: absolute; left: 0; right: 0; top: 14px; text-align: center; font-size: 30px; font-weight: 800; letter-spacing: .02em; }
   .grp { position: absolute; border: 1.8px solid var(--b); background: var(--bg); border-radius: 10px; }
   .grp.dash { border-style: dashed; }
@@ -22,17 +22,18 @@
   .grp > .gl.r { left: auto; right: 13px; }
   .grp > .gl small { font-size: 12.5px; font-weight: 400; color: #5b6670; margin-left: 8px; }
   .node { position: absolute; background: #fff; border: 1.3px solid #c9d1d9; border-radius: 9px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 4px 6px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .node.ext { padding: 2px; }
+  .node.ext b { font-size: 13px; white-space: nowrap; }
   .node.dash { border: 2px dashed #7a8794; box-shadow: none; }
   .node .ic { display: flex; gap: 6px; margin-bottom: 7px; }
   .node b { font-size: 14.5px; line-height: 1.25; }
   .node span { font-size: 11.5px; color: #5b6670; line-height: 1.4; margin-top: 3px; }
   .node em { font-style: normal; font-size: 11px; font-weight: 700; color: #b35c00; background: #fff1de; border-radius: 8px; padding: 1px 8px; margin-top: 5px; }
   .note { position: absolute; font-size: 12px; color: #4a5560; line-height: 1.45; text-align: center; }
-  .legend { position: absolute; left: 18px; top: 1078px; width: 195px; height: 150px; border: 1.3px solid #c9d1d9; border-radius: 9px; padding: 11px 14px; font-size: 12.5px; background: #fff; }
+  .legend { position: absolute; left: 78px; top: 932px; width: 195px; height: 128px; border: 1.3px solid #c9d1d9; border-radius: 9px; padding: 11px 14px; font-size: 12.5px; background: #fff; }
   .legend b { display: block; font-size: 14.5px; margin-bottom: 6px; }
   .legend div { display: flex; align-items: center; gap: 10px; height: 22px; }
   .legend i { display: inline-block; width: 40px; border-top: 2px solid; }
-  .legend i.box { height: 14px; border: 2px dashed #7a8794; border-radius: 3px; }
 </style>
 </head>
 <body>
@@ -44,7 +45,6 @@
     <div><i style="border-color:#e8590c;border-top-style:dashed"></i>메시지 (RabbitMQ)</div>
     <div><i style="border-color:#8a9199;border-top-style:dotted"></i>저장소</div>
     <div><i style="border-color:#f08c00"></i>외부 호출 (NAT)</div>
-    <div><i class="box"></i>운영 적용 예정</div>
   </div>
 </div>
 <script>
@@ -77,66 +77,59 @@ const ICON = {
 
 // ---------- 그룹 상자 ----------
 const GROUPS = [
-  { x: 205, y: 75, w: 1980, h: 985, b: '#f0a030', bg: '#fffaf2', t: 'AWS Cloud', s: 'ap-northeast-2' },
-  { x: 425, y: 110, w: 1530, h: 930, b: '#4caf50', bg: '#f5fbf4', t: 'VPC' },
-  { x: 455, y: 148, w: 165, h: 874, b: '#66bb6a', bg: '#eaf6ea', t: 'Public Subnets', s: '2a · 2b' },
-  { x: 640, y: 148, w: 1295, h: 874, b: '#1e78d2', bg: '#f0f6fd', t: 'Private Subnets', s: '2a · 2b' },
-  { x: 658, y: 185, w: 1035, h: 820, b: '#3b6fd4', bg: '#f3f6fd', t: 'Amazon EKS', s: 'Pod Identity(서비스별 IAM) · HPA · Karpenter' },
-  { x: 675, y: 258, w: 410, h: 377, b: '#3b6fd4', bg: '#ffffff', t: '업무 서비스', s: 'namespace: app', r: true },
-  { x: 1220, y: 258, w: 456, h: 182, b: '#7b5bd6', bg: '#f6f3ff', t: 'AI 처리', s: 'namespace: app', r: true },
-  { x: 1220, y: 470, w: 240, h: 165, b: '#3b6fd4', bg: '#ffffff', t: '리포트 워커', r: true },
-  { x: 675, y: 650, w: 785, h: 150, b: '#e8590c', bg: '#fff4ee', t: '메시징 · 캐시', s: 'platform', r: true },
-  { x: 675, y: 825, w: 250, h: 165, b: '#7a8794', bg: '#fafbfc', t: '배치 작업', s: 'app · 운영 적용 예정', dash: true },
-  { x: 940, y: 825, w: 460, h: 165, b: '#c2185b', bg: '#fdf2f7', t: '관측 · 경보', s: 'namespace: observability' },
-  { x: 1415, y: 825, w: 261, h: 165, b: '#ef7b4d', bg: '#fff5f0', t: 'GitOps', s: 'namespace: argocd' },
-  { x: 222, y: 520, w: 186, h: 165, b: '#14a3a3', bg: '#f0fbfb', t: 'Frontend' },
-  { x: 425, y: 1090, w: 1760, h: 135, b: '#f0a030', bg: '#fffaf0', t: '외부 서비스' },
+  { x: 350, y: 75, w: 1980, h: 985, b: '#f0a030', bg: '#fffaf2', t: 'AWS Cloud', s: 'ap-northeast-2' },
+  { x: 570, y: 110, w: 1530, h: 930, b: '#4caf50', bg: '#f5fbf4', t: 'VPC' },
+  { x: 600, y: 148, w: 165, h: 874, b: '#66bb6a', bg: '#eaf6ea', t: 'Public Subnets', s: '2a · 2b' },
+  { x: 785, y: 148, w: 1295, h: 874, b: '#1e78d2', bg: '#f0f6fd', t: 'Private Subnets', s: '2a · 2b' },
+  { x: 803, y: 185, w: 1035, h: 820, b: '#3b6fd4', bg: '#f3f6fd', t: 'Amazon EKS', s: 'Pod Identity(서비스별 IAM) · HPA · Karpenter' },
+  { x: 820, y: 258, w: 410, h: 377, b: '#3b6fd4', bg: '#ffffff', t: '업무 서비스', s: 'namespace: app', r: true },
+  { x: 1365, y: 258, w: 456, h: 182, b: '#7b5bd6', bg: '#f6f3ff', t: 'AI 처리', s: 'namespace: app', r: true },
+  { x: 1365, y: 470, w: 240, h: 165, b: '#3b6fd4', bg: '#ffffff', t: '리포트 워커', r: true },
+  { x: 820, y: 650, w: 785, h: 150, b: '#e8590c', bg: '#fff4ee', t: '메시징 · 캐시', s: 'platform', r: true },
+  { x: 820, y: 825, w: 250, h: 165, b: '#7a8794', bg: '#fafbfc', t: '배치 작업', s: 'namespace: app' },
+  { x: 1085, y: 825, w: 460, h: 165, b: '#c2185b', bg: '#fdf2f7', t: '관측 · 경보', s: 'namespace: observability' },
+  { x: 1560, y: 825, w: 261, h: 165, b: '#ef7b4d', bg: '#fff5f0', t: 'GitOps', s: 'namespace: argocd' },
+  { x: 367, y: 520, w: 186, h: 165, b: '#14a3a3', bg: '#f0fbfb', t: 'Frontend' },
+  { x: 16, y: 150, w: 318, h: 154, b: '#f0a030', bg: '#fffaf0', t: '외부 서비스' },
 ];
 
 // ---------- 노드 ----------
 const NODES = [
-  { x: 18, y: 330, w: 165, h: 115, ic: ['users'], t: '학생 · 학부모 · 관리자', s: '웹 브라우저' },
-  { x: 240, y: 330, w: 135, h: 115, ic: ['cloudfront'], t: 'CloudFront', s: 'HTTPS · 경로 분기' },
-  { x: 232, y: 557, w: 150, h: 112, ic: ['react', 's3'], t: 'Frontend (React)', s: 'S3 web 버킷' },
-  { x: 470, y: 330, w: 136, h: 115, ic: ['alb'], t: 'ALB', s: 'Ingress (HTTP · SSE)' },
-  { x: 470, y: 195, w: 136, h: 105, ic: ['nat'], t: 'NAT Gateway', s: '외부 호출 · 2a 1개' },
+  { x: 85, y: 330, w: 180, h: 115, ic: ['users'], t: '학생 · 학부모 · 관리자', s: '웹 브라우저' },
+  { x: 385, y: 330, w: 135, h: 115, ic: ['cloudfront'], t: 'CloudFront', s: 'HTTPS · 경로 분기' },
+  { x: 377, y: 557, w: 150, h: 112, ic: ['react', 's3'], t: 'Frontend (React)', s: 'S3 web 버킷' },
+  { x: 615, y: 330, w: 136, h: 115, ic: ['alb'], t: 'ALB', s: 'Ingress (HTTP · SSE)' },
+  { x: 615, y: 195, w: 136, h: 105, ic: ['nat'], t: 'NAT Gateway', s: '외부 호출 · 2a 1개' },
 
-  { x: 690, y: 300, w: 180, h: 310, ic: ['spring'], t: 'core-service', s: '유일한 공개 API<br>인증 · 결제 · 동의<br>SSE 알림<br>리포트 일정(Outbox)' },
-  { x: 910, y: 300, w: 160, h: 115, ic: ['spring'], t: 'learning-service', s: '미션 · 기록 · 규칙 판정<br>추억 검색(pgvector)' },
-  { x: 910, y: 495, w: 160, h: 115, ic: ['fast'], t: 'report-api', s: '리포트 · 파일 조회<br>(core 전용)' },
+  { x: 835, y: 300, w: 180, h: 310, ic: ['spring'], t: 'core-service', s: '유일한 공개 API<br>인증 · 결제 · 동의<br>SSE 알림<br>리포트 일정(Outbox)' },
+  { x: 1055, y: 300, w: 160, h: 115, ic: ['spring'], t: 'learning-service', s: '미션 · 기록 · 규칙 판정<br>추억 검색(pgvector)' },
+  { x: 1055, y: 495, w: 160, h: 115, ic: ['fast'], t: 'report-api', s: '리포트 · 파일 조회<br>(core 전용)' },
 
-  { x: 1235, y: 300, w: 210, h: 115, ic: ['fast'], t: 'ai-service (LangGraph)', s: '판정 · 되묻기 · 분석 에이전트<br>리포트 서술 · 초안 생성 · 임베딩' },
-  { x: 1480, y: 300, w: 188, h: 115, ic: ['fast'], t: 'scoring-service', s: 'M2 점수 · M1 수학 점검<br>답변 표현 분류(learning 호출)' },
-  { x: 1235, y: 505, w: 210, h: 105, ic: ['fast'], t: 'report-worker', s: '주간(LLM 서술) · 일일(템플릿)<br>추억 그림책 PDF' },
+  { x: 1380, y: 300, w: 210, h: 115, ic: ['fast'], t: 'ai-service (LangGraph)', s: '판정 · 되묻기 · 분석 에이전트<br>리포트 서술 · 초안 생성 · 임베딩' },
+  { x: 1625, y: 300, w: 188, h: 115, ic: ['fast'], t: 'scoring-service', s: 'M2 점수 · M1 수학 점검<br>답변 표현 분류(learning 호출)' },
+  { x: 1380, y: 505, w: 210, h: 105, ic: ['fast'], t: 'report-worker', s: '주간(LLM 서술) · 일일(템플릿)<br>추억 그림책 PDF' },
 
-  { x: 690, y: 672, w: 150, h: 124, ic: ['redis'], t: 'Redis', s: 'SSE 알림 중계(Pub/Sub)<br>기기 페어링<br>가입·로그인 IP 한도' },
-  { x: 910, y: 685, w: 390, h: 105, ic: ['rabbit'], t: 'RabbitMQ', s: '명령: 리포트 · 그림책 생성<br>이벤트: 완료·실패 · LLM 사용량 · 모델 버전' },
+  { x: 835, y: 672, w: 150, h: 124, ic: ['redis'], t: 'Redis', s: 'SSE 알림 중계(Pub/Sub)<br>기기 페어링<br>가입·로그인 IP 한도' },
+  { x: 1055, y: 685, w: 390, h: 105, ic: ['rabbit'], t: 'RabbitMQ', s: '명령: 리포트 · 그림책 생성<br>이벤트: 완료·실패 · LLM 사용량 · 모델 버전' },
 
-  { x: 690, y: 860, w: 220, h: 118, ic: ['cron'], t: 'tox-retrain (CronJob)', s: '새 라벨 200건↑ → 후보 모델 등록<br>S3 · 내부 API만 사용', badge: 'kind 검증 · EKS 적용 예정(#730)', dash: true },
-  { x: 955, y: 860, w: 150, h: 118, ic: ['otel'], t: 'OTel Collector', s: '지표 · trace 수집' },
-  { x: 1120, y: 860, w: 265, h: 118, ic: ['prom', 'grafana'], t: 'Prometheus · Tempo · Grafana', s: 'LLM 지표 · AI 품질 대시보드<br>운영 경보 → Discord' },
-  { x: 1430, y: 860, w: 231, h: 118, ic: ['argo'], t: 'Argo CD', s: 'digest PR 병합 후 자동 동기화<br>배포 알림 → Discord' },
+  { x: 835, y: 860, w: 220, h: 118, ic: ['cron'], t: 'tox-retrain (CronJob)' },
+  { x: 1100, y: 860, w: 150, h: 118, ic: ['otel'], t: 'OTel Collector', s: '지표 · trace 수집' },
+  { x: 1265, y: 860, w: 265, h: 118, ic: ['prom', 'grafana'], t: 'Prometheus · Tempo · Grafana', s: 'LLM 지표 · AI 품질 대시보드<br>운영 경보 → Discord' },
+  { x: 1575, y: 860, w: 231, h: 118, ic: ['argo'], t: 'Argo CD', s: 'digest PR 병합 후 자동 동기화<br>배포 알림 → Discord' },
 
-  { x: 1713, y: 300, w: 202, h: 140, ic: ['sagemaker'], t: 'SageMaker 엔드포인트', s: '리포트 sLLM (Gemma LoRA)<br>AWS 관리형 · VPC 연결(2a·2b)<br>평소 0대 · 배치 전 예약 확장' },
-  { x: 1713, y: 520, w: 202, h: 160, ic: ['rds', 'pg'], t: 'RDS PostgreSQL', s: 'db.t4g.small · Single-AZ<br>core_db · report_db<br>learning_db(pgvector)' },
+  { x: 1858, y: 300, w: 202, h: 140, ic: ['sagemaker'], t: 'SageMaker 엔드포인트', s: '리포트 sLLM (Gemma LoRA)<br>AWS 관리형 · VPC 연결(2a·2b)<br>평소 0대 · 배치 전 예약 확장' },
+  { x: 1858, y: 520, w: 202, h: 160, ic: ['rds', 'pg'], t: 'RDS PostgreSQL', s: 'db.t4g.small · Single-AZ<br>core_db · report_db<br>learning_db(pgvector)' },
 
-  { x: 1975, y: 300, w: 190, h: 100, ic: ['ecr'], t: 'ECR', s: '앱 · 모델 검사 이미지' },
-  { x: 1975, y: 430, w: 190, h: 100, ic: ['secret'], t: 'Secrets Manager', s: 'ESO로 Secret 주입' },
-  { x: 1975, y: 620, w: 190, h: 180, ic: ['s3'], t: 'S3', s: 'web(OAC) · missions<br>reports · models<br>테마 그림·영상은 ai 저장,<br>learning 서명 URL로 조회' },
+  { x: 2120, y: 300, w: 190, h: 100, ic: ['ecr'], t: 'ECR', s: '앱 · 모델 검사 이미지' },
+  { x: 2120, y: 430, w: 190, h: 100, ic: ['secret'], t: 'Secrets Manager', s: 'ESO로 Secret 주입' },
+  { x: 2120, y: 620, w: 190, h: 180, ic: ['s3'], t: 'S3', s: 'web(OAC) · missions<br>reports · models<br>테마 그림·영상은 ai 저장,<br>learning 서명 URL로 조회' },
 ];
-const EXT = [
-  ['LLM API', 'OpenAI (판정 · 분석 · 서술 · 초안)'],
-  ['이미지 · 영상 생성 API', '이미지 OpenAI · 영상 Google Veo'],
-  ['Google OAuth', '로그인 · 재인증'],
-  ['토스페이먼츠', '구독 결제 (테스트)'],
-  ['Discord', 'Grafana 운영 경보 · Argo CD 배포 알림'],
-  ['GitHub Actions', 'CI · ECR 게시 · digest PR 링크'],
-  ['RunPod GPU', 'M2 · sLLM 학습 → S3 가중치'],
-];
-EXT.forEach(([t, s], i) => NODES.push({ x: 441 + i * 247, y: 1128, w: 230, h: 84, t, s }));
+// 외부 서비스: 2행 3열, 이름만
+const EXT = ['LLM API', '이미지 · 영상<br>생성 API', 'Google<br>OAuth', '토스페이먼츠', 'Discord', 'GitHub<br>Actions'];
+EXT.forEach((t, i) => NODES.push({ x: 26 + (i % 3) * 102, y: 186 + Math.floor(i / 3) * 58, w: 94, h: 50, t, ext: true }));
 
 const NOTES = [
-  [100, 462, 'www.sagomungchi.co.kr<br>가비아 DNS CNAME → CloudFront'],
+  [175, 462, 'www.sagomungchi.co.kr<br>가비아 DNS CNAME → CloudFront'],
 ];
 
 // ---------- 화살표 ----------
@@ -145,37 +138,36 @@ const DASH = { http: '', msg: '7 5', store: '2 5', ext: '' };
 // pts: 꺾은선 점, both: 양방향, lb: [x, y, 글자, 정렬]
 const EDGES = [
   // 진입
-  { k: 'http', pts: [[183, 387], [240, 387]] },
-  { k: 'http', pts: [[375, 387], [470, 387]], lb: [380, 373, '/api/*', 'start'] },
-  { k: 'store', pts: [[307, 445], [307, 557]], lb: [315, 500, '정적 파일 · OAC', 'start'] },
-  { k: 'http', pts: [[606, 387], [690, 387]], both: true },
+  { k: 'http', pts: [[265, 387], [385, 387]] },
+  { k: 'http', pts: [[520, 387], [615, 387]], lb: [525, 373, '/api/*', 'start'] },
+  { k: 'store', pts: [[452, 445], [452, 557]], lb: [460, 500, '정적 파일 · OAC', 'start'] },
+  { k: 'http', pts: [[751, 387], [835, 387]], both: true },
   // 동기 호출
-  { k: 'http', pts: [[870, 357], [910, 357]] },
-  { k: 'http', pts: [[870, 552], [910, 552]] },
-  { k: 'http', pts: [[850, 300], [850, 240], [1290, 240], [1290, 300]], lb: [1040, 240, '분석 대화'] },
-  { k: 'http', pts: [[1070, 335], [1235, 335]], lb: [1152, 321, '판정·되묻기·임베딩'] },
-  { k: 'http', pts: [[1235, 385], [1070, 385]], lb: [1152, 399, '기록 조회(분석 대화)'] },
-  { k: 'http', pts: [[1445, 357], [1480, 357]] },
-  { k: 'http', pts: [[1400, 300], [1400, 240], [1814, 240], [1814, 300]], lb: [1545, 240, 'InvokeEndpoint (리포트 서술 · 설명)'] },
-  { k: 'http', pts: [[1340, 505], [1340, 415]], lb: [1348, 455, '주간 서술 · 설명', 'start'] },
-  { k: 'http', pts: [[1255, 505], [1255, 455], [1020, 455], [1020, 415]], lb: [1150, 455, '학습 기록 조회'] },
+  { k: 'http', pts: [[1015, 357], [1055, 357]] },
+  { k: 'http', pts: [[1015, 552], [1055, 552]] },
+  { k: 'http', pts: [[995, 300], [995, 240], [1435, 240], [1435, 300]], lb: [1185, 240, '분석 대화'] },
+  { k: 'http', pts: [[1215, 335], [1380, 335]], lb: [1297, 321, '판정·되묻기·임베딩'] },
+  { k: 'http', pts: [[1380, 385], [1215, 385]], lb: [1297, 399, '기록 조회(분석 대화)'] },
+  { k: 'http', pts: [[1590, 357], [1625, 357]] },
+  { k: 'http', pts: [[1545, 300], [1545, 240], [1959, 240], [1959, 300]], lb: [1690, 240, 'InvokeEndpoint (리포트 서술 · 설명)'] },
+  { k: 'http', pts: [[1485, 505], [1485, 415]], lb: [1493, 455, '주간 서술 · 설명', 'start'] },
+  { k: 'http', pts: [[1400, 505], [1400, 455], [1165, 455], [1165, 415]], lb: [1295, 455, '학습 기록 조회'] },
   // 메시지 · 캐시
-  { k: 'store', pts: [[760, 610], [760, 672]], both: true, lb: [768, 622, 'SSE 알림 중계', 'start'] },
-  { k: 'msg', pts: [[860, 610], [860, 737], [910, 737]], both: true, lb: [868, 622, '명령 발행 · 완료 이벤트 수신', 'start'] },
-  { k: 'msg', pts: [[1270, 685], [1270, 610]], both: true, lb: [1262, 667, '명령 소비 · 완료 이벤트 발행', 'end'] },
-  { k: 'msg', pts: [[1575, 415], [1575, 737], [1300, 737]], both: true, lb: [1380, 723, '모델 버전 · 사용량 이벤트'] },
+  { k: 'store', pts: [[905, 610], [905, 672]], both: true, lb: [913, 622, 'SSE 알림 중계', 'start'] },
+  { k: 'msg', pts: [[1005, 610], [1005, 737], [1055, 737]], both: true, lb: [1013, 622, '명령 발행 · 완료 이벤트 수신', 'start'] },
+  { k: 'msg', pts: [[1415, 685], [1415, 610]], both: true, lb: [1407, 667, '명령 소비 · 완료 이벤트 발행', 'end'] },
+  { k: 'msg', pts: [[1720, 415], [1720, 737], [1445, 737]], both: true, lb: [1525, 723, '모델 버전 · 사용량 이벤트'] },
   // 외부 호출: core·ai에서만
-  { k: 'ext', pts: [[1345, 300], [1345, 222], [606, 222]], lb: [985, 222, '외부 호출 — ai: LLM · 이미지 · 영상 / core: Google OAuth · 토스'] },
-  { k: 'ext', pts: [[828, 300], [828, 222], [606, 222]] },
-  { k: 'ext', pts: [[470, 247], [440, 247], [440, 1090]] },
+  { k: 'ext', pts: [[1490, 300], [1490, 222], [751, 222]], lb: [1130, 222, '외부 호출 — ai: LLM · 이미지 · 영상 / core: Google OAuth · 토스'] },
+  { k: 'ext', pts: [[973, 300], [973, 222], [751, 222]] },
+  { k: 'ext', pts: [[615, 222], [334, 222]] },
   // 저장소
-  { k: 'store', pts: [[1693, 600], [1713, 600]] },
-  { k: 'store', pts: [[1693, 740], [1975, 740]], lb: [1818, 726, '파일 · S3 Gateway 엔드포인트'] },
-  { k: 'store', pts: [[2060, 1128], [2060, 800]], lb: [2052, 1075, '가중치 반입', 'end'] },
+  { k: 'store', pts: [[1838, 600], [1858, 600]] },
+  { k: 'store', pts: [[1838, 740], [2120, 740]], lb: [1963, 726, '파일 · S3 Gateway 엔드포인트'] },
 ];
 
 // ---------- 그리기 ----------
-const W = 2200, H = 1240;
+const W = 2345, H = 1075;
 const c = document.getElementById('c');
 const NS = 'http://www.w3.org/2000/svg';
 const add = html => c.insertAdjacentHTML('beforeend', html);
@@ -192,7 +184,7 @@ const svg = mkSvg(); c.appendChild(svg); // 그룹 위, 노드 아래
 for (const n of NODES) {
   const ic = n.ic ? `<div class="ic">${n.ic.map(k => ICON[k]).join('')}</div>` : '';
   const badge = n.badge ? `<em>${n.badge}</em>` : '';
-  add(`<div class="node${n.dash ? ' dash' : ''}" style="left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px">${ic}<b>${n.t}</b><span>${n.s}</span>${badge}</div>`);
+  add(`<div class="node${n.dash ? ' dash' : ''}${n.ext ? ' ext' : ''}" style="left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px">${ic}<b>${n.t}</b>${n.s ? `<span>${n.s}</span>` : ''}${badge}</div>`);
 }
 for (const [x, y, s] of NOTES) add(`<div class="note" style="left:${x - 120}px;top:${y}px;width:240px">${s}</div>`);
 const svgTop = mkSvg(); c.appendChild(svgTop); // 라벨은 노드 위
