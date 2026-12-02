@@ -14,7 +14,7 @@ function ServiceLinks({ role, onNavigate }: { role?: string; onNavigate?: () => 
   if (!role) return null
   const root = '/' + role.toLowerCase()
   return <nav aria-label="이용 지원" className="ws-actions" style={{ marginBottom: 20, flexWrap: 'wrap', gap: 16 }}>
-    {role === 'PARENT' && <Link to="/" onClick={onNavigate}>서비스 소개</Link>}
+    {role === 'PARENT' && <Link to="/" target="_blank" rel="noopener">서비스 소개</Link>}
     {[['help', '도움말'], ['support', '문의·오류 신고'], ['notices', '공지']].map(([path, label]) => <Link key={path} to={root + '/' + path + menuSearch(location.search, role === 'PARENT')} onClick={onNavigate} aria-current={location.pathname === root + '/' + path ? 'page' : undefined}>{label}</Link>)}
     {isDemo && <Link to="/review" onClick={onNavigate}>개발 점검표</Link>}
   </nav>

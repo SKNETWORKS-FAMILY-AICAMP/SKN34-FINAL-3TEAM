@@ -72,7 +72,7 @@ export function StudentDevices({ items }: { items: Child[]; selectedChildId?: st
       </section>
       <section className="device-settings-section" aria-labelledby="learning-device-h">
         <div className="device-section-intro"><Monitor size={22} aria-hidden="true" /><h2 id="learning-device-h">학습 기기</h2><p>자녀가 학습에 사용하는 기기를 관리합니다.</p></div>
-        <div className="device-section-content"><div className="device-section-heading"><h3>연결된 기기</h3><button className="device-text-action" disabled={!items.length} onClick={() => setPairingOpen(true)}><Plus size={17} aria-hidden="true" />기기 연결</button></div><DeviceList /></div>
+        <div className="device-section-content"><div className="device-section-heading"><h3>연결된 기기</h3><button className="cj-secondary device-pairing-action" disabled={!items.length} onClick={() => setPairingOpen(true)}><Plus size={17} aria-hidden="true" />기기 연결</button></div><DeviceList /></div>
       </section>
       <p className="device-security-note"><LockKeyhole size={15} aria-hidden="true" />PIN과 비밀번호는 안전한 학습 환경을 위해 사용됩니다.</p>
       {pinChild && <Modal scrollIndicator title={`${pinChild.nickname} PIN 관리`} onClose={() => setPinChildId(null)}><div className="device-settings-dialog"><p>숫자 4~6자리로 정해 주세요. 잠긴 PIN도 다시 정하면 풀립니다.</p><ChildPin child={pinChild} onSaved={message => { setPinChildId(null); setPinNotice(message) }} /></div></Modal>}

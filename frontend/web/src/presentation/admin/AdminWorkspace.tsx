@@ -76,7 +76,7 @@ export function AdminWorkspace() {
     <header className="ad-topbar">
       <div className="ad-location">
         <button ref={menuButton} className="ad-menu-toggle" aria-label={menuOpen ? '메뉴 닫기' : '메뉴'} aria-expanded={menuOpen} aria-controls="admin-navigation" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X size={20} /> : <Menu size={20} />}</button>
-        <span>워크스페이스</span><ChevronRight size={14} aria-hidden="true" />
+        <Link to="/admin/home" onClick={() => setMenuOpen(false)}>워크스페이스</Link><ChevronRight size={14} aria-hidden="true" />
         <strong>{current?.label ?? title}</strong>
       </div>
       <div className="ad-account">{isDemo && <details className="ad-demo-tools"><summary>목업</summary><div className="ad-demo"><span>개발 목업 · 가상 운영 데이터</span><label>상태 시연 <select aria-label="상태 시연" value={scenario} onChange={(e) => {
@@ -88,7 +88,7 @@ export function AdminWorkspace() {
     {menuOpen && <button className="ad-nav-backdrop" aria-label="메뉴 바깥 닫기" onClick={() => { setMenuOpen(false); menuButton.current?.focus() }} />}
     <aside className={`ad-sidebar${menuOpen ? ' is-open' : ''}`} id="admin-navigation">
       <Link to="/admin/home" className="ad-brand" aria-label="사고뭉치 관리자 홈" onClick={() => setMenuOpen(false)}>
-        <Brand linked={false} /><span className="ad-brand-context">admin</span>
+        <Brand linked={false} />
       </Link>
       <div className="ad-nav-scroll">
         <label className="ad-nav-search"><Search size={16} aria-hidden="true" /><input aria-label="관리자 메뉴 찾기" placeholder="메뉴 검색" value={menuSearch} onChange={e => setMenuSearch(e.target.value)} />{menuSearch && <button aria-label="메뉴 검색 지우기" onClick={() => setMenuSearch('')}><X size={14} /></button>}</label>

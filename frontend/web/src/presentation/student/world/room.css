@@ -837,6 +837,11 @@
 }
 /* 팻말을 덮을 때는 뭉치 오른쪽(왼쪽 꼬리 끝이 얼굴 옆 자리, 꼬리 끝은 말풍선 왼쪽 밖 약 20px·아래에서 26px, bubble.css) */
 #class-journal .cj-app-student .st-room-bubble.is-side { translate: 20px calc(-100% + 26px); transform-origin: 0 100%; }
+#class-journal .cj-app-student .st-room-bubble.is-below { translate: -50% 22px; transform-origin: 50% 0; }
+#class-journal .cj-app-student .st-bubble.st-room-bubble.is-below::before,
+#class-journal .cj-app-student .st-bubble.st-room-bubble.is-below::after { bottom: auto; scale: 1 -1; }
+#class-journal .cj-app-student .st-bubble.st-room-bubble.is-below::before { top: -20px; }
+#class-journal .cj-app-student .st-bubble.st-room-bubble.is-below::after { top: -16.37px; }
 #class-journal .cj-app-student .st-world .st-room-bubble p { margin: 0; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 20px; line-height: 1.25; text-align: center; }
 #class-journal .cj-app-student .st-world .st-room-bubble-go {
   position: relative;
@@ -1119,7 +1124,7 @@
   #class-journal .cj-app-student .st-mini-room:has(.st-room-new) .st-room-hint { display: none; }
 }
 /* 뭉치 말풍선(#1110 fix_room_bubble): 위에 뜰 때는 말과 단추를 한 줄로(높이를 줄여 머리 위로 띄움), 단추는 흰 보조 단추 */
-#class-journal .cj-app-student .st-world .st-room-bubble:not(.is-side) { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 12px; max-width: 380px; padding: 10px 12px 10px 18px; }
+#class-journal .cj-app-student .st-world .st-room-bubble:not(.is-side) { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 12px; max-width: min(380px, calc(100% - 12px)); padding: 10px 12px 10px 18px; }
 #class-journal .cj-app-student .st-world .st-room-bubble-go:not(.is-second) { border: 2px solid var(--st-line); background: #ffffff; box-shadow: 0 4px 0 var(--st-line); color: var(--st-ink); }
 #class-journal .cj-app-student .st-world .st-room-bubble-go:not(.is-second):hover { background: var(--st-sky); }
 /* 새 액자 팝업(#1110 fix_room_popup): 화면을 흐리게 덮고 가운데 카드. 작은 안내 → 큰 제목 → 액자 그림 → 액자 이름 → 주 단추 → 글 링크 */
