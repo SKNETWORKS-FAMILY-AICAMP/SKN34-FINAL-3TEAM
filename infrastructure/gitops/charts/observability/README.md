@@ -60,7 +60,15 @@ Tempo 3.x는 설정 형식 차이를 확인하지 않아 쓰지 않았다.
 ## 대시보드 (#984)
 
 `grafana.dashboards.enabled`(기본 false, local·prod true)를 켜면 chart의 `dashboards/*.json`을 ConfigMap `grafana-dashboards`로 만들어
-Grafana 파일 provider로 provision한다. 지금은 표현 분류 판정 대시보드(uid `expression-toxicity`, learning `expression_toxicity_checks_total`) 하나다.
+Grafana 파일 provider로 provision한다. 파일마다 대시보드 하나다.
+
+| 파일 | uid | 지표 | 근거 |
+|---|---|---|---|
+| `expression-toxicity.json` | `expression-toxicity` | learning `expression_toxicity_checks_total` | #984 |
+| `llm-calls.json` | `llm-calls` | core `llm_call_duration_seconds`·`llm_call_tokens_total` | #1028 |
+| `ai-quality.json` | `ai-quality` | ai `ai_judgment_results_total`·`ai_analysis_fallbacks_total`·`ai_guard_blocked_total`, core `llm_user_ratings_total`(분석 대화 학부모 평가, 패널 7·8) | #1030, #1163 |
+
+Prometheus 보존(local 1d, prod 3d)보다 긴 주간 비교는 DB 조회로 본다(판정 `docs/report/ai.md` 28.2, 분석 대화 평가 28.4).
 대시보드는 UI 수정이 막혀 있고 파일에서 고친다. provider가 60초마다 다시 읽어 Pod를 다시 만들지 않는다.
 설명은 [learning 보고서 16절](../../../../docs/report/learning.md) "운영 지표 구현"을 따른다.
 

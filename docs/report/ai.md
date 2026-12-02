@@ -2393,6 +2393,52 @@ ORDER BY week_kst, prompt_version, held_reason;
 
 - 1주 실측 값(보류율·대체 응답률·가드 차단율)과 경보 필요 여부: prod 배포 뒤 [infra 9.32.3](infra.md#9323-1주-실측-배포-뒤)에 기록
 
+### 28.4 분석 대화 사용자 평가 주간 비교 (#1163, 에픽 #1160, 2026-12-02)
+
+학부모 분석 대화 LLM 답변 일부(core 표본, 기본 20%)에 "이 답변이 마음에 드시나요?"를 묻고(#1161·#1162) 결과를 프롬프트·모델 버전별로 본다. 지표 정의는 [architecture 4.6](../design/architecture.md#46-관측), 저장 칸은 [ERD 3.2.1](../design/erd.md#321-분석-대화-저장-규칙-41), 대시보드 구성·검증은 [infra 9.40](infra.md#940-분석-대화-사용자-평가-패널-1163-2026-12-02).
+
+| 항목 | 내용 | 까닭 |
+|---|---|---|
+| 24시간 보기 | `ai-quality` 대시보드에 "분석 대화 만족 비율(프롬프트 버전별)"·"분석 대화 평가 수(평가·프롬프트 버전별)" 패널, core 카운터 `llm_user_ratings_total{call_type="analysis"}` | 기존 #1030 대시보드에 붙여 판정 보류율·분석 대체 응답률과 같은 화면에서 본다 |
+| 주간 비교 | core_db `conversation_message`(아래 SQL) | Prometheus 보존이 prod 3d라 주 단위를 못 본다. 카운터는 평가를 바꾸면 한 번 더 세지만 표는 메시지마다 마지막 값 하나라 비율이 정확하다 |
+| 주 기준 | 답변 완료 시각(`completed_at`)의 KST 월요일 시작 주 | 버전은 답변을 만든 때의 것이라 평가 시각이 아니라 답변 시각으로 묶는다. 평가가 늦게 들어오면 지난 주 값도 바뀐다 |
+| 응답률 | 평가 수 / 평가 질문 수(`feedback_requested`) | 질문을 받은 답변 중 몇 개에 답했는지. 질문하지 않은 답변은 분모에 넣지 않는다 |
+| 표본 확인 | 평가 질문 수 / LLM 답변 수(`sample_share`) | 설정 비율(0.2)과 맞는지, 특정 버전에만 쏠리지 않는지 본다 |
+| 버전 없음 | `prompt_version`·`model_version` NULL은 `none` | V62 이전 답변과 ai가 `versions`를 주지 않은 답변. 대시보드 `none`과 같은 표기 |
+
+```sql
+-- 최근 8주, 주(KST 월요일 시작)·프롬프트 버전·모델 버전별 LLM 답변 수·평가 질문 수·평가 수·만족 비율·응답률
+WITH answers AS (
+    SELECT date_trunc('week', completed_at AT TIME ZONE 'Asia/Seoul')::date AS week_kst,
+           coalesce(prompt_version, 'none') AS prompt_version,
+           coalesce(model_version, 'none') AS model_version,
+           feedback_requested,
+           rating
+    FROM conversation_message
+    WHERE status = 'COMPLETED'
+      AND source IN ('LLM', 'LLM_RETRY')
+      AND completed_at >= (date_trunc('week', now() AT TIME ZONE 'Asia/Seoul') - interval '7 weeks')
+                          AT TIME ZONE 'Asia/Seoul'
+)
+SELECT week_kst,
+       prompt_version,
+       model_version,
+       count(*) AS llm_answers,
+       count(*) FILTER (WHERE feedback_requested) AS asked,
+       count(rating) AS rated,
+       count(*) FILTER (WHERE rating = 'GOOD') AS good,
+       round(count(*) FILTER (WHERE feedback_requested)::numeric / count(*), 3) AS sample_share,
+       round(count(rating)::numeric / nullif(count(*) FILTER (WHERE feedback_requested), 0), 3) AS response_rate,
+       round(count(*) FILTER (WHERE rating = 'GOOD')::numeric / nullif(count(rating), 0), 3) AS satisfaction
+FROM answers
+GROUP BY week_kst, prompt_version, model_version
+ORDER BY week_kst, prompt_version, model_version;
+```
+
+읽는 법: 프롬프트·모델 버전이 바뀐 주에 두 버전의 `satisfaction`을 나란히 보고, `rated`가 작으면(수십 건 미만) 차이를 단정하지 않는다. 대화·메시지·학부모·학생 ID와 질문·답변 원문은 고르지 않는다(NFR-SEC-05). 실행 결과 예시는 [infra 9.40](infra.md#940-분석-대화-사용자-평가-패널-1163-2026-12-02).
+
+남은 확인: prod 반영 뒤 1주 값(만족 비율·응답률·표본 비율)과 경보 필요 여부를 [infra 9.40.3](infra.md#9403-1주-실측-배포-뒤)에 기록한다. 경보·임계값은 두지 않는다(에픽 범위 밖).
+
 ## 29. 시작·종료 영상 품질 — 뭉치 모양 유지·출동 달리기·이야기 흐름 (#779, 2026-11-18)
 
 운영 시작·종료 영상이 "그림 여러 장을 천천히 옮기는 것"처럼 보이고, 영상으로 나온 컷도 뭉치에게 팔·흰 다리가 생기거나 얼굴이 바뀌었다. 원인을 실측으로 가리고 생성·검토 규칙을 바꿨다.
