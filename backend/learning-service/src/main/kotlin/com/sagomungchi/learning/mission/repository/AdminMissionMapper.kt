@@ -19,7 +19,7 @@ interface AdminMissionMapper {
     fun lockMission(id: UUID): UUID?
     fun findMissionHeader(id: UUID): MissionHeader?
     fun findMissionIds(@Param("filter") filter: AdminMissionFilter, @Param("offset") offset: Long): List<UUID>
-    fun countMissions(@Param("filter") filter: AdminMissionFilter): Long
+    fun countFilteredByStatus(@Param("filter") filter: AdminMissionFilter): List<StatusCount>
     fun countByStatus(): List<StatusCount>
     fun findAdminVersions(missionId: UUID): List<AdminMissionVersion>
     fun findReviews(missionId: UUID): List<AdminReview>

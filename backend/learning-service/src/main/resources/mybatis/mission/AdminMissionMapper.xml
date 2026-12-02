@@ -92,8 +92,8 @@
         LIMIT #{filter.size} OFFSET #{offset}
     </select>
 
-    <select id="countMissions" resultType="long" flushCache="true" useCache="false">
-        SELECT count(*) <include refid="adminFilter"/>
+    <select id="countFilteredByStatus" resultMap="statusCount" flushCache="true" useCache="false">
+        SELECT m.status, count(*) AS count <include refid="adminFilter"/> GROUP BY m.status
     </select>
 
     <!-- 필터·페이지와 무관한 전체 상태별 건수 (core overview가 현재 미션 상태로 씀) -->

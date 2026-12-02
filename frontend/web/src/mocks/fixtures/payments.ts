@@ -1,6 +1,6 @@
 import { nextBillingMonth } from '../../domain/payment.ts'
 import type { ChildEntitlement, PaymentProduct, PaymentRecord, PaymentSubscription, PaymentOrder } from '../../domain/payment.ts'
-import { mockAccountChildren, mockIdentity } from './accounts.ts'
+import { mockAccountChildren, mockIdentity, workspaceScenario } from './accounts.ts'
 
 // 목업 이용권의 유일한 출처. /children 응답에는 이용권을 넣지 않고(api-spec 3.7·5.3),
 // entitlement·구독 목업과 목업 안 권한 검사(분석 대화·서술·추가 문제)가 모두 이 구독 상태만 읽는다.
@@ -64,10 +64,15 @@ export function addMockSubscription(a: PaymentAccount, childId: string) {
   a.subscriptions.push(s)
   return s
 }
+export function mockSubscriptionView(s: PaymentSubscription): PaymentSubscription {
+  if (workspaceScenario !== 'payment-renewal-failed' || s.status !== 'ACTIVE') return s
+  return { ...s, status: 'RENEWAL_FAILED', renewalRetryCount: 1,
+    graceUntil: new Date(Date.now() + 2 * 86400000).toISOString(), nextBillingDate: s.autoRenew ? mockDay(1) : null }
+}
 /** 실제 entitlement 응답과 같은 모양. 이용 중 구독(유예 포함)이 없으면 무료 상품이다. */
 export function mockEntitlement(childId: string, owner = mockIdentity.email): ChildEntitlement {
   const a = paymentAccount(owner)
-  const sub = a.subscriptions.find(s => s.childId === childId &&
+  const sub = a.subscriptions.map(mockSubscriptionView).find(s => s.childId === childId &&
     ((s.status === 'ACTIVE' && s.periodEnd > mockDay(0)) || (s.status === 'RENEWAL_FAILED' && (s.graceUntil ?? '') > mockDay(0))))
   const product = sub?.product ?? freeProduct
   const refundPending = a.payments.some(p => p.childId === childId && p.status === 'REFUND_REVIEW')
