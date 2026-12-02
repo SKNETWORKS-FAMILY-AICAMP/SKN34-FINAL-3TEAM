@@ -1852,4 +1852,4 @@ ai 쪽(영상 컷 처리 상한·실패 사유 로그)은 [ai 32장](ai.md#32-�
 - `WeeklyThemeServiceTest`: "학년이 바뀐 주에는 시작한 테마를 그 주 끝까지 쓰고 새 학년 테마는 다음 주부터"(이번 주 화면·새 문제 시작 검사·새 학년 테마 문제 409·시도 없는 학생은 새 학년·다음 주·게시 내린 테마는 학년 테마로), "같은 학년은 재사용 중 늦게 게시된 그 주 테마로 바뀜". 기존 두 시험의 "G5로 부르면 404" 확인은 G3 테마 시도가 있는 학생이라 새 규칙에서는 G3 테마가 나오므로 시도 없는 학생으로 옮김, 정답 고르기 "큰 질문 없는 G4 테마"는 G4 테마로 금요일 문제를 마친 학생으로
 - `AttemptThemeStartTest`: 학년이 바뀐 주에 시작한 테마의 새 문제 안내·시작(시도 학년 3), 새 학년 테마 문제 409, 다음 주는 새 학년 테마(시도 학년 5)
 - `MissionRepositoryTest`: 다시 풀기 중 미션 `hasCompleted = true`, 처음 푸는 중 `false`. `SharedResponsesJsonTest` 미션 목록 JSON에 `hasCompleted`
-- learning 전체 750개 통과(건너뜀 3), `scripts/tests` 425개 통과
+- learning 전체 750개 통과(건너뜀 3), `scripts/tests` 425개 통과, core 전체 800개 통과(건너뜀 3)

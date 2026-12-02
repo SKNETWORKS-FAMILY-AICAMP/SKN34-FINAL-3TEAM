@@ -1858,4 +1858,4 @@ PR #966 검증 때 `tests/queryHooks.test.ts`의 '#950 자녀 삭제 접수 응�
 | `data/classroom/demoGateway.ts` 미션 목록 | 없음 | 그 미션 시도 중 완료가 있으면 `true` |
 | `mocks/handlers/retention.ts` 친구 생각 글 목록·작성자·반응 | `status !== 'COMPLETED'`면 403 | `hasCompleted`가 아니면 403(learning과 같게) |
 
-- 시험: `todayScene.spec` "마무리한 미션은 다시 풀기를 시작해도 친구 생각 미션 목록에 남는다"(마무리 → 같은 미션 진행 중 시도 → 가장 최근 상태 `IN_PROGRESS`·`hasCompleted` 확인 → 목록에 남음). 필터를 예전 기준으로 되돌리면 이 시험이 실패하는 것을 확인함. 단위 517·`tsc`·`test:types`·`todayScene`+`communityConsent` 브라우저 22 통과
+- 시험: `todayScene.spec` "마무리한 미션은 다시 풀기를 시작해도 친구 생각 미션 목록에 남는다"(마무리 → 같은 미션 진행 중 시도 → 가장 최근 상태 `IN_PROGRESS`·`hasCompleted` 확인 → 목록에 남음). 필터를 예전 기준으로 되돌리면 이 시험이 실패하는 것을 확인함. 단위 517·`tsc`·`test:types`·`todayScene`+`communityConsent` 브라우저 22 통과, 브라우저 전체 579 통과(건너뜀 11, 실패 0)
