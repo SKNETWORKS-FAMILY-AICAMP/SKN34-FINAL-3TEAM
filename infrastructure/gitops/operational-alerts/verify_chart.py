@@ -157,10 +157,14 @@ def main():
             # #1030: ai-service judgment, analysis fallback and guard counters over a 24h window.
             ai = json.loads(data["ai-quality.json"])
             ai_exprs = [t["expr"] for panel in ai["panels"] for t in panel["targets"]]
-            assert ai["uid"] == "ai-quality" and all(re.search(r"ai_(judgment_results|analysis_fallbacks|guard_blocked)_total", e) for e in ai_exprs)
+            assert ai["uid"] == "ai-quality" and all(re.search(r"ai_(judgment_results|analysis_fallbacks|guard_blocked)_total|llm_user_ratings_total", e) for e in ai_exprs)
             assert all("[24h]" in e and "$__rate_interval" not in e for e in ai_exprs)
             assert {"ai_judgment_results_total", "ai_analysis_fallbacks_total", "ai_guard_blocked_total"} <= {
                 name for e in ai_exprs for name in re.findall(r"ai_\w+_total", e)}
+            # #1163: analysis answer ratings from core, analysis call type only
+            ratings = [e for e in ai_exprs if "llm_user_ratings_total" in e]
+            assert ratings and all('call_type="analysis"' in e for e in ratings)
+            assert any('rating="GOOD"' in e and "by (prompt_version)" in e for e in ratings)
             assert all(t["datasource"]["uid"] == "prometheus" for panel in ai["panels"] for t in panel["targets"])
             grafana = rendered["Deployment", "grafana"]["spec"]["template"]["spec"]
             mounts = {m["name"]: m["mountPath"] for m in grafana["containers"][0]["volumeMounts"]}

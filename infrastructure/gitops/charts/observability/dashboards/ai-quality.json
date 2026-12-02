@@ -1,7 +1,7 @@
 {
   "uid": "ai-quality",
   "title": "AI 품질 신호",
-  "description": "ai-service 판정 보류율·결과 분포, 분석 대체 응답률, 가드 차단율. 지표 ai.judgment.results(result·held_reason·prompt_version)·ai.analysis.fallbacks(reason)·ai.guard.blocked(guard), #1030. 주간 비교는 Prometheus 보존(prod 3d)을 넘으므로 learning_db judgment 조회(docs/report/ai.md)로 본다",
+  "description": "ai-service 판정 보류율·결과 분포, 분석 대체 응답률, 가드 차단율, 분석 대화 학부모 만족 비율·평가 수. 지표 ai.judgment.results(result·held_reason·prompt_version)·ai.analysis.fallbacks(reason)·ai.guard.blocked(guard), #1030, core llm.user.ratings(call_type·rating·prompt_version), #1163. 주간 비교는 Prometheus 보존(prod 3d)을 넘으므로 learning_db judgment·core_db conversation_message 조회(docs/report/ai.md 28.2·28.4)로 본다",
   "tags": [
     "ai",
     "quality"
@@ -234,6 +234,85 @@
           },
           "expr": "sum by (guard) (increase(ai_guard_blocked_total[24h]))",
           "legendFormat": "{{guard}}"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "분석 대화 만족 비율 (프롬프트 버전별)",
+      "description": "GOOD / 전체 평가(core llm.user.ratings, call_type=analysis). 학부모가 평가 질문을 받은 LLM 답변(표본 기본 20%)에 저장한 값이 바뀔 때마다 1회라, 평가를 바꾸면 한 번 더 센다. 평가가 없는 버전은 선이 없다. 24시간 이동 창(increase[24h]). 메시지 단위 주간 비교·응답률은 docs/report/ai.md 28.4 SQL",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum by (prompt_version) (increase(llm_user_ratings_total{call_type=\"analysis\",rating=\"GOOD\"}[24h])) or 0 * sum by (prompt_version) (increase(llm_user_ratings_total{call_type=\"analysis\"}[24h]))) / sum by (prompt_version) (increase(llm_user_ratings_total{call_type=\"analysis\"}[24h]))",
+          "legendFormat": "{{prompt_version}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum (increase(llm_user_ratings_total{call_type=\"analysis\",rating=\"GOOD\"}[24h])) or 0 * sum (increase(llm_user_ratings_total{call_type=\"analysis\"}[24h]))) / sum (increase(llm_user_ratings_total{call_type=\"analysis\"}[24h]))",
+          "legendFormat": "전체"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "분석 대화 평가 수 (평가·프롬프트 버전별)",
+      "description": "저장한 평가 건수(core llm.user.ratings, call_type=analysis). 같은 값 재전송은 세지 않고, 바꾼 평가는 새 값으로 한 번 더 센다. 24시간 이동 창(increase[24h]). 표본이 작으면 만족 비율 선이 크게 흔들리니 이 패널로 건수를 같이 본다",
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (rating, prompt_version) (increase(llm_user_ratings_total{call_type=\"analysis\"}[24h]))",
+          "legendFormat": "{{rating}} · {{prompt_version}}"
         }
       ]
     }
