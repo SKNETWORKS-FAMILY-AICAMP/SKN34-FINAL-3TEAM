@@ -38,14 +38,16 @@ class WeeklyThemeServiceTest : PostgresRepositoryTest() {
     @Autowired lateinit var repository: WeeklyThemeRepository
     @Autowired lateinit var jdbc: JdbcTemplate
     @Autowired lateinit var reports: WeeklyThemeReportService
+    @Autowired lateinit var sqlSession: org.mybatis.spring.SqlSessionTemplate
 
     private lateinit var rows: TestRows
     private lateinit var missions: List<TestRows.SeededMission>
     private lateinit var themeId: UUID
     private val student = UUID.randomUUID()
 
-    private fun expectedTheme(id: UUID, week: LocalDate) =
-        ThemeAttempt(id, week, checkNotNull(repository.findHeader(id)?.publishedVersionId))
+    private fun expectedTheme(id: UUID, week: LocalDate) = checkNotNull(repository.findHeader(id)).let {
+        ThemeAttempt(id, week, checkNotNull(it.publishedVersionId), it.grade.grade)
+    }
 
     @BeforeEach
     fun seed() {
@@ -68,7 +70,7 @@ class WeeklyThemeServiceTest : PostgresRepositoryTest() {
             assertEquals(id, service.current(student, grade, WEEK).themeId)
             assertEquals("${grade.name} 테마", service.current(student, grade, WEEK).title)
         }
-        // 시도 시작은 시도 학년으로 테마를 정함: 4학년은 G4, 중학생(7~9)은 G6
+        // 시도 시작은 시도 학년으로 테마를 정함(그 주 다른 학년 테마 시도가 없을 때, #1178): 4학년은 G4, 중학생(7~9)은 G6
         assertEquals(expectedTheme(byGrade.getValue(ThemeGrade.G4), WEEK), service.checkStart(student, wide[0].id, 4, AttemptContext.THEME_DAY))
         assertEquals(expectedTheme(byGrade.getValue(ThemeGrade.G6), WEEK), service.checkStart(student, wide[0].id, 8, AttemptContext.THEME_DAY))
         // 3학년 테마의 미션은 4학년 테마에 없으니 4학년 시작은 409
@@ -455,13 +457,17 @@ class WeeklyThemeServiceTest : PostgresRepositoryTest() {
     fun `정답 고르기는 큰 질문 없는 테마·무료 일요일·다른 학년 테마에서 거부 (#484)`() {
         val friday = WEEK.plusDays(4)
         attempt(missions[4], "THEME_DAY", at(friday, 9), finishedAt = at(friday, 10))
-        // 큰 질문이 없는 테마(같은 미션으로 게시한 G4 테마, 기본 미션은 3~4학년)
-        rows.publishedTheme(missions.map { it.id }, WEEK, grade = "G4", title = "큰 질문 없는 테마")
-        assertError(HttpStatus.CONFLICT, "THEME_PICK_NOT_ALLOWED") { serviceOn(friday).pickAnswer(student, ThemeGrade.G4, friday, "강아지") }
+        // 큰 질문이 없는 테마(같은 미션으로 게시한 G4 테마, 기본 미션은 3~4학년). 이 학생은 G3 테마 시도가 있어 G4로 부르면
+        // 학년이 바뀐 주로 보고 G3 테마를 쓰므로(#1178) G4 테마로 금요일 문제를 마친 다른 학생으로 확인
+        val g4 = rows.publishedTheme(missions.map { it.id }, WEEK, grade = "G4", title = "큰 질문 없는 테마")
+        val g4Student = UUID.randomUUID()
+        attempt(missions[4], "THEME_DAY", at(friday, 9), finishedAt = at(friday, 10), theme = g4, studentId = g4Student)
+        assertError(HttpStatus.CONFLICT, "THEME_PICK_NOT_ALLOWED") { serviceOn(friday).pickAnswer(g4Student, ThemeGrade.G4, friday, "강아지") }
         addStory()
         val sunday = WEEK.plusDays(6)
         assertError(HttpStatus.CONFLICT, "THEME_PICK_NOT_ALLOWED") { serviceOn(sunday).pickAnswer(student, ThemeGrade.G3, sunday, "강아지") }
-        assertError(HttpStatus.NOT_FOUND, "NOT_FOUND") { serviceOn(friday).pickAnswer(student, ThemeGrade.G5, friday, "강아지") }
+        // 그 학년 테마가 없으면 404. 이번 주 테마 시도가 있는 학생은 학년이 바뀐 주로 보고 시작한 테마를 쓰므로 시도 없는 학생으로(#1178)
+        assertError(HttpStatus.NOT_FOUND, "NOT_FOUND") { serviceOn(friday).pickAnswer(UUID.randomUUID(), ThemeGrade.G5, friday, "강아지") }
         // 프리미엄 일요일에는 고를 수 있음
         assertEquals(true, serviceOn(sunday).pickAnswer(student, ThemeGrade.G3, sunday, "강아지", sundayTheme = true).correct)
     }
@@ -553,7 +559,45 @@ class WeeklyThemeServiceTest : PostgresRepositoryTest() {
         assertEquals(true to true, view.introSeen to view.outroSeen)
         // 다음 주는 다시 처음
         assertFalse(serviceOn(WEEK.plusWeeks(1)).current(student, ThemeGrade.G3, WEEK.plusWeeks(1)).introSeen)
-        assertError(HttpStatus.NOT_FOUND, "NOT_FOUND") { serviceOn(WEEK).recordStoryView(student, ThemeGrade.G5, WEEK, ThemeStoryKind.INTRO) }
+        // 그 학년 테마가 없으면 404(이번 주 테마 시도가 없는 학생, #1178)
+        assertError(HttpStatus.NOT_FOUND, "NOT_FOUND") { serviceOn(WEEK).recordStoryView(UUID.randomUUID(), ThemeGrade.G5, WEEK, ThemeStoryKind.INTRO) }
+    }
+
+    @Test
+    fun `학년이 바뀐 주에는 시작한 테마를 그 주 끝까지 쓰고 새 학년 테마는 다음 주부터 (#1178, FN-ACC-09)`() {
+        val g5 = rows.themeMissions(gradeMin = 5, gradeMax = 5)
+        val g5Theme = rows.publishedTheme(g5.map { it.id }, WEEK, grade = "G5", title = "5학년 테마")
+        val tuesday = WEEK.plusDays(1)
+        // 3학년으로 월요일 문제를 마치고 화요일 문제를 풀던 중 학년이 5로 바뀜
+        attempt(missions[0], "THEME_DAY", at(WEEK), finishedAt = at(WEEK, 11), completedAt = at(WEEK, 11))
+        attempt(missions[1], "THEME_DAY", at(tuesday))
+        val service = serviceOn(tuesday)
+
+        val view = service.current(student, ThemeGrade.G5, tuesday)
+        assertEquals(themeId, view.themeId)
+        assertEquals(listOf("COMPLETED", "IN_PROGRESS"), view.days.take(2).map { it.attemptStatus })
+        // 그 주의 새 문제도 시작한 테마로, 새 학년 테마 문제는 그 주 테마가 아니라 409
+        assertEquals(expectedTheme(themeId, WEEK), serviceOn(WEEK.plusDays(2)).checkStart(student, missions[2].id, 5, AttemptContext.THEME_DAY))
+        assertError(HttpStatus.CONFLICT, "THEME_DAY_CLOSED") { service.checkStart(student, g5[1].id, 5, AttemptContext.THEME_DAY) }
+        // 테마 시도가 없는 5학년은 바로 5학년 테마
+        assertEquals(g5Theme, service.current(UUID.randomUUID(), ThemeGrade.G5, tuesday).themeId)
+        // 다음 주는 새 학년 테마
+        val nextWeek = WEEK.plusWeeks(1)
+        assertEquals(g5Theme, serviceOn(nextWeek).current(student, ThemeGrade.G5, nextWeek).themeId)
+        // 시작한 테마가 게시 중이 아니면 학년 테마로 돌아감
+        jdbc.update("UPDATE weekly_theme SET status = 'UNPUBLISHED' WHERE id = ?", themeId)
+        sqlSession.clearCache() // 같은 트랜잭션의 같은 조회는 MyBatis 1차 캐시가 앞 결과를 돌려줌
+        assertEquals(g5Theme, service.current(student, ThemeGrade.G5, tuesday).themeId)
+    }
+
+    @Test
+    fun `같은 학년은 지금처럼 학년 게시본을 따라 재사용 중 늦게 게시된 그 주 테마로 바뀜 (#1178 범위 밖 유지)`() {
+        val nextWeek = WEEK.plusWeeks(1)
+        // 지난 테마를 다시 쓰는 주에 월요일 문제를 시작한 뒤, 관리자가 그 주 테마를 게시
+        attempt(missions[0], "THEME_DAY", at(nextWeek), week = nextWeek)
+        val late = rows.themeMissions()
+        val lateTheme = rows.publishedTheme(late.map { it.id }, nextWeek, title = "늦게 게시")
+        assertEquals(lateTheme, serviceOn(nextWeek.plusDays(1)).current(student, ThemeGrade.G3, nextWeek.plusDays(1)).themeId)
     }
 
     private companion object {

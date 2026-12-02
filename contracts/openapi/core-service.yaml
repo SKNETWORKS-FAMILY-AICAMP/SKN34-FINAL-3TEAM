@@ -14295,6 +14295,7 @@ components:
         required:
         - status
         - attemptId
+        - hasCompleted
         - position
         - total
         properties:
@@ -14304,11 +14305,15 @@ components:
             - NOT_STARTED
             - IN_PROGRESS
             - COMPLETED
+            description: 가장 최근 시도의 상태
           attemptId:
             type:
             - string
             - 'null'
             format: uuid
+          hasCompleted:
+            type: boolean
+            description: 한 번이라도 학습 완료함. 다시 풀기 중에도 true(친구 생각 미션 고르기, #1178). learning 값을 그대로 전달
           position:
             type: integer
           total:

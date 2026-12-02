@@ -59,12 +59,14 @@ data class MissionListItemResponse(
     /** ProgressStatus 이름 */
     val status: String,
     val attemptId: UUID?,
+    /** 한 번이라도 학습 완료함(다시 풀기 중에도 true). 친구 생각 미션 고르기 기준(#1178) */
+    val hasCompleted: Boolean,
     val position: Int,
     val total: Int,
 ) {
     companion object {
         /** 상세 칸은 MissionResponse와 같게 */
-        fun of(mission: MissionResponse, status: String, attemptId: UUID?, position: Int, total: Int) = MissionListItemResponse(
+        fun of(mission: MissionResponse, status: String, attemptId: UUID?, hasCompleted: Boolean, position: Int, total: Int) = MissionListItemResponse(
             id = mission.id,
             title = mission.title,
             subject = mission.subject,
@@ -83,6 +85,7 @@ data class MissionListItemResponse(
             sceneMotion = mission.sceneMotion,
             status = status,
             attemptId = attemptId,
+            hasCompleted = hasCompleted,
             position = position,
             total = total,
         )

@@ -319,6 +319,12 @@ class AdminOperationsContracts(unittest.TestCase):
                 if section=='schemas' and name=='ReportEvidence':
                     self.assertIn('EvidencePage',reviewed['description'])
                     reviewed={'type':'object','description':'report-api 근거 JSON을 보존. 삭제 근거는 available=false. 구체적인 필드는 #54에서 확정한다.'}
+                # #1178 adds hasCompleted (ever completed, true during a retry) to the student mission list item; retain the original fingerprint.
+                if section=='schemas' and name=='DashboardMissionListItem':
+                    added=reviewed['allOf'][1]
+                    self.assertEqual(added['properties'].pop('hasCompleted')['type'],'boolean')
+                    added['required'].remove('hasCompleted')
+                    self.assertIn('가장 최근 시도',added['properties']['status'].pop('description'))
                 canonical=json.dumps(reviewed,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode('utf-8')
                 self.assertEqual(expected,hashlib.sha256(canonical).hexdigest(),f'{section}/{name}')
     def test_admin_paths_and_retry_key(self):

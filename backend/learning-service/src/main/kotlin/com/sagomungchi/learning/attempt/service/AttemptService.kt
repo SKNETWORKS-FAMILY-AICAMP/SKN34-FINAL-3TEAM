@@ -17,6 +17,7 @@ import com.sagomungchi.learning.attempt.domain.Reflection
 import com.sagomungchi.learning.attempt.domain.RevealKind
 import com.sagomungchi.learning.attempt.domain.SelfAssessmentItem
 import com.sagomungchi.learning.attempt.domain.SelfCheck
+import com.sagomungchi.learning.attempt.domain.ThemeAttempt
 import com.sagomungchi.learning.attempt.repository.AttemptDraftRepository
 import com.sagomungchi.learning.attempt.repository.AttemptRepository
 import com.sagomungchi.learning.judgment.domain.FeedbackResult
@@ -26,6 +27,7 @@ import com.sagomungchi.learning.memory.service.MemorySearchService
 import com.sagomungchi.learning.memory.service.ThemeFrameService
 import com.sagomungchi.learning.mission.domain.MissionView
 import com.sagomungchi.learning.mission.service.MissionService
+import com.sagomungchi.learning.theme.domain.ThemeGrade
 import com.sagomungchi.learning.theme.service.WeeklyThemeService
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -91,10 +93,15 @@ class AttemptService(
             return missionService.getVersion(existing.missionVersionId)
         }
         val theme = weeklyThemeService.checkStart(studentId, missionId, grade, context, sundayTheme)
+        val themeGrade = attemptGrade(grade, theme)
         val version = existing?.missionVersionId ?: theme.snapshot?.missionVersionId
-        return if (version != null) accessibleVersion(missionId, version, grade, demo)
-            else missionService.get(missionId, grade, demo)
+        return if (version != null) accessibleVersion(missionId, version, themeGrade, demo)
+            else missionService.get(missionId, themeGrade, demo)
     }
+
+    /** 테마 시도의 학년: 지금 학년의 테마면 지금 학년, 학년이 바뀐 주에 시작한 다른 학년 테마를 이어 쓰면 그 테마 학년(#1178, 미션 범위·판정·낱말 물어보기에 씀) */
+    private fun attemptGrade(grade: Int, theme: ThemeAttempt?): Int =
+        if (theme == null || ThemeGrade.of(grade).grade == theme.grade) grade else theme.grade
 
     private fun accessibleVersion(missionId: UUID, versionId: UUID, grade: Int, demo: Boolean): MissionView {
         val mission = missionService.getVersion(versionId)
@@ -121,14 +128,15 @@ class AttemptService(
     ): AttemptStart {
         attemptRepository.findInProgress(studentId, missionId)?.let { return AttemptStart(it, created = false) }
         val theme = if (context == AttemptContext.EXTRA) null else weeklyThemeService.checkStart(studentId, missionId, grade, context, sundayTheme)
+        val attemptGrade = attemptGrade(grade, theme)
         val snapshot = theme?.snapshot?.also {
-            accessibleVersion(missionId, it.missionVersionId, grade, demo)
+            accessibleVersion(missionId, it.missionVersionId, attemptGrade, demo)
         } ?: run {
-            missionService.get(missionId, grade, demo)
+            missionService.get(missionId, attemptGrade, demo)
             missionService.currentVersions(missionId)
         }
         val now = now()
-        val attempt = Attempt.start(studentId, missionId, snapshot, grade, now, context, theme)
+        val attempt = Attempt.start(studentId, missionId, snapshot, attemptGrade, now, context, theme)
         if (attemptRepository.insertIfNoneInProgress(attempt)) {
             draftRepository.insert(AttemptDraft.empty(attempt.id, now))
             return AttemptStart(attempt, created = true)

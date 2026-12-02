@@ -107,7 +107,7 @@ class MissionServiceTest {
         val attemptId = UUID.randomUUID()
         val mapper = FakeMapper(
             listOf(started, fresh),
-            attempts = listOf(MissionAttempt(started.id, attemptId, ProgressStatus.IN_PROGRESS)),
+            attempts = listOf(MissionAttempt(started.id, attemptId, ProgressStatus.IN_PROGRESS, hasCompleted = false)),
         )
 
         val items = service(mapper).listForStudent(student, grade = 3, demo = false)
