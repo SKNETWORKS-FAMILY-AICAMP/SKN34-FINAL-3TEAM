@@ -1,12 +1,17 @@
 import { difficultyText, type WeeklyReport } from './parent.ts'
 
 export const dailyJudgments = [
-  { key: 'CORRECT', label: '맞게 썼어요', tone: 'green' },
+  { key: 'CORRECT', label: '확인', tone: 'green' },
   { key: 'PARTIAL', label: '일부 확인', tone: 'amber' },
-  { key: 'RETHINK', label: '다시 생각해 보기', tone: 'rose' },
+  { key: 'RETHINK', label: '다시 생각하기', tone: 'rose' },
   { key: 'HELD', label: '판정 보류', tone: 'slate' },
-  { key: 'UNKNOWN', label: '판정 없음', tone: 'slate' },
+  { key: 'UNKNOWN', label: '판정 대기', tone: 'slate' },
 ] as const
+
+/** Match the Korean verdicts used by the report service's PDF and Markdown. */
+export function dailyJudgmentLabel(judgment: string | null | undefined) {
+  return (dailyJudgments.find(item => item.key === judgment) ?? dailyJudgments[4]).label
+}
 
 /** Only facts in this report revision. Missing data is not a zero. */
 export function dailyReportSummary(report: Pick<WeeklyReport, 'problems' | 'metrics'>) {
