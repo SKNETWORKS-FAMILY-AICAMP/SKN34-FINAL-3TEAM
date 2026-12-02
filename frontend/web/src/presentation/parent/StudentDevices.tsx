@@ -53,10 +53,10 @@ export function StudentDevices({ items }: { items: Child[]; selectedChildId?: st
   const guardianState = guardian.error ? '확인하지 못했어요' : !guardian.data ? '확인 중' : guardian.data.locked ? '비밀번호 잠김' : guardian.data.set ? '비밀번호 설정 완료' : '비밀번호 미설정'
   return (
     <section className="parent-devices device-settings-sheet">
-      <header className="parent-page-head"><div><h1>기기 및 PIN</h1><p>안전한 학습 환경을 위한 접근 권한 관리</p></div><span className="device-header-art" aria-hidden="true"><Monitor size={70} strokeWidth={1.3} /><LockKeyhole size={38} /></span></header>
+      <header className="parent-page-head" data-parent-tour="devices-heading"><div><h1>기기 및 PIN</h1><p>안전한 학습 환경을 위한 접근 권한 관리</p></div><span className="device-header-art" aria-hidden="true"><Monitor size={70} strokeWidth={1.3} /><LockKeyhole size={38} /></span></header>
       {pinNotice && <p className="device-save-success" role="status"><CheckCircle2 size={20} aria-hidden="true" />{pinNotice}</p>}
       <section className="device-settings-section" aria-labelledby="pin-h">
-        <div className="device-section-intro"><KeyRound size={22} aria-hidden="true" /><h2 id="pin-h">자녀 PIN</h2><p>등록된 학습 기기에서 로그인할 때 사용하는 번호입니다.</p></div>
+        <div className="device-section-intro"><KeyRound size={22} aria-hidden="true" /><h2 id="pin-h" data-parent-tour="devices-pin">자녀 PIN</h2><p>등록된 학습 기기에서 로그인할 때 사용하는 번호입니다.</p></div>
         <div className="device-section-content"><ul className="device-child-list">{items.map(child => <li key={child.id}>
           {me.data && !me.error && <FamilyPortraitButton parentId={me.data.userId} child={child} />}
           <div className="device-child-info"><strong>{child.nickname}</strong><span data-state={child.pinLocked ? 'warning' : child.pinSet ? 'ready' : 'unknown'}>{child.pinLocked ? <><CircleAlert size={14} />PIN 잠김</> : child.pinSet ? <><CheckCircle2 size={14} />PIN 설정 완료</> : child.pinSet === false ? 'PIN 미설정' : 'PIN 상태 확인 필요'}</span></div>
@@ -64,15 +64,15 @@ export function StudentDevices({ items }: { items: Child[]; selectedChildId?: st
         </li>)}</ul>{!items.length && <p>계정·자녀 설정에서 자녀를 먼저 등록해 주세요.</p>}</div>
       </section>
       <section className="device-settings-section" aria-labelledby="guardian-section-h">
-        <div className="device-section-intro"><ShieldCheck size={22} aria-hidden="true" /><h2 id="guardian-section-h">보호자 비밀번호</h2><p>학생 화면에서 보호자 화면으로 전환할 때 사용합니다.</p></div>
+        <div className="device-section-intro"><ShieldCheck size={22} aria-hidden="true" /><h2 id="guardian-section-h" data-parent-tour="devices-guardian">보호자 비밀번호</h2><p>학생 화면에서 보호자 화면으로 전환할 때 사용합니다.</p></div>
         <div className="device-section-content"><div className="device-section-heading"><h3>보호자 인증</h3><button className="device-text-action" onClick={() => setGuardianOpen(true)}>{guardian.data?.set ? '변경하기' : '설정하기'}<ChevronRight size={18} aria-hidden="true" /></button></div>
           <p className="device-guardian-state" data-state={guardian.data?.set && !guardian.data.locked ? 'ready' : 'warning'}>{guardian.data?.set && !guardian.data.locked ? <CheckCircle2 size={16} aria-hidden="true" /> : <CircleAlert size={16} aria-hidden="true" />}{guardianState}</p>
           <p className="device-section-note">{byPassword ? '로그인 비밀번호로 본인 확인 후 보호자 비밀번호를 설정합니다.' : 'Google 본인 확인을 통해 보호자 비밀번호를 설정합니다.'}</p><QueryFeedback query={guardian} />
         </div>
       </section>
       <section className="device-settings-section" aria-labelledby="learning-device-h">
-        <div className="device-section-intro"><Monitor size={22} aria-hidden="true" /><h2 id="learning-device-h">학습 기기</h2><p>자녀가 학습에 사용하는 기기를 관리합니다.</p></div>
-        <div className="device-section-content"><div className="device-section-heading"><h3>연결된 기기</h3><button className="cj-secondary device-pairing-action" disabled={!items.length} onClick={() => setPairingOpen(true)}><Plus size={17} aria-hidden="true" />기기 연결</button></div><DeviceList /></div>
+        <div className="device-section-intro"><Monitor size={22} aria-hidden="true" /><h2 id="learning-device-h" data-parent-tour="devices-learning">학습 기기</h2><p>자녀가 학습에 사용하는 기기를 관리합니다.</p></div>
+        <div className="device-section-content"><div className="device-section-heading"><h3>연결된 기기</h3><button className="cj-secondary device-pairing-action" data-parent-tour="devices-connect" disabled={!items.length} onClick={() => setPairingOpen(true)}><Plus size={17} aria-hidden="true" />기기 연결</button></div><DeviceList /></div>
       </section>
       <p className="device-security-note"><LockKeyhole size={15} aria-hidden="true" />PIN과 비밀번호는 안전한 학습 환경을 위해 사용됩니다.</p>
       {pinChild && <Modal scrollIndicator title={`${pinChild.nickname} PIN 관리`} onClose={() => setPinChildId(null)}><div className="device-settings-dialog"><p>숫자 4~6자리로 정해 주세요. 잠긴 PIN도 다시 정하면 풀립니다.</p><ChildPin child={pinChild} onSaved={message => { setPinChildId(null); setPinNotice(message) }} /></div></Modal>}

@@ -1,0 +1,198 @@
+.parent-spotlight-layer {
+  --pt-ink: #183c30;
+  --pt-muted: #4d6256;
+  --pt-green: #246b45;
+  --pt-line: #d4e0d8;
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  pointer-events: none;
+  font-family: 'IBM Plex Sans KR', 'Malgun Gothic', sans-serif;
+  color: var(--pt-ink);
+}
+.parent-spotlight-layer *,
+.parent-tour-entry *,
+.parent-tour-paused * { box-sizing: border-box; }
+.parent-spotlight-shade {
+  position: fixed;
+  background: transparent;
+  pointer-events: auto;
+}
+:is(body, #class-journal) svg.parent-spotlight-mask { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.parent-spotlight-card {
+  position: fixed;
+  width: 360px;
+  max-width: calc(100% - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #829d8b #edf3ef;
+  padding: 22px;
+  border: 0;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 12px 34px rgba(5, 27, 15, .3);
+  pointer-events: auto;
+  font-family: inherit;
+  color: var(--pt-ink);
+}
+.parent-spotlight-card :is(button, a),
+.parent-tour-entry :is(button, a),
+.parent-tour-paused :is(button, a) {
+  font-family: inherit;
+  cursor: pointer;
+  min-width: 44px;
+  min-height: 44px;
+  -webkit-tap-highlight-color: transparent;
+  text-underline-offset: 3px;
+}
+.parent-spotlight-card :is(button, a):focus-visible,
+.parent-tour-entry :is(button, a):focus-visible,
+.parent-tour-paused :is(button, a):focus-visible { outline: 3px solid #a65d12; outline-offset: 3px; }
+.parent-spotlight-card ::selection { color: #14382a; background: #c6e4d0; }
+.parent-spotlight-card .pt-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.parent-spotlight-card .pt-progress { margin: 0; color: var(--pt-muted); font-size: 13px; line-height: 1.6; font-weight: 650; font-variant-numeric: tabular-nums; }
+.parent-spotlight-card .pt-close { display: inline-flex; justify-content: center; align-items: center; gap: 5px; flex-shrink: 0; padding: 8px; border: 0; border-radius: 8px; color: var(--pt-muted); background: transparent; font-size: 13px; }
+.parent-spotlight-card .pt-close:hover { color: var(--pt-ink); background: #edf3ef; }
+.parent-spotlight-card h2 { margin: 0 0 12px; color: var(--pt-ink); font-size: 20px; line-height: 1.5; font-weight: 750; word-break: keep-all; overflow-wrap: anywhere; }
+.parent-spotlight-card h2:focus { outline: none; }
+.parent-spotlight-card h2:focus-visible { outline: 3px solid #a65d12; outline-offset: 4px; }
+.parent-spotlight-card .pt-body { margin: 0; color: var(--pt-ink); font-size: 15px; line-height: 1.8; word-break: keep-all; overflow-wrap: anywhere; white-space: pre-line; }
+.parent-spotlight-card .pt-description-box { padding: 14px 16px; border-radius: 8px; background: #edf4ef; }
+.parent-spotlight-card .pt-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 20px; }
+.pt-primary, .pt-secondary, .pt-list-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.5;
+  text-decoration: none;
+}
+.pt-primary { color: #fff; background: #246b45; }
+.pt-primary:hover:not(:disabled) { color: #fff; background: #1b5335; }
+.pt-secondary { color: #183c30; background: #fff; border-color: #bacdc0; }
+.pt-secondary:hover:not(:disabled) { background: #edf4ef; }
+.pt-list-button { color: #345943; background: transparent; }
+.pt-list-button:hover:not(:disabled) { background: #edf4ef; }
+.parent-spotlight-card :is(.pt-primary, .pt-secondary, .pt-list-button):disabled { color: #61756a; background: #edf1ee; border-color: #d5ded8; cursor: default; }
+.parent-spotlight-card .pt-list-button { margin-top: 8px; }
+.parent-spotlight-card .pt-list { list-style: none; margin: 16px 0 0; padding: 0; max-height: min(48dvh, 380px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #829d8b #edf3ef; }
+.parent-spotlight-card .pt-list-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 12px 10px; border: 0; border-bottom: 1px solid #dce6df; border-radius: 5px; background: transparent; color: var(--pt-ink); text-align: left; font: inherit; font-size: 14px; line-height: 1.6; }
+.parent-spotlight-card .pt-list-item:hover { background: #edf4ef; }
+.parent-spotlight-card .pt-list-item[aria-current="step"],
+.parent-spotlight-card .pt-list-item[aria-pressed="true"] { color: #184d30; background: #dfede3; font-weight: 700; }
+.parent-spotlight-card .pt-list-item > span:first-child { font-variant-numeric: tabular-nums; }
+.parent-tour-entry {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #183c30;
+  font-family: inherit;
+}
+.parent-spotlight-card .pt-section-steps { display: grid; gap: 6px; list-style: none; margin: 8px 0 14px 18px; padding: 0; }
+.parent-spotlight-card .pt-section-steps .pt-list-item { font-size: 13px; }
+.parent-spotlight-card .pt-section-chevron { flex-shrink: 0; margin-inline-start: auto; }
+.parent-spotlight-card [aria-expanded="true"] > .pt-section-chevron { transform: rotate(180deg); }
+.parent-spotlight-card .pt-progress { min-width: 0; word-break: keep-all; }
+.parent-tour-paused {
+  position: fixed;
+  z-index: 1900;
+  right: 20px;
+  bottom: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  width: max-content;
+  max-width: min(520px, calc(100vw - 24px));
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: #fff;
+  color: #183c30;
+  box-shadow: 0 8px 28px rgba(5, 27, 15, .22);
+  font-family: 'IBM Plex Sans KR', 'Malgun Gothic', sans-serif;
+}
+.parent-tour-paused p { margin: 0; color: #4d6256; font-size: 14px; line-height: 1.6; }
+.parent-tour-paused strong { color: #183c30; }
+.parent-tour-paused > div { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+/* The portal moves into an existing modal to stay outside inert siblings. Keep
+   its controls identical there: parent workspace button/heading rules carry an
+   ID selector and would otherwise replace the tour's own presentation. */
+:is(body, #class-journal) :is(.parent-spotlight-card, .parent-tour-entry, .parent-tour-paused) :is(button, a):is(.pt-primary, .pt-secondary, .pt-list-button) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: 44px; min-height: 44px; padding: 10px 14px;
+  border: 1px solid transparent; border-radius: 9px;
+  font-family: inherit; font-size: 14px; font-weight: 650; line-height: 1.5;
+  text-decoration: none; box-shadow: none;
+}
+:is(body, #class-journal) :is(.parent-spotlight-card, .parent-tour-entry, .parent-tour-paused) :is(button, a).pt-primary { color: #fff; background: #246b45; }
+:is(body, #class-journal) :is(.parent-spotlight-card, .parent-tour-entry, .parent-tour-paused) :is(button, a).pt-primary:hover:not(:disabled) { color: #fff; background: #1b5335; border-color: transparent; box-shadow: none; }
+:is(body, #class-journal) :is(.parent-spotlight-card, .parent-tour-entry, .parent-tour-paused) :is(button, a).pt-secondary { color: #183c30; background: #fff; border-color: #bacdc0; }
+:is(body, #class-journal) :is(.parent-spotlight-card, .parent-tour-entry, .parent-tour-paused) :is(button, a).pt-secondary:hover:not(:disabled) { background: #edf4ef; border-color: #bacdc0; box-shadow: none; }
+:is(body, #class-journal) :is(.parent-spotlight-card, .parent-tour-entry, .parent-tour-paused) :is(button, a).pt-list-button { color: #345943; background: transparent; }
+:is(body, #class-journal) :is(.parent-spotlight-card, .parent-tour-entry, .parent-tour-paused) :is(button, a).pt-list-button:hover:not(:disabled) { background: #edf4ef; border-color: transparent; box-shadow: none; }
+:is(body, #class-journal) :is(.parent-spotlight-card, .parent-tour-entry, .parent-tour-paused) button:is(.pt-primary, .pt-secondary, .pt-list-button):disabled { color: #61756a; background: #edf1ee; border-color: #d5ded8; opacity: 1; box-shadow: none; cursor: default; }
+:is(body, #class-journal) .parent-spotlight-card button.pt-close { display: inline-flex; justify-content: center; align-items: center; gap: 5px; padding: 8px; border: 0; border-radius: 8px; color: var(--pt-muted); background: transparent; font-family: inherit; font-size: 13px; font-weight: 400; line-height: 1.5; box-shadow: none; }
+:is(body, #class-journal) .parent-spotlight-card button.pt-close:hover:not(:disabled) { color: var(--pt-ink); background: #edf3ef; border: 0; box-shadow: none; }
+:is(body, #class-journal) .parent-spotlight-card button.pt-list-item { display: flex; justify-content: flex-start; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 12px 10px; border: 0; border-bottom: 1px solid #dce6df; border-radius: 5px; background: transparent; color: var(--pt-ink); text-align: left; font-family: inherit; font-size: 14px; font-weight: 400; line-height: 1.6; box-shadow: none; }
+:is(body, #class-journal) .parent-spotlight-card button.pt-list-item:hover:not(:disabled) { background: #edf4ef; border-color: #dce6df; box-shadow: none; }
+:is(body, #class-journal) .parent-spotlight-card button.pt-list-item:is([aria-current="step"], [aria-pressed="true"]) { color: #184d30; background: #dfede3; font-weight: 700; }
+:is(body, #class-journal) .parent-spotlight-card button.pt-section-item[aria-current="step"] { color: #fff; background: #246b45; border-color: transparent; }
+:is(body, #class-journal) .parent-spotlight-card button.pt-section-item[aria-current="step"]:is(:hover, :focus-visible):not(:disabled) { color: #fff; background: #1b5335; border-color: transparent; }
+:is(body, #class-journal) .parent-spotlight-card .pt-section-steps button.pt-list-item { min-height: 44px; padding: 10px 12px; border: 1px solid #d4e0d8; border-radius: 8px; background: #fff; font-size: 13px; }
+:is(body, #class-journal) .parent-spotlight-card .pt-section-steps button.pt-list-item[aria-current="step"] { color: #184d30; background: #edf4ef; border-color: #6b977b; }
+:is(body, #class-journal) section.parent-spotlight-card h2 { margin: 0 0 12px; color: #183c30; font-size: 20px; line-height: 1.5; font-weight: 750; letter-spacing: normal; }
+:is(body, #class-journal) :is(.parent-spotlight-card, .parent-tour-entry, .parent-tour-paused) :is(button, a):focus-visible { outline: 3px solid #a65d12; outline-offset: 3px; }
+@media (max-width: 640px) {
+  .parent-spotlight-card { width: calc(100% - 24px); padding: 18px; border-radius: 12px; }
+  .parent-spotlight-card .pt-controls { gap: 6px; }
+  .parent-spotlight-card .pt-primary,
+  .parent-spotlight-card .pt-secondary { padding-inline: 12px; }
+  :is(body, #class-journal) .parent-spotlight-card :is(button, a):is(.pt-primary, .pt-secondary) { padding-inline: 12px; }
+  .parent-tour-entry { margin-bottom: 12px; }
+  .parent-tour-paused { right: 12px; bottom: calc(82px + env(safe-area-inset-bottom, 0px)); padding: 12px 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .parent-spotlight-card, .parent-spotlight-shade { scroll-behavior: auto; transition: none; animation: none; }
+}
+
+/* The welcome is one centered group; only its speech bubble and mascot are lit. */
+.parent-spotlight-card.pt-welcome {
+  left: 50%; top: 50%; transform: translate(-50%, -50%);
+  display: flex; align-items: center; gap: 24px;
+  width: 720px; padding: 18px; background: transparent; box-shadow: none;
+  overflow: auto;
+}
+.pt-welcome-mascot { display: block; flex: 0 0 auto; width: 220px; height: 260px; object-fit: contain; }
+.pt-welcome-bubble { position: relative; min-width: 0; padding: 30px; border-radius: 20px; background: #fff; box-shadow: 0 12px 34px rgba(5, 27, 15, .3); }
+.pt-welcome-bubble::before { content: ''; position: absolute; left: -14px; top: 50%; width: 26px; height: 26px; transform: translateY(-50%) rotate(45deg); background: #fff; border-radius: 3px; }
+:is(body, #class-journal) section.parent-spotlight-card.pt-welcome h2 { position: relative; margin: 0; font-size: 24px; line-height: 1.65; }
+.pt-welcome-bubble .pt-controls { margin-top: 24px; }
+@media (max-width: 600px) {
+  .parent-spotlight-card.pt-welcome { flex-direction: column; gap: 20px; padding: 18px; width: 390px; }
+  .pt-welcome-mascot { width: 150px; height: 170px; }
+  .pt-welcome-bubble { padding: 24px; }
+  .pt-welcome-bubble::before { left: 50%; top: -12px; transform: translateX(-50%) rotate(45deg); }
+  :is(body, #class-journal) section.parent-spotlight-card.pt-welcome h2 { font-size: 21px; }
+}
+@media (max-height: 500px) {
+  .parent-spotlight-card.pt-welcome { flex-direction: row; gap: 18px; padding: 16px; }
+  .pt-welcome-mascot { width: clamp(80px, 20vw, 150px); height: min(55dvh, 190px); }
+  .pt-welcome-bubble { padding: 20px; }
+  .pt-welcome-bubble::before { left: -12px; top: 50%; transform: translateY(-50%) rotate(45deg); }
+  :is(body, #class-journal) section.parent-spotlight-card.pt-welcome h2 { font-size: 20px; }
+}
