@@ -71,6 +71,8 @@ test('모의 거래: 금액·빌링 고객·멱등 내용 위조 거부, 실패�
   setWorkspaceScenario('payment-renewal-failed')
   const failed = (await call('/subscriptions')).data.items[0]
   assert.equal(failed.status, 'RENEWAL_FAILED'); assert.equal(failed.renewalRetryCount, 1); assert.ok(failed.graceUntil)
+  const entitlement = (await call(`/children/${childId}/entitlement`)).data
+  assert.equal(entitlement.status, failed.status); assert.equal(entitlement.subscriptionId, failed.subscriptionId); assert.ok(entitlement.graceUntil)
   setWorkspaceScenario('query-fail'); assert.equal((await call('/payments')).status, 503); setWorkspaceScenario('normal')
 })
 test('필수 동의 철회 뒤 거래 조회·갱신 해지는 유지하고 새 구매는 차단', async () => {

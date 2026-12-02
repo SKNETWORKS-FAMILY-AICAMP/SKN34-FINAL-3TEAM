@@ -74,13 +74,16 @@ class AdminMissionControllerTest(@Autowired private val mockMvc: MockMvc) {
     @Test
     fun `목록은 필터를 넘기고 counts가 있는 봉투`() {
         val filter = AdminMissionFilter(MissionStatus.DRAFT, 3, ThinkingType.CREATE, 1, 10)
-        given(service.listForAdmin(filter)).willReturn(AdminMissionPage(listOf(mission), 1, 10, 11, MissionStatus.entries.map { StatusCount(it, 1) }))
+        val counts = MissionStatus.entries.map { StatusCount(it, 1) }
+        val filteredCounts = MissionStatus.entries.map { StatusCount(it, if (it == MissionStatus.DRAFT) 11 else 0) }
+        given(service.listForAdmin(filter)).willReturn(AdminMissionPage(listOf(mission), 1, 10, 11, counts, filteredCounts))
 
         mockMvc.get("/internal/admin/missions?status=DRAFT&grade=3&thinkingType=CREATE&page=1&size=10") { asAdmin() }.andExpect {
             status { isOk() }
             jsonPath("$.items[0].missionId") { value(missionId.toString()) }
             jsonPath("$.totalElements") { value(11) }
             jsonPath("$.counts.length()") { value(4) }
+            jsonPath("$.filteredCounts[?(@.status == 'DRAFT')].count") { value(listOf(11)) }
         }
     }
 

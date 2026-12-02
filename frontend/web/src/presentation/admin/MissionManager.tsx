@@ -111,7 +111,7 @@ export function MissionManager() {
       <QueryFeedback query={q} />
       {q.data && !q.error && (
         <>
-          <p>{q.data.counts.map((c) => `${missionLabels[c.status]} ${c.count}개`).join(' · ')}</p>
+          <p>{q.data.filteredCounts ? '현재 필터의 전체 결과' : '전체 미션 기준'} · {(q.data.filteredCounts ?? q.data.counts).map((c) => `${missionLabels[c.status]} ${c.count}개`).join(' · ')}</p>
           <div className="ws-stack ad-resource-list">
             {!q.data.items.length && <p>조건에 맞는 미션이 없습니다.</p>}
             {q.data.items.map((m) => (

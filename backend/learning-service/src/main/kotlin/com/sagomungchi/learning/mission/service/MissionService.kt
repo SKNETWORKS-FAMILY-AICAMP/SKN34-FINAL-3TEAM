@@ -102,16 +102,18 @@ class MissionService(
 
     // ===== 관리자 미션 (class-diagram 4.1, state-diagram 3.1, #145). 쓰기는 미션 행을 잠가 같은 미션 요청을 차례로 =====
 
-    /** 목록: 현재 버전 기준 필터, sort_order 순. counts는 필터·페이지와 무관한 전체 상태별 건수(없는 상태는 0) */
+    /** 현재 버전 기준으로 필터링한다. filteredCounts와 totalElements는 같은 집계에서 구한다. */
     @Transactional(readOnly = true)
     fun listForAdmin(filter: AdminMissionFilter): AdminMissionPage {
         val counts = missionRepository.countByStatus().associate { it.status to it.count }
+        val filtered = missionRepository.countFilteredByStatus(filter).associate { it.status to it.count }
         return AdminMissionPage(
             items = missionRepository.findIds(filter).map(::adminMission),
             page = filter.page,
             size = filter.size,
-            totalElements = missionRepository.count(filter),
+            totalElements = filtered.values.sum(),
             counts = MissionStatus.entries.map { StatusCount(it, counts[it] ?: 0) },
+            filteredCounts = MissionStatus.entries.map { StatusCount(it, filtered[it] ?: 0) },
         )
     }
 

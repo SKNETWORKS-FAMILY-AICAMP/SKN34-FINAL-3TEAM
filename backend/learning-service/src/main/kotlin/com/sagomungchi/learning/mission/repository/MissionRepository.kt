@@ -70,7 +70,7 @@ class MissionRepository(
     /** 필터에 맞는 미션 ID, sort_order 순 한 페이지 */
     fun findIds(filter: AdminMissionFilter): List<UUID> = adminMapper.findMissionIds(filter, filter.page.toLong() * filter.size)
 
-    fun count(filter: AdminMissionFilter): Long = adminMapper.countMissions(filter)
+    fun countFilteredByStatus(filter: AdminMissionFilter): List<StatusCount> = adminMapper.countFilteredByStatus(filter)
 
     /** 필터와 무관한 전체 상태별 건수(행이 있는 상태만) */
     fun countByStatus(): List<StatusCount> = adminMapper.countByStatus()

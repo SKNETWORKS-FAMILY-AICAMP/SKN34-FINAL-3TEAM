@@ -81,13 +81,14 @@ data class AdminReview(
     val createdAt: Instant,
 )
 
-/** 목록 (api-spec 1.1 봉투 + counts). counts는 페이지·필터와 무관한 전체 상태별 건수(core overview가 현재 미션 상태로 씀) */
+/** counts는 전체 상태별 건수, filteredCounts는 페이지 범위와 무관한 목록 필터의 상태별 건수. */
 data class AdminMissionPage(
     val items: List<AdminMission>,
     val page: Int,
     val size: Int,
     val totalElements: Long,
     val counts: List<StatusCount>,
+    val filteredCounts: List<StatusCount>,
 )
 
 data class StatusCount(val status: MissionStatus, val count: Long)

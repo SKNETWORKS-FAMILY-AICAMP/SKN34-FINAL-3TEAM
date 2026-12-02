@@ -319,9 +319,11 @@ export const adminHandlers = [
           (!q.get('grade') || (v.gradeMin <= Number(q.get('grade')) && v.gradeMax >= Number(q.get('grade')))) &&
           (!q.get('thinkingType') || v.thinkingType === q.get('thinkingType'))
       })
+      const countByStatus = (items: typeof missions) => (['DRAFT', 'REVIEW_REQUIRED', 'PUBLISHED', 'UNPUBLISHED'] as const).map(
+        status => ({ status, count: items.filter(m => m.status === status).length }),
+      )
       return { items: rows.slice(index * size, (index + 1) * size), page: index, size, totalElements: rows.length,
-        counts: (['DRAFT', 'REVIEW_REQUIRED', 'PUBLISHED', 'UNPUBLISHED'] as const).map(
-          (status) => ({ status, count: mode === 'empty' ? 0 : missions.filter((m) => m.status === status).length })),
+        counts: countByStatus(mode === 'empty' ? [] : missions), filteredCounts: countByStatus(rows),
       }
     }),
   ),
