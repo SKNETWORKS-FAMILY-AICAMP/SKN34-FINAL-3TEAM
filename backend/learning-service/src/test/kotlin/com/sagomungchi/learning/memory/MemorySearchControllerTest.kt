@@ -4,6 +4,7 @@ import com.sagomungchi.learning._common.config.AppProperties
 import com.sagomungchi.learning._common.exception.BusinessException
 import com.sagomungchi.learning.memory.controller.MemorySearchController
 import com.sagomungchi.learning.memory.service.*
+import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.Test
 import org.mockito.BDDMockito.given
 import org.mockito.Mockito.verifyNoInteractions
@@ -17,6 +18,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockHttpServletRequestDsl
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
+import java.time.LocalDate
 import java.util.UUID
 
 @WebMvcTest(MemorySearchController::class)
@@ -30,11 +32,12 @@ class MemorySearchControllerTest(@Autowired private val mvc: MockMvc) {
         header("X-Internal-Token","test-token");header("X-User-Role","STUDENT");header("X-Student-Scope",scope.toString())
         contentType=MediaType.APPLICATION_JSON
     }
-    @Test fun `세 가지 상태와 cards 응답 계약`() {
+    @Test fun `기간 없이 검색한 세 가지 상태는 period를 null로 반환`() {
         for(state in listOf("NO_RECORDS","NO_RESULTS","RESULTS")) {
             given(service.search(student,"동물")).willReturn(MemorySearchResult(state))
             mvc.post(url) { auth();content="""{"query":" 동물 "}""" }.andExpect {
                 status { isOk() };jsonPath("$.state") { value(state) };jsonPath("$.cards") { isArray() }
+                jsonPath("$.period") { value(nullValue()) }
             }
         }
     }
@@ -59,13 +62,16 @@ class MemorySearchControllerTest(@Autowired private val mvc: MockMvc) {
 
     @Test fun `검색 카드의 날짜 식별자 인용 점수 직렬화`() {
         val theme=UUID.randomUUID();val mission=UUID.randomUUID();val attempt=UUID.randomUUID()
+        val period = MemorySearchPeriod(LocalDate.parse("2026-11-02"), LocalDate.parse("2026-11-09"))
         given(service.search(student,"동물")).willReturn(MemorySearchResult("RESULTS",listOf(
-            MemoryCard(theme,java.time.LocalDate.parse("2026-11-02"),"동물 이야기",null,
-                listOf(MemoryMission(mission,"집 만들기",attempt,"동물을 도와요")),0.75))))
+            MemoryCard(theme,period.from,"동물 이야기",null,
+                listOf(MemoryMission(mission,"집 만들기",attempt,"동물을 도와요")),0.75)), period))
         val response=mvc.post(url) { auth();content="""{"query":"동물"}""" }.andExpect {
             status { isOk() };jsonPath("$.cards[0].weekStart") { value("2026-11-02") }
             jsonPath("$.cards[0].missions[0].attemptId") { value(attempt.toString()) }
             jsonPath("$.cards[0].score") { value(0.75) }
+            jsonPath("$.period.from") { value("2026-11-02") }
+            jsonPath("$.period.to") { value("2026-11-09") }
         }.andReturn().response.contentAsString
         System.getenv("MEMORY_CONTRACT_OUTPUT")?.let { java.io.File(it).writeText(response) }
     }
