@@ -285,16 +285,26 @@ async function sidebarLook(page: Page) {
       profile: style('.ad-sidebar-profile', ['border-top-color']),
     }
   })
-  const location = await page.locator('.ad-location').evaluate(el => [el.querySelector('span')?.textContent, getComputedStyle(el).fontSize])
-  return { look, location, logo: await page.locator('#admin-navigation .ad-brand .app-brand').count() }
+  const header = await page.locator('.ad-topbar').boundingBox()
+  return { look, header: { x: header!.x, height: header!.height }, logo: await page.locator('#admin-navigation .ad-brand .app-brand').count() }
 }
 
-test('주간 테마 검수 화면도 다른 관리자 화면과 같은 사이드바와 위치 표시를 쓴다 @responsive', async ({ page }) => {
+test('주간 테마 목록과 상세에서 관리자 메뉴 위치를 유지하고 상단 경로로 홈에 돌아간다 @responsive', async ({ page }) => {
   await login(page)
   const home = await sidebarLook(page)
   expect(home.logo).toBe(1)
-  expect(home.location[0]).toBe('워크스페이스')
+  expect(home.look.brand).not.toContain('admin')
   await page.locator('#admin-navigation').getByRole('link', { name: '주간 테마 검수', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/theme-drafts/)
   expect(await sidebarLook(page)).toEqual(home)
+  const closeMenu = page.getByRole('button', { name: '메뉴 닫기', exact: true })
+  if (await closeMenu.isVisible()) await closeMenu.click()
+  await page.getByLabel('검수 상태 선택').selectOption('review')
+  await page.getByRole('link', { name: /상세 열기$/ }).first().click()
+  await expect(page.locator('.rv-detail h1')).toBeVisible()
+  expect(await sidebarLook(page)).toEqual(home)
+  if (await closeMenu.isVisible()) await closeMenu.click()
+  await page.getByRole('link', { name: '워크스페이스', exact: true }).click()
+  await expect(page).toHaveURL(/\/admin\/home$/)
+  await expect(page.getByRole('heading', { name: '운영 요약', exact: true })).toBeVisible()
 })

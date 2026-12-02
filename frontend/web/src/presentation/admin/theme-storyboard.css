@@ -12,16 +12,8 @@
   font-family: "Pretendard", "Inter", "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   line-height: 1.5;
 }
-#class-journal:has(> .admin-shell .rv-detail) { max-width: none; }
-#class-journal .admin-shell:has(.rv-detail) { background: #f5f7f9; }
-#class-journal .admin-shell:has(.rv-detail) .ad-sidebar { background: #182c39; }
-#class-journal .admin-shell:has(.rv-detail) .ad-sidebar nav a[aria-current="page"] { background: #324b57; color: white; box-shadow: inset 3px 0 #b9e6d6; }
 #class-journal .admin-shell:has(.rv-detail) .ad-main { max-width: none; padding: 33px clamp(20px, 3vw, 52px) 52px; }
-@media (min-width: 1171px) {
-  #class-journal .admin-shell:has(.rv-detail) { grid-template-columns: 216px minmax(0, 1fr); grid-template-rows: 62px 1fr; }
-}
 @media (min-width: 851px) and (max-width: 1170px) {
-  #class-journal .admin-shell:has(.rv-detail) { grid-template-columns: 180px minmax(0, 1fr); }
   #class-journal .admin-shell:has(.rv-detail) .ad-main { padding: 27px 22px 44px; }
 }
 .rv-detail .rv-crumb, .rv-detail .rv-meta, .rv-detail .rv-meta span,

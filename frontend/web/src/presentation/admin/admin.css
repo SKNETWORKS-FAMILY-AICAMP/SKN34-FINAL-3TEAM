@@ -48,7 +48,6 @@ body:has(.admin-shell){background:#f3f7f4}
 #class-journal .admin-shell small{font-size:12px;color:var(--cj-muted)}
 #class-journal .ad-topbar{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--cj-line);padding:0 24px;gap:20px;background:#fff}
 #class-journal .ad-brand{display:flex;gap:12px;align-items:center;font-size:19px;font-weight:700;letter-spacing:-.05em;white-space:nowrap}
-#class-journal .ad-brand .ad-brand-context{font-size:12px;font-weight:400;color:var(--cj-muted);border-left:1px solid #ddd;padding-left:12px;letter-spacing:0}
 #class-journal .ad-account{display:flex;gap:15px;align-items:center;font-size:12px;color:var(--cj-muted)}
 #class-journal .ad-sidebar{border-right:1px solid var(--cj-line);padding:15px 12px;display:flex;flex-direction:column;justify-content:space-between;min-height:calc(100vh - 64px)}
 #class-journal .ad-sidebar nav a{display:block;padding:8px 12px;margin:2px 0;border-radius:4px;font-size:14px}
@@ -155,7 +154,6 @@ body:has(.admin-shell){background:#f3f7f4}
 @media(pointer:coarse){#class-journal .admin-shell :is(button,.cj-secondary){min-height:44px}}
 @media(max-width:850px){
   #class-journal .ad-topbar{height:auto;min-height:56px;flex-wrap:wrap;gap:8px;padding:6px 16px}
-  #class-journal .ad-brand .ad-brand-context{display:none}
   #class-journal .ad-account{gap:6px;flex:0 0 auto;margin-left:auto}
   #class-journal .admin-shell .ad-account>button{white-space:nowrap;flex-shrink:0;min-height:44px}
 }

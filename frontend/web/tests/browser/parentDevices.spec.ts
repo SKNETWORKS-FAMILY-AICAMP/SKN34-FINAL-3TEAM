@@ -38,7 +38,17 @@ test('device settings share family portraits and preserve PIN and pairing target
   await page.screenshot({ path: info.outputPath('devices-pin.png') })
   await page.keyboard.press('Escape')
   await expect(page.locator('.device-child-list').getByText('PIN 설정 완료')).toBeVisible()
-  await page.getByRole('button', { name: '기기 연결', exact: true }).click()
+  const connect = page.getByRole('button', { name: '기기 연결', exact: true })
+  const contentFits = await connect.evaluate(button => {
+    const range = document.createRange()
+    range.selectNodeContents(button)
+    const content = range.getBoundingClientRect()
+    const bounds = button.getBoundingClientRect()
+    return content.left > bounds.left && content.right < bounds.right
+      && content.top > bounds.top && content.bottom < bounds.bottom
+  })
+  expect(contentFits).toBe(true)
+  await connect.click()
   dialog = page.getByRole('dialog', { name: '새 학습 기기 연결' })
   await dialog.getByRole('checkbox', { name: /도윤/ }).uncheck()
   const pairingRequest = page.waitForRequest(r => r.url().endsWith('/student-devices/pairings') && r.method() === 'POST')
@@ -49,6 +59,24 @@ test('device settings share family portraits and preserve PIN and pairing target
   await dialog.getByRole('link', { name: '등록 화면 열기' }).scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('devices-pairing-code.png') })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
+})
+
+test('서비스 소개는 새 탭에 열리고 학부모의 현재 화면을 유지한다 @responsive', async ({ page }) => {
+  await login(page)
+  await page.goto('/parent/devices?childId=demo-seoyun')
+  await expect(page.getByRole('heading', { name: '기기 및 PIN', exact: true })).toBeVisible()
+  const parentUrl = page.url()
+  const menu = page.getByRole('button', { name: '학부모 메뉴 열기' })
+  if (await menu.isVisible()) await menu.click()
+  const introduction = page.getByRole('link', { name: '서비스 소개', exact: true })
+  await expect(introduction).toHaveAttribute('rel', /\bnoopener\b/)
+  const opened = page.waitForEvent('popup')
+  await introduction.click()
+  const landing = await opened
+  await expect(landing).toHaveURL(new URL('/', parentUrl).href)
+  expect(await landing.evaluate(() => window.opener)).toBeNull()
+  await landing.close()
+  await expect(page).toHaveURL(parentUrl)
 })
 
 test('device management shows server records and requires explicit revoke confirmation @responsive', async ({ page }, info) => {
