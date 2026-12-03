@@ -14,7 +14,7 @@ export function DailyReportSummary({ report, highlighted, onOpenActivities }: {
   const count = (value: number | null) => value === null ? <span className="daily-unavailable">확인할 수 없음</span> : <><strong>{value}</strong><span>개</span></>
   const activity = (index: number) => {
     const p = problems[index]
-    const judgment = dailyJudgments.find(j => j.key === (p.judgment ?? 'UNKNOWN'))!
+    const judgment = dailyJudgments.find(j => j.key === p.judgment) ?? dailyJudgments[4]
     return <li key={`${p.attemptId ?? p.missionId}-${index}`}>
       <button className="daily-activity" onClick={() => onOpenActivities({ indices: [index], direct: true })}>
         <span className="daily-activity-copy"><strong>{p.title}</strong><small>{p.context === 'EXTRA' ? '추가 문제' : p.context === 'THEME_REVIEW' ? '되돌아보기 다시 풀기' : p.context === 'THEME_DAY' ? '주간 테마 오늘 문제' : '학습 활동'}</small></span>
@@ -51,7 +51,7 @@ export function DailyReportSummary({ report, highlighted, onOpenActivities }: {
     {summary.total === 0 ? <div className="daily-summary-empty"><BookOpen size={26} aria-hidden="true" /><h4>이날은 완료한 활동이 없어요.</h4></div> : !summary.available ? <p className="daily-summary-empty">이 리포트에는 문제별 상세 기록이 없어 추가 요약을 표시할 수 없어요.</p> : <div className="daily-summary-panels">
       <section className="daily-summary-card daily-review" aria-label="다시 살펴볼 활동">
         <header><h4><RotateCcw size={17} aria-hidden="true" />다시 살펴볼 활동</h4><span className="daily-panel-count">{summary.reviewIndices.length}개</span></header>
-        {summary.reviewIndices.length ? <><ul className="daily-activity-list">{summary.reviewIndices.slice(0, 3).map(activity)}</ul>{summary.reviewIndices.length > 3 && <button className="daily-text-button" onClick={() => onOpenActivities({ indices: summary.reviewIndices, label: '다시 생각해 보기' })}>전체 {summary.reviewIndices.length}개 보기<ChevronRight size={14} aria-hidden="true" /></button>}</> : <p className="daily-empty-copy">다시 생각해 볼 활동이 없어요.</p>}
+        {summary.reviewIndices.length ? <><ul className="daily-activity-list">{summary.reviewIndices.slice(0, 3).map(activity)}</ul>{summary.reviewIndices.length > 3 && <button className="daily-text-button" onClick={() => onOpenActivities({ indices: summary.reviewIndices, label: '다시 생각하기' })}>전체 {summary.reviewIndices.length}개 보기<ChevronRight size={14} aria-hidden="true" /></button>}</> : <p className="daily-empty-copy">다시 생각해 볼 활동이 없어요.</p>}
       </section>
       <section className="daily-summary-card daily-elements" aria-label="오늘 확인된 생각 요소">
         <header><h4><Sparkles size={17} aria-hidden="true" />오늘 확인된 생각 요소</h4></header>

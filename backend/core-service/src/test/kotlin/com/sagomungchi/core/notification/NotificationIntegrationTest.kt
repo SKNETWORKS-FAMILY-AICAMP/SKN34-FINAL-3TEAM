@@ -79,10 +79,16 @@ class NotificationIntegrationTest : IntegrationTestSupport() {
         val event = event(id, student)
         lifecycle.apply(event); lifecycle.apply(event); lifecycle.apply(event.copy(eventId=UUID.randomUUID()))
         assertEquals(1, count(user))
-        lifecycle.apply(event(job(student), student, true))
+        val failed = event(job(student), student, true)
+        lifecycle.apply(failed)
         assertEquals(setOf("REPORT_COMPLETED", "REPORT_FAILED"), jdbc.queryForList("SELECT type FROM notification WHERE user_id=?", String::class.java, user).toSet())
         assertEquals(2, jdbc.queryForObject("SELECT count(*) FROM notification WHERE user_id=? AND status='COMPLETED'", Int::class.java, user))
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM notification WHERE user_id=? AND type='REPORT_FAILED' AND title NOT LIKE '%완성%'", Int::class.java, user))
+        // A failed notification selects its own report even when a completed report already exists.
+        for (outcome in listOf(event, failed)) {
+            assertEquals("/parent/report?childId=$student&reportId=${outcome.reportId}", jdbc.queryForObject(
+                "SELECT link FROM notification WHERE user_id=? AND source_event_id=?", String::class.java, user, outcome.eventId))
+        }
     }
 
     @Test fun `opt out independently suppresses failure and excludes unlinked or withdrawn recipients`() {

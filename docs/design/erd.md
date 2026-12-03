@@ -372,13 +372,16 @@ erDiagram
     jsonb metrics "NULL 허용 · Metric[]"
     jsonb verification "NULL 허용 · numbersMatched, quotesMatched"
     int record_count "NULL 허용"
-    varchar prompt_version "NULL 허용"
-    varchar model_version "NULL 허용"
+    varchar prompt_version "NULL 허용 · ai result versions.prompt"
+    varchar model_version "NULL 허용 · ai result versions.model"
     varchar failure_code "NULL 허용"
     int retry_count
     varchar trace_id "NULL 허용"
     timestamptz created_at
     timestamptz completed_at "NULL 허용"
+    boolean feedback_requested "평가 질문 표본 여부 · 기본 false"
+    varchar rating "NULL 허용 · CHECK[GOOD|BAD]"
+    timestamptz rated_at "NULL 허용 · rating과 함께"
   }
   message_evidence {
     uuid id PK
@@ -465,6 +468,8 @@ erDiagram
 ### 3.2.1 분석 대화 저장 규칙 (#41)
 
 기존 conversation/message/evidence 스키마를 사용하며 마이그레이션을 추가하지 않는다. retry_count를 실행 세대 fencing 값으로 사용하고 실패/취소는 UPDATE만 수행한다. clarification은 COMPLETED(답변 NULL), delta는 미저장이다. 한도는 `payment_premium_usage`의 `CONVERSATION`·`RESERVED/USED` 행 KST 일자 집계다(#225, 마이그레이션 없음, 기존 `ix_payment_usage_refund` 인덱스 사용). [계약](../report/core-gateway.md#5-분석-대화-계약-41167).
+
+답변 평가(V62, #1161, 에픽 #1160): 완료 저장 때 `source`가 `LLM`·`LLM_RETRY`인 답변만 `app.analysis.rating-sample-rate`(기본 0.2) 확률로 `feedback_requested = true`로 정한다. 규칙 응답(`TEMPLATE`)·범위 확인·실패는 항상 false이고, 실패 뒤 재시도는 완료 때 다시 정한다. 같은 저장에서 ai `result.versions`의 프롬프트·모델 버전을 `prompt_version`·`model_version`에 남긴다(버전별 만족도 비교용, 없으면 NULL). `rating`(`GOOD`·`BAD`)·`rated_at`은 평가 저장 API가 채우고 다시 보내면 덮어쓴다(이력 없음). `ck_conversation_message_rating`이 값을, `ck_conversation_message_rating_requested`가 "평가는 요청한 메시지에만, 시각과 함께"를 지킨다. `feedback_requested`의 기본값 false는 묻지 않는 쪽으로 닫힌 값이라 기본값 금지 규칙의 예외다(V62 이전 메시지·평가 칸을 모르는 삽입 경로는 평가 질문 없음). 학부모·학생 ID와 원문은 평가 칸에 따로 두지 않는다.
 
 ### 3.2.2 REPORT 재처리 관계 (#47)
 
@@ -1482,7 +1487,7 @@ erDiagram
 - 부분 UK `(grade, week_start) WHERE status = 'PUBLISHED'` → 학년·주당 게시 1개. `weekly_theme_version` UK `(theme_id, version)`, `weekly_theme_day` UK `(theme_version_id, mission_id)`
 - V26은 최종 게시 시 각 요일의 `mission_version_id`와 `rubric_version_id`를 해당 미션의 게시 버전으로 고정한다. 두 칸은 함께 채우거나 함께 비워야 한다(CHECK). 마이그레이션 시점에 게시 중인 테마의 요일은 당시 미션의 두 게시 버전이 모두 있으면 채운다. 같은 미션이 이후 다른 주에 쓰여도 이미 고정된 문제와 기준표는 유지된다.
 - 학년·주는 테마 행에 두고 버전에 두지 않음(게시 중 변경 409). 다섯 생각 유형 1개씩·게시 미션·그 학년을 포함하는 미션 학년 범위는 게시 검사(DB 제약 아님, FN-ADM-22)
-- 이번 주 테마 = 그 주 게시본, 없으면 그 주 이전 최근 게시본(재사용). 요일 상태는 날짜로 계산해 저장하지 않음(state-diagram 3.2.1)
+- 이번 주 테마 = 그 주 게시본, 없으면 그 주 이전 최근 게시본(재사용). 학생이 그 주에 다른 학년 테마로 테마 시도를 시작했으면(학년 변경) 그 시도의 `theme_id`(마지막 `THEME_DAY` 시도)를 그 주 끝까지 쓰고, 그 시도의 `grade`는 그 테마 학년(#1178). 요일 상태는 날짜로 계산해 저장하지 않음(state-diagram 3.2.1)
 - `theme_review_view`는 학생·주당 1행(`ON CONFLICT DO NOTHING`)으로 되돌아보기 열람 멱등. 학생 삭제 때 함께 물리 삭제(4.3)
 - 학년별 테마(#438): `grade`(`G3`~`G6`), 학년 기준 부분 UK·인덱스. V15~V16이 옛 학년군 `grade_band`를 학년마다 같은 내용으로 복사해 옮겼다(`G3_4` → `G3`·`G4`, `G5_6` → `G5`·`G6`, 8장). 기존 시도·열람 기록의 `theme_id`는 원래 행(`G3`·`G5`)을 가리킨 채 두며, 요일 상태·완주는 미션 ID로 맞추므로 결과가 같다. 중학생은 `G6` 테마를 받는다(P26)
 - 이야기·이미지·영상·정답 구조(#438, 기준안): 버전 칸이라 테마 새 버전을 만들 때 요일 칸(`clue`·`rules_out`·`dialogue`·`hint_spots`·`video_uri`)과 함께 복사한다. 모두 NULL 허용이라 사람이 쓴 테마는 비워도 된다. `*_uri`는 ai가 올린 S3 키(`theme-drafts/{실행 ID}/{장면}`)이고 학생·관리자 응답의 URL은 learning이 단기 presigned URL로 만든다. `candidates`는 후보 이름 배열, `rules_out`은 그날 단서로 빠지는 후보 이름 배열(빈 배열 허용)이며, 저장 때 정답 논리(정답은 후보 안이고 어떤 날에도 빠지지 않음, 틀린 후보는 적어도 한 날 빠짐, `rules_out`은 후보 안)를 앱이 검사한다(DB 제약 아님). `hint_spots` 각 항목은 그날 미션 기준표의 생각 열기 순번 `seq`와 그림 기준 0~100% 좌표 `x`·`y`

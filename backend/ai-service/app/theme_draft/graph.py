@@ -25,7 +25,12 @@ START → retrieve(#470 자리) → plan_theme → check_theme
 """
 
 import copy
+import functools
+import logging
+import time
+from collections.abc import Awaitable, Callable
 from functools import lru_cache
+from typing import Any
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
@@ -51,6 +56,47 @@ from app.theme_draft.nodes.plan import (
 from app.theme_draft.nodes.review import review_story
 from app.theme_draft.nodes.video import generate_videos
 from app.theme_draft.regen import restore
+
+logger = logging.getLogger(__name__)
+
+Node = Callable[[Any, Runtime[ThemeContext]], Awaitable[ThemeState]]
+
+
+def logged(name: str, fn: Node) -> Node:
+    """단계 시작·끝 INFO 로그(#1169, 운영에서 단계별 시각 대조).
+
+    실행 ID·단계·요일·걸린 시간만 남기고 프롬프트·생성 글·비밀값은 넣지 않는다.
+    functools.wraps로 원래 입력 형식(Send 페이로드)을 그대로 둔다.
+    """
+
+    @functools.wraps(fn)
+    async def node(state: Any, runtime: Runtime[ThemeContext]) -> ThemeState:
+        run_id = runtime.context.run_id
+        day = state.get("day") if isinstance(state, dict) else None
+        started = time.monotonic()
+        logger.info("theme stage start run=%s stage=%s day=%s", run_id, name, day)
+        try:
+            result = await fn(state, runtime)
+        except BaseException as exc:
+            logger.warning(
+                "theme stage error run=%s stage=%s day=%s elapsed=%.1fs error=%s",
+                run_id,
+                name,
+                day,
+                time.monotonic() - started,
+                type(exc).__name__,
+            )
+            raise
+        logger.info(
+            "theme stage end run=%s stage=%s day=%s elapsed=%.1fs",
+            run_id,
+            name,
+            day,
+            time.monotonic() - started,
+        )
+        return result
+
+    return node
 
 
 def start(state: ThemeState) -> str:
@@ -193,21 +239,21 @@ def after_images(state: ThemeState) -> str:
 @lru_cache
 def build_graph() -> CompiledStateGraph:
     graph = StateGraph(ThemeState, context_schema=ThemeContext)
-    graph.add_node("restore", restore)
-    graph.add_node("retrieve", retrieve)
-    graph.add_node("plan_theme", plan_theme)
-    graph.add_node("check_theme", check_theme_node)
-    graph.add_node("fix_theme", fix_theme)
-    graph.add_node("pick_days", pick_days)
-    graph.add_node("generate_mission", generate_mission)
-    graph.add_node("missions_done", missions_done)
-    graph.add_node("generate_dialogue", generate_dialogue)
-    graph.add_node("review_story", review_story)
-    graph.add_node("fix_clues", fix_clues)
-    graph.add_node("fix_follow", fix_follow)
-    graph.add_node("generate_images", generate_images)
-    graph.add_node("generate_videos", generate_videos)
-    graph.add_node("generate_motion", generate_motion)
+    graph.add_node("restore", logged("restore", restore))
+    graph.add_node("retrieve", logged("retrieve", retrieve))
+    graph.add_node("plan_theme", logged("plan_theme", plan_theme))
+    graph.add_node("check_theme", logged("check_theme", check_theme_node))
+    graph.add_node("fix_theme", logged("fix_theme", fix_theme))
+    graph.add_node("pick_days", logged("pick_days", pick_days))
+    graph.add_node("generate_mission", logged("generate_mission", generate_mission))
+    graph.add_node("missions_done", logged("missions_done", missions_done))
+    graph.add_node("generate_dialogue", logged("generate_dialogue", generate_dialogue))
+    graph.add_node("review_story", logged("review_story", review_story))
+    graph.add_node("fix_clues", logged("fix_clues", fix_clues))
+    graph.add_node("fix_follow", logged("fix_follow", fix_follow))
+    graph.add_node("generate_images", logged("generate_images", generate_images))
+    graph.add_node("generate_videos", logged("generate_videos", generate_videos))
+    graph.add_node("generate_motion", logged("generate_motion", generate_motion))
 
     graph.add_conditional_edges(START, start, ["restore", "retrieve"])
     graph.add_conditional_edges(

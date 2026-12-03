@@ -7,6 +7,35 @@ async function login(page: Page) {
   await expect(page).toHaveURL(/parent\/journal/)
 }
 
+test('#1180: 거래 목록에 없는 자녀 이용권을 학습 현황과 결제 화면에서 함께 표시한다 @responsive', async ({ page }) => {
+  await page.addInitScript(() => {
+    const fetchApi = window.fetch.bind(window)
+    window.fetch = async (input, init) => {
+      const path = new URL(input instanceof Request ? input.url : String(input), location.href).pathname
+      if (path === '/api/v1/subscriptions') return Response.json({ items: [] })
+      const response = await fetchApi(input, init)
+      if (path !== '/api/v1/children/demo-seoyun/entitlement' || !response.ok) return response
+      const entitlement = await response.json()
+      return Response.json({ ...entitlement, product: { ...entitlement.product, name: '프리미엄 (사용자 테스트)' } })
+    }
+  })
+  await login(page)
+  await page.goto('/parent/journal?childId=demo-seoyun')
+  await expect(page.getByText('이용권에 리포트 요약·근거 인용이 포함됩니다.', { exact: true })).toBeVisible()
+
+  await page.goto('/parent/billing?childId=demo-seoyun')
+  const current = page.getByRole('region', { name: '현재 구독', exact: true })
+  await expect(current.getByRole('heading', { name: '프리미엄 (사용자 테스트) · 이용 중', exact: true })).toBeVisible()
+  await expect(current.getByText('이 자녀의 구독이 없습니다.', { exact: false })).toHaveCount(0)
+  await expect(current.getByText('결제수단·자동 갱신 관리')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: '현재 이용권 확인', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '결제수단 선택', exact: true })).toHaveCount(0)
+
+  await page.goto('/parent/billing?childId=demo-doyun')
+  await expect(current.getByRole('heading', { name: /무료 이용권/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: '결제수단 선택', exact: true })).toBeEnabled()
+})
+
 test('premium stays visible and change previews never create purchases @responsive', async ({ page }, info) => {
   const mutations: string[] = []
   page.on('request', request => {

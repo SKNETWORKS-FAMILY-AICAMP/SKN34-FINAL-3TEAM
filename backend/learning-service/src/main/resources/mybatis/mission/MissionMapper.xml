@@ -74,6 +74,7 @@
             <arg column="mission_id" javaType="java.util.UUID"/>
             <arg column="id" javaType="java.util.UUID"/>
             <arg column="status" javaType="com.sagomungchi.learning.mission.domain.ProgressStatus"/>
+            <arg column="has_completed" javaType="_boolean"/>
         </constructor>
     </resultMap>
 
@@ -146,7 +147,9 @@
     </select>
 
     <select id="findLatestAttempts" resultMap="attempt">
-        SELECT DISTINCT ON (mission_id) mission_id, id, status
+        <!-- has_completed: 그 미션을 한 번이라도 학습 완료함(커뮤니티 열람 조건 hasCompleted와 같은 기준, #1178) -->
+        SELECT DISTINCT ON (mission_id) mission_id, id, status,
+               bool_or(status = 'COMPLETED') OVER (PARTITION BY mission_id) AS has_completed
         FROM attempt
         WHERE student_id = #{studentId}
         ORDER BY mission_id, started_at DESC

@@ -232,6 +232,7 @@ export function createDemoGateway({ premium = (childId: string) => childId === '
         ...m,
         status: latest?.status ?? 'NOT_STARTED',
         attemptId: latest?.attemptId,
+        hasCompleted: rows.some((a) => a.status === 'COMPLETED'),
         position: i + 1,
         total: all.length,
       }

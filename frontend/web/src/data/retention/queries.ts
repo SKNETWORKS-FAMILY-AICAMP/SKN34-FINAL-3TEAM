@@ -1,6 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { InfiniteData } from '@tanstack/react-query'
 import { retentionApi } from './api.ts'
-import type { DecorSpot, DecorSurface, FrameSlot, LookItem, Points, Reaction, StoryKind } from '../../domain/retention.ts'
+import type { DecorSpot, DecorSurface, FrameSlot, LookItem, PointEvent, Points, Reaction, StoryKind } from '../../domain/retention.ts'
 
 // ---------- 내 방 추억의 벽·추억 앨범 (2.12, P27) ----------
 export const useFrameSlots = (childId: string | undefined) =>
@@ -49,6 +50,34 @@ const quiet = { retry: false } as const
 
 export const useMyPoints = (childId: string | undefined, page = 0) =>
   useQuery({ queryKey: ['points', childId, page], queryFn: ({ signal }) => retentionApi.myPoints(signal, page), enabled: !!childId, ...quiet })
+/**
+ * 받은 원장 쪽을 최신순 한 줄로 펼친다. 원장은 앞(최신)에만 쌓이므로, 앞 쪽을 받은 뒤 새 적립·사용이 d건 생기면
+ * 다음 쪽의 첫 d줄은 앞 쪽 끝과 같은 거래다(쪽 경계 밀림). 쪽마다 받은 시점의 totalElements 차이만큼 앞줄을 빼서 겹치지 않게 한다.
+ * 잔액·전체 수는 가장 뒤에 받은 쪽 값.
+ */
+export function mergePointPages(pages: Points[]): { balance: number; items: PointEvent[]; totalElements: number } {
+  const items: PointEvent[] = []
+  pages.forEach((page, i) => {
+    const shifted = i === 0 ? 0 : Math.max(0, page.totalElements - pages[i - 1].totalElements)
+    items.push(...page.items.slice(shifted))
+  })
+  const last = pages.at(-1)
+  return { balance: last?.balance ?? 0, items, totalElements: last?.totalElements ?? 0 }
+}
+/** 내 포인트 화면의 원장(#1188): 받은 쪽과 다음 쪽 조회·재조회는 이 훅이 맡고, 화면은 펼친 줄 수만 가진다 */
+export const useMyPointLedger = (childId: string | undefined) =>
+  useInfiniteQuery({
+    queryKey: ['points', childId, 'ledger'],
+    queryFn: ({ signal, pageParam }) => retentionApi.myPoints(signal, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (last: Points) => ((last.page + 1) * last.size < last.totalElements ? last.page + 1 : undefined),
+    select: (data) => mergePointPages(data.pages),
+    enabled: !!childId,
+    ...quiet,
+  })
+/** 서버가 확정한 잔액을 한 쪽 조회(Points)와 원장(쪽 묶음) 캐시 모두에 반영 */
+const withBalance = (balance: number) => (before: Points | InfiniteData<Points> | undefined) =>
+  !before ? before : 'pages' in before ? { ...before, pages: before.pages.map((p) => ({ ...p, balance })) } : { ...before, balance }
 export const useChildPoints = (childId: string | undefined, page = 0) =>
   useQuery({
     queryKey: ['parent', 'points', childId, page],
@@ -66,7 +95,7 @@ export function useUnlock(childId: string | undefined) {
     mutationFn: ({ itemKey, key }: { itemKey: string; key: string }) => retentionApi.unlock(itemKey, key),
     onSuccess: (result) => {
       // 차감액을 추측하지 않고 서버가 확정한 잔액·해금만 반영한다.
-      cache.setQueriesData<Points>({ queryKey: ['points', childId] }, before => before ? { ...before, balance: result.balance } : before)
+      cache.setQueriesData<Points | InfiniteData<Points>>({ queryKey: ['points', childId] }, withBalance(result.balance))
       cache.setQueryData<LookItem[]>(['look-items', childId], before => before?.map(item =>
         item.itemKey === result.itemKey ? { ...item, unlocked: true } : item))
     },
@@ -87,7 +116,7 @@ export function usePurchaseDecor(childId: string | undefined) {
   return useMutation({
     mutationFn: ({ itemKey, key }: { itemKey: string; key: string }) => retentionApi.purchaseDecor(itemKey, key),
     onSuccess: (result) => {
-      cache.setQueriesData<Points>({ queryKey: ['points', childId] }, before => before ? { ...before, balance: result.balance } : before)
+      cache.setQueriesData<Points | InfiniteData<Points>>({ queryKey: ['points', childId] }, withBalance(result.balance))
       cache.setQueryData<LookItem[]>(['look-items', childId], before => before?.map(item =>
         item.itemKey === result.itemKey ? { ...item, ownedCount: result.ownedCount, unlocked: true } : item))
     },

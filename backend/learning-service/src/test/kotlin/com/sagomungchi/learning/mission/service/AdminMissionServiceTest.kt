@@ -26,6 +26,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** 관리자 미션 (이슈 #145 완료 조건, state-diagram 3.1, P07) */
 class AdminMissionServiceTest : PostgresRepositoryTest() {
@@ -159,17 +160,31 @@ class AdminMissionServiceTest : PostgresRepositoryTest() {
     }
 
     @Test
-    fun `목록은 현재 버전 기준 필터·페이지, counts는 필터·페이지와 무관한 전체 상태별 건수`() {
-        val before = service.listForAdmin(AdminMissionFilter(null, null, null, 0, 1)).counts.associate { it.status to it.count }
+    fun `상태별 건수는 전체 집계를 유지하고 필터 집계는 페이지와 무관하다`() {
+        val filter = AdminMissionFilter(null, 3, ThinkingType.CREATE, 0, 1)
+        val before = service.listForAdmin(filter)
         val draft = service.create(command(grade = 3 to 3, thinking = ThinkingType.CREATE)).id
+        service.create(command(grade = 5 to 6, thinking = ThinkingType.CREATE))
         val review = ready()
         service.requestReview(review, 1, 1)
 
-        val page = service.listForAdmin(AdminMissionFilter(MissionStatus.DRAFT, 3, ThinkingType.CREATE, 0, 100))
+        val byGradeAndType = service.listForAdmin(filter)
+        val draftFilter = filter.copy(status = MissionStatus.DRAFT, size = 100)
+        val page = service.listForAdmin(draftFilter)
+        val laterPage = service.listForAdmin(draftFilter.copy(page = 1000, size = 1))
 
         assertEquals(listOf(draft), page.items.map { it.missionId }.filter { it in setOf(draft, review) })
-        assertEquals(MissionStatus.entries.map { StatusCount(it, (before[it] ?: 0) + if (it == MissionStatus.DRAFT || it == MissionStatus.REVIEW_REQUIRED) 1 else 0) }, page.counts)
-        assertEquals(page.counts, service.listForAdmin(AdminMissionFilter(MissionStatus.PUBLISHED, 6, ThinkingType.SOLVE, 3, 1)).counts)
+        assertEquals(before.counts.map { it.copy(count = it.count + when (it.status) {
+            MissionStatus.DRAFT -> 2
+            MissionStatus.REVIEW_REQUIRED -> 1
+            else -> 0
+        }) }, page.counts)
+        assertEquals(before.filteredCounts.map { it.copy(count = it.count + if (it.status == MissionStatus.DRAFT) 1 else 0) }, byGradeAndType.filteredCounts)
+        assertEquals(MissionStatus.entries.map { StatusCount(it, if (it == MissionStatus.DRAFT) page.totalElements else 0) }, page.filteredCounts)
+        assertEquals(page.filteredCounts, laterPage.filteredCounts)
+        assertEquals(page.totalElements, laterPage.totalElements)
+        assertEquals(page.counts, laterPage.counts)
+        assertTrue(laterPage.items.isEmpty())
     }
 
     private fun ready(elements: List<AdminRubricElement> = listOf(element("ANSWER_KEY", "고르는 생각"))): UUID =

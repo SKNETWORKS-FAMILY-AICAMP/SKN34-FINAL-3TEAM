@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { EntitlementName } from './parent/EntitlementSummary.tsx'
@@ -102,6 +102,14 @@ export function ClassroomApp() {
   // 그 주 처음 '오늘 문제 풀기'를 누르면 시작 이야기를 먼저 보고 그 문제로 이어간다(user-flow 사용자 결정 2026-11-13·14)
   const [introThen, setIntroThen] = useState<{ missionId: string; context: AttemptContext } | null>(null)
   const [instructions, setInstructions] = useState<{ id: string; context?: AttemptContext } | null>(null)
+  // 미션 안내는 주소 없이 여는 화면이라, 연 뒤 기록 항목이 바뀌면(뒤로·앞으로 가기, 다른 화면 이동) 닫는다(#1179 DEF-10).
+  // 연 순간이 아니라 열린 뒤 처음 그린 기록 항목을 기준으로 삼아, 이동과 함께 여는 경우(시작 이야기 → 문제)도 닫히지 않는다
+  const instructionsAt = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    if (!instructions) instructionsAt.current = null
+    else if (instructionsAt.current == null) instructionsAt.current = location.key
+    else if (instructionsAt.current !== location.key) setInstructions(null)
+  }, [instructions, location.key])
   const [email, setEmail] = useState(isDemo ? 'parent@example.test' : ''),
     [password, setPassword] = useState(isDemo ? 'demo-only' : '')
   const [subject, setSubject] = useState('all'),

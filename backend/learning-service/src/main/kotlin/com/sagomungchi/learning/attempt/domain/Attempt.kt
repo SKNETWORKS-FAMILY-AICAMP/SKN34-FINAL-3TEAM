@@ -113,6 +113,6 @@ enum class AttemptStatus { IN_PROGRESS, COMPLETED }
  */
 enum class AttemptContext { THEME_DAY, THEME_REVIEW, EXTRA }
 
-/** 테마 시도에 고정할 그 주 테마 (테마 시작 검사 결과) */
-data class ThemeAttempt(val themeId: UUID, val weekStart: LocalDate, val themeVersionId: UUID, val snapshot: MissionSnapshot? = null)
+/** 테마 시도에 고정할 그 주 테마 (테마 시작 검사 결과). grade는 그 테마의 학년(3~6)으로, 학년이 바뀐 주에 시작한 테마를 이어 쓰면 지금 학년과 다름(#1178) */
+data class ThemeAttempt(val themeId: UUID, val weekStart: LocalDate, val themeVersionId: UUID, val grade: Int, val snapshot: MissionSnapshot? = null)
 

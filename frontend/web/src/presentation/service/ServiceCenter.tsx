@@ -75,6 +75,7 @@ function SupportTabs({ level: Title }: { level: 'h1' | 'h2' }) {
 }
 function SupportForm({ kind, active, Sub }: { kind: SupportKind; active: boolean; Sub: 'h2' | 'h3' }) {
   const { session } = useSession()
+  const consentReady = session?.nextAction !== 'CONSENT_REQUIRED'
   const [params] = useSearchParams()
   const student = session?.role === 'STUDENT'
   const [targetType, setTargetType] = useState<SupportTarget>((['FOLLOWUP','JUDGMENT','ANALYSIS','REPORT'].includes(params.get('targetType') ?? '') ? params.get('targetType') : 'JUDGMENT') as SupportTarget)
@@ -82,8 +83,8 @@ function SupportForm({ kind, active, Sub }: { kind: SupportKind; active: boolean
   const [category, setCategory] = useState(kind === 'error-reports' ? 'OTHER' : 'USAGE'), [title, setTitle] = useState(''), [comment, setComment] = useState(''), [notice, setNotice] = useState('')
   // 같은 신고 내용을 다시 보내면 같은 Idempotency-Key를 써서 중복 접수를 막는다.
   const keys = useRef(new Map<string, string>())
-  const reports = useParentQuery(['support', 'error-reports'], supportApi.reports, active && kind === 'error-reports')
-  const inquiries = useParentQuery(['support', 'inquiries'], supportApi.inquiries, active && kind === 'inquiries')
+  const reports = useParentQuery(['support', 'error-reports'], supportApi.reports, active && consentReady && kind === 'error-reports')
+  const inquiries = useParentQuery(['support', 'inquiries'], supportApi.inquiries, active && consentReady && kind === 'inquiries')
   const submit = useParentMutation(async () => {
     if (kind === 'inquiries') return supportApi.submitInquiry({ category: category as InquiryCategory, title: title.trim(), body: comment })
     const data = { targetType, targetId: targetId.trim(), category, comment }
@@ -93,6 +94,7 @@ function SupportForm({ kind, active, Sub }: { kind: SupportKind; active: boolean
   })
   const q = kind === 'error-reports' ? reports : inquiries
   if (!active) return null
+  if (!consentReady) return <p role="status">문의 접수와 내역 확인은 필수 동의 후 이용할 수 있어요. <Link to="/parent/settings?section=sharing">동의 확인하기</Link></p>
   return <>
     <form className="ws-form ws-card support-compose" onSubmit={e => { e.preventDefault(); if (kind === 'error-reports' && !targetId.trim()) return; void submit.mutateAsync(undefined).then(() => { keys.current.clear(); setNotice('접수했습니다. 아래 목록에서 처리 상태를 확인하실 수 있습니다.'); setTitle(''); setComment('') }).catch(() => {}) }}>
       <fieldset className="ws-form" disabled={submit.isPending}>

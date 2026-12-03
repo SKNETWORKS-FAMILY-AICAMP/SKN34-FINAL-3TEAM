@@ -44,6 +44,27 @@ test('예시 칩은 검색창만 채우고 찾기를 누르면 카드·근거 �
   await expect(page).toHaveURL(/\/student\/album\/[^/]+\/\d{4}-\d{2}-\d{2}$/)
 })
 
+// #1159: 기간을 넣어 찾으면 찾은 기간(요일 포함)을 결과 머리 아래·결과 없음 안내에, 기간 없이 찾으면 안 보임
+test('기간을 넣어 찾으면 그 날짜가 들어 있는 주에서 찾았다고 보인다 @responsive', async ({ page }) => {
+  // 새해 첫 주에는 지난주가 작년이라 연도가 붙는다
+  const dates = /(?:\d{4}년 )?\d{1,2}월 \d{1,2}일\([일월화수목금토]\) ~ (?:\d{4}년 )?\d{1,2}월 \d{1,2}일\([일월화수목금토]\)/
+  await album(page)
+  await box(page).fill('생각')
+  await page.getByRole('button', { name: '찾기', exact: true }).click()
+  await expect(page.getByRole('list', { name: '찾은 주' })).toBeVisible()
+  await expect(page.getByText(/들어 있는 주에서/)).toHaveCount(0)
+
+  await box(page).fill('지난주')
+  await page.getByRole('button', { name: '찾기', exact: true }).click()
+  await expect(page.getByText(/「지난주」와 가까운 주 1개/)).toBeVisible()
+  await expect(page.getByText(new RegExp(`^${dates.source}이 들어 있는 주에서 찾았어요$`))).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
+
+  await box(page).fill('지난주 우주선 발사대')
+  await page.getByRole('button', { name: '찾기', exact: true }).click()
+  await expect(page.getByText(new RegExp(`^${dates.source}이 들어 있는 주에서는 비슷한 기억을 찾지 못했어요\\.`))).toBeVisible()
+})
+
 test('빈 질문은 보내지 않고 안내한다', async ({ page }) => {
   let searched = 0
   page.on('request', r => { if (r.url().includes('/memories/search')) searched++ })

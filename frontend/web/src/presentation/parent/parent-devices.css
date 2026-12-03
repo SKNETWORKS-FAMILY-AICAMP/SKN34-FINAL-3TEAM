@@ -24,8 +24,9 @@
 #class-journal .ws-parent .family-portrait-button { display:grid; place-items:center; position:relative; width:58px; height:58px; min-height:58px; padding:3px; border:0; border-radius:50%; flex:none; background:var(--family-color); }
 #class-journal .ws-parent .family-portrait-button>.st-companion { width:46px; height:46px; }
 #class-journal .ws-parent .family-portrait-button>.family-portrait-gear { position:absolute; width:19px; height:19px; padding:3px; right:-2px; bottom:0; background:white; color:#466751; border-radius:50%; }
-#class-journal .ws-parent .device-section-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:10px; }
+#class-journal .ws-parent .device-section-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px; margin-bottom:10px; }
 #class-journal .ws-parent .device-section-heading h3 { margin:0; font-size:20px; }
+#class-journal .ws-parent .device-pairing-action { flex:none; white-space:nowrap; }
 #class-journal .ws-parent .device-guardian-state { display:flex; align-items:center; gap:7px; font-size:14px; margin:6px 0 14px; }
 #class-journal .ws-parent .device-section-note { font-size:14px; line-height:1.8; color:#5b6b60; margin:0; }
 #class-journal .ws-parent .device-record { border-bottom:1px solid #e6ece8; padding:20px 0; }

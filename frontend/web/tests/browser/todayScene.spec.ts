@@ -463,3 +463,28 @@ test('미션 완료 화면의 같은 미션 친구 생각 보기는 그 미션�
   await expect(page).toHaveURL(/\/student\/community\?mission=/)
   await expect(page.getByRole('button', { name: new RegExp(title) }).first()).toHaveAttribute('aria-pressed', 'true')
 })
+
+test('마무리한 미션은 다시 풀기를 시작해도 친구 생각 미션 목록에 남는다 (#1178 DEF-07)', async ({ page }) => {
+  await student(page)
+  await week(page, { weekday: 4, days: '-----' })
+  await go(page, '/student/theme/scene/MON')
+  await throughTodayScene(page)
+  await expect(page.locator('.sw-qbox')).toBeVisible()
+  const title = (await page.locator('.sw-work h1').first().textContent())?.trim() ?? ''
+  await page.getByRole('button', { name: /잎의 색과 크기/ }).click()
+  await finishAndReflect(page)
+  // 같은 미션 다시 풀기 시작: 가장 최근 시도가 진행 중이 됨(예전 기준이면 목록에서 빠지던 상태)
+  const latest = await page.evaluate(async (title) => {
+    const { fixtureStore } = await import('/src/mocks/fixtures/student.ts' as string)
+    const { queryClient } = await import('/src/data/queryClient.ts' as string)
+    const child = fixtureStore.snapshot().session.child
+    const mission = (await fixtureStore.home(child)).missions.find((m: { title: string }) => m.title === title)
+    await fixtureStore.start(mission, child)
+    await queryClient.invalidateQueries()
+    const again = (await fixtureStore.home(child)).missions.find((m: { title: string }) => m.title === title)
+    return { status: again.status, hasCompleted: again.hasCompleted }
+  }, title)
+  expect(latest).toEqual({ status: 'IN_PROGRESS', hasCompleted: true })
+  await go(page, '/student/community')
+  await expect(page.getByRole('button', { name: new RegExp(title) }).first()).toBeVisible()
+})

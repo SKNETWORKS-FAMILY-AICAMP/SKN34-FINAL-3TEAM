@@ -539,8 +539,11 @@ class ConversationIntegrationTest : IntegrationTestSupport() {
         val response = message(id)
         val result = frames(response.body()).single { it.first == "result" }.second
         val saved = rows(id).single()
-        assertEquals(listOf("messageId", "answer", "scope", "metrics", "evidence", "verification", "recordCount", "source", "fallback"),
-            result.fieldNames().asSequence().toList())
+        // #1161: core adds the rating question decision last; ai versions stay internal and are stored.
+        assertEquals(listOf("messageId", "answer", "scope", "metrics", "evidence", "verification", "recordCount", "source", "fallback",
+            "feedbackRequested", "rating"), result.fieldNames().asSequence().toList())
+        assertEquals(saved.feedbackRequested, result.path("feedbackRequested").booleanValue()); assertTrue(result.path("rating").isNull)
+        assertEquals("p", saved.promptVersion); assertEquals("m", saved.modelVersion)
         assertEquals(saved.id.toString(), result.path("messageId").asText())
         assertEquals(scopeTree(), result.path("scope"))
         assertEquals(json.valueToTree<JsonNode>(listOf(metric)), result.path("metrics"))

@@ -60,8 +60,10 @@ SEED_KEY_COLUMNS = {"reward_rule": "event_type"}
 
 
 # Student-owned visibility switches start off for every new student (ERD 3.1).
+# #1161: analysis answers are not asked for a rating unless core sampled them (ERD 3.2.1).
 PRIVATE_BY_DEFAULT_COLUMNS = {
     ("student", "community_enabled"),
+    ("conversation_message", "feedback_requested"),
 }
 
 

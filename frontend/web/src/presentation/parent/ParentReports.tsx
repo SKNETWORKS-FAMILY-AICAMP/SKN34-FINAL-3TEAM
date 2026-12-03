@@ -4,6 +4,8 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ReportExplanations, reportExplanationItems } from './ReportExplanations.tsx'
 import { DailyReportSummary } from './DailyReportSummary.tsx'
+import { dailyJudgmentLabel } from '../../domain/dailyReportSummary.ts'
+import { EmptyParentReport } from './EmptyParentReport.tsx'
 import { dailyReportGroups, type DailyActivitySelection } from '../../domain/dailyReportNavigation.ts'
 import type { Child, Metric } from '../../domain/classroom.ts'
 import { scheduledDayLine, answerTimeLine, difficultyText, type DailyProblem, type WeeklyReport, type ReportItem, type ReportPeriodType, type ThemeSummary } from '../../domain/parent.ts'
@@ -44,18 +46,26 @@ export function ParentReports({
   const [exampleOpen, setExampleOpen] = useState(false)
   const [dismissedReveal, setDismissedReveal] = useState(0)
   const [today] = useState(() => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date()))
-  const reports = useParentQuery(['reports', child.id, 'COMPLETED', ''], signal => parentApi.reports(child.id, 'COMPLETED', signal))
+  const reports = useParentQuery(['reports', child.id, '', ''], signal => parentApi.reports(child.id, '', signal))
   const items = reports.error ? [] : (reports.data?.items ?? [])
-    .filter(item => item.childId === child.id && item.status === 'COMPLETED')
+    .filter(item => item.childId === child.id)
     .sort((a, b) => b.period.to.localeCompare(a.period.to))
   const selected = highlight?.childId === child.id && revealToken > dismissedReveal ? highlight : undefined
-  const linked = items.find(item => item.reportId === params.get('reportId'))
-  const weekly = items.filter(item => reportPeriodType(item) === 'WEEKLY' && item.period.from <= today)
-  const active = linked ?? items.find(item => item.reportId === selected?.reportId)
-    ?? weekly.find(item => item.period.to >= today) ?? weekly[0] ?? items[0]
+  const requestedId = params.get('reportId') || selected?.reportId
   const revision = Number(params.get('revision'))
-  const activeRevision = selected && selected.reportId === active?.reportId ? selected.revision
-    : linked && Number.isSafeInteger(revision) && revision > 0 ? revision : active?.revision
+  const requestedRevision = selected?.reportId === requestedId ? selected?.revision
+    : Number.isSafeInteger(revision) && revision > 0 ? revision : undefined
+  const linked = items.find(item => item.reportId === requestedId)
+  // A notification can point beyond the list's first page. Resolve that exact
+  // report instead of silently substituting a different period on a missing ID.
+  const resolveLink = !!requestedId && !linked && reports.isSuccess
+  const linkedReport = useParentQuery(['report', child.id, requestedId, requestedRevision ?? 'latest'],
+    signal => parentApi.report(requestedId!, child.id, requestedRevision, signal), resolveLink, true)
+  const weekly = items.filter(item => reportPeriodType(item) === 'WEEKLY' && item.period.from <= today)
+  const active = requestedId ? linked ?? (resolveLink && !linkedReport.error ? linkedReport.data : undefined)
+    : weekly.find(item => item.period.to >= today) ?? weekly[0] ?? items[0]
+  const activeRevision = requestedId ? requestedRevision : active?.revision
+  const choices = active && !items.some(item => item.reportId === active.reportId) ? [active, ...items] : items
 
   function chooseReport(reportId: string) {
     const next = new URLSearchParams(params)
@@ -69,12 +79,18 @@ export function ParentReports({
 
   return <>
     <div className="parent-report-entry"><h2>{child.nickname}의 학습 리포트</h2>
-      <button type="button" className="cj-secondary" aria-haspopup="dialog" onClick={() => setExampleOpen(true)}>주간 리포트 예시 보기</button>
+      <button type="button" className="cj-secondary" data-parent-tour="reports-example" aria-haspopup="dialog" onClick={() => setExampleOpen(true)}>주간 리포트 예시 보기</button>
     </div>
     {exampleOpen && <Modal title="주간 리포트 예시" onClose={() => setExampleOpen(false)} scrollIndicator>
       <Suspense fallback={<p role="status">리포트 예시를 불러오고 있어요.</p>}><ReportExamplePreview /></Suspense>
     </Modal>}
     <QueryFeedback query={reports} />
+    {resolveLink && <QueryFeedback query={linkedReport} />}
+    {resolveLink && linkedReport.error && <button type="button" className="cj-secondary" onClick={() => {
+      const next = new URLSearchParams(params)
+      next.delete('reportId'); next.delete('revision')
+      setDismissedReveal(revealToken); onReportChange?.(); setParams(next)
+    }}>리포트 목록 보기</button>}
     {active ? (
       <div className="report-explorer parent-report-inline" aria-label="리포트 내용" role="region">
         <ReportDetail
@@ -85,10 +101,10 @@ export function ParentReports({
           highlight={selected?.reportId === active.reportId ? selected : undefined}
           revealToken={revealToken}
           onAskReport={onAskReport}
-          periodPicker={<ReportPeriodPicker items={items} selected={active} onSelect={chooseReport} />}
+          periodPicker={<ReportPeriodPicker items={choices} selected={active} onSelect={chooseReport} />}
         />
       </div>
-    ) : reports.data && !reports.error && <p>아직 볼 수 있는 리포트가 없습니다.</p>}
+    ) : !requestedId && reports.data && !reports.error && <EmptyParentReport key={`empty-report-${child.id}`} today={today} />}
     <ParentMemoryBooks key={child.id} child={child} />
   </>
 }
@@ -107,6 +123,10 @@ function narrativeParagraphs(text: string) {
 
 function periodLabel(report: ReportItem) {
   return reportPeriodType(report) === 'DAILY' ? report.period.from : `${report.period.from} ~ ${report.period.to}`
+}
+
+const generationLabels: Record<ReportItem['status'], string> = {
+  QUEUED: '생성 대기', RUNNING: '생성 중', COMPLETED: '완료', FAILED: '생성 실패',
 }
 
 function ReportPeriodPicker({ items, selected, onSelect }: {
@@ -128,7 +148,7 @@ function ReportPeriodPicker({ items, selected, onSelect }: {
     document.addEventListener('pointerdown', dismiss)
     return () => document.removeEventListener('pointerdown', dismiss)
   }, [])
-  return <div className="report-period-heading">
+  return <div className="report-period-heading" data-parent-tour="reports-period">
     <details className="report-period-picker" ref={picker} onKeyDown={event => {
       if (event.key !== 'Escape' || !picker.current?.open) return
       event.stopPropagation()
@@ -158,7 +178,7 @@ function ReportPeriodPicker({ items, selected, onSelect }: {
                 if (picker.current) picker.current.open = false
                 trigger.current?.focus()
                 if (item.reportId !== selected.reportId) onSelect(item.reportId)
-              }}>{periodLabel(item)}</button>
+              }}>{periodLabel(item)}{item.status !== 'COMPLETED' && ` · ${generationLabels[item.status]}`}</button>
           </li>)}
         </ul> : <p>볼 수 있는 {kind === 'WEEKLY' ? '주간' : '일일'} 리포트가 없습니다.</p>}
       </div>
@@ -190,7 +210,7 @@ function ReportDetail({
     // 이용권은 entitlement로만 판단한다(#602). 조회 전·실패면 서버가 내려준 리포트 내용을 그대로 쓴다.
     entitlement = knownEntitlement(useChildEntitlement(child.id)),
     conversationOff = entitlement?.conversationEnabled === false,
-    download = useParentMutation((format: 'pdf' | 'md') => parentApi.download(id, format)),
+    download = useParentMutation((format: 'pdf' | 'md') => parentApi.download(q.data?.reportId ?? id, format)),
     [downloadFormat, setDownloadFormat] = useState<'pdf' | 'md'>('pdf'),
     [proof, setProof] = useState<string | null>(null),
     [notice, setNotice] = useState('')
@@ -247,15 +267,15 @@ function ReportDetail({
   }
   const proofDialog = proof && r ? (
     <Modal title="리포트 항목 내용" scrollIndicator onClose={() => setProof(null)}>
-      <EvidenceQuery reportLayout queryKey={['report-evidence', child.id, id, proof]}
-        load={(signal) => parentApi.reportEvidence(id, proof, signal)} />
+      <EvidenceQuery reportLayout queryKey={['report-evidence', child.id, r.reportId, proof]}
+        load={(signal) => parentApi.reportEvidence(r.reportId, proof, signal)} />
     </Modal>
   ) : null
   return (
     <section className="ws-card report-detail" data-period-type={daily ? 'DAILY' : 'WEEKLY'} ref={panel}>
       <header className="report-toolbar">
         {periodPicker}
-        <div className="report-toolbar-actions">
+        <div className="report-toolbar-actions" data-parent-tour="reports-actions">
           {ready && <button className="cj-secondary" onClick={() => daily ? openActivities({ indices: [] }) : setWeeklySelection({ category: null, attemptId: null })}>
             리포트 전체 보기
           </button>}
@@ -292,7 +312,13 @@ function ReportDetail({
           {r.correctionNotice && (
             <p role="note">이 리포트에 쓰인 판정 중 일부가 리포트를 만든 뒤 정정되었습니다. 리포트 내용은 만들어진 때 그대로입니다.</p>
           )}
-          {!ready ? <p>이 기간에 볼 수 있는 리포트가 없습니다.</p> : (
+          {!ready ? <div className="report-generation-state" role="status">
+            <h3>{generationLabels[r.status]}</h3>
+            <p>{r.status === 'FAILED'
+              ? '선택한 기간의 리포트 생성에 실패했습니다. 잠시 후 다시 확인해 주세요. 문제가 계속되면 문의·오류 신고를 이용해 주세요.'
+              : r.status === 'QUEUED' ? '선택한 기간의 리포트가 생성 순서를 기다리고 있습니다.'
+              : '선택한 기간의 리포트를 생성하고 있습니다. 완료되면 내용을 확인할 수 있습니다.'}</p>
+          </div> : (
             <div className="report-body">
               <QueryStateNotice state={r.state} />
               {daily ? <section className="daily-report-overview" aria-label="일일 학습 요약">
@@ -369,13 +395,6 @@ function PremiumPreview({ childId }: { childId: string }) {
   )
 }
 
-const judgmentLabels: Record<NonNullable<DailyProblem['judgment']>, string> = {
-  CORRECT: '맞게 썼어요',
-  PARTIAL: '일부 확인',
-  RETHINK: '다시 생각해 보기',
-  HELD: '판정 보류',
-}
-
 /** 일일 리포트(P24): 테마(또는 추가 문제) → 문제 목록 → 상세 기록. */
 type DailyDialogView = { groupKey: string | null; problemIndex: number | null; filtered: boolean }
 
@@ -446,7 +465,7 @@ function DailyProblemsDialog({ report, selection, highlighted, onProof, onClose,
           <ul className="daily-navigation-list">{visibleIndices(group.indices).map(index => {
             const p = report.problems![index]
             return <li key={index}><button className="daily-navigation-row" data-daily-problem-link={index} onClick={() => history.navigate({ groupKey: group.key, problemIndex: index, filtered })}>
-              <strong>{p.title}</strong><span>{p.judgment ? judgmentLabels[p.judgment] : '판정 없음'}</span><ChevronRight size={16} aria-hidden="true" />
+              <strong>{p.title}</strong><span>{dailyJudgmentLabel(p.judgment)}</span><ChevronRight size={16} aria-hidden="true" />
             </button></li>
           })}</ul>
         </>}
@@ -485,7 +504,7 @@ function DailyProblems({ completedDate, problems, onProof, highlighted, indices 
           <aside className="report-reader-feedback" aria-label="판정과 돌아보기">
           <section className="report-reader-panel">
             <h4>판정 결과</h4>
-            <p className="report-reader-verdict" data-judgment={p.judgment ?? 'UNKNOWN'}>{p.judgment ? judgmentLabels[p.judgment] : '판정 없음'}</p>
+            <p className="report-reader-verdict" data-judgment={p.judgment ?? 'UNKNOWN'}>{dailyJudgmentLabel(p.judgment)}</p>
           </section>
           <section className="report-reader-panel">
             <h4>확인된 생각 요소</h4>

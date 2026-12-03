@@ -1,7 +1,7 @@
 import { http } from 'msw/http'
 import { ApiError } from '../../data/apiClient.ts'
 import { MEMORY_CARD_MAX, MEMORY_EXPLANATION_ATTEMPTS_MAX, MEMORY_QUERY_MAX } from '../../domain/memory.ts'
-import { framesOf } from '../fixtures/retention.ts'
+import { framesOf, weekStart } from '../fixtures/retention.ts'
 import type { MockFrame } from '../fixtures/retention.ts'
 import { guard, mockLatestAttempt, mockStudent, mockStudentHome, respond } from './student.ts'
 
@@ -13,6 +13,7 @@ import { guard, mockLatestAttempt, mockStudent, mockStudentHome, respond } from 
  * - SEARCH_DOWN: 검색 503 / EXPLAIN_DOWN: 설명 503(횟수 안 셈)
  * - EXPLAIN_FAILED: 설명 FAILED / EXPLAIN_INSUFFICIENT: 설명 INSUFFICIENT(둘 다 횟수 셈)
  * 기록 없음은 기존 빈 앨범 키(MOCK_ALBUM_EMPTY_KEY), 하루 한도는 검색 20·설명 10회를 실제로 센다.
+ * 기간(#1159): 질문에 "지난주"가 있으면 지난주 월~일을 `period`로 돌려주고 그 주 회차만 찾는다(나머지 기간 낱말은 ai 변환이라 흉내 내지 않음).
  */
 export const MOCK_MEMORY_SCENARIO_KEY = 'sagomungchi:msw-memory'
 export type MockMemoryScenario = 'SEARCH_DOWN' | 'EXPLAIN_DOWN' | 'EXPLAIN_FAILED' | 'EXPLAIN_INSUFFICIENT'
@@ -91,9 +92,14 @@ export const memoryHandlers = [
         undo()
         return fail(503, 'AI_UNAVAILABLE', '추억을 찾지 못했어요. 잠시 뒤 다시 해 주세요.')
       }
-      const frames = framesOf(me.id, (await mockStudentHome(me)).missions)
-      if (!frames.length) return { state: 'NO_RECORDS', cards: [] }
-      const hits = docsOf(me.id, frames).map((doc) => ({ doc, score: matchRatio(q, doc) })).filter((h) => h.score > 0)
+      const all = framesOf(me.id, (await mockStudentHome(me)).missions)
+      if (!all.length) return { state: 'NO_RECORDS', cards: [], period: null }
+      const period = q.includes('지난주') ? { from: weekStart(new Date(Date.now() - 7 * 86_400_000)), to: weekStart() } : null
+      const words = q.replace('지난주', '').trim()
+      // shortcut: 목 회차는 월요일 시작이라 겹침 대신 시작일로 거름, 실제 겹침 규칙은 learning(#682)
+      const frames = period ? all.filter((f) => f.weekStart >= period.from && f.weekStart < period.to) : all
+      // 기간만 물으면(남은 낱말 없음) 기간 안 회차를 다 찾은 것으로 본다(#879 기간만 질문)
+      const hits = docsOf(me.id, frames).map((doc) => ({ doc, score: words ? matchRatio(words, doc) : 1 })).filter((h) => h.score > 0)
       const byRound = new Map<string, typeof hits>()
       for (const h of hits.sort((a, b) => b.score - a.score)) {
         const key = `${h.doc.frame.themeId}@${h.doc.frame.weekStart}`
@@ -107,7 +113,7 @@ export const memoryHandlers = [
         missions: group.slice(0, 5).map(({ doc }) => ({ missionId: doc.missionId, title: doc.title, attemptId: doc.attemptId, answerExcerpt: doc.answerExcerpt })),
         score: Math.round((0.35 + 0.5 * group[0].score) * 1000) / 1000,
       }))
-      return { state: cards.length ? 'RESULTS' : 'NO_RESULTS', cards }
+      return { state: cards.length ? 'RESULTS' : 'NO_RESULTS', cards, period }
     }),
   ),
 

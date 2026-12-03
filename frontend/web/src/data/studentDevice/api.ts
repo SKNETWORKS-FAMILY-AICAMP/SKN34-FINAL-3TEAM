@@ -53,11 +53,14 @@ export const studentDeviceApi = {
     apiFetch<void>(`/children/${item(childId)}/pin`, json({ pin }, 'PUT')),
 
   // ── 자녀 기기 ───────────────────────────────────────
-  register: (pairingCode: string, label: string) =>
-    apiFetch<{ deviceId: string; children: { childId: string; nickname: string }[] }>(
+  register: (pairingCode: string, label: string) => {
+    const send = () => apiFetch<{ deviceId: string; children: { childId: string; nickname: string }[] }>(
       '/auth/student/devices',
       json({ pairingCode, label }),
-    ),
+    )
+    // 같은 브라우저의 다음 등록은 앞 요청에서 갱신한 기기 쿠키를 사용한다.
+    return globalThis.navigator?.locks ? navigator.locks.request('sagomungchi-device-registration', send) : send()
+  },
   profiles: async (signal?: AbortSignal) => {
     const raw = await apiFetch<{ items?: StudentProfile[] } | StudentProfile[]>(
       '/auth/student/profiles',

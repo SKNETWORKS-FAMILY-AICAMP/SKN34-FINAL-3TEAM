@@ -4,6 +4,7 @@ import {
   explanationAttempts,
   explanationSentences,
   memoryFailure,
+  memoryPeriodLabel,
   memoryQuery,
   readMemoryExplanation,
   readMemorySearch,
@@ -20,8 +21,8 @@ test('검색 결과는 세 상태와 카드 3개까지만 받고, 상태와 카�
   assert.equal(ok.cards.length, 2)
   assert.deepEqual(ok.cards[0].missions.map((m) => m.attemptId), ['a1', 'a2'])
   assert.equal(ok.cards[1].imageUrl, 'https://img.test/2.png')
-  assert.deepEqual(readMemorySearch({ state: 'NO_RESULTS', cards: [] }), { state: 'NO_RESULTS', cards: [] })
-  assert.deepEqual(readMemorySearch({ state: 'NO_RECORDS', cards: [] }), { state: 'NO_RECORDS', cards: [] })
+  assert.deepEqual(readMemorySearch({ state: 'NO_RESULTS', cards: [] }), { state: 'NO_RESULTS', cards: [], period: null })
+  assert.deepEqual(readMemorySearch({ state: 'NO_RECORDS', cards: [] }), { state: 'NO_RECORDS', cards: [], period: null })
   for (const bad of [
     null,
     { state: 'FOUND', cards: [] },
@@ -33,6 +34,29 @@ test('검색 결과는 세 상태와 카드 3개까지만 받고, 상태와 카�
     { state: 'RESULTS', cards: [{ ...card(1), score: '0.5' }] },
     { state: 'RESULTS', cards: [card(1, [{ ...mission(1), attemptId: '' }])] },
   ]) assert.throws(() => readMemorySearch(bad), /확인하지 못/)
+})
+
+test('찾은 기간: 맞는 기간만 받고, 어긋나면 결과는 두고 기간만 버린다(#1159)', () => {
+  const period = { from: '2026-10-01', to: '2026-10-12' }
+  assert.deepEqual(readMemorySearch({ state: 'RESULTS', cards: [card(1)], period }).period, period)
+  assert.deepEqual(readMemorySearch({ state: 'NO_RESULTS', cards: [], period }).period, period)
+  assert.equal(readMemorySearch({ state: 'NO_RECORDS', cards: [], period }).period, null)
+  for (const bad of [undefined, null, '2026-10', { from: '2026-10-01' }, { from: '2026-10-12', to: '2026-10-01' },
+    { from: '2026-10-01', to: '2026-10-01' }, { from: '2026-02-30', to: '2026-03-02' }, { from: '10/01', to: '10/12' }]) {
+    const r = readMemorySearch({ state: 'RESULTS', cards: [card(1)], period: bad })
+    assert.equal(r.period, null)
+    assert.equal(r.cards.length, 1)
+  }
+})
+
+test('찾은 기간 글: to 하루 전까지·요일, 올해가 아니면 연도(사용자 결정 2026-12-01)', () => {
+  const now = new Date('2026-12-01T03:00:00Z')
+  // 10월 첫째 주(첫 월요일 주 끝까지): to는 미포함
+  assert.equal(memoryPeriodLabel({ from: '2026-10-01', to: '2026-10-12' }, now), '10월 1일(목) ~ 10월 11일(일)')
+  assert.equal(memoryPeriodLabel({ from: '2025-09-01', to: '2025-10-01' }, now), '2025년 9월 1일(월) ~ 9월 30일(화)')
+  assert.equal(memoryPeriodLabel({ from: '2025-12-29', to: '2026-01-05' }, now), '2025년 12월 29일(월) ~ 2026년 1월 4일(일)')
+  // KST 기준 해: UTC로는 아직 2026-12-31이지만 KST로는 2027년
+  assert.equal(memoryPeriodLabel({ from: '2026-12-21', to: '2026-12-28' }, new Date('2026-12-31T16:00:00Z')), '2026년 12월 21일(월) ~ 12월 27일(일)')
 })
 
 test('질문은 앞뒤 공백을 빼고 1~200자일 때만 보낸다', () => {

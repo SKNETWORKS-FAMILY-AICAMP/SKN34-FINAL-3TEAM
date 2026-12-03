@@ -5,6 +5,7 @@
 
 import asyncio
 import json
+import logging
 import re
 import time
 from collections.abc import Callable
@@ -814,6 +815,40 @@ def test_llm_failures_map_to_502_503(where: str, code: str, status: int) -> None
     with pytest.raises(ApiError) as caught:
         run(gen, review)
     assert caught.value.status == status
+
+
+def test_llm_failure_reason_in_log_and_upstream(caplog: pytest.LogCaptureFixture) -> None:
+    """#1169: 503·502로 끝나면 외부 모델 이름·제공자 HTTP 상태·오류 코드를 로그와 응답 upstream에
+    남긴다(learning이 check_results에 기록). 프롬프트·생성 글은 넣지 않는다."""
+    from app.llm.base import status_error
+
+    def busy(n: int, d: str | None) -> Any:
+        return status_error(529)  # 제공자 과부하(5xx) → LLM_SERVER_ERROR
+
+    caplog.set_level(logging.INFO, logger="app.theme_draft.service")
+    with pytest.raises(ApiError) as caught:
+        run(gen_llm(theme=busy), review_llm())
+    error = caught.value
+    assert (error.status, error.code) == (503, "AI_UNAVAILABLE")
+    assert error.extra["upstream"] == {
+        "model": "gen-model",
+        "status": 529,
+        "code": "LLM_SERVER_ERROR",
+    }
+    failed = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert any(
+        "status=503 code=LLM_SERVER_ERROR model=gen-model provider_status=529" in m for m in failed
+    ), failed
+    started = [r.getMessage() for r in caplog.records if "theme draft start" in r.getMessage()]
+    assert len(started) == 1
+
+    def invalid(n: int, d: str | None) -> Any:
+        return LlmError("LLM_INVALID_OUTPUT", retryable=True)
+
+    with pytest.raises(ApiError) as caught:
+        run(gen_llm(theme=invalid), review_llm())
+    assert caught.value.status == 502
+    assert caught.value.extra["upstream"] == {"model": "gen-model", "code": "LLM_INVALID_OUTPUT"}
 
 
 def test_text_substitute_and_material_rules_in_prompts() -> None:

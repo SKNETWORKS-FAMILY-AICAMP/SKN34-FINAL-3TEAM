@@ -12,6 +12,7 @@
 """
 
 import asyncio
+import logging
 import re
 import time
 from functools import lru_cache
@@ -43,6 +44,8 @@ from app.theme_draft.models import (
 from app.theme_draft.nodes import ThemeContext, ThemeState, plan_client
 from app.theme_draft.regen import bundle
 from app.theme_draft.storage import ThemeStorage, new_run_id
+
+logger = logging.getLogger(__name__)
 
 DAY_PREFIX = re.compile(r"^(MON|TUE|WED|THU|FRI)\s+(.+)$")
 # 컷에 딸린 그림(끝 표정 END·달리기 자세 POSE·RUNA·RUNB, #779)도 그림 이름. 예전 꼴은 INTRO5END를
@@ -253,19 +256,69 @@ class ThemeDraftGraphRunner:
         # #782 설계 v11(운영 그물): 그래프 전체를 마감 + 여유(기준안 30초)에서 끊는다. 8차 측정에서
         # 테마 하나가 끝나지 않고 기다려 작업을 붙잡음(원인 못 찾음). 기존 계약 503(다시 시도 가능)
         limit = max(1.0, deadline - time.monotonic()) + self._settings.theme_draft_hang_grace
+        started = time.monotonic()
+        logger.info(
+            "theme draft start run=%s grade=%s week=%s partial=%s",
+            context.run_id,
+            request.grade,
+            request.week_start,
+            request.regenerate is not None,
+        )
         try:
             state = await asyncio.wait_for(
                 build_graph().ainvoke(initial_state(request), context=context), timeout=limit
             )
         except TimeoutError as exc:
-            raise ApiError(503, "AI_UNAVAILABLE", "AI 처리 실패", retryable=True) from exc
+            raise unavailable(context.run_id, started, GRAPH_TIMEOUT, None, None, True) from exc
         except LlmUnavailable as exc:
-            if exc.code == "LLM_INVALID_OUTPUT":
-                raise ApiError(
-                    502, "AI_BAD_RESPONSE", "테마 초안 형식 오류", retryable=True
-                ) from exc
-            raise ApiError(503, "AI_UNAVAILABLE", "AI 처리 실패", retryable=exc.retryable) from exc
+            raise unavailable(
+                context.run_id, started, exc.code, exc.model, exc.status, exc.retryable
+            ) from exc
+        failure = state.get("failure") or {}
+        logger.info(
+            "theme draft end run=%s elapsed=%.0fs failure=%s",
+            context.run_id,
+            time.monotonic() - started,
+            failure.get("stage"),
+        )
         return assemble(state, self._llm.model, prompt.version, context.request)
+
+
+GRAPH_TIMEOUT = "THEME_GRAPH_TIMEOUT"  # 그래프 전체가 마감 + 여유를 넘김(#782 운영 그물)
+
+
+def unavailable(
+    run_id: str,
+    started: float,
+    code: str,
+    model: str | None,
+    status: int | None,
+    retryable: bool,
+) -> ApiError:
+    """테마 실행 실패 → 502·503과 사유(#1169). 형식 밖 LLM 응답은 502, 그 밖은 503.
+
+    운영에서 503이 외부 모델 실패인지 알 수 없었음(로그 없음) → 외부 모델 이름·제공자 HTTP 상태·
+    오류 코드를 WARNING 로그와 응답 upstream 칸에 남기고 learning이 check_results에 기록한다.
+    비밀값·프롬프트·생성 글은 넣지 않는다. 502는 늘 재시도 가능, 503은 받은 retryable(마감 초과는
+    True).
+    """
+    invalid = code == "LLM_INVALID_OUTPUT"
+    status_code = 502 if invalid else 503
+    logger.warning(
+        "theme draft failed run=%s elapsed=%.0fs status=%s code=%s model=%s provider_status=%s",
+        run_id,
+        time.monotonic() - started,
+        status_code,
+        code,
+        model,
+        status,
+    )
+    upstream = {k: v for k, v in {"model": model, "status": status, "code": code}.items() if v}
+    if invalid:
+        return ApiError(
+            502, "AI_BAD_RESPONSE", "테마 초안 형식 오류", retryable=True, upstream=upstream
+        )
+    return ApiError(503, "AI_UNAVAILABLE", "AI 처리 실패", retryable=retryable, upstream=upstream)
 
 
 class ThemeDraftService:

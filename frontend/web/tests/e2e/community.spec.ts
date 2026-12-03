@@ -23,6 +23,11 @@ async function newStudent(browser: Browser, prefix: string, consent: boolean) {
     const state = section.getByRole('status').filter({ hasText: /^현재 / })
     await expect(state.getByText('동의하지 않음', { exact: true })).toBeVisible()
     await section.getByRole('button', { name: '커뮤니티 이용에 동의' }).click()
+    // 단추는 동의 내용 창을 열고, 문서를 확인해 체크한 뒤 저장해야 동의가 기록된다(#1154)
+    const agreement = parentPage.getByRole('dialog', { name: '동의 내용 확인', exact: true })
+    await agreement.getByRole('checkbox').check()
+    await agreement.getByRole('button', { name: '동의하고 저장', exact: true }).click()
+    await expect(agreement).toHaveCount(0)
     await expect(state.getByText('동의함', { exact: true })).toBeVisible()
   }
   const student = await loginStudent(browser, parentPage, nickname, `커뮤니티 ${prefix}`)

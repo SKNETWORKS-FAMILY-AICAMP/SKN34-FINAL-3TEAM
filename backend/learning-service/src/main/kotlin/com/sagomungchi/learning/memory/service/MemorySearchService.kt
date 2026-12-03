@@ -20,7 +20,19 @@ import java.util.UUID
 
 data class MemoryMission(val missionId: UUID,val title: String,val attemptId: UUID,val answerExcerpt: String)
 data class MemoryCard(val themeId: UUID,val weekStart: LocalDate,val title: String,val imageUrl: String?,val missions: List<MemoryMission>,val score: Double)
-data class MemorySearchResult(val state: String,val cards: List<MemoryCard> = emptyList())
+data class MemorySearchPeriod(val from: LocalDate, val to: LocalDate) {
+    /**
+     * 기간만 질문(#879)에서 회차를 넣는 기준: 회차 주 월~금 중 기간 안 날이 1일 이상이면 5(주말에만 겹친 주 제외).
+     * 기간 [from, to)에 평일이 하나도 없으면(월요일에 묻는 "어제" = 일요일) 7, 즉 하루라도 겹치는 회차를 넣는다.
+     */
+    val overlapDays: Int
+        get() = if(generateSequence(from) { it.plusDays(1) }.takeWhile { it<to }.take(7).any { it.dayOfWeek.value<=5 }) 5 else 7
+}
+data class MemorySearchResult(
+    val state: String,
+    val cards: List<MemoryCard> = emptyList(),
+    val period: MemorySearchPeriod? = null,
+)
 
 @Service
 class MemorySearchService(private val repository: MemorySearchRepository,private val embedding: MemoryEmbeddingClient,
@@ -62,26 +74,26 @@ class MemorySearchService(private val repository: MemorySearchRepository,private
             rewritten==null -> repository.search(studentId,before,vector,result.model,minimum)
             // 기간만 질문(#879): 키워드가 없고 보정한 기간이 있으면 기간 안 회차 최신순, 유사도 기준 없음
             rewritten.keywords.isEmpty() && period!=null ->
-                repository.latestInPeriod(studentId,before,vector,result.model,period.first,period.second)
+                repository.latestInPeriod(studentId,before,vector,result.model,period.from,period.to,period.overlapDays)
             else -> repository.hybrid(studentId,before,vector,result.model,minimum,
-                rewritten.keywords,period?.first,period?.second)
+                rewritten.keywords,period?.from,period?.to)
         }
         val cards=hits.groupBy { it.themeId to it.weekStart }.map { (_,group)->
             val first=group.first()
             MemoryCard(first.themeId,first.weekStart,first.title,assets.url(first.imageUri),
                 group.distinctBy { it.missionId }.take(5).map { MemoryMission(it.missionId,it.missionTitle,it.attemptId,it.answerExcerpt) },group.maxOf { it.score })
         }
-        return MemorySearchResult(if(cards.isEmpty()) "NO_RESULTS" else "RESULTS",cards)
+        return MemorySearchResult(if(cards.isEmpty()) "NO_RESULTS" else "RESULTS", cards, period)
     }
 
     /** 지난 주까지로 자른 반열림 구간. 잘못되거나 잘라낸 뒤 빈 구간은 기간만 버린다. */
-    internal fun normalizePeriod(period: MemoryQueryPeriod?, before: LocalDate): Pair<LocalDate,LocalDate>? {
+    internal fun normalizePeriod(period: MemoryQueryPeriod?, before: LocalDate): MemorySearchPeriod? {
         if(period==null) return null
         return try {
             if(!Regex("\\d{4}-\\d{2}-\\d{2}").matches(period.from) || !Regex("\\d{4}-\\d{2}-\\d{2}").matches(period.to)) return null
             val from=LocalDate.parse(period.from)
             val to=minOf(LocalDate.parse(period.to),before)
-            if(from<to) from to to else null
+            if(from<to) MemorySearchPeriod(from, to) else null
         } catch (_: java.time.DateTimeException) { null }
     }
 }

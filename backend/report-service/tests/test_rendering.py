@@ -122,6 +122,50 @@ def test_reflection_labels_match_detail_and_files_without_changing_stored_code(c
     assert stored["difficulty"] == code
 
 
+@pytest.mark.parametrize(
+    "code,label",
+    [
+        ("CORRECT", "확인"),
+        ("PARTIAL", "일부 확인"),
+        ("RETHINK", "다시 생각하기"),
+        ("HELD", "판정 보류"),
+        (None, "판정 대기"),
+        ("UNKNOWN_JUDGMENT", "판정 대기"),
+    ],
+)
+def test_daily_judgment_labels_match_all_files_without_changing_stored_code(code, label):
+    detail = {
+        "periodType": "DAILY",
+        "period": {"from": "2026-11-19", "to": "2026-11-19"},
+        "revision": 1,
+        "state": "OK",
+        "inclusionRule": "완료일 기준",
+        "metrics": [],
+        "problems": [
+            {
+                "title": "합성 문제",
+                "context": "EXTRA",
+                "judgment": code,
+                "followups": [],
+                "finalAnswer": "합성 답변",
+                "elements": [],
+                "reflection": {"difficulty": None, "written": False, "text": None},
+                "quotes": [],
+            },
+        ],
+    }
+
+    rendered = ReportRenderer().render(detail, "합성학생")
+
+    assert f"판정: {label}</p>" in rendered["HTML"].decode()
+    assert f"판정: {label}\n" in rendered["MD"].decode()
+    assert f"판정:{label.replace(' ', '')}" in pdf_text(rendered["PDF"])
+    if code is not None:
+        for text in (rendered["HTML"].decode(), rendered["MD"].decode(), pdf_text(rendered["PDF"])):
+            assert code not in text
+    assert detail["problems"][0]["judgment"] == code
+
+
 @mock_aws
 def test_s3_upload_signature_and_student_scoped_cleanup(rendered):
     from uuid import uuid4

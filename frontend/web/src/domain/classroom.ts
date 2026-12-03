@@ -44,8 +44,11 @@ export interface Mission {
   sceneMotion?: unknown
   choices?: { id: string; label: string }[]
   categories?: { id: string; label: string }[]
+  /** 가장 최근 시도의 상태(다시 풀기 중이면 IN_PROGRESS) */
   status?: 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED'
   attemptId?: string
+  /** 한 번이라도 마무리함. 다시 풀기 중에도 true(친구 생각 열람 조건과 같은 기준, learning #1178) */
+  hasCompleted?: boolean
   position?: number
   total?: number
 }

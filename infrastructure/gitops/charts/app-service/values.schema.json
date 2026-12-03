@@ -30,7 +30,15 @@
         "enabled": {"type": "boolean"},
         "minReplicas": {"type": "integer", "minimum": 1},
         "maxReplicas": {"type": "integer", "minimum": 1},
-        "cpuUtilization": {"type": "integer", "minimum": 1, "maximum": 100}
+        "cpuUtilization": {"type": "integer", "minimum": 1, "maximum": 100},
+        "behavior": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scaleUp": {"$ref": "#/definitions/hpaScalingRules"},
+            "scaleDown": {"$ref": "#/definitions/hpaScalingRules"}
+          }
+        }
       }
     },
     "keda": {
@@ -101,6 +109,29 @@
       "properties": {
         "enabled": {"type": "boolean"},
         "revision": {"type": "string"}
+      }
+    }
+  },
+  "definitions": {
+    "hpaScalingRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "stabilizationWindowSeconds": {"type": "integer", "minimum": 0, "maximum": 3600},
+        "selectPolicy": {"type": "string", "enum": ["Max", "Min", "Disabled"]},
+        "policies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["type", "value", "periodSeconds"],
+            "additionalProperties": false,
+            "properties": {
+              "type": {"type": "string", "enum": ["Pods", "Percent"]},
+              "value": {"type": "integer", "minimum": 1},
+              "periodSeconds": {"type": "integer", "minimum": 1, "maximum": 1800}
+            }
+          }
+        }
       }
     }
   }

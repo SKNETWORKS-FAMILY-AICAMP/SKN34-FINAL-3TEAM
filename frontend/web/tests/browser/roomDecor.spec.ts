@@ -1,6 +1,7 @@
 import { waitForStudentHome } from './studentFixture.ts'
 import { test, expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
+import { projectToHolder, ROOM_VIEW } from '../../src/presentation/student/world/roomArt.ts'
 
 // #705 내 방 바닥·방 소품(사용자 결정 2026-11-17): 방에 관한 것은 모두 내 방 "방 꾸미기" 서랍(벽지·바닥·가구·방 소품, 서랍에서 바로 열기·사기),
 // 꾸미기 화면은 화면 테마·캐릭터·옷 입히기만. 방 소품은 바닥·벽 칸에 놓고(core #723) 화살표·초록 칸으로 옮긴다.
@@ -40,11 +41,47 @@ test('꾸미기는 화면 테마·캐릭터·옷 입히기 세 탭, 방 꾸미�
   // 넓은 화면은 방 안 아래 칩(이번 주 문제 글자 + 기념 액자 단추), 좁은 화면은 아래 기록 카드(원래 화면)
   if ((page.viewportSize()?.width ?? 0) > 900) await expect(page.locator('.st-room-chips').getByRole('button')).toHaveCount(1)
   await expect(page.getByRole('button', { name: /^꾸미기 →|^뭉치 친구들 →/ })).toHaveCount(0)
+  const stage = page.locator('.st-room-stage')
+  const before = await stage.boundingBox()
   await page.getByRole('button', { name: '방 꾸미기', exact: true }).click()
   await expect(drawer(page).locator('.st-room-drawer-head button')).toHaveText(['액자 걸기', '벽지', '바닥', '가구', '방 소품'])
+  const editing = await stage.boundingBox()
+  expect(editing!.width).toBeCloseTo(before!.width, 0)
+  expect(editing!.x).toBeCloseTo(before!.x, 0)
+  await expect(drawer(page).getByRole('button', { name: '액자 걸기' })).toBeInViewport()
   await page.getByRole('button', { name: '취소', exact: true }).click()
   await page.getByRole('button', { name: '캐릭터·옷 꾸미기' }).click()
   await expect(page.getByRole('tablist', { name: '꾸미기 종류' }).getByRole('tab')).toHaveText(['화면 테마', '캐릭터', '옷 입히기'])
+})
+
+test('추억의 벽 끝까지 걸어가도 뭉치 머리가 액자와 말풍선에 가려지지 않는다 @responsive', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await student(page)
+  await menu(page, '내 방')
+  const holder = (await page.locator('.st-room-holder').boundingBox())!
+  const stage = (await page.locator('.st-room-stage').boundingBox())!
+  const target = projectToHolder(-70, 0, -245, {
+    ...ROOM_VIEW, ws: holder.width < 700 ? 0.92 : 1, stageScale: stage.width / 1400, holderW: holder.width,
+  })
+  await page.mouse.click(holder.x + target.x, holder.y + target.y)
+  const bubble = page.getByRole('group', { name: '뭉치 말풍선' })
+  await expect(bubble).toContainText('액자 볼까?')
+  const sprite = page.locator('.st-room-char .st-companion')
+  // 장식 면도 hit-test에 포함해 머리 오른쪽 위에 실제로 어떤 면이 그려졌는지 확인한다.
+  const hitStyle = await page.addStyleTag({ content: '.st-room-world > .st-f, .st-room-char, .st-room-char * { pointer-events: auto !important; }' })
+  const headInFront = await sprite.evaluate(svg => {
+    const rect = svg.getBoundingClientRect()
+    return [0.5, 0.6, 0.7, 0.75].every(x => [0.12, 0.18, 0.26, 0.32].every(y => {
+      const top = document.elementFromPoint(rect.x + rect.width * x, rect.y + rect.height * y)
+      return top?.closest('.st-room-char') === svg.closest('.st-room-char')
+    }))
+  })
+  await hitStyle.evaluate(el => el.parentNode?.removeChild(el))
+  expect(headInFront).toBe(true)
+  const head = (await sprite.boundingBox())!, message = (await bubble.boundingBox())!
+  expect(head.y).toBeGreaterThan(holder.y)
+  expect(head.y + head.height).toBeLessThan(holder.y + holder.height)
+  expect(message.y + message.height < head.y || message.y > head.y + head.height || message.x > head.x + head.width).toBe(true)
 })
 
 test('서랍에서 바로 열기: 포인트가 모자라면 막히고, 열면 포인트가 줄며 저장해야 방에 반영된다', async ({ page }) => {

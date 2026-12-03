@@ -13,7 +13,8 @@ async function parentServer(context: BrowserContext, periodType: 'DAILY' | 'WEEK
   const period = { from: '2026-11-09', to: periodType === 'DAILY' ? '2026-11-09' : '2026-11-15' }
   const report: WeeklyReport = { reportId: 'report-1', childId, period, periodType, revision: 1, status: 'COMPLETED', state: 'OK',
     revisions: [{ revision: 1 }], inclusionRule: '합성 리포트 검증 자료', metrics: [], thinkingTypes: [], changes: [], reflections: [], quotes: [], problems: [], narrative: null, verification: { numbersMatched: true, quotesMatched: true } }
-  const controls = { originalVersion: 1, evidenceAvailable: true, evidenceFails: false, latestRevision: 1, omitSources: false, waitForReply: null as Promise<void> | null, extraReports: [] as WeeklyReport[] }
+  const controls = { originalVersion: 1, evidenceAvailable: true, evidenceFails: false, evidenceText: '나무가 그늘을 만들어 줍니다.', answerText: '합성 기록으로 확인한 답변입니다.', waitForEvidence: null as Promise<void> | null, latestRevision: 1, omitSources: false, waitForReply: null as Promise<void> | null, extraReports: [] as WeeklyReport[] }
+  const ratings = { requested: false, responseStatus: 204 }
   const metric = { label: '답변 제출 시도 수', formula: '집계 대상 시도 수', period, count: 6, numerator: 6, denominator: 6, value: null, sourceType: 'RECORD' as const, state: 'OK' as const }
   if (withHighlights) {
     report.metrics = [metric, { ...metric, label: '다른 활동', formula: '다른 집계 기준' }]
@@ -55,16 +56,30 @@ async function parentServer(context: BrowserContext, periodType: 'DAILY' | 'WEEK
     if (extraReport) return json(extraReport)
     if (path === '/conversations') {
       if (request.method() === 'POST' && body.reportId) { conversation.reportId = body.reportId; conversation.reportRevision = controls.latestRevision }
-      return json(request.method() === 'POST' ? conversation : { items: [] })
+      if (request.method() === 'POST' && body.from && body.to) conversation.period = { from: body.from, to: body.to }
+      return json(request.method() === 'POST' ? conversation : { items: conversation.messages.length ? [conversation] : [] })
     }
-    if (path.match(/^\/conversations\/conversation-1\/messages\/[^/]+\/evidence$/)) return controls.evidenceFails
-      ? json({ status: 503, code: 'UNAVAILABLE', title: '현재 답변 근거를 불러오지 못했습니다.' }, 503)
-      : json({ items: [{ attemptId: 'attempt-1', answerId: 'answer-1', kind: 'ANSWER', available: controls.evidenceAvailable, quote: controls.evidenceAvailable ? '나무가 그늘을 만들어 줍니다.' : null }] })
+    if (path.match(/^\/conversations\/conversation-1\/messages\/[^/]+\/evidence$/)) {
+      if (controls.waitForEvidence) await controls.waitForEvidence
+      return controls.evidenceFails
+        ? json({ status: 503, code: 'UNAVAILABLE', title: '현재 답변 근거를 불러오지 못했습니다.' }, 503)
+        : json({ items: [{ attemptId: 'attempt-1', answerId: 'answer-1', answerVersion: controls.originalVersion, missionTitle: '나무가 하는 일', kind: 'ANSWER', available: controls.evidenceAvailable, quote: controls.evidenceAvailable ? controls.evidenceText : null }] })
+    }
     if (path === '/conversations/conversation-1') return json(conversation)
+    const ratingTarget = path.match(/^\/conversations\/conversation-1\/messages\/([^/]+)\/rating$/)
+    if (ratingTarget && request.method() === 'PUT') {
+      const message = conversation.messages.find(item => item.messageId === ratingTarget[1])
+      if (!message?.feedbackRequested || (body.rating !== 'GOOD' && body.rating !== 'BAD'))
+        return json({ status: 422, code: 'VALIDATION_FAILED', title: '평가할 수 없는 답변입니다.' }, 422)
+      if (ratings.responseStatus !== 204) return json({}, ratings.responseStatus)
+      message.rating = body.rating
+      return route.fulfill({ status: 204 })
+    }
     if (path === '/conversations/conversation-1/messages') {
       if (controls.waitForReply) await controls.waitForReply
-      const result: ConversationMessage = { messageId: `message-${conversation.messages.length + 1}`, question: body.question, status: 'COMPLETED', answer: '합성 기록으로 확인한 답변입니다.', source: 'LLM',
-        scope: { childId, ...period, changed: false }, recordCount: 6, metrics: withHighlights && !controls.omitSources ? [metric] : [], evidence: withHighlights && !controls.omitSources ? [{ attemptId: 'attempt-1', answerId: 'answer-1', available: false }] : [], verification: { numbersMatched: true, quotesMatched: true, contentAllowed: true } }
+      const result: ConversationMessage = { messageId: `message-${conversation.messages.length + 1}`, question: body.question, status: 'COMPLETED', answer: controls.answerText, source: 'LLM',
+        scope: { childId, ...conversation.period, changed: false }, recordCount: 6, metrics: withHighlights && !controls.omitSources ? [metric] : [], evidence: withHighlights && !controls.omitSources ? [{ attemptId: 'attempt-1', answerId: 'answer-1', available: false }] : [], verification: { numbersMatched: true, quotesMatched: true, contentAllowed: true } }
+      if (ratings.requested) Object.assign(result, { feedbackRequested: true, rating: null })
       conversation.messages.push(result)
       return route.fulfill({ contentType: 'text/event-stream', body: 'event: result\ndata: ' + JSON.stringify(result) + '\n\nevent: done\ndata: {}\n\n' })
     }
@@ -74,8 +89,144 @@ async function parentServer(context: BrowserContext, periodType: 'DAILY' | 'WEEK
     if (path.endsWith('/attempts')) return json({ childId, period, items: [], page: 0, size: 20, totalElements: 0 })
     return json({ status: 404, code: 'NOT_FOUND', title: '합성 검사에 없는 요청입니다.' }, 404)
   })
-  return { calls, period, controls, report, children, entitlement }
+  return { calls, period, controls, report, children, entitlement, ratings }
 }
+
+test('분석 답변 평가를 저장·변경하고 새로 열 때 저장된 값과 미평가 질문을 표시한다 (#1162)', async ({ page, context }) => {
+  const { calls, ratings } = await parentServer(context)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`/parent/report?view=chat&childId=${childId}`)
+  const input = page.getByRole('textbox', { name: '기록에 대한 질문' })
+  const prompt = '이 답변이 마음에 드시나요?'
+  const ratingGroup = (question: string) => page.locator('article').filter({ hasText: question })
+  const submit = async (question: string) => {
+    await input.fill(question)
+    await page.getByRole('button', { name: '질문 보내기' }).click()
+    const answer = ratingGroup(question)
+    await expect(answer.getByText('합성 기록으로 확인한 답변입니다.')).toBeVisible()
+    return answer
+  }
+
+  const legacy = await submit('예전 답변이에요')
+  await expect(legacy.getByRole('group', { name: '답변 평가' })).toHaveCount(0)
+  ratings.requested = true
+  const rated = await submit('평가할 답변이에요')
+  await expect(rated.getByText(prompt)).toBeVisible()
+  await rated.getByRole('button', { name: '도움이 되지 않았어요' }).click()
+  await expect(rated.getByText('평가해 주셔서 감사합니다.')).toBeVisible()
+  await expect(rated.getByRole('button', { name: '도움이 되지 않았어요' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(rated.getByRole('link', { name: '이 결과 오류 신고' })).toBeVisible()
+  await rated.getByRole('button', { name: '도움이 됐어요' }).click()
+  await expect(rated.getByRole('button', { name: '도움이 됐어요' })).toHaveAttribute('aria-pressed', 'true')
+  const unrated = await submit('아직 평가하지 않은 두 번째 답변')
+  await expect(unrated.getByText(prompt)).toBeVisible()
+  expect(calls.filter(call => call.path.endsWith('/rating')).map(call => [call.path, call.method, call.body])).toEqual([
+    ['/conversations/conversation-1/messages/message-2/rating', 'PUT', { rating: 'BAD' }],
+    ['/conversations/conversation-1/messages/message-2/rating', 'PUT', { rating: 'GOOD' }],
+  ])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+
+  await page.reload({ waitUntil: 'commit' })
+  await page.getByRole('button', { name: /학습 질문/ }).click()
+  await expect(rated.getByRole('button', { name: '도움이 됐어요' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(unrated.getByText(prompt)).toBeVisible()
+  ratings.responseStatus = 200
+  await unrated.getByRole('button', { name: '도움이 됐어요' }).click()
+  await expect(unrated.getByRole('group', { name: '답변 평가' })).toHaveCount(0)
+  await expect(unrated.getByText('합성 기록으로 확인한 답변입니다.')).toBeVisible()
+})
+
+for (const tier of ['FREE', 'PREMIUM'] as const) for (const width of [1440, 390]) test(`리포트 0건에도 ${tier} ${width}px에서 주간·일일 화면을 유지한다`, async ({ page, context }, info) => {
+  const { calls, entitlement } = await parentServer(context)
+  if (tier === 'FREE') Object.assign(entitlement, { status: 'FREE', conversationEnabled: false, narrativeEnabled: false })
+  let listRequests = 0
+  // All-status requests omit the query string; match the endpoint itself.
+  await context.route(url => url.pathname === `/api/v1/children/${childId}/reports`, route => {
+    listRequests++
+    return route.fulfill({ json: { items: [] } })
+  })
+  await page.setViewportSize({ width, height: 1000 })
+  await page.goto(`/parent/report?childId=${childId}`)
+  await expect.poll(() => listRequests).toBeGreaterThan(0)
+  const area = page.getByRole('region', { name: '리포트 내용', exact: true })
+  await expect(area.getByRole('status')).toContainText('완료된 주간 리포트 0건')
+  await expect(area.getByRole('status').locator('p')).toHaveText('아직 볼 수 있는 리포트가 없어요.')
+  await expect(area.getByRole('status')).not.toContainText('집계 전 표시예요.')
+  await expect(area.getByRole('heading', { name: '한 주의 기록' })).toBeVisible()
+  await expect(area.getByRole('heading', { name: '생각 유형별 활동' })).toBeVisible()
+  await expect(area.getByRole('heading', { name: '이번 주 테마' })).toBeVisible()
+  await expect(area.locator('.weekly-key-metrics strong')).toHaveText(['—', '—', '—'])
+  for (const label of ['리포트 전체 보기', '이 리포트로 질문하기', '리포트 다운로드']) await expect(area.getByRole('button', { name: label, exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: '주간 리포트 예시 보기' })).toBeEnabled()
+  await page.screenshot({ path: info.outputPath('empty-weekly.png'), fullPage: true })
+  await area.getByRole('button', { name: '일일', exact: true }).click()
+  await expect(area.getByRole('status')).toContainText('완료된 일일 리포트 0건')
+  await expect(area.getByRole('status').locator('p')).toHaveText('아직 볼 수 있는 리포트가 없어요.')
+  await expect(area.getByRole('status')).not.toContainText('집계 전 표시예요.')
+  await expect(area.getByRole('heading', { name: '일일 리포트', exact: true })).toBeVisible()
+  await expect(area.locator('.daily-summary-panels > section')).toHaveCount(4)
+  await expect(area.locator('.daily-number strong')).toHaveText(['—', '—', '—', '—'])
+  await expect(area).not.toContainText('오늘 완료한 활동0')
+  await page.screenshot({ path: info.outputPath('empty-daily.png'), fullPage: true })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await area.getByRole('button', { name: '주간', exact: true }).click()
+  await expect(area.getByRole('heading', { name: '주간 리포트', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '주간 리포트 예시 보기' }).click()
+  const example = page.getByRole('dialog', { name: '주간 리포트 예시', exact: true })
+  await expect(example).toBeVisible()
+  await example.getByRole('button', { name: '창 닫기', exact: true }).click()
+  await expect(example).toHaveCount(0)
+  await expect(page.locator('.report-empty')).toHaveCount(1)
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+  await page.mouse.move(width * 0.65, 600)
+  await page.mouse.wheel(0, 500)
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100)
+  await expect.poll(() => page.locator('.ws-parent-topbar').evaluate(element => element.getBoundingClientRect().bottom)).toBeLessThan(0)
+  const scrollTop = page.getByRole('button', { name: '맨 위로 이동', exact: true })
+  await expect(scrollTop).toBeVisible()
+  if (width === 390) {
+    const arrow = await scrollTop.boundingBox(), bottomNav = await page.getByRole('navigation', { name: '학부모 하단 메뉴' }).boundingBox()
+    expect(arrow!.y + arrow!.height).toBeLessThan(bottomNav!.y)
+  }
+  await page.screenshot({ path: info.outputPath('scrolled-navigation.png') })
+  await scrollTop.focus()
+  await page.keyboard.press('Enter')
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(1)
+  await expect(page.locator('#parent-main')).toBeFocused()
+  await expect(scrollTop).toHaveCount(0)
+  expect(new URL(page.url()).searchParams.get('childId')).toBe(childId)
+  expect(calls.filter(call => call.path.startsWith('/reports/') || call.path === '/conversations')).toEqual([])
+})
+
+test('리포트 조회 대기·오류를 0건으로 표시하지 않고 실제 리포트가 생기면 기존 화면을 연다', async ({ page, context }) => {
+  const { report } = await parentServer(context, 'DAILY', true)
+  let release!: () => void
+  const waiting = new Promise<void>(resolve => { release = resolve })
+  let mode: 'waiting' | 'error' | 'empty' | 'ready' = 'waiting'
+  let listRequests = 0
+  await context.route(url => url.pathname === `/api/v1/children/${childId}/reports`, async route => {
+    listRequests++
+    if (mode === 'waiting') await waiting
+    return mode === 'error' ? route.fulfill({ status: 503, json: { code: 'UNAVAILABLE', title: '리포트 목록을 불러오지 못했습니다.' } })
+      : route.fulfill({ json: { items: mode === 'ready' ? [report] : [] } })
+  })
+  await page.goto(`/parent/report?childId=${childId}`)
+  await expect(page.getByRole('heading', { name: '별빛의 학습 리포트' })).toBeVisible()
+  await expect.poll(() => listRequests).toBeGreaterThan(0)
+  await expect(page.locator('.report-empty')).toHaveCount(0)
+  mode = 'error'; release()
+  await expect(page.getByRole('alert').filter({ hasText: '리포트 목록을 불러오지 못했습니다.' })).toBeVisible()
+  await expect(page.locator('.report-empty')).toHaveCount(0)
+  mode = 'empty'
+  await page.reload()
+  await expect(page.locator('.report-empty')).toBeVisible()
+  mode = 'ready'
+  await page.reload()
+  await expect(page.locator('.report-empty')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: '일일 리포트', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '리포트 전체 보기', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: '일일 리포트 전체 보기', exact: true })).toBeVisible()
+})
 
 async function openReport(page: Page) {
   await expect(page.getByRole('region', { name: '리포트 내용', exact: true })).toBeVisible()
@@ -385,21 +536,21 @@ for (const periodType of ['DAILY', 'WEEKLY'] as const) test(`${periodType} 리�
   await expect(page).toHaveURL(/\/parent\/journal/)
 })
 
-async function askReport(page: Page) {
+async function askReport(page: Page, expectedAnswer = '합성 기록으로 확인한 답변입니다.') {
   await page.goto(`/parent/report?childId=${childId}`)
   await openReport(page)
   await startReportConversation(page)
   await page.getByLabel('기록에 대한 질문', { exact: true }).fill('어떤 활동을 했나요?')
   await page.getByRole('button', { name: '질문 보내기', exact: true }).click()
-  await expect(page.getByText('합성 기록으로 확인한 답변입니다.', { exact: true })).toBeVisible()
+  await expect(page.locator('.pc-assistant-message > p')).toHaveText(expectedAnswer)
 }
 
 for (const periodType of ['DAILY', 'WEEKLY'] as const) test(`${periodType} 챗봇은 답변에 연결된 원문만 근거 모달에 표시한다`, async ({ page, context }) => {
   const { calls } = await parentServer(context, periodType, true)
   await askReport(page)
   await expect(page.getByText(/출처 LLM/)).toHaveCount(0)
-  await page.getByRole('button', { name: '답변 근거 보기', exact: true }).click()
-  const evidence = page.getByRole('dialog', { name: '답변 근거', exact: true })
+  await page.getByRole('button', { name: '원문 보기', exact: true }).click()
+  const evidence = page.getByRole('dialog', { name: '원문 보기', exact: true })
   await expect(evidence.getByText('나무가 그늘을 만들어 줍니다.', { exact: true })).toBeVisible()
   await expect(evidence.getByText('다른 활동', { exact: true })).toHaveCount(0)
   expect(calls.filter(call => call.path.endsWith('/message-1/evidence')).length).toBeGreaterThan(0)
@@ -411,8 +562,8 @@ test('현재 열람할 수 없는 답변 원문은 근거 모달에서 숨긴다
   const { controls } = await parentServer(context, 'DAILY', true)
   controls.evidenceAvailable = false
   await askReport(page)
-  await page.getByRole('button', { name: '답변 근거 보기', exact: true }).click()
-  const evidence = page.getByRole('dialog', { name: '답변 근거', exact: true })
+  await page.getByRole('button', { name: '원문 보기', exact: true }).click()
+  const evidence = page.getByRole('dialog', { name: '원문 보기', exact: true })
   await expect(evidence).toBeVisible()
   await expect(evidence.getByText('나무가 그늘을 만들어 줍니다.', { exact: true })).toHaveCount(0)
 })
@@ -424,11 +575,123 @@ test('근거가 없는 후속 답변에는 근거 버튼을 추가하지 않는�
   await page.getByLabel('기록에 대한 질문', { exact: true }).fill('그밖에 확인할 내용은?')
   await page.getByRole('button', { name: '질문 보내기' }).click()
   await expect(page.getByText('합성 기록으로 확인한 답변입니다.', { exact: true })).toHaveCount(2)
-  await expect(page.getByRole('button', { name: '답변 근거 보기', exact: true })).toHaveCount(1)
+  await expect(page.getByRole('button', { name: '원문 보기', exact: true })).toHaveCount(1)
+})
+
+for (const width of [1440, 390]) test(`60자 발췌된 챗봇 원문도 ${width}px에서 전체 내용과 줄바꿈을 보존한다`, async ({ page, context }) => {
+  await page.setViewportSize({ width, height: 900 })
+  const { controls } = await parentServer(context, 'DAILY', true)
+  const original = '나무가 그늘을 만들어 줍니다.\n\n' + '친구들과 어떤 나무를 심을지 함께 생각하고 싶습니다. '.repeat(60) + '\n마지막 생각도 확인해 주세요.'
+  controls.evidenceText = original
+  controls.answerText = `아이가 쓴 글:\n- 나무가 하는 일: 「${original.slice(0, 60)}」`
+  await askReport(page, controls.answerText)
+  const trigger = page.getByRole('button', { name: '원문 보기', exact: true })
+  await trigger.click()
+  const dialog = page.getByRole('dialog', { name: '원문 보기', exact: true })
+  const quote = dialog.locator('blockquote')
+  await expect(quote).toHaveText(original)
+  expect(await quote.textContent()).toBe(original)
+  await expect(quote).toHaveCSS('white-space', 'pre-wrap')
+  const body = dialog.locator('.cj-modal-body')
+  await body.focus()
+  await page.keyboard.press('Control+End')
+  await expect.poll(() => body.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2)
+  expect(await dialog.evaluate(el => {
+    const bounds = el.getBoundingClientRect()
+    return el.scrollWidth <= el.clientWidth && bounds.left >= 0 && bounds.right <= innerWidth && bounds.top >= 0 && bounds.bottom <= innerHeight
+  })).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+})
+
+test('챗봇 원문 재조회 중과 실패 뒤에는 이전 원문을 숨기고 다시 시도한다', async ({ page, context }) => {
+  const { controls } = await parentServer(context, 'DAILY', true)
+  await askReport(page)
+  const trigger = page.getByRole('button', { name: '원문 보기', exact: true })
+  const dialog = page.getByRole('dialog', { name: '원문 보기', exact: true })
+  await trigger.click()
+  await expect(dialog.locator('blockquote')).toHaveText(controls.evidenceText)
+  await page.keyboard.press('Escape')
+  let release!: () => void
+  controls.waitForEvidence = new Promise<void>(resolve => { release = resolve })
+  controls.evidenceFails = true
+  await trigger.click()
+  await expect(dialog.getByRole('status')).toHaveText('원문을 불러오고 있어요.')
+  await expect(dialog.locator('blockquote')).toHaveCount(0)
+  release()
+  await expect(dialog.getByRole('button', { name: '다시 시도', exact: true })).toBeVisible()
+  await expect(dialog.locator('blockquote')).toHaveCount(0)
+  controls.waitForEvidence = null
+  controls.evidenceFails = false
+  controls.evidenceAvailable = false
+  await dialog.getByRole('button', { name: '다시 시도', exact: true }).click()
+  await expect(dialog.getByText('삭제되었거나 현재 열람할 수 없는 기록이에요.')).toBeVisible()
+  await expect(dialog.locator('blockquote')).toHaveCount(0)
 })
 
 const explanation = { itemId: 'explanation-original', attemptId: 'attempt-explanation', answerId: 'answer-explanation', answerVersion: 1, missionTitle: '나무가 하는 일',
   thinkingType: 'ANALYZE' as const, quote: '나무가 그늘을 만들어 줍니다.', text: '나무의 역할을 그늘이라는 구체적인 예로 설명했습니다.' }
+
+for (const width of [1440, 390]) test(`주간 달력은 ${width}px에서 초기 표시·월 경계·주소·질문 기간을 월~일로 맞춘다`, async ({ page, context }, info) => {
+  await page.setViewportSize({ width, height: 900 })
+  const { calls } = await parentServer(context)
+  await page.goto(`/parent/report?view=chat&childId=${childId}&from=2026-11-24&to=2026-11-30`)
+  const trigger = page.getByRole('button', { name: /^질문 기간 변경/ })
+  await expect(trigger).toHaveText('2026-11-23 ~ 2026-11-29')
+  await expect(page).toHaveURL(/from=2026-11-23&to=2026-11-29/)
+  await trigger.click()
+  const calendar = page.getByRole('dialog', { name: '질문 기간 선택' })
+  await expect(calendar.locator('.pd-calendar-grid > span')).toHaveText(['일', '월', '화', '수', '목', '금', '토'])
+  await expect(calendar.getByLabel('시작 날짜', { exact: true })).toHaveValue('2026-11-23')
+  await expect(calendar.getByLabel('종료 날짜', { exact: true })).toHaveValue('2026-11-29')
+  await expect(calendar.locator('.pd-calendar-grid button[aria-pressed=true]')).toHaveCount(7)
+  // 일요일이 다음 행에 놓여도 월요일~일요일 7일을 고른다.
+  await expect(calendar.getByRole('button', { name: '2026-12-01', exact: true })).toHaveAttribute('data-outside-month', 'true')
+  await expect(calendar.getByRole('button', { name: '2026-12-01', exact: true }).locator('.pd-calendar-month-marker')).toHaveText('12월')
+  await calendar.getByRole('button', { name: '2026-12-01', exact: true }).click()
+  await expect(calendar.getByLabel('시작 날짜', { exact: true })).toHaveValue('2026-11-30')
+  await expect(calendar.getByLabel('종료 날짜', { exact: true })).toHaveValue('2026-12-06')
+  await expect(calendar.locator('.pd-calendar-grid button[aria-pressed=true]')).toHaveCount(7)
+  await page.screenshot({ path: info.outputPath(`weekly-calendar-${width}.png`) })
+  await calendar.getByRole('button', { name: '취소', exact: true }).click()
+  await expect(trigger).toHaveText('2026-11-23 ~ 2026-11-29')
+  await trigger.click()
+  await calendar.getByRole('button', { name: '2026-12-01', exact: true }).click()
+  await calendar.getByRole('button', { name: '확인', exact: true }).click()
+  await expect(trigger).toHaveText('2026-11-30 ~ 2026-12-06')
+  await expect(page).toHaveURL(/from=2026-11-30&to=2026-12-06/)
+  await page.reload()
+  await expect(trigger).toHaveText('2026-11-30 ~ 2026-12-06')
+  await trigger.click()
+  await expect(calendar.locator('.pd-calendar-grid button[aria-pressed=true]')).toHaveCount(7)
+  expect(await calendar.evaluate(el => el.getBoundingClientRect().right <= innerWidth)).toBe(true)
+  await page.keyboard.press('Escape')
+  await page.getByLabel('기록에 대한 질문', { exact: true }).fill('이번 주 활동은?')
+  await page.getByRole('button', { name: '질문 보내기' }).click()
+  await expect(page.locator('.pc-assistant-message > p')).toBeVisible()
+  expect(calls.find(call => call.path === '/conversations' && call.method === 'POST')?.body).toEqual({ childId, from: '2026-11-30', to: '2026-12-06' })
+})
+
+test('주간 달력은 날짜 없는 첫 진입과 직접 입력·연도 경계를 처리한다', async ({ page, context }) => {
+  await page.clock.setFixedTime(new Date('2026-12-01T01:00:00Z'))
+  await parentServer(context)
+  await page.goto(`/parent/report?view=chat&childId=${childId}`)
+  const trigger = page.getByRole('button', { name: /^질문 기간 변경/ })
+  await expect(trigger).toHaveText('2026-11-30 ~ 2026-12-06')
+  await trigger.click()
+  const calendar = page.getByRole('dialog', { name: '질문 기간 선택' })
+  await calendar.getByLabel('시작 날짜', { exact: true }).fill('2027-01-01')
+  await expect(calendar.getByLabel('시작 날짜', { exact: true })).toHaveValue('2026-12-28')
+  await expect(calendar.getByLabel('종료 날짜', { exact: true })).toHaveValue('2027-01-03')
+  await expect(calendar.locator('.pd-calendar-grid button[aria-pressed=true]')).toHaveCount(7)
+  await calendar.getByLabel('시작 날짜', { exact: true }).fill('')
+  await calendar.getByRole('button', { name: '확인', exact: true }).click()
+  await expect(calendar.getByRole('status')).toHaveText('시작 날짜를 입력하세요.')
+  await calendar.getByLabel('시작 날짜', { exact: true }).fill('2027-01-03')
+  await calendar.getByRole('button', { name: '확인', exact: true }).click()
+  await expect(trigger).toHaveText('2026-12-28 ~ 2027-01-03')
+})
 
 test('리포트 제목에서 완료된 일일 리포트 날짜를 고른다 @responsive', async ({ page, context }) => {
   const { report, controls } = await parentServer(context, 'WEEKLY')

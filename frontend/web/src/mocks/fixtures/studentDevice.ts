@@ -3,7 +3,7 @@ import type { Child } from '../../domain/classroom.ts'
 /**
  * 개발 전용 학생 기기 상태 (#59).
  * 실제 서버는 기기 자격증명을 httpOnly 쿠키로 주지만 MSW는 그 쿠키를 만들 수 없으므로,
- * "이 브라우저에 등록된 기기"를 sessionStorage의 currentDeviceId로 대신한다. 운영 번들에는 포함되지 않는다.
+ * 등록 기기 목록을 sessionStorage의 currentDeviceIds로 대신한다. 운영 번들에는 포함되지 않는다.
  * PIN은 원문 대신 SHA-256 해시로만 보관한다(NFR-SEC-08 모사).
  */
 export interface MockPin {
@@ -29,26 +29,30 @@ export interface MockPairing {
 interface DeviceState {
   pins: Record<string, MockPin>
   devices: MockDevice[]
-  currentDeviceId: string | null
+  currentDeviceIds: string[]
   pairings: Record<string, MockPairing>
 }
 
 export const MAX_PIN_FAILURES = 5
 export const PAIRING_TTL_MS = 10 * 60 * 1000
 export const DEVICE_TTL_MS = 90 * 24 * 60 * 60 * 1000
+const MAX_DEVICES = 4
 
 const storageKey = 'sagomungchi:msw-device:v1'
 export const deviceState: DeviceState = load()
 
 function load(): DeviceState {
-  const blank: DeviceState = { pins: {}, devices: [], currentDeviceId: null, pairings: {} }
+  const blank: DeviceState = { pins: {}, devices: [], currentDeviceIds: [], pairings: {} }
   if (typeof sessionStorage === 'undefined') return blank
   try {
     const raw = sessionStorage.getItem(storageKey)
     if (!raw) return blank
-    const data = JSON.parse(raw) as Partial<DeviceState>
+    const data = JSON.parse(raw) as Partial<DeviceState> & { currentDeviceId?: string | null }
     if (!data.pins || !Array.isArray(data.devices)) return blank
-    return { ...blank, ...data }
+    const ids = Array.isArray(data.currentDeviceIds)
+      ? data.currentDeviceIds.filter(id => typeof id === 'string')
+      : typeof data.currentDeviceId === 'string' ? [data.currentDeviceId] : []
+    return { pins: data.pins, devices: data.devices, pairings: data.pairings ?? {}, currentDeviceIds: ids.slice(-MAX_DEVICES) }
   } catch {
     return blank
   }
@@ -74,11 +78,23 @@ export function newPairingCode() {
   return [...values].map((v) => alphabet[v % alphabet.length]).join('')
 }
 
-/** 이 브라우저(자녀 기기)의 유효한 기기. 미등록·해제·만료면 null. */
-export function currentDevice(now = Date.now()) {
-  const d = deviceState.devices.find((d) => d.deviceId === deviceState.currentDeviceId)
-  if (!d || d.revokedAt || Date.parse(d.expiresAt) <= now) return null
-  return d
+/** 이 브라우저의 미해제·미만료 기기. 등록 순서대로 반환한다. */
+export function currentDevices(now = Date.now()) {
+  return registeredDevices().filter(device => !device.revokedAt && Date.parse(device.expiresAt) > now)
+}
+
+function registeredDevices() {
+  return deviceState.currentDeviceIds.flatMap(id => deviceState.devices.find(d => d.deviceId === id) ?? [])
+}
+
+export function registerMockDevice(device: MockDevice, now: number) {
+  const retained = registeredDevices().filter((previous) => {
+    if (previous.owner !== device.owner) return !previous.revokedAt && Date.parse(previous.expiresAt) > now
+    if (!previous.revokedAt) previous.revokedAt = new Date(now).toISOString()
+    return false
+  })
+  deviceState.devices.push(device)
+  deviceState.currentDeviceIds = [...retained.map(d => d.deviceId), device.deviceId].slice(-MAX_DEVICES)
 }
 
 /** 상태 선택기 시나리오. 이 브라우저에 등록된 기기를 기준으로 상태를 바꾼다. */
@@ -90,9 +106,9 @@ export type DeviceScenario =
   | 'pin-not-set'
   | 'device-reset'
 export function setDeviceScenario(value: DeviceScenario) {
-  const d = deviceState.devices.find((d) => d.deviceId === deviceState.currentDeviceId)
+  const d = deviceState.devices.find((d) => d.deviceId === deviceState.currentDeviceIds.at(-1))
   const now = Date.now()
-  if (value === 'device-reset') deviceState.currentDeviceId = null
+  if (value === 'device-reset') deviceState.currentDeviceIds = []
   else if (d && value === 'device-revoked') d.revokedAt = new Date(now).toISOString()
   else if (d && value === 'device-expired') d.expiresAt = new Date(now - 60_000).toISOString()
   else if (d && value === 'pin-locked')

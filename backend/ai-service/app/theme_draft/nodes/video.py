@@ -4,7 +4,8 @@
 - 컷 길이 4·6·8·6초(#779 2026-11-19부터 새 테마 6컷 4초씩, 예전 4컷 초안은 4·6·8·6초,
   cuts.seconds), 첫 그림(컷 첫 그림)만 고정. 끝 그림까지 고정하면
   비슷한 두 그림 사이를 억지로 이어 움직임이 흐물거리고 배경이 같아짐(실측)
-- 컷은 동시에 만들고, 검토 모델이 1초마다 뽑은 장면을 보고 판정(MORPH·ANSWER_HINT·TEXT·SAFETY·
+- 컷은 동시에 만들고(로컬 ffmpeg 처리만 theme_video_cut_concurrency개씩, #1169),
+  검토 모델이 1초마다 뽑은 장면을 보고 판정(MORPH·ANSWER_HINT·TEXT·SAFETY·
   CONTINUITY). 실패한 컷만 사유를 넣어 다시(상한 theme_video_max_regen, 마감 확인). 끝내 실패한
   컷은 첫 그림을 천천히 확대하는 움직이는 그림 컷으로 대신하고 warnings(VIDEO)(2026-11-11 결정:
   뭉치 컷은 동작과 상관없이 영상 모델이 작은 손을 팔로 키워 거의 다 실패, 장면 영상 전체를 빼지
@@ -31,8 +32,10 @@
 import asyncio
 import logging
 import subprocess
+from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
+from typing import Any, TypeVar
 
 from langgraph.runtime import Runtime
 
@@ -55,6 +58,7 @@ from app.theme_draft.nodes.images import CUT_SCENES, CUTS_KEY, warning
 from app.theme_draft.storage import CLIP_TAIL, upload
 
 logger = logging.getLogger(__name__)
+T = TypeVar("T")
 
 VIDEO_OFF = "영상 설정 꺼짐"
 VIDEO_DEADLINE = "마감까지 남은 시간이 부족해 영상을 건너뜀"
@@ -86,6 +90,16 @@ REVIEW_EXAMPLES = tuple(
 @lru_cache
 def review_examples() -> tuple[bytes, ...]:
     return tuple(p.read_bytes() for p in REVIEW_EXAMPLES)
+
+
+async def local(ctx: ThemeContext, fn: Callable[..., T], *args: Any) -> T:
+    """컷 로컬 처리(ffmpeg 멈춤 확인·장면 뽑기·합성·이어 붙이기)를 상한 안에서 스레드로(#1169).
+
+    12/2 운영 실측: 컷 8개를 asyncio.gather로 한꺼번에 받아 처리하면서 테마 1건만으로 ai 메모리
+    최고 1009Mi(한도 1Gi). Veo 생성·대기와 검토 LLM 호출은 상한 밖이라 동시 그대로.
+    """
+    async with ctx.media_slot():
+        return await asyncio.to_thread(fn, *args)
 
 
 def cut_freezes(clip: bytes, seconds: float) -> tuple[bytes, float, list[str], list[str]]:
@@ -128,10 +142,10 @@ async def check_clip(
     body = ctx.prompt.body
     cut = theme[CUTS_KEY[scene]][index - 1]
     try:
-        clip, length, frozen, freeze_warns = await asyncio.to_thread(cut_freezes, clip, seconds)
+        clip, length, frozen, freeze_warns = await local(ctx, cut_freezes, clip, seconds)
         if frozen or ctx.settings.video_provider == "fake":
             return clip, length, frozen, freeze_warns  # 대역 영상은 장면 뽑기·검토를 하지 않음
-        frames = await asyncio.to_thread(video_frames, clip, FRAME_EVERY, FRAME_COUNT)
+        frames = await local(ctx, video_frames, clip, FRAME_EVERY, FRAME_COUNT)
         review = await ctx.review_llm.generate(
             system=body.VIDEO_REVIEW_SYSTEM,
             user=body.video_review_user(
@@ -247,9 +261,7 @@ async def face_cut(
     if end is None:
         return None, ["FACE 끝 표정 그림 없음"], [], 0.0
     try:
-        clip = await asyncio.to_thread(
-            two_face_clip, images[key], end, float(seconds), ctx.video.size
-        )
+        clip = await local(ctx, two_face_clip, images[key], end, float(seconds), ctx.video.size)
     except (RuntimeError, subprocess.SubprocessError) as exc:
         return None, [f"FACE 이어 붙이기 실패 {type(exc).__name__}"], [], 0.0
     return clip, [], [], float(seconds)
@@ -267,7 +279,7 @@ async def run_cut(
         return None, ["RUN 달리기 자세 그림 없음"], [], 0.0
     warns = [] if len(steps) == len(names) else ["RUN 달리기 자세 그림 하나로 합성(발 바뀜 없음)"]
     try:
-        clip = await asyncio.to_thread(run_clip, images[key], steps, float(seconds), ctx.video.size)
+        clip = await local(ctx, run_clip, images[key], steps, float(seconds), ctx.video.size)
     except (RuntimeError, ValueError, subprocess.SubprocessError) as exc:
         return None, [f"RUN 합성 실패 {type(exc).__name__}"], [], 0.0
     return clip, [], warns, float(seconds)
@@ -279,7 +291,7 @@ async def join_and_put(
     """(S3 키, 실패 사유)."""
     assert ctx.storage is not None
     try:
-        joined = await asyncio.to_thread(join_xfade, clips, durations)
+        joined = await local(ctx, join_xfade, clips, durations)
     except (RuntimeError, ValueError, subprocess.SubprocessError) as exc:
         logger.exception("theme video join failed scene=%s", scene)
         return None, f"JOIN {type(exc).__name__}"
@@ -361,8 +373,8 @@ async def generate_videos(state: ThemeState, runtime: Runtime[ThemeContext]) -> 
                     for r in bad or ["?"]
                 ]
                 try:
-                    clip = await asyncio.to_thread(
-                        still_clip, images[f"{scene}{i}"], durations[i - 1], ctx.video.size
+                    clip = await local(
+                        ctx, still_clip, images[f"{scene}{i}"], durations[i - 1], ctx.video.size
                     )
                 except (RuntimeError, subprocess.SubprocessError) as exc:
                     broken = f"{scene}{i} {STILL_NOTE} 실패 {type(exc).__name__}"

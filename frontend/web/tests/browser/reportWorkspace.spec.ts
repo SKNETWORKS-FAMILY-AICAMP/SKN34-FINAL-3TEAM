@@ -188,6 +188,7 @@ test('chat period and composer leave space for verified answers @responsive', as
   await picker.getByRole('button', { name: '2026-11-01', exact: true }).click()
   await expect(picker.getByLabel('시작 날짜')).toHaveValue('2026-10-26')
   await expect(picker.getByLabel('종료 날짜')).toHaveValue('2026-11-01')
+  await picker.getByRole('button', { name: '다음 달', exact: true }).click()
   await picker.getByRole('button', { name: '2026-11-11', exact: true }).click()
   await expect(picker.getByLabel('시작 날짜')).toHaveValue('2026-11-09')
   await expect(picker.getByLabel('종료 날짜')).toHaveValue('2026-11-15')

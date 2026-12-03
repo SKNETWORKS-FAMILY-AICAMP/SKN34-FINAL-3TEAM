@@ -2393,6 +2393,52 @@ ORDER BY week_kst, prompt_version, held_reason;
 
 - 1주 실측 값(보류율·대체 응답률·가드 차단율)과 경보 필요 여부: prod 배포 뒤 [infra 9.32.3](infra.md#9323-1주-실측-배포-뒤)에 기록
 
+### 28.4 분석 대화 사용자 평가 주간 비교 (#1163, 에픽 #1160, 2026-12-02)
+
+학부모 분석 대화 LLM 답변 일부(core 표본, 기본 20%)에 "이 답변이 마음에 드시나요?"를 묻고(#1161·#1162) 결과를 프롬프트·모델 버전별로 본다. 지표 정의는 [architecture 4.6](../design/architecture.md#46-관측), 저장 칸은 [ERD 3.2.1](../design/erd.md#321-분석-대화-저장-규칙-41), 대시보드 구성·검증은 [infra 9.40](infra.md#940-분석-대화-사용자-평가-패널-1163-2026-12-02).
+
+| 항목 | 내용 | 까닭 |
+|---|---|---|
+| 24시간 보기 | `ai-quality` 대시보드에 "분석 대화 만족 비율(프롬프트 버전별)"·"분석 대화 평가 수(평가·프롬프트 버전별)" 패널, core 카운터 `llm_user_ratings_total{call_type="analysis"}` | 기존 #1030 대시보드에 붙여 판정 보류율·분석 대체 응답률과 같은 화면에서 본다 |
+| 주간 비교 | core_db `conversation_message`(아래 SQL) | Prometheus 보존이 prod 3d라 주 단위를 못 본다. 카운터는 평가를 바꾸면 한 번 더 세지만 표는 메시지마다 마지막 값 하나라 비율이 정확하다 |
+| 주 기준 | 답변 완료 시각(`completed_at`)의 KST 월요일 시작 주 | 버전은 답변을 만든 때의 것이라 평가 시각이 아니라 답변 시각으로 묶는다. 평가가 늦게 들어오면 지난 주 값도 바뀐다 |
+| 응답률 | 평가 수 / 평가 질문 수(`feedback_requested`) | 질문을 받은 답변 중 몇 개에 답했는지. 질문하지 않은 답변은 분모에 넣지 않는다 |
+| 표본 확인 | 평가 질문 수 / LLM 답변 수(`sample_share`) | 설정 비율(0.2)과 맞는지, 특정 버전에만 쏠리지 않는지 본다 |
+| 버전 없음 | `prompt_version`·`model_version` NULL은 `none` | V62 이전 답변과 ai가 `versions`를 주지 않은 답변. 대시보드 `none`과 같은 표기 |
+
+```sql
+-- 최근 8주, 주(KST 월요일 시작)·프롬프트 버전·모델 버전별 LLM 답변 수·평가 질문 수·평가 수·만족 비율·응답률
+WITH answers AS (
+    SELECT date_trunc('week', completed_at AT TIME ZONE 'Asia/Seoul')::date AS week_kst,
+           coalesce(prompt_version, 'none') AS prompt_version,
+           coalesce(model_version, 'none') AS model_version,
+           feedback_requested,
+           rating
+    FROM conversation_message
+    WHERE status = 'COMPLETED'
+      AND source IN ('LLM', 'LLM_RETRY')
+      AND completed_at >= (date_trunc('week', now() AT TIME ZONE 'Asia/Seoul') - interval '7 weeks')
+                          AT TIME ZONE 'Asia/Seoul'
+)
+SELECT week_kst,
+       prompt_version,
+       model_version,
+       count(*) AS llm_answers,
+       count(*) FILTER (WHERE feedback_requested) AS asked,
+       count(rating) AS rated,
+       count(*) FILTER (WHERE rating = 'GOOD') AS good,
+       round(count(*) FILTER (WHERE feedback_requested)::numeric / count(*), 3) AS sample_share,
+       round(count(rating)::numeric / nullif(count(*) FILTER (WHERE feedback_requested), 0), 3) AS response_rate,
+       round(count(*) FILTER (WHERE rating = 'GOOD')::numeric / nullif(count(rating), 0), 3) AS satisfaction
+FROM answers
+GROUP BY week_kst, prompt_version, model_version
+ORDER BY week_kst, prompt_version, model_version;
+```
+
+읽는 법: 프롬프트·모델 버전이 바뀐 주에 두 버전의 `satisfaction`을 나란히 보고, `rated`가 작으면(수십 건 미만) 차이를 단정하지 않는다. 대화·메시지·학부모·학생 ID와 질문·답변 원문은 고르지 않는다(NFR-SEC-05). 실행 결과 예시는 [infra 9.40](infra.md#940-분석-대화-사용자-평가-패널-1163-2026-12-02).
+
+남은 확인: prod 반영 뒤 1주 값(만족 비율·응답률·표본 비율)과 경보 필요 여부를 [infra 9.40.3](infra.md#9403-1주-실측-배포-뒤)에 기록한다. 경보·임계값은 두지 않는다(에픽 범위 밖).
+
 ## 29. 시작·종료 영상 품질 — 뭉치 모양 유지·출동 달리기·이야기 흐름 (#779, 2026-11-18)
 
 운영 시작·종료 영상이 "그림 여러 장을 천천히 옮기는 것"처럼 보이고, 영상으로 나온 컷도 뭉치에게 팔·흰 다리가 생기거나 얼굴이 바뀌었다. 원인을 실측으로 가리고 생성·검토 규칙을 바꿨다.
@@ -3520,3 +3566,14 @@ r971-cand10(10테마) 직접 판정: 치명 결함 없는 테마 7/10, 결함 16
 - 저장 결과(무료): 새 검사 기준을 저장 풀이 미션 2530개에 돌림. 최근 189개 중 걸림 13(글 9·여러 값 4), 숫자 148·분수 28 중 잘못 걸림 0. 전체 2530개에서도 숫자·분수 잘못 걸림 0.
 - ai-service 시험 전체 `pytest tests`: 1767개 통과(고치기 전 `tests/theme_draft`·`tests/mission_draft` 1006개 통과 → 새 시험 더해 통과, 실패 0). `ruff check .`·`ruff format --check .` 통과.
 - 실제 생성(유료)은 하지 않았다. 모델이 판단을 예시 답으로 옮기고 검토가 통과시키는지는 다음 테마 생성 또는 승인받은 한 번의 확인 실행에서 본다. 비교할 숫자: 걸림 13/189 → 0, 예시 답 고쳐 쓰기 횟수, 문제 초안 고쳐 쓰기 횟수, 미션 실패 수.
+
+## 32. 테마 초안 영상 컷 처리 상한·실패 사유 로그 (#1169, 2026-12-02)
+
+learning 쪽(생성 레플리카 전체 1건·학년별 주간 자동 일정·`check_results` 사유)은 [learning 54장](learning.md#54-테마-초안-생성-레플리카-전체-1건학년별-주간-자동-일정ai-호출-실패-사유-1169-2026-12-02).
+
+- 문제: 12/2 B 운영 실측에서 테마 초안 1건만으로 ai 메모리 최고 1009Mi(한도 1Gi, 쉬는 상태 약 185Mi). `generate_videos`가 컷을 `asyncio.gather`로 한꺼번에 돌리고 컷마다 멈춤 확인·장면 뽑기(ffmpeg)를 `asyncio.to_thread`로 동시에 실행해, Veo 컷을 받은 직후 로컬 처리가 한꺼번에 겹친 구간이 고점이었다(추정, 단계 로그가 없어 시각만 대조). 또 실패한 초안의 503 원인(외부 모델 실패인지)을 알 수 없었고, 앱 INFO 로그(`theme video …`)가 운영에 나오지 않았다(uvicorn은 자기 로거만 설정).
+- 바꾼 것 — 컷 처리 상한: 설정 `theme_video_cut_concurrency`(기준안 2, 1~12). 컷 로컬 처리(멈춤 확인·장면 뽑기·표정 두 장·달리기 합성·움직이는 그림·이어 붙이기)를 실행마다 세마포어 하나 안에서 돌린다. Veo 생성·대기와 검토 LLM 호출은 상한 밖이라 동시 그대로여서 걸리는 시간은 거의 같다(로컬 처리는 컷마다 수 초, ai CPU 한도 0.5코어라 2개 넘게 겹쳐도 빨라지지 않음). 상한을 둔 뒤 단독 1건 최고 메모리는 운영 반영 뒤 다시 잰다(아직 안 잼).
+- 바꾼 것 — 실패 사유: `LlmUnavailable`에 `model`(부른 외부 모델)·`status`(마지막 제공자 HTTP 상태, 알 때만)를 더했다(`status_error`가 만든 `LlmError.status`에서 옴, 그림·Veo 클라이언트도 같은 값). 테마 그래프가 502·503으로 끝나면 `theme draft failed run=… status=… code=… model=… provider_status=…` WARNING 로그와 응답 본문 선택 칸 `upstream{model?, status?, code}`을 남긴다(그래프 전체 마감 초과는 `code: THEME_GRAPH_TIMEOUT`). 프롬프트·생성 글·비밀값은 넣지 않는다. 계약은 `contracts/openapi/ai-service.yaml` `ThemeUpstreamFailure`, api-spec 4.2.
+- 바꾼 것 — 단계 로그: 앱 로거(`app.*`)를 INFO로 표준 오류에 내보내고(`configure_logging`), 테마 그래프 노드마다 `theme stage start/end run=… stage=… day=… elapsed=…`, 실행 시작·끝 `theme draft start/end`를 남긴다. 운영에서 메모리 고점과 단계 시각을 맞춰 볼 수 있게.
+- 근거: 이슈 #1169. 운영 자원(메모리·CPU 한도·HPA 축소 지연)은 #1168, 12분 동기 요청의 비동기화는 범위 밖.
+- 시험: `test_media_graph.py` `test_video_cut_local_work_is_capped`(영상 대역으로 컷 12개, 상한 2면 로컬 처리가 동시에 최대 2개, 상한 12면 2개 넘게 겹침), `test_graph.py` `test_llm_failure_reason_in_log_and_upstream`(제공자 529 → 503 `upstream` 모델·상태·코드와 WARNING 로그, 형식 밖 응답 → 502 `upstream`).

@@ -57,7 +57,7 @@ data class AppProperties(
     )
 
     /**
-     * 주간 테마 초안 (#438, class-diagram 4.4). 생성 주기 app.theme-draft.interval·주간 자동 크론 app.theme-draft.weekly-cron(ThemeDraftScheduler).
+     * 주간 테마 초안 (#438, class-diagram 4.4). 생성 주기 app.theme-draft.interval·주간 자동 크론 app.theme-draft.weekly-cron.g3~g6(학년별, #1169, ThemeDraftScheduler).
      * 값은 모두 기준안(learning.md #438 절): 상한 3회(미션 초안과 같음), ai 대기 27분(ai 마감 25분 + 멈춤 그물 30초, P12 예외, #971 2026-11-26 — 글·그림·영상이 한 마감 안), 리스 30분(대기보다 길게).
      * enabled는 생성 주기와 주간 자동을 함께 끔
      */

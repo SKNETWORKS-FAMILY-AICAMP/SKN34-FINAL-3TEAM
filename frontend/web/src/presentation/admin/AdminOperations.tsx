@@ -13,7 +13,7 @@ import { Badge, Empty, Inspector, TableScroll } from './AdminUi.tsx'
 import { auditActionLabel, date, modelScopeLabel, number, queueHeading } from './adminFormatting.ts'
 import { ErrorNotice } from '../shared/ClassroomParts.tsx'
 import { busyProps } from './busyButton.ts'
-import { failureRate, latency, usageColumns, usageKeyLabel } from './usageFormatting.ts'
+import { failureRate, latency, usageColumns, usageKeyLabel, usageTokens } from './usageFormatting.ts'
 export function AdminOperations({
   page,
   period,
@@ -283,10 +283,10 @@ function Usage({ period }: { period: Period }) {
   // 응답이 오기 전에는 고른 묶음 기준이 아니라 받은 응답의 기준으로 표를 그린다
   const shown = q.data?.groupBy ?? groupBy
   return <section className="ad-data-surface">
-    <div className="ad-data-toolbar"><div><h2>{shown === 'DAY' ? '일별' : `${usageGroupByLabels[shown]}별`} 사용량</h2><p>확인하지 못한 비용은 미측정으로 표시합니다.</p><p className="ad-usage-source">실시간 지연·경보는 Grafana, 이 화면은 DB 기록 기간 집계입니다.</p></div>
+    <div className="ad-data-toolbar"><div><h2>{shown === 'DAY' ? '일별' : `${usageGroupByLabels[shown]}별`} 사용량</h2><p>토큰·비용은 기록된 호출만 더하고, 확인하지 못한 호출은 미측정·미산정 건수로 따로 표시합니다.</p><p className="ad-usage-source">실시간 지연·경보는 Grafana, 이 화면은 DB 기록 기간 집계입니다.</p></div>
       <div className="ad-usage-filters"><label>묶음 기준<select aria-label="묶음 기준" value={groupBy} onChange={e => setGroupBy(e.target.value as UsageGroupBy)}>{Object.entries(usageGroupByLabels).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label>
       <label>호출 종류<select aria-label="호출 종류" value={type} onChange={e => setType(e.target.value)}><option value="">전체</option>{Object.entries(callTypeLabels).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label></div></div>
     <QueryFeedback query={q} />
-    {q.data && !q.error && <><TableScroll label="AI 사용량 표"><table className="ad-table ad-usage-table"><thead><tr>{usageColumns(shown).map((c, i) => <th key={c} className={i ? 'num' : undefined}>{c}</th>)}</tr></thead><tbody>{q.data.items.map(u => <tr key={u.key ?? '__none'}><td><strong>{usageKeyLabel(shown, u.key)}</strong></td><td className="num">{number(u.calls)} / <span className={u.failures ? 'ad-text-danger' : ''}>{number(u.failures)}</span></td><td className="num"><span className={u.failures ? 'ad-text-danger' : ''}>{failureRate(u)}</span></td><td className="num">{u.calls ? latency(u.latencyMs) : '미측정'}</td><td className="num">{u.calls ? latency(u.p50LatencyMs) : '미측정'}</td><td className="num">{u.calls ? latency(u.p95LatencyMs) : '미측정'}</td><td className="num">{u.inputTokens == null ? '미측정' : number(u.inputTokens)} / {u.outputTokens == null ? '미측정' : number(u.outputTokens)}</td><td className="num"><strong>{u.costUsd ?? '미측정'}</strong><small>비용 미산정 {number(u.unpricedCalls)}건{u.externallyBilledCalls > 0 && ` · 별도 청구 ${number(u.externallyBilledCalls)}건`}</small></td></tr>)}</tbody></table></TableScroll>{!q.data.items.length && <Empty>이 기간에 기록된 AI 호출이 없습니다.</Empty>}<div className="ad-list-footer"><span>실제 조회 기간 {q.data.period.from} ~ {q.data.period.to}</span></div></>}
+    {q.data && !q.error && <><TableScroll label="AI 사용량 표"><table className="ad-table ad-usage-table"><thead><tr>{usageColumns(shown).map((c, i) => <th key={c} className={i ? 'num' : undefined}>{c}</th>)}</tr></thead><tbody>{q.data.items.map(u => <tr key={u.key ?? '__none'}><td><strong>{usageKeyLabel(shown, u.key)}</strong></td><td className="num">{number(u.calls)} / <span className={u.failures ? 'ad-text-danger' : ''}>{number(u.failures)}</span></td><td className="num"><span className={u.failures ? 'ad-text-danger' : ''}>{failureRate(u)}</span></td><td className="num">{u.calls ? latency(u.latencyMs) : '미측정'}</td><td className="num">{u.calls ? latency(u.p50LatencyMs) : '미측정'}</td><td className="num">{u.calls ? latency(u.p95LatencyMs) : '미측정'}</td><td className="num">{usageTokens(u).value}{usageTokens(u).note && <small>{usageTokens(u).note}</small>}</td><td className="num"><strong>{u.costUsd ?? '미측정'}</strong><small>비용 미산정 {number(u.unpricedCalls)}건{u.externallyBilledCalls > 0 && ` · 별도 청구 ${number(u.externallyBilledCalls)}건`}</small></td></tr>)}</tbody></table></TableScroll>{!q.data.items.length && <Empty>이 기간에 기록된 AI 호출이 없습니다.</Empty>}<div className="ad-list-footer"><span>실제 조회 기간 {q.data.period.from} ~ {q.data.period.to}</span></div></>}
   </section>
 }

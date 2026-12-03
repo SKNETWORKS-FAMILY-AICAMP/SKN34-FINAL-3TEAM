@@ -54,7 +54,7 @@ class MissionRepository(
 
     /** 미션 ID별 가장 최근 시도 상태. 시도가 없는 미션은 포함하지 않음 */
     fun findProgress(studentId: UUID): Map<UUID, MissionProgress> =
-        mapper.findLatestAttempts(studentId).associate { it.missionId to MissionProgress(it.status, it.attemptId) }
+        mapper.findLatestAttempts(studentId).associate { it.missionId to MissionProgress(it.status, it.attemptId, it.hasCompleted) }
 
     // ===== 관리자 미션 (#145) =====
 
@@ -70,7 +70,7 @@ class MissionRepository(
     /** 필터에 맞는 미션 ID, sort_order 순 한 페이지 */
     fun findIds(filter: AdminMissionFilter): List<UUID> = adminMapper.findMissionIds(filter, filter.page.toLong() * filter.size)
 
-    fun count(filter: AdminMissionFilter): Long = adminMapper.countMissions(filter)
+    fun countFilteredByStatus(filter: AdminMissionFilter): List<StatusCount> = adminMapper.countFilteredByStatus(filter)
 
     /** 필터와 무관한 전체 상태별 건수(행이 있는 상태만) */
     fun countByStatus(): List<StatusCount> = adminMapper.countByStatus()

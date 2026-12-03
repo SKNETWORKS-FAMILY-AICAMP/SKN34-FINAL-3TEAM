@@ -27,6 +27,7 @@
             <arg column="cost_usd" javaType="java.math.BigDecimal"/>
             <arg column="unpriced_calls" javaType="_long"/>
             <arg column="externally_billed_calls" javaType="_long"/>
+            <arg column="unmeasured_token_calls" javaType="_long"/>
         </constructor>
     </resultMap>
     <!-- 묶음 식은 허용한 groupBy 이름마다 고정해 두고 요청 문자열을 SQL에 넣지 않는다 (#1051). DAY는 KST 달력 일 -->
@@ -38,7 +39,10 @@
         <otherwise>call_type</otherwise>
     </choose></sql>
     <!-- 별도 청구(billed_externally) 행은 비용 합계와 미산정에서 빠지고 따로 센다 (#764).
-         p50·p95는 성공·실패를 포함한 정확값(percentile_cont). 1년 전체는 인덱스와 관계없이 전체를 훑는다 (#1051 실측) -->
+         p50·p95는 성공·실패를 포함한 정확값(percentile_cont). 1년 전체는 인덱스와 관계없이 전체를 훑는다 (#1051 실측).
+         토큰·비용은 기록된 행만 더하고, 빠진 행은 unmeasured_token_calls·unpriced_calls로 따로 센다(#1179).
+         응답 전에 끊긴 실패(시간 초과 등) 한 건 때문에 묶음 전체가 미측정이 되지 않게 한다.
+         M1·M2(분류 모델)·THEME_VIDEO(초 단위 청구)는 토큰 개념이 없어 미측정으로 세지 않는다 -->
     <select id="summarize" resultMap="summary">
         SELECT <include refid="groupKey"/> AS group_key,
                <choose><when test='groupBy == "CALL_TYPE"'>call_type</when><otherwise>NULL</otherwise></choose> AS call_type,
@@ -47,12 +51,14 @@
                avg(latency_ms) AS latency_ms,
                percentile_cont(0.5) WITHIN GROUP (ORDER BY latency_ms)::numeric AS p50_latency_ms,
                percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms)::numeric AS p95_latency_ms,
-               CASE WHEN count(input_tokens) = count(*) THEN sum(input_tokens) END AS input_tokens,
-               CASE WHEN count(output_tokens) = count(*) THEN sum(output_tokens) END AS output_tokens,
-               CASE WHEN count(*) FILTER (WHERE cost_usd IS NULL AND NOT billed_externally) = 0
+               sum(input_tokens) AS input_tokens,
+               sum(output_tokens) AS output_tokens,
+               CASE WHEN count(cost_usd) &gt; 0 OR count(*) FILTER (WHERE cost_usd IS NULL AND NOT billed_externally) = 0
                     THEN coalesce(sum(cost_usd), 0) END AS cost_usd,
                count(*) FILTER (WHERE cost_usd IS NULL AND NOT billed_externally) AS unpriced_calls,
-               count(*) FILTER (WHERE billed_externally) AS externally_billed_calls
+               count(*) FILTER (WHERE billed_externally) AS externally_billed_calls,
+               count(*) FILTER (WHERE (input_tokens IS NULL OR output_tokens IS NULL)
+                                  AND call_type NOT IN ('M1', 'M2', 'THEME_VIDEO')) AS unmeasured_token_calls
         FROM llm_usage
         WHERE occurred_at &gt;= #{from} AND occurred_at &lt; #{until}
         <if test="callType != null">AND call_type = #{callType}</if>

@@ -645,7 +645,7 @@
 
 /* #548 revision: one full-width top bar, with a shorter sidebar below it. */
 #class-journal .ws-parent { --parent-topbar-height: 116px; grid-template-rows: auto 1fr; }
-#class-journal .ws-parent .ws-parent-topbar { grid-column: 1 / -1; position: sticky; top: 0; z-index: 20; min-width: 0; background: #fff; }
+#class-journal .ws-parent .ws-parent-topbar { grid-column: 1 / -1; position: relative; z-index: 20; min-width: 0; background: #fff; }
 #class-journal .ws-parent .ws-top-brand { display: flex; align-items: center; gap: 20px; flex-shrink: 0; }
 #class-journal .ws-parent .ws-top-brand .app-brand { width: 180px; }
 #class-journal .ws-parent .ws-top-brand > span { color: var(--pd-muted); font-size: 13px; }
@@ -742,7 +742,7 @@
 
 /* Latest layout: no sidebar scroll; top bar touches y=0. */
 #class-journal .ws-parent .ws-parent-topbar { padding-top: 0; top: 0; }
-#class-journal .ws-parent .ws-side { height: auto; overflow: visible; overscroll-behavior: auto; }
+#class-journal .ws-parent .ws-side { top: 0; height: auto; overflow: visible; overscroll-behavior: auto; }
 @media (min-width:1101px) and (max-height:680px) {
  #class-journal .ws-parent .ws-side { position: static; }
 }
@@ -809,6 +809,19 @@
  #class-journal .ws-parent h1, #class-journal .ws-parent .pd-head h1 { font-size: 22px; }
  #class-journal .ws-parent .pd-card h2 { font-size: 16px; }
  #class-journal .ws-parent .pd-type { flex-basis: auto; }
+}
+
+/* Page scrolling keeps the header in the document; return control clears the mobile navigation. */
+#class-journal .ws-parent button.parent-scroll-top {
+ position: fixed; right: max(24px, env(safe-area-inset-right)); bottom: 24px; z-index: 35;
+ display: grid; place-items: center; width: 48px; height: 48px; min-height: 48px; padding: 0;
+ border: 1px solid #b9cfbf; border-radius: 50%; background: #fff; color: #245f3d; cursor: pointer; box-shadow: none;
+}
+#class-journal .ws-parent button.parent-scroll-top:hover { background: #e8f2eb; border-color: #7a9e87; }
+#class-journal .ws-parent button.parent-scroll-top:focus-visible { outline: 3px solid #277044; outline-offset: 3px; }
+#class-journal .ws-parent:has(.cj-modal-layer) .parent-scroll-top { visibility: hidden; }
+@media(max-width:640px) {
+ #class-journal .ws-parent button.parent-scroll-top { right: max(16px, env(safe-area-inset-right)); bottom: calc(80px + env(safe-area-inset-bottom)); }
 }
 
 /* 폰 하단 바: 주요 메뉴 5개. 도움말·로그아웃은 머리글 메뉴 창에 둔다. */

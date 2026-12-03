@@ -2795,6 +2795,57 @@ B 이전이 12/2 이후로 밀려(#809) 2026-11-26부터 확인 계정을 **A**�
 - 2단계(`db.t4g.medium` 비교)는 400명이 68%라 하지 않았다.
 - 시험 계정이 14개라 보호자 단위 잠금·이용 기록 경합은 실제보다 크다.
 
+## 9.40 분석 대화 사용자 평가 패널 (#1163, 2026-12-02)
+
+에픽 #1160의 지표 부분이다. core가 내보내는 `llm.user.ratings`(#1161)를 #1030 `ai-quality` 대시보드에 붙이고, 주간 버전별 만족도는 core_db SQL([ai 28.4](ai.md#284-분석-대화-사용자-평가-주간-비교-1163-에픽-1160-2026-12-02))로 본다. 새 운영 도구·의존성·values 변경은 없다.
+
+### 9.40.1 구성
+
+| 항목 | 내용 |
+|---|---|
+| 지표 | core `AnswerRatingMetrics`(Java agent `GlobalOpenTelemetry`) → Collector → Prometheus `llm_user_ratings_total{call_type="analysis",rating,prompt_version}`. 단위 `{rating}`은 중괄호 주석이라 이름에 접미사가 붙지 않는다(`llm_call_tokens_total`과 같음) |
+| 패널 7 | "분석 대화 만족 비율 (프롬프트 버전별)": `GOOD / 전체`를 `prompt_version`별 선과 전체 선으로, `increase(...[24h])`, `(분자 or 0 * 분모) / 분모`(기존 패널과 같은 0건 표시) |
+| 패널 8 | "분석 대화 평가 수 (평가·프롬프트 버전별)": `sum by (rating, prompt_version) (increase(...[24h]))`. 표본이 작을 때 비율과 함께 본다 |
+| 세는 단위 | 저장한 값이 바뀔 때마다 1회(같은 값 재전송 제외). 평가를 바꾸면 새 값으로 한 번 더 세므로 메시지 단위 정확한 비율·응답률은 주간 SQL이 기준이다 |
+| 경보 | 두지 않음(에픽 범위 밖). 1주 실측 뒤 필요 여부만 9.40.3에 기록 |
+| 수동 검사 | `operational-alerts/verify_chart.py`의 `ai-quality.json` 확인에 `llm_user_ratings_total` 식이 `call_type="analysis"`로 묶였는지와 GOOD 비율이 `prompt_version`별인지 추가 |
+
+### 9.40.2 검증
+
+| 확인 | 결과 |
+|---|---|
+| 대시보드 JSON | `json.load` 통과, 패널 id 1~8 중복 없음, 새 식 3개 모두 datasource uid `prometheus`·`[24h]` 창 |
+| chart 렌더 | `helm lint --strict`·`helm template`(local `observability.yaml`, prod `observability.json`) 통과, 렌더한 `grafana-dashboards` ConfigMap의 `ai-quality.json`에 패널 8개(id 중복 없음)·평가 식 3개. ci-gitops 전체(kubeconform)는 PR CI에서 확인 |
+| `verify_chart.py --helm` | 통과(exit 0). local·prod 렌더 대시보드 확인(평가 식 포함)과 이어지는 Docker 경보 가속 시험까지 |
+| 로컬 Grafana | kind 없이 Docker 격리(9.32.2와 같은 판: Collector 0.164.0·Prometheus v3.15.1·Grafana 13.3.0, datasource uid `prometheus`, 이 브랜치 `ai-quality.json` 그대로 provision). core 대신 OTLP/HTTP로 `llm.user.ratings` 누적 합(속성 `call_type=analysis`·`rating`·`prompt_version`, 서비스 `core-service`)을 두 번 보냄(1차 GOOD `analysis@7` 1·BAD `analysis@7` 1·GOOD `analysis@8` 1, 2차 4·2·3) |
+| Prometheus 이름·라벨 | `llm_user_ratings_total{call_type,rating,prompt_version}`, 그 밖은 공통 라벨(`exported_job="core-service"`·`job`·`instance`·`otel_scope_name`)뿐. 문서·대시보드에 적은 이름과 같음 |
+| Grafana 패널 2개(식 3개) | "AI 품질 신호" `provisioned=true`, 패널 8개. Grafana datasource 조회: 만족 비율 `analysis@7` 0.75·`analysis@8` 1·전체 0.833(증가분 GOOD 3·BAD 1, GOOD 2와 일치), 평가 수 `analysis@7` GOOD 3.199·BAD 1.066, `analysis@8` GOOD 2.133(소수는 `increase()` 창 끝 보정). 첫 관측 값은 9.32.2 한계처럼 `increase()`에 들어가지 않음 |
+| 주간 SQL | 격리 PostgreSQL 17.11에 core 마이그레이션 V1~V62를 적용하고, 세션 임시 표(`LIKE conversation_message INCLUDING ALL`, V62 CHECK 포함)에 합성 9행을 넣어 실행. 실제 표에는 쓰지 않음 |
+| V62 제약 | 같은 임시 표에서 `rating='MEH'`, 평가 질문 없는 메시지의 평가, `rated_at` 없는 평가가 모두 `check_violation`으로 거부됨. `feedback_requested`는 `NOT NULL DEFAULT false` |
+
+주간 SQL 결과 예시(합성, 실행 시각 2026-12-02 12:27 KST, 이번 주 월요일 00:00 KST부터 4시간 간격 LLM 3·`LLM_RETRY` 1·`TEMPLATE` 1·실패 1, 지난 주 일요일 23:57~23:59 KST LLM 3):
+
+| week_kst | prompt_version | model_version | llm_answers | asked | rated | good | sample_share | response_rate | satisfaction |
+|---|---|---|---|---|---|---|---|---|---|
+| 2026-11-23 | analysis@7 | m-a | 2 | 1 | 1 | 1 | 0.500 | 1.000 | 1.000 |
+| 2026-11-23 | none | none | 1 | 0 | 0 | 0 | 0.000 | | |
+| 2026-11-30 | analysis@8 | m-b | 4 | 3 | 2 | 1 | 0.750 | 0.667 | 0.500 |
+
+- 일요일 23:59 KST는 앞 주, 월요일 00:00 KST는 그 주로 묶인다
+- `TEMPLATE`·실패 메시지는 LLM 답변 수에 들어가지 않는다. 버전 없는 답변(V62 이전 등)은 `none`
+- 평가 질문이 없거나 평가가 없으면 응답률·만족 비율은 0으로 나누지 않고 빈 값이다
+- 결과에 대화·메시지·학부모·학생 ID와 원문이 없다
+
+### 9.40.3 1주 실측 (배포 뒤)
+
+prod 반영 뒤 1주 값을 여기에 남기고 경보가 필요한지만 적는다(임계값은 정하지 않음).
+
+| 지표 | 1주 값 | 경보 필요 여부 |
+|---|---|---|
+| 분석 대화 만족 비율(프롬프트 버전별) | 기록 예정 | 판단 예정 |
+| 응답률(평가 수 / 평가 질문 수) | 기록 예정 | 판단 예정 |
+| 표본 비율(평가 질문 수 / LLM 답변 수, 설정 0.2) | 기록 예정 | 판단 예정 |
+
 ## 10. 근거 링크
 
 - [ingress-nginx 지원 버전](https://github.com/kubernetes/ingress-nginx#supported-versions-table), [종료 공지](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/), [kind v0.33.0](https://github.com/kubernetes-sigs/kind/releases/tag/v0.33.0)

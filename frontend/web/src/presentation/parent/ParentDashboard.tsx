@@ -57,7 +57,7 @@ export function ParentDashboard({ child, scope, onChangePeriod }: { child: Child
     ? thinking.filter((t) => t.state === 'OK' || t.state === 'INSUFFICIENT_SAMPLE').length : undefined
   return (
     <div className="pd pd-overview">
-      <header className="pd-head">
+      <header className="pd-head" data-parent-tour="dashboard-heading">
         <h1>{child.nickname}의 학습 현황</h1>
         <p className="pd-sub">
           {gradeLabel(child.grade)}
@@ -88,7 +88,7 @@ export function ParentDashboard({ child, scope, onChangePeriod }: { child: Child
 
       <div className="pd-overview-top">
         <section className="pd-portfolio" aria-label="학습 요약">
-          <h2>이번 기간의 학습</h2>
+          <h2 data-parent-tour="dashboard-summary">이번 기간의 학습</h2>
           <div className="pd-overview-focus">
             <div className="pd-focus-value"><strong>{summary && !['FAILED', 'PROCESSING'].includes(summary.state) ? summary.metrics[0]?.count ?? '—' : '—'}</strong><span>건</span><span className="pd-focus-coverage">{seen ?? '—'} / 5가지 생각 활동</span></div>
             <p>{activitySummary}</p>
@@ -104,7 +104,7 @@ export function ParentDashboard({ child, scope, onChangePeriod }: { child: Child
           </div>
         </section>
         <section aria-label="기간 요약" className="pd-metric-group">
-          <h2>학습 과정</h2>
+          <h2 data-parent-tour="dashboard-process">학습 과정</h2>
           <div className="pd-kpis">{summary?.metrics.slice(1).map((m, index) => <Kpi key={m.label} m={m} index={index} />)}</div>
         </section>
       </div>
@@ -112,7 +112,7 @@ export function ParentDashboard({ child, scope, onChangePeriod }: { child: Child
       <div className="pd-split">
         <section aria-labelledby="types-h" className="pd-card pd-types">
           <div className="pd-card-head">
-            <h2 id="types-h">다섯 가지 생각 활동</h2>
+            <h2 id="types-h" data-parent-tour="dashboard-thinking">다섯 가지 생각 활동</h2>
           </div>
           <QueryFeedback query={q.thinking} />
           {thinking && (
@@ -144,7 +144,7 @@ export function ParentDashboard({ child, scope, onChangePeriod }: { child: Child
         </section>
       </div>
 
-      <nav className="pd-detail-launchers" aria-label="학습 상세 기록">
+      <nav className="pd-detail-launchers" aria-label="학습 상세 기록" data-parent-tour="dashboard-details">
         <button type="button" onClick={() => openPanel('thinking')}>생각 활동 전체 보기 <ArrowUpRight size={17} /></button>
         <button type="button" onClick={() => openPanel('participation')}>참여 기록 <ArrowUpRight size={17} /></button>
       </nav>
@@ -222,7 +222,7 @@ function ReportCard({ child }: { child: Child }) {
   return (
     <><section aria-labelledby="report-h" className="pd-card pd-report pd-report-featured">
       <div className="pd-report-copy">
-      <div className="pd-report-title"><BookOpen size={21} aria-hidden="true" /><h2 id="report-h">최근 주간 리포트</h2></div>
+      <div className="pd-report-title" data-parent-tour="dashboard-weekly-report"><BookOpen size={21} aria-hidden="true" /><h2 id="report-h">최근 주간 리포트</h2></div>
       <QueryFeedback query={list} />
       {list.data && !list.error && !latest && <p>아직 볼 수 있는 주간 리포트가 없어요. 지난주 월요일~일요일의 학습 기록을 다음 월요일부터 주간 리포트로 준비해요. 먼저 예시를 살펴보세요.</p>}
       {latest && <p className="pd-report-meta pd-num">{latest.period.from} ~ {latest.period.to}</p>}

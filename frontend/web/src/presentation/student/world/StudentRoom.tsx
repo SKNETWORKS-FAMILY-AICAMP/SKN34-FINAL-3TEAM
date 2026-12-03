@@ -69,6 +69,7 @@ function FrameArt({ frame }: { frame: { themeId: string; title?: string; imageUr
 /** 팻말을 방 칸 안으로 당길 때 화면 끝과 띄우는 거리(px)와, 옷장 앞면(WARDROBE.z + 65)보다 앞인 깊이 */
 const SIGN_EDGE = 8
 const SIGN_FRONT_Z = WARDROBE.z + 72
+const COMPANION_SIZE = 140
 
 /**
  * 내 방(/student/room, P27·FN-RET-09, #556·#648). 시안 MyPage의 그림체를 방 안 시점·고정 시점으로 그린다.
@@ -333,15 +334,19 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
     return { x, y, z: SIGN_FRONT_Z }
   }
   const bubble = onMat ? SPOTS.find((s) => s.id === onMat) : undefined
-  // 말풍선 밑(꼬리 끝)은 머리 위로 띄운다(#1110: 머리에 붙거나 덮었음). 뭉치 칸 높이 140보다 35 위
-  const bubbleAt = toHolder(pos.x, -175, pos.z)
+  // 발의 투영 위치와 원근 배율을 그대로 써서 벽·액자와 캐릭터 평면이 교차하지 않게 한다.
+  const foot = toHolder(pos.x, jumping ? -70 : 0, pos.z)
+  const spriteH = COMPANION_SIZE * foot.scale
+  const footY = jumping ? Math.max(foot.y, spriteH + 10) : foot.y
+  const bubbleAt = { x: foot.x, y: footY - spriteH - 10 }
   // 뭉치에 가장 가까운 물건(말풍선이 뜨는 거리 MAT_RADIUS 안) 팻말만 천천히 둥둥(#미니룸이슈 59). 걷는 중에도 따라 바뀌고, 안에 물건이 없으면 아무것도 안 움직인다
   const nearSign: MatId | null = editing ? null : near?.id ?? null
   // 말풍선이 물건 팻말을 덮으면(768에서 추억의 벽 앞, 고칠 것 43) 뭉치 오른쪽으로 옮기고 꼬리를 왼쪽(얼굴 쪽)으로.
   // 그린 뒤 실제 상자로 판단한다(#1096: 글자 수 어림이 넉넉해 1280에서도 옆으로 갔다). 말풍선 크기는 offsetWidth·Height(튀어나오는
   // 애니메이션의 scale과 무관), 자리는 기본(위) 자리 그대로 계산해 옆으로 옮긴 뒤에도 판단이 흔들리지 않게 한다. 팻말은 글자 판(.st-room-sign) 상자
   const compact = fit.w < 640
-  const bubbleLeft = clamp(bubbleAt.x, 110, fit.w - 110), bubbleTop = Math.max(bubbleAt.y, compact ? 96 : 120)
+  const [bubbleSize, setBubbleSize] = useState({ w: 0, h: 0 })
+  const bubbleLeft = clamp(bubbleAt.x, bubbleSize.w / 2 + 6, fit.w - bubbleSize.w / 2 - 6), bubbleTop = bubbleAt.y
   const [coversSign, setCoversSign] = useState(false)
   const bubbleId = bubble?.id
   useLayoutEffect(() => {
@@ -351,6 +356,7 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
     if (holder && el) {
       const h = holder.getBoundingClientRect()
       const w = el.offsetWidth, ht = el.offsetHeight
+      setBubbleSize(before => before.w === w && before.h === ht ? before : { w, h: ht })
       // 기본 자리: CSS translate(-50%, -100% - 22px)
       const box = { left: bubbleLeft - w / 2, right: bubbleLeft + w / 2, top: bubbleTop - 22 - ht, bottom: bubbleTop - 22 }
       hit = [...holder.querySelectorAll<HTMLElement>('.st-room-sign')].some((t) => {
@@ -364,10 +370,10 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
     setCoversSign(hit)
   }, [bubbleId, bubbleLeft, bubbleTop, holderRef])
   const bubbleW = compact ? 200 : 240
-  const sideAt = toHolder(pos.x + 58, -105, pos.z)
-  // 방 위쪽에 자리가 모자라 말풍선을 머리 쪽으로 끌어내려야 하면(뒤쪽 발판) 머리를 덮는 대신 옆에 띄운다
-  const pulledDown = bubbleTop > bubbleAt.y + 1
-  const bubbleSide = !!bubble && (coversSign || pulledDown) && sideAt.x + bubbleW + 24 < fit.w
+  const sideAt = { x: foot.x + spriteH / 2 + 6, y: Math.max(footY - spriteH / 2, bubbleSize.h - 20) }
+  const needsRoom = bubbleTop < bubbleSize.h + 28
+  const bubbleSide = !!bubble && (coversSign || needsRoom) && sideAt.x + bubbleW + 24 < fit.w
+  const bubbleBelow = needsRoom && !bubbleSide
 
   // 액자 고르기 창: 열리면 첫 버튼으로, Esc로 닫으면 그 자리 버튼으로 초점을 돌린다
   const pickerRef = useRef<HTMLDivElement>(null)
@@ -585,18 +591,18 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
               })}
               <div className={`st-f st-room-shadow${moving ? ' is-moving' : ''}`} aria-hidden="true"
                 style={{ transform: `translate3d(${pos.x}px,-2px,${pos.z}px) rotateX(90deg) scale(${jumping ? 0.6 : 1})`, opacity: jumping ? 0.5 : 1 }} />
-              <div className={`st-f st-room-char${moving || dragging ? ' is-moving' : ''}`} aria-hidden="true"
-                style={{ transform: faceCamera(pos.x, jumping ? -70 : 0, pos.z) }}>
-                <div className={moving ? 'st-room-walk' : 'st-room-bob'}>
-                  <div style={{ transform: `scaleX(${facing})` }}><Companion kind={companion} size={140} decorative worn={worn} view={pose} /></div>
-                </div>
-              </div>
+            </div>
+          </div>
+          <div className={`st-f st-room-char${moving || dragging ? ' is-moving' : ''}`} aria-hidden="true"
+            style={{ transform: `translate(${foot.x}px, ${footY}px) scale(${foot.scale})` }}>
+            <div className={moving ? 'st-room-walk' : 'st-room-bob'}>
+              <div style={{ transform: `scaleX(${facing})` }}><Companion kind={companion} size={COMPANION_SIZE} decorative worn={worn} view={pose} /></div>
             </div>
           </div>
           {/* 발판에 서면 뭉치 말풍선 + 단추 하나(①). 방 그림 크기와 상관없이 읽히게 방 칸 위에 그린다 */}
           {bubble && (
-            <SpeechBubble tail={bubbleSide ? 'left' : 'down'} className={`st-room-bubble${bubbleSide ? ' is-side' : ''}`}
-              style={bubbleSide ? { left: sideAt.x, top: sideAt.y } : { left: bubbleLeft, top: bubbleTop }} role="group" aria-label="뭉치 말풍선">
+            <SpeechBubble tail={bubbleSide ? 'left' : 'down'} className={`st-room-bubble${bubbleSide ? ' is-side' : bubbleBelow ? ' is-below' : ''}`}
+              style={bubbleSide ? { left: sideAt.x, top: sideAt.y } : { left: bubbleLeft, top: bubbleBelow ? footY + 6 : bubbleTop }} role="group" aria-label="뭉치 말풍선">
               <p>{bubble.say}</p>
               {bubble.go && <button type="button" className="st-room-bubble-go" onClick={bubble.go}>{bubble.button}</button>}
               {bubble.more && <button type="button" className="st-room-bubble-go is-second" onClick={bubble.more.go}>{bubble.more.label}</button>}

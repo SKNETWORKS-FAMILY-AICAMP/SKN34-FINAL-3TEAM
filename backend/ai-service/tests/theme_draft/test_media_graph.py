@@ -9,6 +9,7 @@ import json
 import re
 import subprocess
 import tempfile
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -653,6 +654,48 @@ def test_fake_video_provider_still_checks_freezes() -> None:
     )
     assert response.failure is None and set(response.videos) == {"INTRO", "OUTRO"}
     assert len(video.calls) == 11  # Veo 10컷 + 멈춘 1컷을 다시 만듦
+
+
+def busy_peak(monkeypatch: pytest.MonkeyPatch, concurrency: int) -> int:
+    """컷 로컬 처리(멈춤 확인·장면 뽑기·표정·달리기 합성)가 동시에 몇 개까지 돌았는지."""
+    lock = threading.Lock()
+    active, peak = 0, 0
+
+    def counted(fn: Callable[..., Any]) -> Callable[..., Any]:
+        def wrapper(*args: Any) -> Any:
+            nonlocal active, peak
+            with lock:
+                active += 1
+                peak = max(peak, active)
+            try:
+                time.sleep(0.1)  # 처리가 겹칠 시간
+                return fn(*args)
+            finally:
+                with lock:
+                    active -= 1
+
+        return wrapper
+
+    for name in ("cut_freezes", "video_frames", "two_face_clip", "run_clip"):
+        monkeypatch.setattr(video_node, name, counted(getattr(video_node, name)))
+    response = run(
+        gen_llm(),
+        review_llm(),
+        image=FakeImageClient(),
+        video=FakeVideoClient(),
+        storage=MemoryThemeStorage(),
+        settings={"video_provider": "fake", "theme_video_cut_concurrency": concurrency},
+    )
+    assert response.failure is None and set(response.videos) == {"INTRO", "OUTRO"}
+    return peak
+
+
+def test_video_cut_local_work_is_capped(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#1169: 컷 12개를 동시에 만들어도 로컬 ffmpeg 처리는 theme_video_cut_concurrency개씩(운영
+    실측 테마 1건 ai 메모리 최고 1009Mi). 상한을 풀면 한꺼번에 겹치는 것과 비교."""
+    assert get_settings().theme_video_cut_concurrency == 2  # 기준안
+    assert busy_peak(monkeypatch, 2) == 2
+    assert busy_peak(monkeypatch, 12) > 2
 
 
 def test_failed_video_cut_becomes_still_cut() -> None:

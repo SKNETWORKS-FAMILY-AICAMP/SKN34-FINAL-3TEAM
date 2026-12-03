@@ -30,6 +30,7 @@ import { MissionDone } from './world/MissionDone.tsx'
 import { MissionBoard, PointCoin } from './world/MissionBoard.tsx'
 import { Pause, Play } from 'lucide-react'
 import { useRetryPlan } from './world/useRetryPlan.ts'
+import { useSpeech } from './useSpeech.ts'
 import { Bulb, FeedbackWaiting } from './world/FeedbackWaiting.tsx'
 import { WordHelpPanel } from './WordHelpPanel.tsx'
 import { useLook } from './world/lookContext.ts'
@@ -145,6 +146,7 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
     void requestFeedback({ attempt: a, answerId: last.answerId }).catch(setError)
   }, [a, requestFeedback, actions.submit.isPending, actions.feedback.isPending])
   const [notice, setNotice] = useState('')
+  const speech = useSpeech()
   const [retryAction, setRetryAction] = useState<(() => Promise<unknown>) | null>(null)
   const [leaveOpen, setLeaveOpen] = useState(false)
   const blocker = useBlocker((dirty || saveState === 'SAVING') && !a.finishedAt)
@@ -156,12 +158,6 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
     if (blocker.state === 'blocked') blocker.proceed()
     else onBack()
   }
-  useEffect(
-    () => () => {
-      window.speechSynthesis?.cancel()
-    },
-    [],
-  )
   useEffect(() => {
     if (!dirty) return
     const beforeUnload = (event: BeforeUnloadEvent) => {
@@ -417,15 +413,9 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
   const selectedMemoTarget = targets.some((t) => t.id === memoTarget)
     ? memoTarget
     : targets[0]?.id ?? ''
+  // 읽는 중에 같은 단추를 다시 누르면 멈춘다(#1179 DEF-11). 화면을 떠나면 useSpeech가 멈춘다
   const read = (text: string = a.mission.question) => {
-    if (!window.speechSynthesis) {
-      setNotice('이 화면에서는 읽어 주기를 쓸 수 없어요.')
-      return
-    }
-    window.speechSynthesis.cancel()
-    const voice = new SpeechSynthesisUtterance(text)
-    voice.lang = 'ko-KR'
-    window.speechSynthesis.speak(voice)
+    if (!speech.toggle(text)) setNotice('이 화면에서는 읽어 주기를 쓸 수 없어요.')
   }
   const saveLine = (
     <div className="ux-save-line sw-save" role="status">
@@ -706,8 +696,9 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
                   {sentenceLines(a.mission.question)}
                 </h2>
                 <div className="sw-talk-links">
-                  <button type="button" className="sw-read" aria-label="질문 읽어 주기" onClick={() => read()}>
-                    <Volume2 aria-hidden="true" />읽어 주기
+                  <button type="button" className="sw-read" aria-label={speech.speaking === a.mission.question ? '질문 읽기 멈추기' : '질문 읽어 주기'}
+                    aria-pressed={speech.speaking === a.mission.question} onClick={() => read()}>
+                    <Volume2 aria-hidden="true" />{speech.speaking === a.mission.question ? '멈추기' : '읽어 주기'}
                   </button>
                   <button
                     type="button"
@@ -1024,7 +1015,7 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
               expanded={expandedBy === 'reveal'} onMore={() => setExpandedBy('reveal')} onLess={() => { setExpandedBy(null); window.scrollTo({ top: 0 }) }}
               head={<><span className="sw-reveal-face" aria-hidden="true"><Companion kind={companion} size={64} worn={worn} decorative /></span><strong>{a.revealKind === 'ANSWER' ? '정답' : '이렇게 쓸 수도 있어요'}</strong></>}
               after={thoughtful && <ThoughtStickers attempt={a} lit={lit} onLit={onLit} />}
-              foot={a.reveal && <button type="button" className="sw-read sw-read-reveal" onClick={() => read(a.reveal)}>읽어 주기</button>}>
+              foot={a.reveal && <button type="button" className="sw-read sw-read-reveal" aria-pressed={speech.speaking === a.reveal} onClick={() => read(a.reveal)}>{speech.speaking === a.reveal ? '멈추기' : '읽어 주기'}</button>}>
               {/* 정답형(고르기·순서·분류·풀이)은 게시 때 예시 답이 필수가 아니라 비어 있을 수 있다(learning Mission 게시 검사) */}
               {a.reveal ? <p className="cj-quote">{revealText(a.reveal)}</p>
                 : <p className="sw-reveal-none">{a.revealKind === 'ANSWER' ? '이 문제는 정답 글이 따로 없어요.' : '이 문제는 예시 답이 따로 없어요.'}</p>}

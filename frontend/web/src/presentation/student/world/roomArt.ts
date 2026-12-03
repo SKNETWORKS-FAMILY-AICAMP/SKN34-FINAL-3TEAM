@@ -121,7 +121,7 @@ export function projectToHolder(x: number, y: number, z: number, v: { rx: number
   const f = 2600 / (2600 - Z2 * v.ws)
   const sx = 700 + (px - 700) * f
   const sy = 780 * 0.28 + (py - 780 * 0.28) * f
-  return { x: v.holderW / 2 + (sx - 700) * v.stageScale, y: sy * v.stageScale }
+  return { x: v.holderW / 2 + (sx - 700) * v.stageScale, y: sy * v.stageScale, scale: f * v.ws * v.stageScale }
 }
 
 /** floor: 바닥 그림 키(#705), 없거나 null이면 벽지 세트의 바닥 */

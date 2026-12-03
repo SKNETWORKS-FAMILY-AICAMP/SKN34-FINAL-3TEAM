@@ -102,6 +102,7 @@ class LlmError(Exception):
         input_tokens: int | None = None,
         output_tokens: int | None = None,
         sent: bool = True,
+        status: int | None = None,
     ) -> None:
         super().__init__(code)
         self.code = code
@@ -110,15 +111,28 @@ class LlmError(Exception):
         self.input_tokens = input_tokens
         self.output_tokens = output_tokens
         self.sent = sent
+        self.status = status  # 제공자 HTTP 상태(#1169 실패 사유), 상태 응답이 아니면 None
 
 
 class LlmUnavailable(Exception):
-    """재시도까지 실패. 서비스가 503 AI_UNAVAILABLE로 변환 (판정 보류와 구분)."""
+    """재시도까지 실패. 서비스가 503 AI_UNAVAILABLE로 변환 (판정 보류와 구분).
 
-    def __init__(self, code: str, retryable: bool) -> None:
+    model·status는 실패 사유(#1169): 부른 외부 모델과 마지막 제공자 HTTP 상태(알 때만).
+    """
+
+    def __init__(
+        self,
+        code: str,
+        retryable: bool,
+        *,
+        model: str | None = None,
+        status: int | None = None,
+    ) -> None:
         super().__init__(code)
         self.code = code
         self.retryable = retryable
+        self.model = model
+        self.status = status
 
 
 class LlmClient(ABC):
@@ -178,7 +192,7 @@ class LlmClient(ABC):
             if deadline is not None:
                 timeout_this = min(timeout_this, deadline - time.monotonic())
                 if timeout_this <= 0:
-                    raise LlmUnavailable("LLM_DEADLINE_EXCEEDED", retryable=True)
+                    raise LlmUnavailable("LLM_DEADLINE_EXCEEDED", retryable=True, model=self._model)
             request = LlmRequest(
                 system,
                 user,
@@ -219,7 +233,12 @@ class LlmClient(ABC):
                         busy_used += 1
                         retry = True
                     else:
-                        raise LlmUnavailable(exc.code, exc.retryable) from exc
+                        raise LlmUnavailable(
+                            exc.code,
+                            exc.retryable,
+                            model=exc.model or self._model,
+                            status=exc.status,
+                        ) from exc
                 else:
                     self._record(
                         request,
@@ -389,7 +408,7 @@ class LlmTextStream:
             if self._deadline is not None:
                 timeout = min(timeout, self._deadline - time.monotonic())
                 if timeout <= 0:
-                    raise LlmUnavailable("LLM_DEADLINE_EXCEEDED", retryable=True)
+                    raise LlmUnavailable("LLM_DEADLINE_EXCEEDED", retryable=True, model=llm.model)
             request = LlmRequest(
                 system, user, BaseModel, call_type, prompt_version, max_tokens, timeout
             )
@@ -429,7 +448,9 @@ class LlmTextStream:
                         span=span,
                     )
                 if sent or not exc.retryable or attempt == llm._max_retries:
-                    raise LlmUnavailable(exc.code, exc.retryable) from exc
+                    raise LlmUnavailable(
+                        exc.code, exc.retryable, model=exc.model or llm.model, status=exc.status
+                    ) from exc
                 retry = True
             except BaseException as exc:  # 취소·소비 중단·예상 밖 오류
                 _fail_span(span, type(exc).__qualname__)
@@ -468,12 +489,12 @@ async def _within[I](items: AsyncIterator[I], until: float) -> AsyncIterator[I]:
 def status_error(status: int) -> LlmError:
     """제공자 HTTP 상태 코드 → 공통 오류 코드 (제공자 공통)."""
     if status == 429:
-        return LlmError("LLM_RATE_LIMITED", retryable=True)
+        return LlmError("LLM_RATE_LIMITED", retryable=True, status=status)
     if status in (408, 409) or status >= 500:
-        return LlmError("LLM_SERVER_ERROR", retryable=True)
+        return LlmError("LLM_SERVER_ERROR", retryable=True, status=status)
     if status in (401, 403):
-        return LlmError("LLM_AUTH_FAILED", retryable=False)
-    return LlmError("LLM_BAD_REQUEST", retryable=False)
+        return LlmError("LLM_AUTH_FAILED", retryable=False, status=status)
+    return LlmError("LLM_BAD_REQUEST", retryable=False, status=status)
 
 
 class UnconfiguredLlm(LlmClient):
