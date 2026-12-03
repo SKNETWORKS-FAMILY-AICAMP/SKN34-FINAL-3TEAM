@@ -62,6 +62,18 @@
 #class-journal .ws-parent .report-reader-verdict[data-judgment=RETHINK] { color:#ab3348; background:#fceef1; }
 #class-journal .ws-parent .report-reader-elements { margin:0; padding:0; list-style:none; }
 #class-journal .ws-parent .report-reader-elements li + li { margin-top:8px; }
+#class-journal .ws-parent .report-thought-button { display:inline-block; min-height:44px; max-width:100%; padding:8px 12px; border:1px solid #acc5b4; border-radius:8px; background:#fff; color:#24523a; font:inherit; line-height:1.6; text-align:left; overflow-wrap:anywhere; cursor:pointer; }
+#class-journal .ws-parent .report-thought-button:hover { background:#edf5ef; border-color:#527d61; }
+#class-journal .ws-parent .report-thought-button[aria-pressed=true] { background:#cde6f7; border-color:#44728d; color:#183e56; }
+#class-journal .ws-parent .report-thought-button:focus-visible { outline:2px solid #245f3d; outline-offset:3px; }
+#class-journal .ws-parent .report-answer-mark { padding:1px 0; border-radius:3px; background:#cde6f7; color:#183e56; text-decoration:underline; text-decoration-color:#44728d; text-underline-offset:3px; box-decoration-break:clone; -webkit-box-decoration-break:clone; scroll-margin-block:120px; }
+#class-journal .ws-parent .report-answer-thoughts :is(.report-thought-help,.report-thought-status) { margin:8px 0 12px; color:#53675c; font-size:14px; line-height:1.6; }
+#class-journal .ws-parent .report-answer-thoughts .report-reader-elements { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+#class-journal .ws-parent .report-answer-thoughts .report-reader-elements li { display:flex; align-items:center; margin:0; }
+#class-journal .ws-parent .report-answer-thoughts .report-reader-elements li > span { padding:8px 4px; color:#53675c; }
+#class-journal .ws-parent .report-thought-status:empty { display:none; }
+#class-journal .ws-parent .report-reader-feedback > .report-answer-thoughts { margin-bottom:28px; padding-bottom:24px; border-bottom:1px solid #dce3df; }
+#class-journal .ws-parent .report-quoted-answer > .report-answer-thoughts { margin-top:20px; }
 #class-journal .ws-parent .report-reader-layout .report-reflection-note h4 { margin-bottom:12px; }
 #class-journal .ws-parent .report-reader-layout .report-difficulty { display:inline-block; margin-bottom:8px; }
 #class-journal .ws-parent .report-difficulty[data-difficulty="쉬웠어요"] { color:#24613e; background:#eaf5ed; border-color:#bfdcc8; }
@@ -82,6 +94,48 @@
 #class-journal .ws-parent .report-reader-layout summary { color:var(--reader-muted); font-size:14px; cursor:pointer; }
 #class-journal .ws-parent .report-reader-layout summary:focus-visible { outline:2px solid #245f3d; outline-offset:4px; }
 #class-journal .ws-parent .report-reader-layout details[open] > summary { margin-bottom:16px; }
+/* Keep the saved question beside its feedback and directly above the student's answer. */
+#class-journal .ws-parent .report-mission-original { min-width:0; margin:0 0 28px; padding:0 0 24px; border:0; border-bottom:1px solid #dfe5e2; border-radius:0; background:transparent; color:#303744; }
+#class-journal .ws-parent .report-mission-original > summary { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:44px; margin:0; padding:0; list-style:none; cursor:pointer; }
+#class-journal .ws-parent .report-mission-original > summary::-webkit-details-marker { display:none; }
+#class-journal .ws-parent .report-mission-original > summary > h4.report-mission-title { display:flex; align-items:center; gap:9px; margin:0; padding:0; border:0; background:transparent; color:#28553b; font-size:16px; font-weight:650; line-height:1.5; }
+#class-journal .ws-parent .report-mission-title svg { flex-shrink:0; }
+#class-journal .ws-parent .report-mission-toggle { display:flex; align-items:center; gap:4px; flex-shrink:0; color:#53675c; font-size:12px; }
+#class-journal .ws-parent .report-mission-toggle > span::after { content:'펼치기'; }
+#class-journal .ws-parent .report-mission-original[open] > summary .report-mission-toggle > span::after { content:'접기'; }
+#class-journal .ws-parent .report-mission-original[open] > summary .report-mission-toggle > svg { transform:rotate(180deg); }
+#class-journal .ws-parent .report-mission-original > summary:focus-visible,
+#class-journal .ws-parent .report-mission-reveal > summary:focus-visible { outline:2px solid #245f3d; outline-offset:4px; border-radius:3px; }
+#class-journal .ws-parent .report-mission-body { padding-top:14px; }
+#class-journal .ws-parent .report-mission-body > * + * { margin-top:20px; }
+#class-journal .ws-parent .report-mission-body .report-mission-question { margin:0; color:#303744; font-size:16px; line-height:1.85; font-weight:500; white-space:pre-wrap; overflow-wrap:anywhere; }
+#class-journal .ws-parent .report-mission-body > * + .report-mission-question { margin-top:20px; }
+#class-journal .ws-parent .report-mission-context { padding:16px; border:0; border-radius:8px; background:#f1f5f2; }
+#class-journal .ws-parent .report-mission-body :is(h5,.report-mission-context h5) { margin:0 0 12px; padding:0; border:0; color:#365943; font-size:14px; font-weight:650; line-height:1.5; }
+#class-journal .ws-parent .report-mission-dialogue { list-style:none; margin:0; padding:0; }
+#class-journal .ws-parent .report-mission-dialogue li + li { margin-top:16px; }
+#class-journal .ws-parent .report-mission-dialogue strong { display:block; margin-bottom:4px; font-size:13px; color:#42604c; }
+#class-journal .ws-parent .report-mission-dialogue li > p { margin:0; font-size:15px; line-height:1.8; white-space:pre-wrap; overflow-wrap:anywhere; }
+#class-journal .ws-parent .report-mission-context .report-mission-media + .report-mission-dialogue { margin-top:16px; }
+#class-journal .ws-parent .report-mission-media { min-width:0; margin:0; }
+#class-journal .ws-parent .report-mission-media .tm-stage { aspect-ratio:auto; min-height:0; border-radius:8px; background:transparent; }
+#class-journal .ws-parent .report-mission-media .tm-shot { position:static; animation:none; }
+#class-journal .ws-parent .report-mission-media .tm-shot > :is(img,video) { display:block; width:100%; height:auto; max-height:420px; object-fit:contain; }
+#class-journal .ws-parent .report-mission-media .tm-empty { min-height:88px; padding:16px; background:#f1f5f2; color:#42604c; font-size:14px; }
+#class-journal .ws-parent .report-mission-body :is(.report-mission-options,.report-mission-categories,.report-mission-template) > :is(ol,ul) { margin:0; padding-left:24px; color:#303744; font-size:15px; line-height:1.8; }
+#class-journal .ws-parent .report-mission-body :is(.report-mission-options,.report-mission-categories,.report-mission-template) li { padding-left:4px; white-space:pre-wrap; overflow-wrap:anywhere; }
+#class-journal .ws-parent .report-mission-body :is(.report-mission-options,.report-mission-categories,.report-mission-template) li + li { margin-top:6px; }
+#class-journal .ws-parent .report-mission-body .report-mission-unit { color:#303744; font-size:14px; line-height:1.7; white-space:pre-wrap; overflow-wrap:anywhere; }
+#class-journal .ws-parent .report-mission-unit > strong { margin-right:6px; color:#365943; font-weight:650; }
+#class-journal .ws-parent .report-mission-body .report-mission-source { margin:16px 0 0; color:#626a78; font-size:12px; line-height:1.6; }
+#class-journal .ws-parent .report-mission-body .report-mission-notice { margin:0; color:#626a78; font-size:14px; line-height:1.7; }
+#class-journal .ws-parent .report-mission-notice > p { margin:0 0 8px; font-size:14px; line-height:1.7; }
+#class-journal .ws-parent .report-mission-retry { min-height:44px; padding:8px 12px; border:1px solid #acc5b4; border-radius:6px; background:#fff; color:#24523a; font:inherit; font-size:14px; cursor:pointer; }
+#class-journal .ws-parent .report-mission-retry:hover { background:#edf5ef; }
+#class-journal .ws-parent .report-mission-retry:focus-visible { outline:2px solid #245f3d; outline-offset:3px; }
+#class-journal .ws-parent .report-mission-body .report-mission-reveal { margin:16px 0 0; padding:0; border:0; border-top:1px solid #e4e7ec; border-radius:0; background:transparent; }
+#class-journal .ws-parent .report-mission-reveal > summary { min-height:44px; margin:0; padding:12px 0 0; color:#52675a; font-size:14px; line-height:1.6; cursor:pointer; }
+#class-journal .ws-parent .report-mission-reveal > p { margin:12px 0 0; color:#303744; font-size:15px; line-height:1.8; white-space:pre-wrap; overflow-wrap:anywhere; }
 .report-download-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
 #class-journal .ws-parent .report-download-controls select { width:auto; }
 #class-journal .ws-parent .report-help-actions { margin:12px 0 20px; font-size:14px; }

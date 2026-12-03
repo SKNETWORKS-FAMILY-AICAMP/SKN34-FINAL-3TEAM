@@ -67,6 +67,16 @@ class AdminOperationsContracts(unittest.TestCase):
                 if section=='schemas' and name in ('DashboardAttempt','DashboardPublicAttempt','DashboardAttemptDetail'):
                     self.assertEqual(reviewed['properties'].pop('context')['enum'],['THEME_DAY','THEME_REVIEW','EXTRA'])
                     self.assertNotIn('context',reviewed['required'])
+                # #1196 forwards the optional scene pinned to the attempt; keep prior fields fingerprinted.
+                if section=='schemas' and name in ('DashboardAttempt','DashboardPublicAttempt','DashboardAttemptDetail'):
+                    scene = reviewed['properties']['themeScene']
+                    self.assertEqual(set(scene), {'description', 'oneOf'})
+                    self.assertEqual(scene['oneOf'], [
+                        {'$ref': '#/components/schemas/DashboardThemeScene'},
+                        {'type': 'null'},
+                    ])
+                    self.assertNotIn('themeScene',reviewed['required'])
+                    reviewed['properties'].pop('themeScene')
                 # #801 documents the optional answer times core already forwards from learning AnswerItem.
                 if section=='schemas' and name=='DashboardAnswerItem':
                     for field in ('thinkingSeconds','writingSeconds'):

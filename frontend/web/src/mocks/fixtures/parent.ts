@@ -211,6 +211,8 @@ export function makeDaily(c: Child, date: string, revision = 1): WeeklyReport {
           answer: v.text,
         })),
         finalAnswer: last?.text ?? null,
+        finalAnswerId: last?.answerId ?? null,
+        finalAnswerVersion: last?.version ?? null,
         elements: (judged?.elements ?? []).map((e) => ({ label: e.label, satisfied: e.satisfied })),
         reflection: a.reflection ? { difficulty: a.reflection.difficulty, text: a.reflection.text || null, written: true } : { difficulty: null, text: null, written: false },
         quotes: last ? [{ answerId: last.answerId, text: last.text, verified: true }] : [],

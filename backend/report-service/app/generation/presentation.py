@@ -43,6 +43,9 @@ def assemble(metadata: dict, items: list[tuple[str, str | None, dict]]) -> dict:
             value.setdefault("answerTimes", [])
             value.setdefault("scheduledDay", None)
             value.setdefault("theme", None)
+            # Earlier snapshots have text only; never guess its answer identity.
+            value.setdefault("finalAnswerId", None)
+            value.setdefault("finalAnswerVersion", None)
         if kind == ItemType.QUOTE and not value.get("verified", False):
             value["text"] = None
         if identifier is not None:
