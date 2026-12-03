@@ -138,6 +138,19 @@ class AdminOperationsIntegrationTest : IntegrationTestSupport() {
         }.andReturn().response.contentAsString
         assertFalse(body.contains("secret")); assertFalse(body.contains("private student text"))
     }
+    @Test fun `audit rows name admin actors and keep other account details out`() {
+        val (actor,access)=token(); val target=UUID.randomUUID()
+        jdbc.update("UPDATE user_account SET display_name='운영 담당 김' WHERE id=?",actor)
+        val parent=account(jdbc,"PARENT",null)
+        val missing=UUID.randomUUID()
+        listOf(actor,parent,missing).forEachIndexed { i,who -> jdbc.update("INSERT INTO audit_log(id,actor_user_id,action,target_type,target_id,result,created_at) VALUES(?,?,'JOB_RETRY','NOTIFICATION',?,'SUCCESS',?)",
+            UUID.randomUUID(),who,target,OffsetDateTime.now().minusMinutes(i.toLong())) }
+        val items=json.readTree(mvc.get("/api/v1/admin/audit-logs?targetId=$target&targetType=NOTIFICATION") { header("Authorization","Bearer $access") }
+            .andExpect { status { isOk() } }.andReturn().response.contentAsString)["items"].associateBy { it["actorUserId"].asText() }
+        assertEquals("운영 담당 김",items.getValue(actor.toString())["actorName"].asText()); assertEquals("ADMIN",items.getValue(actor.toString())["actorRole"].asText())
+        assertTrue(items.getValue(parent.toString())["actorName"].isNull); assertEquals("PARENT",items.getValue(parent.toString())["actorRole"].asText())
+        assertTrue(items.getValue(missing.toString())["actorName"].isNull); assertTrue(items.getValue(missing.toString())["actorRole"].isNull)
+    }
     @Test fun `real Redis retry stores actual execution and audit and replays same key response`() {
         val (actor,access)=token();val id=notification(actor);val key=UUID.randomUUID()
         fun call()=mvc.post("/api/v1/admin/jobs/$id/retry") { header("Authorization","Bearer $access");header("Idempotency-Key",key) }

@@ -512,7 +512,7 @@ test('학년 네 개로 요청하고 논술 선택은 초5·초6에서만 제공
   await page.getByRole('button', { name: '테마 추가 생성 요청', exact: true }).click()
   const grade = page.getByLabel('생성 학년', { exact: true })
   await expect(grade).toHaveValue('')
-  await expect(grade.locator('option')).toHaveText(['학년 선택', '초등 3학년', '초등 4학년', '초등 5학년', '초등 6학년'])
+  await expect(grade.locator('option')).toHaveText(['학년 선택', '초3', '초4', '초5', '초6'])
   await page.getByLabel('생성 적용 주').fill(requestWeek)
   await page.getByText('생각 유형별 성취기준·입력 방식 직접 지정', { exact: true }).click()
   for (const value of ['G3', 'G4', 'G5', 'G6']) {

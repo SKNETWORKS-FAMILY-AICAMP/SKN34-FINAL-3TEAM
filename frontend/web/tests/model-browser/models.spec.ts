@@ -33,7 +33,7 @@ async function server(page: Page, models: ModelVersion[] = []) {
     if (path === '/auth/refresh') return json({ accessToken: 'synthetic-admin', role: 'ADMIN' })
     if (path === '/me') return json({ role: 'ADMIN', permissions: ['SERVICE_OPS'], nextAction: 'READY', startPath: '/admin/home' })
     if (path === '/notifications' || path === '/admin/audit-logs') return json({ items: path.includes('audit') ? state.audits : [], page: 0, size: 100, totalElements: state.audits.length })
-    if (path === '/admin/model-versions' && req.method() === 'GET') return json({ items: state.models, page: 0, size: 100, totalElements: state.models.length })
+    if (path === '/admin/model-versions' && req.method() === 'GET') return json({ items: state.models, page: 0, size: 100, totalElements: state.models.length, approverNames: { 'synthetic-reviewer': '검토 담당', 'original-reviewer': '원 승인 담당' } })
     if (path.startsWith('/admin/model-versions') && req.method() === 'POST') {
       const body = req.postDataJSON() as Record<string, unknown>
       state.writes.push({ path, body })
@@ -53,7 +53,7 @@ async function server(page: Page, models: ModelVersion[] = []) {
     return json({ status: 404, code: 'NOT_FOUND' }, 404)
   })
   await page.goto('/admin/models')
-  await expect(page.getByRole('heading', { name: '모델·프롬프트 버전', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '모델·프롬프트', exact: true })).toBeVisible()
   return state
 }
 test('서술·논술 카드의 범위와 사유는 독립이고 복귀는 원 승인 범위만 허용한다', async ({ page }, info) => {
@@ -76,7 +76,7 @@ test('서술·논술 카드의 범위와 사유는 독립이고 복귀는 원 �
   expect(state.writes).toHaveLength(0)
   await page.getByRole('button', { name: '확인 후 활성화', exact: true }).click()
   await n.locator('.ad-version-disclosure > summary').click()
-  await expect(n.getByText('승인자 synthetic-reviewer', { exact: true })).toBeVisible()
+  await expect(n.getByText('승인자 검토 담당', { exact: true })).toBeVisible()
   await expect(n.locator('summary .ad-badge')).toHaveText('활성')
   expect(state.writes[0].body.scopes).toEqual([narrativeScope])
   const rollback = page.getByRole('article', { name: 'm2-klue-essay 2.0', exact: true })
@@ -87,7 +87,7 @@ test('서술·논술 카드의 범위와 사유는 독립이고 복귀는 원 �
   await rollback.getByRole('button', { name: '이 버전으로 되돌리기', exact: true }).click()
   await page.getByRole('button', { name: '확인 후 이 버전으로 되돌리기' }).click()
   await rollback.locator('.ad-version-disclosure > summary').click()
-  await expect(rollback.getByText('승인자 original-reviewer', { exact: true })).toBeVisible()
+  await expect(rollback.getByText('승인자 원 승인 담당', { exact: true })).toBeVisible()
   await expect(rollback.locator('summary .ad-badge')).toHaveText('활성')
   expect(state.writes[1].body.scopes).toEqual([scopes[0]])
   expect(state.writes[1].body).not.toHaveProperty('approved')
@@ -211,14 +211,14 @@ test('직접 등록은 추가 정보를 접고 종류별 필수 입력과 한글
   const form = page.getByRole('form', { name: '새 버전 등록' })
   await expect(form.getByLabel('아티팩트 주소')).toBeHidden()
   await expect(form.getByRole('button', { name: '사전 검사' })).toHaveCount(0)
-  await form.getByRole('checkbox', { name: '초등 5학년 · 논술형 판정' }).check()
+  await form.getByRole('checkbox', { name: '초5 · 논술형 판정' }).check()
   await form.getByLabel('버전 종류').selectOption('MODEL')
   await expect(form.getByLabel('아티팩트 주소')).toBeVisible()
   await form.getByLabel('버전 종류').selectOption('RUBRIC')
   await expect(form.getByLabel('기준표 원본 UUID')).toBeVisible()
   await form.getByText('추가 정보', { exact: true }).click()
   await expect(form.getByLabel('아티팩트 주소')).toBeVisible()
-  await expect(form.getByRole('checkbox', { name: '초등 5학년 · 논술형 판정' })).toBeChecked()
+  await expect(form.getByRole('checkbox', { name: '초5 · 논술형 판정' })).toBeChecked()
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
 })
 

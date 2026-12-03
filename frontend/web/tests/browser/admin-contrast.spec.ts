@@ -10,7 +10,7 @@ async function login(page: Page) {
   await page.goto('/admin/login')
   await page.getByLabel('로그인 ID', { exact: true }).fill('admin@example.test')
   await page.getByRole('button', { name: '로그인', exact: true }).click()
-  await expect(page.getByRole('heading', { name: '운영 요약', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '운영 홈', exact: true })).toBeVisible()
 }
 
 async function navigate(page: Page, label: string) {

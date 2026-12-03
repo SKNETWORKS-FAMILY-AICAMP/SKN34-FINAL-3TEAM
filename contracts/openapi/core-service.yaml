@@ -11133,6 +11133,13 @@ components:
             reason: {type: string}
             reanalysisPlanned: {type: boolean}
             previousVersionId: {type: [string, 'null'], format: uuid}
+        actorName:
+          description: 처리자가 관리자 계정일 때만 표시 이름(없으면 로그인 ID). 학생·보호자 계정은 null이다 (#1200).
+          type: [string, 'null']
+        actorRole:
+          description: 처리자 계정 역할. 계정 기록이 없으면 null이다 (#1200).
+          type: [string, 'null']
+          enum: [ADMIN, PARENT, STUDENT, null]
     OperationJobPage:
       type: object
       additionalProperties: false
@@ -13133,6 +13140,11 @@ components:
           type: integer
           format: int64
           minimum: 0
+        approverNames:
+          description: 이 페이지 승인자 ID → 관리자 표시 이름. 관리자 계정이 아닌 ID는 빠진다 (#1200).
+          type: object
+          additionalProperties:
+            type: string
     ActiveModelVersion:
       type: object
       additionalProperties: false

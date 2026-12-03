@@ -197,7 +197,7 @@ function ThemeDraftDetail({ draftId, params, change, leave, choose, requestedNot
             onClick={()=>setConfirm({action:'regenerate'})}><RotateCw size={15} aria-hidden="true" />
             {d.status==='DISCARDED'?'이 초안으로 새 초안 생성':'초안 전체 다시 생성'}</button>}
       </div>
-      <div className="rv-meta">{d.grade && <span>{d.grade.slice(1)}학년</span>}
+      <div className="rv-meta">{d.grade && <span>{THEME_GRADE_LABELS[d.grade]}</span>}
         <span className="rv-week-group"><CalendarDays size={15} aria-hidden="true" />{weeks.length ? weeks.map(w=><span key={w.label}>{w.label} <time dateTime={w.date}>{w.range}</time></span>) : '생성 기준 주 미확인'}</span>
         <span>{d.source === 'ADMIN' ? '직접 요청' : d.source === 'AUTO' ? '자동 생성' : '출처 미확인'}</span>
       </div>

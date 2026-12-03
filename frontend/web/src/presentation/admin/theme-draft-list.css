@@ -13,7 +13,7 @@
   font-family: "Pretendard", "Inter", "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   line-height: 1.5;
 }
-#class-journal .ad-review-desk .ad-main:has(.rv-draft-list) { max-width: 1580px; padding: 33px var(--desk-gutter) 52px; }
+#class-journal .ad-review-desk .ad-main:has(.rv-draft-list) { padding: 33px var(--desk-gutter) 52px; }
 #admin-main .rv-draft-list { display: block; width: 100%; min-width: 0; margin: 0; color: var(--desk-ink); font-size: 16px; letter-spacing: normal; }
 #admin-main .rv-draft-list .page-intro { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 24px; }
 #admin-main .rv-draft-list .page-intro h1 { margin: 0; font-size: clamp(27.2px, 2.6vw, 36px); line-height: 1.2; letter-spacing: -.065em; font-weight: 750; }

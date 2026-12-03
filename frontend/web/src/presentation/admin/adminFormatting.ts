@@ -91,9 +91,12 @@ const aiScopeNames: Record<string, string> = {
   'ai/report-template': '리포트 양식',
   'ai/mission-draft': '미션 초안 생성',
 }
+/** 관리자 화면 학년 표기는 "초5" 한 가지로 쓴다 (#1200 A10). */
+export const gradeLabel = (grade: number | string) => '초' + String(grade).replace(/^G/, '')
+export const gradeRangeLabel = (min: number, max: number) => min === max ? gradeLabel(min) : gradeLabel(min) + '~' + max
 export function modelScopeLabel(scope: string) {
   const judgment = /^judgment\/grade-([1-6])\/(narrative|essay)$/.exec(scope)
-  if (judgment) return '초등 ' + judgment[1] + '학년 · ' + (judgment[2] === 'essay' ? '논술형' : '서술형') + ' 판정'
+  if (judgment) return gradeLabel(judgment[1]) + ' · ' + (judgment[2] === 'essay' ? '논술형' : '서술형') + ' 판정'
   return Object.hasOwn(aiScopeNames, scope) ? aiScopeNames[scope] : scope
 }
 
@@ -105,11 +108,14 @@ const queueNames: Record<string, string> = {
   'learning.student.deleted': '학습 기록 삭제 반영',
   'report.student.deleted': '리포트 기록 삭제 반영',
   'core.model.loading.reported': '모델 준비 상태 반영',
+  'report.memorybook.generate': '그림책 생성',
+  'core.memorybook.events': '그림책 처리 결과 반영',
 }
 
 export function queueHeading({ name, kind }: Pick<OperationQueue, 'name' | 'kind'>) {
   const base = name.replace(/(?:\.retry\.\d+|\.dlq)$/, '')
-  const label = queueNames[base] ?? '기타 작업'
+  // 모르는 큐끼리 같은 이름으로 겹치지 않게 큐 이름을 붙인다 (#1200 A19)
+  const label = queueNames[base] ?? '기타 작업 · ' + base
   if (kind === 'DLQ') return label + ' · 실패 보관'
   if (kind === 'RETRY') {
     const attempt = name.match(/\.retry\.(\d+)$/)?.[1]
@@ -120,7 +126,21 @@ export function queueHeading({ name, kind }: Pick<OperationQueue, 'name' | 'kind
 
 export const jobTypeLabel: Record<string, string> = { CONVERSATION: '분석 대화', REPORT: '주간 리포트', NOTIFICATION: '알림' }
 export const reportStatusLabel: Record<string, string> = { RECEIVED: '접수', IN_REVIEW: '검토 중', RESOLVED: '처리 완료' }
-export const modelKindLabel: Record<string, string> = { RUBRIC: '판정 기준', MODEL: '판정 모델', PROMPT: '프롬프트', GENERATION: '생성 설정' }
+export const modelKindLabel: Record<string, string> = { RUBRIC: '판정 기준', MODEL: 'AI 모델', PROMPT: '프롬프트', GENERATION: '생성 설정' }
+/** MODEL 종류는 평가·적용 범위로 쓰임새를 나눈다: 판정·표현 분류·리포트 설명 (#1200 A14). */
+export function modelKindText(kind: string, scopes: readonly string[] = []) {
+  if (kind !== 'MODEL') return modelKindLabel[kind] ?? kind
+  const uses = [...new Set(scopes.map(s => s.startsWith('judgment/') || s === 'ai/judgment' ? '판정 모델'
+    : s === 'answer-filter' ? '표현 분류 모델'
+    : s.startsWith('ai/report-') ? '리포트 설명 모델' : null).filter(Boolean))]
+  return uses.length === 1 ? uses[0]! : modelKindLabel.MODEL
+}
+const actorRoleLabel: Record<string, string> = { ADMIN: '관리자', PARENT: '보호자 계정', STUDENT: '학생 계정' }
+/** 감사 이력 처리자: 관리자 이름 → 계정 역할 → 시스템. UUID는 보조 표시로만 (#1200 A20). */
+export function actorLabel(a: { actorName?: string | null; actorRole?: string | null }) {
+  return a.actorName || (a.actorRole ? actorRoleLabel[a.actorRole] ?? '다른 계정' : '시스템·삭제된 계정')
+}
+export const shortId = (id: string) => id.length > 12 ? id.slice(0, 8) : id
 export const number = (v: number) => v.toLocaleString('ko-KR')
 export { formatKoreanDateTime as date } from '../common/dateTime.ts'
 export function reviewWeeks(generated: string | null, planned: string | null | undefined, applied: string | null) {

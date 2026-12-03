@@ -66,7 +66,7 @@ export function ThemeRequest({ initialGrade, initialWeek, onClose, onRequested }
       <div className="request-fields">
         <label className="request-field">대상 학년 <span>필수</span><select ref={gradeField} data-dialog-initial-focus aria-label="생성 학년" aria-invalid={!!fields.grade} aria-describedby={fields.grade ? 'request-grade-error' : undefined} required value={grade} onChange={e => { setGrade(e.target.value as ThemeGrade | ''); setFields(before => ({ ...before, grade: '' })); setOverrides({}); setKnown({}); setErrors([]) }}>
           <option value="">학년 선택</option>
-          {Object.keys(THEME_GRADE_LABELS).map(key => <option key={key} value={key}>초등 {key.slice(1)}학년</option>)}
+          {Object.keys(THEME_GRADE_LABELS).map(key => <option key={key} value={key}>{THEME_GRADE_LABELS[key as ThemeGrade]}</option>)}
         </select></label>
         {fields.grade && <p className="request-field-error" id="request-grade-error" role="alert">{fields.grade}</p>}
         <label className="request-field">적용 주 <span>필수</span><input ref={weekField} aria-label="생성 적용 주" aria-invalid={!!fields.week} aria-describedby={fields.week ? 'request-week-error request-week-hint' : 'request-week-hint'} type="date" required min={thisMonday} step={7} value={weekStart} onChange={e => { setWeekStart(e.target.value); setFields(before => ({ ...before, week: '' })) }} /></label>
