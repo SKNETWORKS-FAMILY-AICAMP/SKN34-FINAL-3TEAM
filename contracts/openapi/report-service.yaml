@@ -1152,6 +1152,30 @@
             ],
             "title": "Finalanswer"
           },
+          "finalAnswerId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finalanswerid"
+          },
+          "finalAnswerVersion": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finalanswerversion"
+          },
           "elements": {
             "items": {
               "$ref": "#/components/schemas/DailyElement"
