@@ -369,7 +369,7 @@ export const retentionHandlers = [
       const me = mockStudent()
       const mission = (await mockStudentHome(me)).missions.find((m) => m.id === String(params.missionId))
       if (!mission) fail(404, 'MISSION_NOT_FOUND', '미션을 찾을 수 없어요.')
-      if (mission!.status !== 'COMPLETED') fail(403, 'COMMUNITY_LOCKED', '이 미션을 마무리하면 친구들 생각을 볼 수 있어요.')
+      if (!mission!.hasCompleted) fail(403, 'COMMUNITY_LOCKED', '이 미션을 마무리하면 친구들 생각을 볼 수 있어요.')
       seedFriendPosts(mission!)
       const seed = new URL(request.url).searchParams.get('seed') ?? ''
       const visible = retentionState.posts.filter((p) => p.missionId === mission!.id && p.status === 'VISIBLE' && p.studentId !== me.id)
@@ -396,7 +396,7 @@ export const retentionHandlers = [
       if (!post || post.status !== 'VISIBLE') fail(404, 'COMMUNITY_POST_NOT_FOUND', '볼 수 없는 글이에요.')
       if (post!.studentId === me.id) fail(409, 'COMMUNITY_OWN_POST', '내 글이에요.')
       const mission = (await mockStudentHome(me)).missions.find((m) => m.id === post!.missionId)
-      if (mission && mission.status !== 'COMPLETED') fail(403, 'COMMUNITY_LOCKED', '이 미션을 마무리하면 친구들 생각을 볼 수 있어요.')
+      if (mission && !mission.hasCompleted) fail(403, 'COMMUNITY_LOCKED', '이 미션을 마무리하면 친구들 생각을 볼 수 있어요.')
       const room = FRIEND_ROOMS[Number(post!.studentId.replace('friend-', ''))]
       if (!room) fail(404, 'COMMUNITY_POST_NOT_FOUND', '볼 수 없는 글이에요.')
       const asset = (code: string | undefined) => (code ? retentionState.items.find((i) => i.code === code)?.assetKey ?? null : null)
@@ -433,7 +433,7 @@ export const retentionHandlers = [
         if (!post || post.status !== 'VISIBLE') fail(404, 'COMMUNITY_POST_NOT_FOUND', '볼 수 없는 글이에요.')
         if (post!.studentId === me.id) fail(409, 'COMMUNITY_OWN_POST', '내 글에는 반응할 수 없어요.')
         const mission = (await mockStudentHome(me)).missions.find((m) => m.id === post!.missionId)
-        if (mission?.status !== 'COMPLETED') fail(403, 'COMMUNITY_LOCKED', '이 미션을 마무리하면 반응할 수 있어요.')
+        if (!mission?.hasCompleted) fail(403, 'COMMUNITY_LOCKED', '이 미션을 마무리하면 반응할 수 있어요.')
         const mine = ((retentionState.reactions[post!.postId] ??= {})[me.id] ??= [])
         const had = mine.includes(reaction as Reaction)
         if (method === 'put' && !had) {

@@ -38,7 +38,8 @@ export function StudentCommunity({ child, onSettings, initialMission = null }: {
   const home = useStudentHome(child)
   const settings = useCommunitySettings(child.id)
   const mine = useMyPosts(child.id)
-  const finished = (home.data?.missions ?? []).filter((m) => m.status === 'COMPLETED')
+  // 마무리한 적 있는 미션(다시 풀기 중이어도). 서버 열람 조건과 같은 기준(#1178)
+  const finished = (home.data?.missions ?? []).filter((m) => m.hasCompleted)
   const [missionId, setMissionId] = useState<string | null>(initialMission)
   const [showMine, setShowMine] = useState(false)
   const selected = (missionId && finished.some((m) => m.id === missionId) ? missionId : null) ?? finished[0]?.id ?? null

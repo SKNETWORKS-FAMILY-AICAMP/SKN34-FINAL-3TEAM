@@ -247,6 +247,8 @@ export interface UsageItem {
   costUsd: number | null
   unpricedCalls: number
   externallyBilledCalls: number
+  /** 토큰이 있어야 하는데 기록되지 않은 호출 수(응답 전 실패 등). M1·M2·테마 영상은 세지 않는다 (#1179) */
+  unmeasuredTokenCalls: number
 }
 export interface Usage {
   period: Period

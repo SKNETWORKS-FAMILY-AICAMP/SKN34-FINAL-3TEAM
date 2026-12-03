@@ -66,14 +66,17 @@ class LlmUsageQueryTest : PostgresRepositoryTest() {
         assertEquals(listOf("FOLLOWUP", "JUDGMENT"), usage.summarize(day, day, null).map { it.callType })
     }
 
-    @Test fun `mixed unknown cost and tokens remain null instead of reporting incomplete zero totals`() {
+    @Test fun `recorded tokens and cost are summed while missing rows are counted separately (#1179)`() {
+        // 운영 재시험 DEF-13: 판정 238건 중 응답 전 시간 초과 몇 건 때문에 묶음 전체가 미측정이었다
         usage.record(event("2026-11-12T01:00:00Z"))
         usage.record(event("2026-11-12T02:00:00Z", model = "unregistered", input = null))
+        usage.record(event("2026-11-12T03:00:00Z", success = false, input = null, output = null))
         val summary = usage.summarize(day, day, null).single()
-        assertNull(summary.costUsd)
-        assertNull(summary.inputTokens)
+        assertEquals(1000L, summary.inputTokens)
         assertEquals(4000L, summary.outputTokens)
-        assertEquals(1L, summary.unpricedCalls)
+        assertEquals(0, BigDecimal("0.033").compareTo(summary.costUsd))
+        assertEquals(2L, summary.unpricedCalls)
+        assertEquals(2L, summary.unmeasuredTokenCalls)
     }
 
     @Test fun `priced model with any missing token count stores null cost instead of an undercount`() {
@@ -82,6 +85,25 @@ class LlmUsageQueryTest : PostgresRepositoryTest() {
         val summary = usage.summarize(day, day, null).single()
         assertNull(summary.costUsd)
         assertEquals(2L, summary.unpricedCalls)
+        assertEquals(2L, summary.unmeasuredTokenCalls)
+    }
+
+    @Test fun `token-less call types leave tokens null without counting them unmeasured (#1179)`() {
+        // M1·M2는 분류 모델, THEME_VIDEO는 초 단위 청구라 토큰이 없다. 화면은 해당 없음으로 보인다
+        listOf("M1", "M2", "THEME_VIDEO").forEach {
+            usage.record(event("2026-11-12T01:00:00Z", it, input = null, output = null))
+        }
+        val byType = usage.summarize(day, day, null).associateBy { it.callType }
+        listOf("M1", "M2", "THEME_VIDEO").forEach {
+            assertNull(byType.getValue(it).inputTokens, it)
+            assertNull(byType.getValue(it).outputTokens, it)
+            assertEquals(0L, byType.getValue(it).unmeasuredTokenCalls, it)
+        }
+        // 날짜 묶음처럼 섞이면 기록된 호출만 미측정으로 센다
+        usage.record(event("2026-11-12T02:00:00Z", "FOLLOWUP", success = false, input = null, output = null))
+        val dayRow = usage.summarize(day, day, null, UsageGroupBy.DAY).single()
+        assertEquals(1L, dayRow.unmeasuredTokenCalls)
+        assertNull(dayRow.inputTokens)
     }
 
     @Test fun `every existing call type can be queried and empty ranges stay empty`() {

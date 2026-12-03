@@ -1846,3 +1846,16 @@ PR #966 검증 때 `tests/queryHooks.test.ts`의 '#950 자녀 삭제 접수 응�
 - 단위 테스트 `node --test tests/*.test.ts` 513개 통과(새: 기간 읽기·버리기 8가지, 기간 글 4가지, 목 "지난주" 1개). `tsc -p tsconfig.tests.json --noEmit`·`tsc -b` 통과, oxlint 오류 없음(기존 `ReportExplanations.tsx` Fast Refresh 경고 1개).
 - 브라우저 `tests/browser/memorySearch.spec.ts` 14개 통과(노트북·태블릿·휴대폰, 새: 기간 있는 결과·결과 없음·기간 없는 검색엔 안 보임). 1440×900·390×844 화면에서 줄바꿈·가로 넘침 없음.
 - 실제 서버 확인(에픽 완료 조건 "10월 둘째 주 질문 때 계산된 기간이 보임")은 learning #1158 배포 뒤.
+
+## 69. 다시 풀기 중에도 친구 생각 미션 고르기에 남기기 (#1178, 2026-12-02)
+
+재시험 결함 DEF-07. 원인·계약은 [learning 55장](learning.md#55-학년이-바뀐-주의-주간-테마-유지와-다시-풀기-중-친구-생각-미션-고르기-1178-2026-12-02). DEF-02(학년이 바뀐 주의 이어 풀기)는 learning이 그 주 테마를 유지해 웹 변경 없음.
+
+| 곳 | 전 | 후 |
+|---|---|---|
+| `presentation/student/world/StudentCommunity.tsx` | 미션 목록 `status === 'COMPLETED'`(가장 최근 시도) | `hasCompleted`(한 번이라도 마무리, 서버 열람 조건과 같음) |
+| `domain/classroom.ts` `Mission` | 없음 | `hasCompleted?: boolean` |
+| `data/classroom/demoGateway.ts` 미션 목록 | 없음 | 그 미션 시도 중 완료가 있으면 `true` |
+| `mocks/handlers/retention.ts` 친구 생각 글 목록·작성자·반응 | `status !== 'COMPLETED'`면 403 | `hasCompleted`가 아니면 403(learning과 같게) |
+
+- 시험: `todayScene.spec` "마무리한 미션은 다시 풀기를 시작해도 친구 생각 미션 목록에 남는다"(마무리 → 같은 미션 진행 중 시도 → 가장 최근 상태 `IN_PROGRESS`·`hasCompleted` 확인 → 목록에 남음). 필터를 예전 기준으로 되돌리면 이 시험이 실패하는 것을 확인함. 단위 517·`tsc`·`test:types`·`todayScene`+`communityConsent` 브라우저 22 통과, 브라우저 전체 579 통과(건너뜀 11, 실패 0)

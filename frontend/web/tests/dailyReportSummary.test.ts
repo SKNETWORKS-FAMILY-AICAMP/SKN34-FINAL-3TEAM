@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { dailyReportSummary } from '../src/domain/dailyReportSummary.ts'
+import { dailyJudgmentLabel, dailyReportSummary } from '../src/domain/dailyReportSummary.ts'
 import type { DailyProblem } from '../src/domain/parent.ts'
 
 const problem = (patch: Partial<DailyProblem> = {}): DailyProblem => ({
@@ -22,12 +22,19 @@ test('counts activities, not follow-up messages or repeated element labels; pres
   assert.equal(result.answeredActivities, 1)
   assert.equal(result.reflections, 4)
   assert.deepEqual(result.judgments.map(j => j.count), [1, 1, 1, 1, 1])
+  assert.deepEqual(result.judgments.map(j => j.label), ['확인', '일부 확인', '다시 생각하기', '판정 보류', '판정 대기'])
   assert.deepEqual(result.reviewIndices, [2])
   assert.deepEqual(result.elements, [{ label: '근거', indices: [0, 1] }])
   assert.deepEqual(result.difficulties.map(d => d.count), [1, 1, 1])
   assert.deepEqual(result.difficulties.map(d => d.indices), [[0], [1], [2]])
   assert.equal(result.difficultyMissing, 2)
   assert.deepEqual(result.difficultyMissingIndices, [3, 4])
+})
+
+test('daily report verdict labels match downloads and preserve missing judgment as pending', () => {
+  assert.deepEqual(['CORRECT', 'PARTIAL', 'RETHINK', 'HELD'].map(dailyJudgmentLabel), ['확인', '일부 확인', '다시 생각하기', '판정 보류'])
+  assert.equal(dailyJudgmentLabel(null), '판정 대기')
+  assert.equal(dailyJudgmentLabel('UNKNOWN'), '판정 대기')
 })
 
 test('reports without a sharing preference retain follow-up counts and recorded difficulty', () => {

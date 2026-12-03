@@ -5,8 +5,8 @@ import type { PaymentProduct } from '../../domain/payment.ts'
 import { PLAN_INCLUDED, PLAN_NONE, planComparison } from '../../domain/planComparison.ts'
 import './premium-offer.css'
 
-export function PremiumOffer({ product, childName, subscribed, current, disabled, busy, opening, paymentAvailable, onCheckout }: {
-  product: PaymentProduct; childName?: string; subscribed: boolean; current: boolean; disabled: boolean; busy: boolean; opening: boolean; paymentAvailable: boolean; onCheckout: () => void
+export function PremiumOffer({ product, childName, subscribed, current, manageable, disabled, busy, opening, paymentAvailable, onCheckout }: {
+  product: PaymentProduct; childName?: string; subscribed: boolean; current: boolean; manageable: boolean; disabled: boolean; busy: boolean; opening: boolean; paymentAvailable: boolean; onCheckout: () => void
 }) {
   // Reuse the established plan rules; only the premium column is displayed here.
   const groups = planComparison(product, product).groups
@@ -17,7 +17,7 @@ export function PremiumOffer({ product, childName, subscribed, current, disabled
         <p className="premium-duration">자녀 {product.childLimit}명 · 1개월 이용권</p>
         <div className="premium-price"><strong>{product.price.toLocaleString('ko-KR')}<span>원</span></strong><span>/ 1개월</span></div>
       </div>
-      {subscribed ? <a className="premium-checkout" href="#current-subscriptions">현재 구독 관리<ArrowUpRight size={19} aria-hidden="true" /></a>
+      {subscribed ? <a className="premium-checkout" href="#current-subscriptions">{manageable ? '현재 구독 관리' : '현재 이용권 확인'}<ArrowUpRight size={19} aria-hidden="true" /></a>
         : <button className="premium-checkout" disabled={disabled || !paymentAvailable} onClick={onCheckout}>{!paymentAvailable ? '결제 준비 중' : busy ? '주문 준비 중…' : opening ? '새 탭에서 결제 진행 중' : '결제수단 선택'}{paymentAvailable && <ArrowUpRight size={19} aria-hidden="true" />}</button>}
       <p className="premium-child">{childName ? `${childName}의 이용권` : '화면 위에서 이용할 자녀를 선택해 주세요.'}{current && <span>이용 중</span>}</p>
       {subscribed && !current && <p className="premium-payment-note">이용 중인 구독이 끝난 뒤 구매할 수 있어요.</p>}

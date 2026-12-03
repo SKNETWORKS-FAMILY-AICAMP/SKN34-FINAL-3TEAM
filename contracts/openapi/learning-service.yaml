@@ -1363,9 +1363,9 @@ paths:
   /admin/missions:
     get:
       operationId: listAdminMissions
-      summary: 관리자 미션 목록과 전체 상태별 건수 (#145)
+      summary: 관리자 미션 목록과 상태별 건수 (#145, #1180)
       description: >-
-        core #126 프록시(CONTENT)가 그대로 넘김. 필터는 현재(편집 중) 버전 기준. counts는 페이지·status·grade·thinkingType 어느 필터와도 무관한 전체 상태별 건수.
+        core #126 프록시(CONTENT)가 그대로 넘김. 필터는 현재(편집 중) 버전 기준. counts는 전체 상태별 건수, filteredCounts는 status·grade·thinkingType을 적용한 결과의 상태별 건수이며 두 집계 모두 페이지에는 영향을 받지 않는다.
       parameters:
         - $ref: '#/components/parameters/AdminUserId'
         - $ref: '#/components/parameters/AdminRole'
@@ -3701,12 +3701,17 @@ components:
         counts:
           type: array
           description: 페이지·필터와 무관한 전체 상태별 건수, 네 상태 모두
-          items:
-            type: object
-            required: [status, count]
-            properties:
-              status: {$ref: '#/components/schemas/MissionStatus'}
-              count: {type: integer}
+          items: {$ref: '#/components/schemas/AdminMissionStatusCount'}
+        filteredCounts:
+          type: array
+          description: 목록 필터를 적용한 상태별 건수, 네 상태 모두. 합은 totalElements와 같다.
+          items: {$ref: '#/components/schemas/AdminMissionStatusCount'}
+    AdminMissionStatusCount:
+      type: object
+      required: [status, count]
+      properties:
+        status: {$ref: '#/components/schemas/MissionStatus'}
+        count: {type: integer}
     AdminMissionRequest:
       type: object
       required: [title, subject, gradeMin, gradeMax, thinkingType, inputType, question, demoOnly]
@@ -3821,12 +3826,16 @@ components:
       allOf:
         - $ref: '#/components/schemas/Mission'
         - type: object
-          required: [status, attemptId, position, total]
+          required: [status, attemptId, hasCompleted, position, total]
           properties:
             status:
               type: string
               enum: [NOT_STARTED, IN_PROGRESS, COMPLETED]
+              description: 가장 최근 시도의 상태
             attemptId: {type: [string, 'null'], format: uuid}
+            hasCompleted:
+              type: boolean
+              description: 한 번이라도 학습 완료함. 다시 풀기 중(status IN_PROGRESS)에도 true. 커뮤니티 열람 조건과 같은 기준(#1178)
             position: {type: integer}
             total: {type: integer}
     MissionPage:

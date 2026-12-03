@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { getResponse } from 'msw'
 import { usageGroupByLabels } from '../src/domain/admin/operations.ts'
 import type { UsageGroupBy } from '../src/domain/admin/operations.ts'
-import { failureRate, latency, usageColumns, usageKeyLabel } from '../src/presentation/admin/usageFormatting.ts'
+import { failureRate, latency, usageColumns, usageKeyLabel, usageTokens } from '../src/presentation/admin/usageFormatting.ts'
 import { percentile, summarizeUsage, usageRows } from '../src/mocks/fixtures/admin/aiUsage.ts'
 import { adminHandlers } from '../src/mocks/handlers/admin.ts'
 import { studentHandlers } from '../src/mocks/handlers/student.ts'
@@ -59,6 +59,21 @@ test('AI 사용량 표는 실패율·p50·p95 열을 두고 첫 열 제목과 �
   assert.match(usage, /실시간 지연·경보는 Grafana, 이 화면은 DB 기록 기간 집계입니다\./)
   assert.match(usage, /adminApi\.usage\(period, type, groupBy, signal\)/)
   assert.doesNotMatch(usage, /recharts|chart\.js|<canvas|<svg/i)
+})
+
+test('AI 사용량 토큰 칸은 기록된 합계와 미측정 건수를 함께 보이고 토큰 없는 종류는 해당 없음이다 (#1179)', () => {
+  assert.deepEqual(usageTokens({ inputTokens: 12000, outputTokens: 3400, unmeasuredTokenCalls: 0 }), { value: '12,000 / 3,400', note: null })
+  assert.deepEqual(usageTokens({ inputTokens: 12000, outputTokens: 3400, unmeasuredTokenCalls: 3 }), { value: '12,000 / 3,400', note: '토큰 미측정 3건' })
+  assert.deepEqual(usageTokens({ inputTokens: null, outputTokens: null, unmeasuredTokenCalls: 2 }), { value: '미측정', note: '토큰 미측정 2건' })
+  assert.deepEqual(usageTokens({ inputTokens: null, outputTokens: null, unmeasuredTokenCalls: 0 }), { value: '해당 없음', note: null })
+  const screen = readFileSync(new URL('../src/presentation/admin/AdminOperations.tsx', import.meta.url), 'utf8')
+  assert.match(screen.slice(screen.indexOf('function Usage(')), /usageTokens\(u\)/)
+  // 목업도 core처럼 시간 초과 몇 건이 판정 전체를 미측정으로 만들지 않는다
+  const byType = summarizeUsage(usageRows({ from: '2026-10-20', to: '2026-10-26' }), 'CALL_TYPE', null)
+  const judgment = byType.find(u => u.key === 'JUDGMENT')!
+  assert.ok(judgment.unmeasuredTokenCalls > 0 && judgment.inputTokens! > 0 && judgment.costUsd! > 0 && judgment.unpricedCalls === judgment.unmeasuredTokenCalls)
+  const m2 = byType.find(u => u.key === 'M2')!
+  assert.equal(usageTokens(m2).value, '해당 없음')
 })
 
 test('AI 사용량 목업은 core와 같은 규칙으로 묶음 기준을 바꿔 집계하고 허용 외 값은 400이다 (#1051)', async () => {

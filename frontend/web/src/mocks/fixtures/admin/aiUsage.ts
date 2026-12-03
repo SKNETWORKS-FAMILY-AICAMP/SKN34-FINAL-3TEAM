@@ -53,12 +53,16 @@ export function usageRows(period: Period): UsageRow[] {
       const failed = p.failEvery > 0 && random() * p.failEvery < 1
       // 지연은 오른쪽 꼬리가 긴 분포(제곱)로 만들어 p95가 평균보다 크게 벌어지게 한다
       const latencyMs = Math.round(p.base + p.spread * random() ** 2 + (failed ? p.spread : 0))
-      const cost = p.price === 'zero' ? 0 : p.price === 'external' ? null
-        : (p.price[0] * (p.input ?? 0) + p.price[1] * (p.output ?? 0)) / 1_000_000
+      const errorCode = failed ? errorCodes[Math.floor(random() * errorCodes.length)] : null
+      // 응답 전에 끊긴 시간 초과는 토큰이 없어 비용도 미산정이다(#1179 운영 판정·분석 대화와 같은 모양)
+      const noTokens = errorCode === 'TIMEOUT' && p.input != null && p.price !== 'external'
+      const input = noTokens ? null : p.input, output = noTokens ? null : p.output
+      const cost = p.price === 'zero' ? 0 : p.price === 'external' || noTokens ? null
+        : (p.price[0] * (input ?? 0) + p.price[1] * (output ?? 0)) / 1_000_000
       return {
         callType: p.callType, model: p.model, promptVersion: i % 9 === 8 && p.promptVersion ? p.promptVersion.replace(/@\d+$/, '@1') : p.promptVersion,
-        latencyMs, inputTokens: p.input, outputTokens: p.output, costUsd: cost, billedExternally: p.price === 'external',
-        success: !failed, errorCode: failed ? errorCodes[Math.floor(random() * errorCodes.length)] : null, day,
+        latencyMs, inputTokens: input, outputTokens: output, costUsd: cost, billedExternally: p.price === 'external',
+        success: !failed, errorCode, day,
       }
     })
   }))
@@ -72,7 +76,12 @@ export function percentile(sorted: number[], p: number) {
 const keyOf: Record<UsageGroupBy, (r: UsageRow) => string | null> = {
   CALL_TYPE: r => r.callType, MODEL: r => r.model, PROMPT_VERSION: r => r.promptVersion, ERROR_CODE: r => r.errorCode, DAY: r => r.day,
 }
-/** core `LlmUsageRepository.summarize`와 같은 규칙으로 묶는다: key 오름차순·null은 끝, 비용·토큰은 하나라도 비면 null */
+/** 토큰 개념이 없는 호출 종류(분류 모델·초 단위 청구). core 매퍼의 목록과 같다 (#1179) */
+const TOKENLESS_CALL_TYPES = new Set(['M1', 'M2', 'THEME_VIDEO'])
+/**
+ * core `LlmUsageRepository.summarize`와 같은 규칙으로 묶는다: key 오름차순·null은 끝,
+ * 토큰·비용은 기록된 행만 더하고(전부 비면 null) 빠진 행은 따로 센다 (#1179)
+ */
 export function summarizeUsage(rows: UsageRow[], groupBy: UsageGroupBy, callType: string | null): UsageItem[] {
   const groups = new Map<string | null, UsageRow[]>()
   for (const r of rows) {
@@ -80,7 +89,7 @@ export function summarizeUsage(rows: UsageRow[], groupBy: UsageGroupBy, callType
     const k = keyOf[groupBy](r)
     groups.set(k, [...(groups.get(k) ?? []), r])
   }
-  const sum = (xs: UsageRow[], f: (r: UsageRow) => number | null) => xs.some(r => f(r) == null) ? null : xs.reduce((s, r) => s + f(r)!, 0)
+  const sum = (xs: UsageRow[], f: (r: UsageRow) => number | null) => xs.every(r => f(r) == null) ? null : xs.reduce((s, r) => s + (f(r) ?? 0), 0)
   return [...groups.entries()]
     .sort(([a], [b]) => a == null ? 1 : b == null ? -1 : a < b ? -1 : a > b ? 1 : 0)
     .map(([key, xs]) => {
@@ -92,8 +101,9 @@ export function summarizeUsage(rows: UsageRow[], groupBy: UsageGroupBy, callType
         latencyMs: latencies.reduce((s, v) => s + v, 0) / xs.length,
         p50LatencyMs: percentile(latencies, 0.5), p95LatencyMs: percentile(latencies, 0.95),
         inputTokens: sum(xs, r => r.inputTokens), outputTokens: sum(xs, r => r.outputTokens),
-        costUsd: unpriced ? null : Number(xs.reduce((s, r) => s + (r.costUsd ?? 0), 0).toFixed(6)),
+        costUsd: unpriced && xs.every(r => r.costUsd == null) ? null : Number(xs.reduce((s, r) => s + (r.costUsd ?? 0), 0).toFixed(6)),
         unpricedCalls: unpriced, externallyBilledCalls: xs.filter(r => r.billedExternally).length,
+        unmeasuredTokenCalls: xs.filter(r => (r.inputTokens == null || r.outputTokens == null) && !TOKENLESS_CALL_TYPES.has(r.callType)).length,
       }
     })
 }

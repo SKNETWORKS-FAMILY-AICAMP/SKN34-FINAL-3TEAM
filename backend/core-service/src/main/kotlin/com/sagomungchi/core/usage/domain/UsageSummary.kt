@@ -21,6 +21,8 @@ data class UsageSummary(
     val costUsd: BigDecimal?,
     val unpricedCalls: Long,
     val externallyBilledCalls: Long,
+    /** 토큰이 있어야 하는데 기록되지 않은 호출 수(응답 전 실패 등). 토큰 개념이 없는 M1·M2·THEME_VIDEO는 세지 않는다 (#1179) */
+    val unmeasuredTokenCalls: Long,
 )
 
 /** 월 예산 경보용 누적: 단가가 있는 호출만 합산하고 미산정 호출 수는 따로 센다 (FN-ADM-19, P13). 별도 청구 호출은 둘 다에서 빠진다 (#764) */

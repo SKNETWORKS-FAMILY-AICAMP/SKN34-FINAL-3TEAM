@@ -36,9 +36,10 @@ data class RubricHeader(
     val essayType: String?,
 )
 
-/** 미션별 가장 최근 시도 */
+/** 미션별 가장 최근 시도. hasCompleted는 그 미션의 시도 중 학습 완료가 하나라도 있음(#1178) */
 data class MissionAttempt(
     val missionId: UUID,
     val attemptId: UUID,
     val status: ProgressStatus,
+    val hasCompleted: Boolean,
 )

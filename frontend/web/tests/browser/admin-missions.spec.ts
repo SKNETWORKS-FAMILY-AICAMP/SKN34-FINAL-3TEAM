@@ -7,6 +7,37 @@ test.beforeEach(async ({ page }) => {
   await expect(page).toHaveURL(/\/admin\/home/)
 })
 
+test('#1180: 미션 목록과 상태별 건수에 같은 필터가 적용된다 @responsive', async ({ page }) => {
+  await page.goto('/admin/missions')
+  const counts = page.getByText(/^현재 필터의 전체 결과/)
+  const grade = page.getByLabel('미션 학년 필터')
+  const thinking = page.getByLabel('생각 유형 필터', { exact: true })
+  const status = page.getByLabel('미션 운영 상태')
+  const mission = page.getByRole('heading', { name: '우리 반 작은 정원', exact: true })
+
+  await grade.selectOption('3')
+  await thinking.selectOption('ANALYZE')
+  await expect(counts).toContainText('작성 중 1개')
+  await expect(mission).toBeVisible()
+  await expect(page.getByText('1쪽 · 총 1개', { exact: true })).toBeVisible()
+
+  await status.selectOption('PUBLISHED')
+  await expect(counts).toContainText('작성 중 0개')
+  await expect(counts).toContainText(' · 공개 0개 · ')
+  await expect(mission).toHaveCount(0)
+  await expect(page.getByText('1쪽 · 총 0개', { exact: true })).toBeVisible()
+
+  await status.selectOption('DRAFT')
+  await expect(counts).toContainText('작성 중 1개')
+  await thinking.selectOption('SOLVE')
+  await expect(counts).toContainText('작성 중 0개')
+  await thinking.selectOption('ANALYZE')
+  await expect(counts).toContainText('작성 중 1개')
+  await grade.selectOption('6')
+  await expect(counts).toContainText('작성 중 0개')
+  await expect(page.getByText('조건에 맞는 미션이 없습니다.', { exact: true })).toBeVisible()
+})
+
 test('미션 초안: 성취기준·성취수준 고르기 → 요청 → 검사 통과 → 채택해 미션 편집 (#356)', async ({ page }) => {
   await page.getByRole('link', { name: '미션 초안', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/mission-drafts/)

@@ -53,7 +53,10 @@ export const adminApi = {
       signal,
     }),
   missions: (filters: Record<string, string>, signal?: AbortSignal) =>
-    apiFetch<Page<AdminMission> & { counts: { status: MissionStatus; count: number }[] }>(
+    apiFetch<Page<AdminMission> & {
+      counts: { status: MissionStatus; count: number }[]
+      filteredCounts?: { status: MissionStatus; count: number }[]
+    }>(
       `/admin/missions?${operationFilters(filters)}`,
       { signal },
     ),
