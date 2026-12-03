@@ -250,9 +250,12 @@ test('daily summary and original answers work without a sharing preference @resp
   expect(sharingRequests).toEqual([])
 })
 
-test('empty daily summary has an honest empty state without an invented chart @responsive', async ({ page }) => {
+test('empty daily summary has an honest empty state without an invented chart @responsive', async ({ page }, info) => {
   const summary = await openDaily(page, 'empty')
   await expect(summary).toContainText('이날은 완료한 활동이 없어요.')
+  await expect(page.getByText('아직 기록이 없습니다.', { exact: true })).toHaveCount(0)
+  await expect(summary.getByText('이날은 완료한 활동이 없어요.', { exact: true })).toHaveCount(1)
+  await page.screenshot({ path: info.outputPath('p10-empty-summary.png'), fullPage: true })
   await expect(summary.locator('.daily-donut')).toHaveCount(0)
   await expect(summary.getByRole('region', { name: '오늘 완료한 활동', exact: true })).toContainText('0개')
   await expect(summary.getByRole('button')).toHaveCount(0)
