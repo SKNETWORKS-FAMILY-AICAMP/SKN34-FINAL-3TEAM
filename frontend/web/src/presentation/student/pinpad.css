@@ -27,6 +27,8 @@
   gap: 8px 16px;
 }
 #class-journal .sl-top > .sl-guardian { margin-left: auto; }
+/* 메인 페이지로 가는 로고(#1195): 무늬 바탕 위에서 읽히게 흰 둥근 칸 */
+#class-journal .sl-top > .app-brand { --brand-width: 120px; display: inline-flex; align-items: center; min-height: 44px; padding: 4px 14px; border-radius: 999px; background: #ffffff; }
 #class-journal .device-login .sl-pill {
   display: inline-flex;
   align-items: center;
