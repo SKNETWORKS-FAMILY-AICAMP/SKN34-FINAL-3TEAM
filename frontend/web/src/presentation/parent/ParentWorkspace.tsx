@@ -19,12 +19,10 @@ import { ParentDashboard } from './ParentDashboard.tsx'
 import { ParentSettings } from './ParentSettings.tsx'
 import { ParentPayments } from './ParentPayments.tsx'
 import { parentNavigation } from './parentNavigation.tsx'
-import { ParentGuideGate } from './ParentGuide.tsx'
 import { ParentSpotlightTour } from './ParentSpotlightTour.tsx'
 import { guardianConsentLink } from './consentLinks.ts'
 
 const ServiceContent = lazy(() => import('../service/ServiceCenter.tsx').then(m => ({ default: m.ServiceContent })))
-const parentSpotlightEnabled = import.meta.env.DEV && import.meta.env.VITE_PARENT_SPOTLIGHT_EXAMPLE === 'true'
 const SupportResults = lazy(() => import('../support/SupportResults.tsx').then(m => ({ default: m.SupportResults })))
 
 const parentPaths = new Set(['journal', 'analysis', 'chat', 'report', 'settings', 'billing', 'devices', 'help', 'support', 'support/results', 'notices', 'notifications'])
@@ -44,6 +42,8 @@ export function ParentWorkspace() {
   const week = weeklyChat ? weekOf(requested.from) : null
   const scope: Scope = { childId, ...(week ?? requested) }
   const child = consentReady ? children.data?.items.find(c => c.id === childId) : undefined
+  const tourReady = session?.role === 'PARENT' && (session.nextAction ?? 'READY') === 'READY'
+    && children.isSuccess && !!child && !child.guardianConsentRequired
   const hasPeriod = ['journal', 'analysis', 'report'].includes(page)
   function select(c: Child, p: Period = scope) {
     const next = new URLSearchParams(params)
@@ -74,8 +74,8 @@ export function ParentWorkspace() {
   const insightsMode = params.get('view') === 'chat' ? 'chat' : 'report'
   return <><Workspace title="학부모 공간" nav={parentNavigation} variant="parent" fullScreen={page === 'report' && insightsMode === 'chat'} actions={consentReady && <ChildPicker items={children.data?.items ?? []} selectedId={child?.id} loading={children.isPending} failed={!!children.error} disabled={page === 'billing' && params.get('checkout') === '1'} onSelect={c => select(c)} />}>
     {consentReady && <QueryFeedback query={children} />}
-    {/* 첫 사용 안내(#1037): 동의·자녀 등록(READY)을 마친 뒤 학습 현황에서만 */}
-    {parentSpotlightEnabled ? <div ref={setTourEntry} className="parent-tour-entry-slot" /> : page === 'journal' && !child?.guardianConsentRequired && (session?.nextAction ?? 'READY') === 'READY' && <ParentGuideGate />}
+    {/* 동의·자녀 등록과 선택한 자녀의 조회가 끝난 뒤 안내를 제공한다. */}
+    {tourReady && <div ref={setTourEntry} className="parent-tour-entry-slot" />}
     {child?.guardianConsentRequired && <section className="ws-card guardian-consent-notice" aria-label="법정대리인 재동의 안내">
       <p role="alert"><strong>{child.nickname}의 법정대리인 동의를 확인해 주세요.</strong> 현재 동의서에 동의하면 자녀의 학습과 기록 조회를 다시 이용할 수 있어요.</p>
       <Link className="cj-primary" to={guardianConsentLink(location.search)}>법정대리인 재동의하기</Link>
@@ -104,7 +104,7 @@ export function ParentWorkspace() {
             }
           }} />}
       </div> : null}
-  </Workspace>{parentSpotlightEnabled && <ParentSpotlightTour entryTarget={tourEntry} />}</>
+  </Workspace>{tourReady && <ParentSpotlightTour entryTarget={tourEntry} />}</>
 }
 function ChatPeriodPicker({ period, onApply }: { period: Period; onApply: (period: Period) => void }) {
   const [open, setOpen] = useState(false)

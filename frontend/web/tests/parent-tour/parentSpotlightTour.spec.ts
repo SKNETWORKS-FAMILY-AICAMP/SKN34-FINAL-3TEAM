@@ -155,6 +155,8 @@ test('첫 방문 환영은 한 번 표시하고 수동 재시작하면 상단 �
   await expectUsableSpotlight(page, 1440, 900)
   await page.screenshot({ path: info.outputPath('header-notification-modal.png'), fullPage: false })
   await target(page).click()
+  await expect(paused(page)).toBeVisible()
+  await paused(page).getByRole('button', { name: '안내 계속', exact: true }).click()
   await expect(target(page)).toHaveAccessibleName('알림 열기')
   await next(page).click()
   await expectStep(page, sectionSteps('menus')[0])
@@ -393,6 +395,25 @@ test('실제 리포트 메뉴는 한 번에 이동하고 일시 정지하며 다
   await expectRoute(page, '/parent/journal', before)
 })
 
+test('강조된 일반 설명을 클릭해도 축소하고 목차·다음 조작은 안내를 유지한다', async ({ page }) => {
+  await login(page)
+  await start(page)
+  await chooseSection(page, 'journal')
+  await next(page).click()
+  await next(page).click()
+  await expectStep(page, sectionSteps('journal')[2])
+  await expect(paused(page)).toHaveCount(0)
+  await expect(target(page)).toHaveRole('heading')
+  await target(page).click()
+  await expect(paused(page)).toBeVisible()
+  await expect(tour(page)).toHaveCount(0)
+  await paused(page).getByRole('button', { name: '안내 계속', exact: true }).click()
+  await expectStep(page, sectionSteps('journal')[2])
+  await next(page).click()
+  await expectStep(page, sectionSteps('journal')[3])
+  await expect(paused(page)).toHaveCount(0)
+})
+
 test('실제 질문 화면으로 이동한 뒤 계속·다음 안내를 누르면 리포트 설명 화면으로 복귀한다', async ({ page }) => {
   await login(page)
   // 질문 화면의 기존 월~일 정규화가 온보딩 복귀 검증과 섞이지 않도록 한 주를 선택한다.
@@ -458,6 +479,8 @@ test('접힌 메뉴와 모바일에서도 대상과 설명을 가리지 않는�
   await target(page).click()
   const menu = page.getByRole('dialog', { name: '학부모 메뉴', exact: true })
   await expect(menu).toBeVisible()
+  await expect(paused(page)).toBeVisible()
+  await paused(page).getByRole('button', { name: '안내 계속', exact: true }).click()
   await expect(menu.locator('[data-parent-spotlight-target="true"]')).toContainText('학습 현황')
   expect(await guideAppearance(page)).toEqual(appearanceOutsideModal)
   await expectUsableSpotlight(page, 1024, 768)
@@ -510,6 +533,8 @@ test('실행 중 390→1440→2560→1024→390 및 열린 메뉴 확대·축소
   await expect(target(page)).toHaveAccessibleName('학부모 메뉴 열기')
   await target(page).click()
   await expect(page.getByRole('dialog', { name: '학부모 메뉴', exact: true })).toBeVisible()
+  await expect(paused(page)).toBeVisible()
+  await paused(page).getByRole('button', { name: '안내 계속', exact: true }).click()
   for (const viewport of [
     { width: 1024, height: 768 }, { width: 1920, height: 1080 },
     { width: 2560, height: 1440 }, { width: 390, height: 844 },
@@ -519,6 +544,8 @@ test('실행 중 390→1440→2560→1024→390 및 열린 메뉴 확대·축소
     if (viewport.width === 390) {
       await target(page).click()
       await expect(page.getByRole('dialog', { name: '학부모 메뉴', exact: true })).toHaveCount(0)
+      await expect(paused(page)).toBeVisible()
+      await paused(page).getByRole('button', { name: '안내 계속', exact: true }).click()
       await expectUsableSpotlight(page, viewport.width, viewport.height)
     }
     await expect(target(page)).toContainText('리포트')
@@ -624,6 +651,8 @@ for (const viewport of [
       for (let access = 0; access < 2; access++) {
         if (await target(page).evaluate((element, selector) => element.matches(selector), step.target)) break
         await target(page).click()
+        await expect(paused(page)).toBeVisible()
+        await paused(page).getByRole('button', { name: '안내 계속', exact: true }).click()
         await expect(target(page)).toHaveCount(1)
       }
       await expect.poll(() => target(page).evaluate((element, selector) => element.matches(selector), step.target)).toBe(true)

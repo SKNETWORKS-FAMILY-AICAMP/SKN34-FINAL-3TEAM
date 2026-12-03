@@ -111,6 +111,10 @@ export function ParentSpotlightTour({ entryTarget }: { entryTarget: HTMLElement 
       if (destination && visible(destination)) destination.focus({ preventScroll: true })
     })
   }, [])
+  function resume() {
+    if (welcome) { setPaused(false); setRunning(true) }
+    else showStep(index)
+  }
   function advance() {
     if (index === spotlightSteps.length - 1) finish()
     else showStep(index + 1)
@@ -255,10 +259,11 @@ export function ParentSpotlightTour({ entryTarget }: { entryTarget: HTMLElement 
 
   useEffect(() => {
     if (!running) return
-    function useTarget(event: Event) {
-      if (!(event.target instanceof Element) || !target.current?.contains(event.target)) return
-      if (!event.target.closest('a[href],button,input,select,summary,[role="tab"]')) return
-      if (layout.fallback) return // Opening/closing the menu is layout access, not a tour step.
+    function useOutside(event: Event) {
+      if (!(event.target instanceof Node) || card.current?.contains(event.target) || trigger.current?.contains(event.target)) return
+      // Any outside click pauses, including the shade and non-interactive target text.
+      // Keep native control actions intact, including keyboard-driven value changes.
+      if (event.type === 'change' && !target.current?.contains(event.target)) return
       setRunning(false); setPaused(true); setListOpen(false)
     }
     function keydown(event: KeyboardEvent) {
@@ -273,11 +278,11 @@ export function ParentSpotlightTour({ entryTarget }: { entryTarget: HTMLElement 
       const next = current < 0 ? (event.shiftKey ? elements.length - 1 : 0) : (current + (event.shiftKey ? -1 : 1) + elements.length) % elements.length
       event.preventDefault(); event.stopImmediatePropagation(); elements[next].focus({ preventScroll: true })
     }
-    document.addEventListener('click', useTarget, true)
-    document.addEventListener('change', useTarget, true)
+    document.addEventListener('click', useOutside, true)
+    document.addEventListener('change', useOutside, true)
     document.addEventListener('keydown', keydown, true)
-    return () => { document.removeEventListener('click', useTarget, true); document.removeEventListener('change', useTarget, true); document.removeEventListener('keydown', keydown, true) }
-  }, [running, listOpen, layout.fallback, finish])
+    return () => { document.removeEventListener('click', useOutside, true); document.removeEventListener('change', useOutside, true); document.removeEventListener('keydown', keydown, true) }
+  }, [running, listOpen, finish])
 
   const { width, height } = layout
   const rect = welcome ? null : layout.rect
@@ -293,7 +298,7 @@ export function ParentSpotlightTour({ entryTarget }: { entryTarget: HTMLElement 
   ] : [{ left: 0, top: 0, width, height }, ...Array.from({ length: 3 }, () => ({ left: 0, top: 0, width: 0, height: 0 }))]
 
   return <>
-    {!running && !paused && entryTarget && createPortal(<div className="parent-tour-entry">
+    {entryTarget && createPortal(<div className="parent-tour-entry">
       <button ref={trigger} type="button" className="pt-primary" onClick={() => start()}>안내받기</button>
     </div>, entryTarget)}
     {running && createPortal(<div className="parent-spotlight-layer">
@@ -328,10 +333,12 @@ export function ParentSpotlightTour({ entryTarget }: { entryTarget: HTMLElement 
       </section>}
     </div>, host)}
     {paused && createPortal(<section className="parent-tour-paused" role="region" aria-label="일시 정지한 안내">
-      <p>안내를 잠시 멈췄어요.<br /><strong>{section.title} · {positionInSection} / {sectionSteps.length}</strong></p>
-      <div><button type="button" className="pt-primary" onClick={() => showStep(index)}>안내 계속</button>
-        <button type="button" className="pt-secondary" onClick={advance}>{index === spotlightSteps.length - 1 ? '안내 마치기' : '다음 안내'}</button>
-        <button type="button" className="pt-list-button" onClick={skipSection}>이 단계 건너뛰기</button>
+      <p>안내를 잠시 멈췄어요.<br /><strong>{welcome ? '시작 안내' : `${section.title} · ${positionInSection} / ${sectionSteps.length}`}</strong></p>
+      <div><button type="button" className="pt-primary" onClick={resume}>안내 계속</button>
+        {!welcome && <>
+          <button type="button" className="pt-secondary" onClick={advance}>{index === spotlightSteps.length - 1 ? '안내 마치기' : '다음 안내'}</button>
+          <button type="button" className="pt-list-button" onClick={skipSection}>이 단계 건너뛰기</button>
+        </>}
         <button type="button" className="pt-list-button" onClick={finish}>안내 종료</button></div>
     </section>, host)}
   </>

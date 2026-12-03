@@ -64,7 +64,7 @@ jobs:
             ${{ inputs.app-path }}/test-results/
           retention-days: 7
 
-  # 별도 기능 플래그가 필요한 시안은 일반 MSW 화면과 분리해 전용 서버에서 검증한다.
+  # 전체 온보딩 동선과 페이지 목업 런타임은 전용 서버에서 각각 검증한다.
   browser-preview:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -125,6 +125,7 @@ jobs:
           done
           exit 1
       - run: npm run build
+      - run: npm run test:parent-tour-prod
       - run: npm run test:rewards
       - run: npm run test:auth
       - run: npm run test:models

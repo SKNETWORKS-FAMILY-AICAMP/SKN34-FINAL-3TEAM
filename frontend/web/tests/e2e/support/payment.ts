@@ -8,9 +8,12 @@ import { expect, type Page } from '@playwright/test'
 export async function orderPremium(page: Page) {
   await page.getByRole('link', { name: '이용권·결제' }).click()
   await expect(page.getByRole('heading', { name: '이용권·결제' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'E2E 프리미엄 이용권', exact: true }).getByRole('heading', { name: 'E2E 프리미엄', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '이용권 변경', exact: true }).click()
+  const offer = page.getByRole('region', { name: 'E2E 프리미엄 이용권', exact: true })
+  await expect(offer.getByRole('heading', { name: 'E2E 프리미엄', exact: true })).toBeVisible()
+  await expect(offer.locator('.premium-price strong')).toHaveText('14,900원')
   const popup = page.waitForEvent('popup')
-  await page.getByRole('button', { name: '결제수단 선택' }).click()
+  await offer.getByRole('button', { name: '결제수단 선택', exact: true }).click()
   const checkout = await popup
   await expect(checkout.getByRole('heading', { name: '결제수단 선택', exact: true })).toBeVisible()
   // #548: only the checkout tab owns the order and its callback sessionStorage.
@@ -31,7 +34,10 @@ export async function returnToParent(page: Page, checkout: Page) {
   await page.bringToFront()
   // Headless CI has no OS tab focus; invoke the same focus listener explicitly.
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(page.getByRole('heading', { name: /E2E 프리미엄.*이용 중/ })).toBeVisible()
+  await page.getByRole('button', { name: '현재 이용권으로 돌아가기', exact: true }).click()
+  const current = page.getByRole('region', { name: '현재 이용권', exact: true })
+  await expect(current.getByRole('heading', { name: 'E2E 프리미엄', exact: true })).toBeVisible()
+  await expect(current.getByText('이용 중', { exact: true })).toBeVisible()
 }
 
 /** 프리미엄 이용권 적용(리포트 서술·설명 FN-RPT-09) */
