@@ -123,7 +123,8 @@ for (const lockedCount of [0, 2]) test(`empty report and memory shelf distinguis
   await page.screenshot({ path: info.outputPath(`26-10-empty-${lockedCount}.png`) })
   await shelf.getByRole('link', { name: '프리미엄 혜택보기', exact: true }).click()
   await expect(page).toHaveURL(/childId=demo-doyun#plan-compare$/)
-  await expect(page.locator('.premium-comparison')).toHaveAttribute('open', '')
+  await expect(page.locator('#plan-compare').getByRole('heading', { name: '이용권 변경', exact: true })).toBeVisible()
+  await expect(page.locator('#plan-compare .premium-offer')).toHaveCount(2)
 })
 
 test('refund pending never offers the free-plan upsell', async ({ page }) => {

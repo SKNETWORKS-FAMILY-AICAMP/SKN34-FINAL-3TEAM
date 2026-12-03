@@ -45,14 +45,26 @@ test('report download preserves the selected format and error reporting keeps th
   await expect(page).toHaveURL(/\/parent\/support\?.*targetType=REPORT/)
 })
 
-test('billing comparison is reachable from the top without replacing the premium offer @responsive', async ({ page }) => {
+test('billing comparison is reachable from the top and returns to current subscription management @responsive', async ({ page }) => {
   await login(page)
   await page.goto('/parent/billing?childId=demo-seoyun')
-  await expect(page.getByRole('region', { name: '프리미엄 이용권', exact: true })).toBeVisible()
-  await page.locator('.premium-header-actions').getByRole('link', { name: '무료·프리미엄 비교', exact: true }).click()
+  const current = page.getByRole('region', { name: '현재 구독', exact: true })
+  await expect(current.getByRole('heading', { name: '프리미엄 · 이용 중', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: '프리미엄 이용권', exact: true })).toHaveCount(0)
+  const overview = page.getByRole('region', { name: '현재 이용권', exact: true })
+  await expect(overview.getByRole('heading', { name: '프리미엄', exact: true })).toBeVisible()
+  const change = page.getByRole('button', { name: '이용권 변경', exact: true })
+  await change.click()
   await expect(page).toHaveURL(/childId=demo-seoyun#plan-compare$/)
   await expect(page.locator('#plan-compare')).toBeVisible()
-  await expect(page.locator('.premium-comparison')).toHaveAttribute('open', '')
+  await expect(page.locator('#plan-compare .premium-offer')).toHaveCount(2)
+  await expect(current).toHaveCount(0)
+  await expect(overview).toHaveCount(0)
+  await page.getByRole('button', { name: '현재 이용권으로 돌아가기', exact: true }).click()
+  await expect(current).toBeVisible()
+  await expect(overview).toBeVisible()
+  await expect(change).toBeFocused()
+  await expect(page.getByRole('region', { name: '프리미엄 이용권', exact: true })).toHaveCount(0)
 })
 
 test('the 51st memory book is reachable and the original question appears before answers', async ({ page }) => {

@@ -92,7 +92,7 @@ test('유료 자녀: 발급 → 받기 옆 "같이 읽었어요" → 누르면 �
   await noOverflow(page)
 })
 
-test('무료 자녀: 최근 4주 표지만, 발급 대신 잠금, 숨긴 회차 수 안내 → 비교표로 @responsive', async ({ page }) => {
+test('무료 자녀: 최근 4주 표지만, 발급 대신 잠금, 숨긴 회차 수 안내 → 이용권 선택으로 @responsive', async ({ page }) => {
   await login(page)
   await page.evaluate(() => sessionStorage.setItem('sagomungchi:msw-memory-book-locked', '2'))
   await page.goto('/parent/report?childId=demo-doyun')
@@ -108,9 +108,10 @@ test('무료 자녀: 최근 4주 표지만, 발급 대신 잠금, 숨긴 회차 
   await noOverflow(page)
   await note.getByRole('link', { name: '프리미엄 혜택보기' }).click()
   await expect(page).toHaveURL(/\/parent\/billing\?childId=demo-doyun#plan-compare$/)
-  // 비교표 아래에도 예시 그림책(#1131): 표가 그려진 뒤에만
+  // 이용권 선택 화면에서도 예시 그림책을 바로 확인할 수 있다(#1131).
   const compare = page.locator('#plan-compare')
-  await expect(compare.getByRole('table')).toBeVisible()
+  await expect(compare.getByRole('heading', { name: '이용권 변경', exact: true })).toBeVisible()
+  await expect(compare.locator('.premium-offer')).toHaveCount(2)
   await expect(compare).toContainText('추억 그림책은 이렇게 생겼어요')
   await expectSampleLink(compare.getByRole('link', { name: '예시 그림책 보기(PDF) (지어낸 예시)' }))
 })

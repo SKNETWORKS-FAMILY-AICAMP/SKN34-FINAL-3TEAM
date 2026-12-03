@@ -89,14 +89,14 @@ export function ParentSpotlightTour({ entryTarget }: { entryTarget: HTMLElement 
       if (changingPage) for (const key of ['childId', 'from', 'to']) { const value = current.get(key); if (value) params.set(key, value) }
       const search = params.size ? '?' + params : ''
       const nextKey = tourRouteKey(route, search)
-      if (location.pathname + location.search !== route + search) {
+      if (location.pathname + location.search !== route + search || location.hash) {
         expectedRoute.current = nextKey === tourRouteKey(location.pathname, location.search) ? null : nextKey
         navigate(route + search)
       }
       if (at === sectionStartIndex(next.section)) window.scrollTo({ top: 0, behavior: 'instant' })
     }
     setWelcome(false); setIndex(at); setListOpen(false); setPaused(false); setRunning(true)
-  }, [index, location.pathname, location.search, navigate])
+  }, [index, location.pathname, location.search, location.hash, navigate])
 
   const start = useCallback(() => {
     priorFocus.current = document.activeElement as HTMLElement | null

@@ -170,19 +170,14 @@ export const spotlightSteps: ParentSpotlightStep[] = [
     route: '/parent/billing', target: target('billing-heading'),
   },
   {
-    id: 'billing-compare', section: 'billing', title: '무료·프리미엄 비교',
-    body: '무료와 프리미엄에서 제공하는 기능을 비교하는 영역으로 이동합니다.',
-    route: '/parent/billing', target: target('billing-compare'),
-  },
-  {
     id: 'billing-change-plan', section: 'billing', title: '이용권 변경',
-    body: '변경할 수 있는 이용권과 가격을 확인하는 목록을 엽니다.',
+    body: '무료와 프리미엄의 혜택과 가격을 비교하고 변경할 이용권을 선택합니다.',
     route: '/parent/billing', target: target('billing-change-plan'),
   },
   {
-    id: 'billing-subscriptions', section: 'billing', title: '현재 구독',
-    body: '이용 기간과 자동 갱신 상태를 확인합니다. 구독이 있으면 결제수단과 자동 갱신을 관리할 수 있습니다.',
-    route: '/parent/billing', target: target('billing-subscriptions'),
+    id: 'billing-current-plan', section: 'billing', title: '현재 이용권',
+    body: '선택한 자녀가 사용 중인 이용권과 포함된 혜택을 확인합니다.',
+    route: '/parent/billing', target: target('billing-current-plan'),
   },
   {
     id: 'billing-history', section: 'billing', title: '결제·취소·환불 내역',
