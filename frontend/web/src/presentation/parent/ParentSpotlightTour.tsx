@@ -198,7 +198,10 @@ export function ParentSpotlightTour({ entryTarget }: { entryTarget: HTMLElement 
       else el?.removeAttribute('data-parent-spotlight-target')
       if (el && (lastTarget !== el || shouldReveal) && !listOpen) {
         const bounds = targetBounds(el)
-        const nearEdge = bounds.top < 12 || bounds.bottom > viewportSize().height - 12
+        // 좁은 화면 하단 메뉴 줄(fixed)에 깔린 본문 대상도 가운데로 올린다(#1195). 메뉴 안의 대상은 그대로
+        const bar = [...document.querySelectorAll<HTMLElement>('.ws-bottom-nav')].find(visible)
+        const bottom = bar && !bar.contains(el) ? Math.min(viewportSize().height, bar.getBoundingClientRect().top) : viewportSize().height
+        const nearEdge = bounds.top < 12 || bounds.bottom > bottom - 12
         el.scrollIntoView({ behavior: 'instant', block: nearEdge ? 'center' : 'nearest', inline: 'nearest' })
         lastTarget = el
       }
