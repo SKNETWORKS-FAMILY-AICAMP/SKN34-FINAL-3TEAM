@@ -1,13 +1,13 @@
 {
   "image": {
     "repository": "453569741021.dkr.ecr.ap-northeast-2.amazonaws.com/sagomungchi/learning-service",
-    "digest": "sha256:c0b70314ec18a64493c08182eca7b82e855d740b3fe97613a41bd57f359c68d0"
+    "digest": "sha256:54d06cd876ce845496fe8f714c8ff5c93ddaac5af05a0e3bef8a142fe796d8de"
   },
   "migration": {
     "image": {
       "repository": "453569741021.dkr.ecr.ap-northeast-2.amazonaws.com/sagomungchi/learning-migrate",
-      "digest": "sha256:614de1a686eaf9ebb5e229ec9d30798cd2d20937310d5cb3031c364592058929"
+      "digest": "sha256:f11120adc781a4f1a2d65f3a326c44ffe1071b2bf76ba1ab393cc8b45c970ba1"
     },
-    "revision": "main-bd1c61555198"
+    "revision": "main-3dfa587c18dd"
   }
 }
