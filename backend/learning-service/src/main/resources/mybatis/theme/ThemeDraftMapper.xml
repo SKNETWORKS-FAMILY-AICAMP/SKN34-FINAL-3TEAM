@@ -89,6 +89,11 @@
             ORDER BY array_position(ARRAY['INTRO','MON','TUE','WED','THU','FRI','OUTRO'],split_part(target.value, ':', 2)) LIMIT 1
         ) pending ON true
     </sql>
+    <!-- 제목 없는 초안(생성 중·실패) 이름: 생성 지시문(topic) 원문 대신 줄거리 종류만(#1199 A8, 웹 draftDisplayTitle과 같은 규칙) -->
+    <sql id="untitledDraft">
+        CASE WHEN d.input ->> 'topic' LIKE '줄거리: %' THEN '제목 없는 초안 · ' || split_part(substr(d.input ->> 'topic', 6), ' / ', 1)
+            ELSE '제목 없는 초안' END
+    </sql>
     <sql id="reviewStage">
         CASE WHEN d.status='DISCARDED' THEN 'discarded' WHEN t.status='PUBLISHED' THEN 'published'
             WHEN EXISTS (SELECT 1 FROM weekly_theme p WHERE p.grade=d.grade AND p.week_start=coalesce(t.week_start,owner.planned_week) AND p.status='PUBLISHED') THEN 'closed'
@@ -107,7 +112,7 @@
         <if test="f.comparisonPending">AND (<include refid="reviewStage"/>)='pair'</if>
     </sql>
     <select id="reviewRows" resultType="com.sagomungchi.learning.theme.domain.ThemeDraftReviewRow">
-        SELECT d.id AS draft_id, coalesce(nullif(tv.title,''), nullif(d.output #>> '{theme,title}',''), nullif(d.input ->> 'topic',''),'테마 초안') AS title,
+        SELECT d.id AS draft_id, coalesce(nullif(tv.title,''), nullif(d.output #>> '{theme,title}',''), <include refid="untitledDraft"/>) AS title,
                CASE WHEN tv.id IS NOT NULL THEN tv.intro_image_uri ELSE intro.output #>> '{images,INTRO}' END AS thumbnail_url,
                d.grade, d.source, d.status, <include refid="reviewStage"/> AS stage, d.week_start, <include refid="reviewWeek"/> AS applied_week,
                CASE WHEN d.status IN ('DISCARDED','ADOPTED') THEN d.planned_week ELSE owner.planned_week END AS planned_week,
