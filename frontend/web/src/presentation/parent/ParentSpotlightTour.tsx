@@ -298,7 +298,7 @@ export function ParentSpotlightTour({ entryTarget }: { entryTarget: HTMLElement 
   ] : [{ left: 0, top: 0, width, height }, ...Array.from({ length: 3 }, () => ({ left: 0, top: 0, width: 0, height: 0 }))]
 
   return <>
-    {!running && !paused && entryTarget && createPortal(<div className="parent-tour-entry">
+    {entryTarget && createPortal(<div className="parent-tour-entry">
       <button ref={trigger} type="button" className="pt-primary" onClick={() => start()}>안내받기</button>
     </div>, entryTarget)}
     {running && createPortal(<div className="parent-spotlight-layer">

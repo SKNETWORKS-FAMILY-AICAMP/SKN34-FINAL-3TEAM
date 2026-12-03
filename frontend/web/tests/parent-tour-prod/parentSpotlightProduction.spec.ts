@@ -128,6 +128,34 @@ test('환영·설명 바깥의 빈 곳을 누르면 축소되고 안내 계속�
   await expect(paused).toHaveCount(0)
 })
 
+test('일시 정지 중에도 안내받기가 남고 누르면 축소 안내를 닫고 처음부터 다시 시작한다', async ({ page }) => {
+  await parentServer(page)
+  await page.goto(`/parent/journal?childId=${childId}`)
+  await expect(welcome(page)).toBeVisible()
+  const entry = page.getByRole('button', { name: '안내받기', exact: true })
+  const paused = page.getByRole('region', { name: '일시 정지한 안내', exact: true })
+  await expect(entry).toBeAttached()
+  await welcome(page).getByRole('button', { name: '안내 시작', exact: true }).click()
+  await guide(page).getByRole('button', { name: '다음', exact: true }).click()
+  await expect(guide(page).getByRole('heading', { name: '알림', exact: true })).toBeVisible()
+  await expect(entry).toBeAttached()
+  await page.mouse.click(2, 2)
+  await expect(paused).toBeVisible()
+  await expect(entry).toBeVisible()
+  await entry.click()
+  await expect(paused).toHaveCount(0)
+  await expect(welcome(page)).toBeVisible()
+  await welcome(page).getByRole('button', { name: '안내 시작', exact: true }).click()
+  await expect(guide(page).getByRole('heading', { name: '자녀 선택', exact: true })).toBeVisible()
+  await expect(page.locator('[data-parent-spotlight-target="true"]')).toHaveAccessibleName('현재 자녀 선택')
+  await guide(page).getByRole('button', { name: '안내 종료', exact: true }).click()
+  await page.reload()
+  await expect(entry).toBeVisible()
+  await expect(welcome(page)).toHaveCount(0)
+  await expect(guide(page)).toHaveCount(0)
+  await expect(paused).toHaveCount(0)
+})
+
 for (const scenario of [
   { name: '필수 동의 전', options: { consentRequired: true }, path: '/parent/support', text: '동의 확인하기' },
   { name: '법정대리인 재동의 전', options: { guardianConsentRequired: true }, path: `/parent/journal?childId=${childId}`, text: '법정대리인 재동의하기' },
