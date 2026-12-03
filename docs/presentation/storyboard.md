@@ -226,18 +226,24 @@
 - 화면 문구: "04 서비스 전체 구조"
 
 ### S17 기술 스택 — `CONTENT`
-- 화면: 영역별 로고 격자 5줄(배포된 것만)
-  - 프론트: React 19·TypeScript·Vite·Tailwind CSS·TanStack Query
-  - 백엔드: Spring Boot 3·Kotlin(core·learning) / FastAPI·LangGraph(ai) / PyTorch·Transformers(scoring) / SQLAlchemy·Jinja2·Playwright(report)
-  - 데이터·메시징: PostgreSQL 17(RDS) + pgvector, Redis, RabbitMQ, S3
-  - 인프라: AWS EKS·Karpenter·HPA·ALB·CloudFront·SageMaker, Argo CD, GitHub Actions(OIDC)·ECR
-  - 관측: OpenTelemetry·Prometheus·Grafana·Tempo, Discord 경보
+- 화면: 분야별 로고 아이콘 5줄(배포된 것만). 줄마다 맨 앞에 핵심 기술 하나를 주황 테두리 카드로 크게 두고, 나머지는 작은 아이콘 + 이름
+  - 프론트: **React 19** | TypeScript·Vite·Tailwind CSS·TanStack Query
+  - 백엔드: **LangGraph**(ai) | FastAPI(ai) / Spring Boot·Kotlin(core·learning) / PyTorch·Transformers(scoring) / SQLAlchemy·Jinja2·Playwright(report)
+  - 데이터·메시징: **RabbitMQ** | PostgreSQL + pgvector, Redis, S3
+  - 인프라: **AWS EKS** | Karpenter·HPA·ALB·CloudFront·SageMaker·Argo CD·GitHub Actions·ECR
+  - 관측: **Grafana** | OpenTelemetry·Prometheus·Tempo·Discord 경보
 - 화면 문구: "서비스 5개, 언어 3개, 클러스터 1개"
-- 말할 요점
-  1. 업무 API는 Kotlin, AI·모델·리포트는 Python으로 나눔
-  2. 메시징은 Kafka보다 운영 부담이 작은 RabbitMQ
-  3. 표에서 뺀 것: Langfuse(계측 코드만 있고 미연결), KEDA·Spot(미사용). 질문이 오면 "예정"으로 답함
-- 근거: `docs/design/architecture.md` 6장(6장 표의 Langfuse·KEDA 행은 현재 상태와 다름), `docs/report/infra.md` 2.3
+- 말할 요점: 핵심 기술 5개만, 카드 순서(위→아래)대로 "화면 → AI 흐름 → 오래 걸리는 일 → 도는 곳 → 지켜보는 눈"으로 이어 말함. 작은 아이콘은 말하지 않음
+  1. React: 학생·학부모·관리자 화면이 모두 React 앱 하나(`frontend/web`). 3장에서 본 화면과 연결
+  2. LangGraph: AI가 일하는 순서를 단계로 나누고 단계 사이에 코드 검사를 넣음(테마 초안·분석 대화). S24·S26 예고
+  3. RabbitMQ: 리포트 생성처럼 오래 걸리는 일은 메시지로 넘김. Kafka보다 운영 부담이 작아 선택. S19 예고
+  4. AWS EKS: 서비스 5개가 클러스터 하나 위에서 돎(화면 문구 "클러스터 1개"와 연결). 왜 EKS인지는 S20
+  5. Grafana: 관측을 한 곳에서 보고, 이상이 생기면 Grafana Alerting이 팀 디스코드로 경보. S39와 연결
+- 표현 주의
+  - LangGraph는 `analysis_agent`·`theme_draft` 그래프 두 곳에만 씀. 판정·되묻기도 LangGraph라고 말하지 않음
+  - Grafana는 경보 수신 경로만 prod에서 확인(11/26). AI 품질 대시보드는 `로컬 검증`이라 "대시보드로 확인했다"고 말하지 않음
+  - 표에서 뺀 것: Langfuse(계측 코드만 있고 미연결), KEDA·Spot(미사용). 질문이 오면 "예정"으로 답함
+- 근거: `docs/design/architecture.md` 6장(6장 표의 Langfuse·KEDA 행은 현재 상태와 다름), `docs/report/infra.md` 2.3·8장(경보 경로·검증 상태), `backend/ai-service/app/analysis_agent/graph.py`·`app/theme_draft/graph.py`
 
 ### S18 시스템 아키텍처 — `CONTENT` (그림 카드)
 - 화면: `images/system-architecture.png`(11/26판) 한 장
