@@ -9,7 +9,7 @@
 #class-journal .st-world:has(> .device-login) { background: var(--sk-frame); padding: 18px; }
 #class-journal .device-login {
   box-sizing: border-box;
-  min-height: calc(100dvh - 36px);
+  min-height: calc(calc(100 * 1dvh / var(--st-z, 1)) - 36px);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -396,7 +396,7 @@
 /* ── 태블릿(900px 이하) ── */
 @media (max-width: 900px) {
   #class-journal .st-world:has(> .device-login) { padding: 10px; }
-  #class-journal .device-login { min-height: calc(100dvh - 20px); padding: 18px 20px 22px; border-radius: 26px; }
+  #class-journal .device-login { min-height: calc(calc(100 * 1dvh / var(--st-z, 1)) - 20px); padding: 18px 20px 22px; border-radius: 26px; }
   #class-journal .sl-typing { gap: 24px 32px; }
   #class-journal .sl-buddy { width: 220px; height: 220px; }
   #class-journal .sl-profiles { gap: 20px; }

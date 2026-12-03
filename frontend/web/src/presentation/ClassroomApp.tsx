@@ -43,6 +43,7 @@ import type { Child, DemoScenario, Period, PublicAttempt } from '../domain/class
 import { ActivityPaper, Brand, ErrorNotice, Modal } from './shared/ClassroomParts.tsx'
 import { ApiError } from '../data/apiClient.ts'
 import { MissionGuide } from './student/world/MissionGuide.tsx'
+import { useBigScreenZoom } from './student/world/bigScreen.ts'
 import { ThemeClues } from './student/world/ThemeClues.tsx'
 import { AnswerPick } from './student/world/AnswerPick.tsx'
 import { ThemeStory } from './student/world/ThemeStory.tsx'
@@ -76,6 +77,9 @@ export function ClassroomApp() {
     navigate = useNavigate(),
     location = useLocation()
   useMockInvalidation()
+  // 학생 화면은 1440×900보다 큰 창에서 틀 전체를 비율대로 키운다(#1195, 27인치 모니터)
+  const appRef = useRef<HTMLDivElement>(null)
+  useBigScreenZoom(appRef, session?.role === 'STUDENT')
   const page = (location.pathname.split('/')[2] ?? 'journal') as Page
   const work = location.pathname.startsWith('/student/attempts/')
     ? location.pathname.split('/')[3]
@@ -263,7 +267,7 @@ export function ClassroomApp() {
         {isDemo && session?.role === 'STUDENT' && <MockThemeState />}
         <small>화면 동작 확인용 개발 시연</small>
       </div>}
-      <div className={session?.role === 'STUDENT' ? 'cj-app cj-app-student' : 'cj-app'}>
+      <div ref={appRef} className={session?.role === 'STUDENT' ? 'cj-app cj-app-student' : 'cj-app'}>
         {expired && session && (
           <Modal title="다시 로그인해 주세요." onClose={() => {}}>
             <p>

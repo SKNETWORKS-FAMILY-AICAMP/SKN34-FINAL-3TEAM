@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { needsOnboarding, useOnboarding } from '../../../data/onboarding/queries.ts'
 import { useMyPoints, useWeeklyTheme } from '../../../data/retention/queries.ts'
@@ -168,6 +168,21 @@ export function StudentHome({
     onStory(story, true)
   }, [theme, story, child.id, onStory])
 
+  // 섬 폭 = (홈 높이 − 섬 밑 단추 묶음 높이) × 5/4(home.css --sh-scene-w). 단추 묶음 높이는 날마다(큰 버튼·오늘 문제 끝·주말) 달라
+  // 그린 뒤 잰다. CSS 변수만 바꿔 다시 그리지 않음(#1195)
+  const heroRef = useRef<HTMLDivElement>(null)
+  const actionsRef = useRef<HTMLDivElement>(null)
+  const hasTheme = !!theme
+  useLayoutEffect(() => {
+    const hero = heroRef.current, actions = actionsRef.current
+    if (!hero || !actions) return
+    const set = () => hero.style.setProperty('--sh-act', `${actions.offsetHeight}px`)
+    set()
+    const ro = new ResizeObserver(set)
+    ro.observe(actions)
+    return () => ro.disconnect()
+  }, [hasTheme])
+
   // 작은 글자 링크(시작 이야기 다시 보기·이야기의 끝 다시 보기·더 풀어 보기): 단추 아래 설명 줄 오른쪽에 붙여 한 줄 아낀다(#1110 v2,
   // 1280에서도 시작 이야기 카드를 크게). 테마가 있을 때만 쓴다
   const links = (missions = true) => theme && (
@@ -196,10 +211,9 @@ export function StudentHome({
       <ErrorNotice error={homeQuery.error} retry={() => void homeQuery.refetch()} />
       {/* 표본이 적다는 안내(INSUFFICIENT_SAMPLE "비율 대신 개수")는 학부모 리포트용이라 아이 홈에는 보이지 않는다(#1093) */}
       {home && home.state !== 'OK' && home.state !== 'INSUFFICIENT_SAMPLE' && <QueryStateNotice state={home.state} />}
-      <div className="sh-hero">
-        {/* 둘러보기 표시: 오늘 문제 큰 버튼이 없으면(다 풀었음·주말·정답 고르기 등) 또는 테마가 없으면 대체 대사 */}
-        <div className="sh-left" data-tour={theme ? (!homeQuery.isPending && !(ready && today && today.attemptStatus !== 'COMPLETED') ? 'home-no-today' : undefined)
-          : !themeQuery.isPending ? 'home-no-theme' : undefined}>
+      <div className="sh-hero" ref={heroRef}>
+        {/* 둘러보기 표시: 테마가 없으면 대체 대사(오늘 문제 큰 버튼이 없는 날은 오른쪽 단추 자리 sh-actions에) */}
+        <div className="sh-left" data-tour={!theme && !themeQuery.isPending ? 'home-no-theme' : undefined}>
           {theme ? (
             <>
               <p className="sh-hello">
@@ -208,9 +222,11 @@ export function StudentHome({
               <h1 className="sh-title">{theme.title}</h1>
               {theme.bigQuestion && <p className="sh-question">{theme.bigQuestion}</p>}
               {introCard && (
-                // 시작 이야기 카드(#1110 v3): 그림은 시작 이야기 그림(introImageUrl). 포스터 필드가 없어 그림이 없거나 못 불러오면 카드를 숨긴다
+                // 시작 이야기 카드(#1110 v3): 그림은 시작 이야기 그림(introImageUrl). 포스터 필드가 없어 그림이 없거나 못 불러오면 카드를 숨긴다.
+                // 그림은 자르지 않고 통째로, 남는 양옆은 같은 그림을 흐리게 깐다(#1195, 사용자 결정 2026-12-03 "E+B"). 생성 그림은 16:9(ai image_size 1536x864)
                 <button type="button" className="sh-intro" onClick={() => onStory('INTRO')}>
-                  <img src={theme.introImageUrl!} alt="" onError={() => setIntroBroken(theme.introImageUrl)} />
+                  <img className="sh-intro-blur" src={theme.introImageUrl!} alt="" aria-hidden="true" />
+                  <img className="sh-intro-img" src={theme.introImageUrl!} alt="" onError={() => setIntroBroken(theme.introImageUrl)} />
                   <span className="sh-intro-go">
                     <span aria-hidden="true" className="sh-intro-play">▶</span>
                     {theme.introVideoUrl ? '시작 영상 보기' : '시작 이야기 보기'}
@@ -259,13 +275,56 @@ export function StudentHome({
                     )
                   })}
                 </ol>
-                {latestClue && <p className="sh-clue-latest">{latestClue}</p>}
-                <p className="sh-clue-bonus">
-                  {theme.completed
-                    ? <>이번 주 개근했어요! <b>{theme.days.length}일</b> 모두 그날 끝냈어요.</>
-                    : <>이번 주 개근 <b>{onTimeCount(theme)}/{theme.days.length}일</b>{STREAK_BONUS ? <> · {theme.days.length}일 다 채우면 <b>+{STREAK_BONUS}</b></> : null}</>}
-                </p>
+                {/* 단서 문장·개근 줄 오른쪽 옆에 "아직 안 푼 문제"(#1195, 사용자 결정 2026-12-03). 좁은 화면은 아래로 쌓음 */}
+                <div className="sh-clue-foot">
+                  <div className="sh-clue-texts">
+                    {latestClue && <p className="sh-clue-latest">{latestClue}</p>}
+                    <p className="sh-clue-bonus">
+                      {theme.completed
+                        ? <>이번 주 개근했어요! <b>{theme.days.length}일</b> 모두 그날 끝냈어요.</>
+                        : <>이번 주 개근 <b>{onTimeCount(theme)}/{theme.days.length}일</b>{STREAK_BONUS ? <> · {theme.days.length}일 다 채우면 <b>+{STREAK_BONUS}</b></> : null}</>}
+                    </p>
+                  </div>
+                  {ready && missed.length > 0 && !theme.review.open && (
+                    // 시안 Home behind "아직 안 푼 문제 1개 · 화요일". 둘 이상이면 가장 앞 요일부터 열고, 다른 요일은 위 요일 칩으로 고른다.
+                    // 되돌아보기가 열린 날(토요일·프리미엄 일요일)은 뭉치 말풍선과 같은 말이라 빼고 요일 칸 "?"로 연다(#1110 v2 6)
+                    <button type="button" className="sh-missed" onClick={() => open(missed[0].missionId, 'THEME_DAY')}>
+                      <b>
+                        아직 안 푼 문제 {missed.length}개 · {dayList(missed)}
+                      </b>
+                      <span>
+                        {until} 풀 수 있어요{missed.length > 1 && ` · ${DAY_LABELS[missed[0].day]}요일부터`} →
+                      </span>
+                    </button>
+                  )}
+                </div>
               </section>
+            </>
+          ) : themeQuery.isPending ? null /* 불러오는 동안 "테마 없음"을 잠깐 보이지 않게(점검 2026-11-15) */ : (
+            <>
+              <h1 className="sh-title">이번 주 테마를 준비하고 있어요</h1>
+              <p className="sh-cta-note">
+                <span>테마가 열리면 여기에서 오늘 문제를 풀 수 있어요.</span>
+                <span>그동안 내 공책에서 지난 기록을 볼 수 있어요.</span>
+              </p>
+              <button type="button" className="sh-cta" onClick={onJournal}>
+                내 공책 보기
+              </button>
+              {/* 테마가 없는 학년도 미션 고르기로 갈 수 있게(실서버 E2E 2026-11-16 발견: 버튼이 테마 있을 때만 있었음) */}
+              <div className="sh-links">
+                <button type="button" onClick={onMissions}>
+                  더 풀어 보기(미션 고르기) →
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+        <div className="sh-scene-col">
+          <HomeScene t={t} companion={companion} worn={worn} lines={lines(theme, t.place, missed, today, until)} onRoom={onRoom}
+            points={points.data ? points.data.balance : null} onPoints={onPoints} />
+          {/* 큰 단추 묶음은 섬 바로 밑(#1195, 사용자 결정 2026-12-03). 둘러보기 표시: 오늘 문제 큰 버튼이 없으면(다 풀었음·주말·정답 고르기 등) 대체 대사 */}
+          {theme && (
+            <div className="sh-actions" ref={actionsRef} data-tour={!homeQuery.isPending && !(ready && today && today.attemptStatus !== 'COMPLETED') ? 'home-no-today' : undefined}>
               {ready && today && today.attemptStatus !== 'COMPLETED' ? (
                 <div className="sh-cta-row">
                   <button type="button" className="sh-cta" onClick={() => open(today.missionId, 'THEME_DAY')}
@@ -380,18 +439,6 @@ export function StudentHome({
                   {links(false)}
                 </div>
               )}
-              {ready && missed.length > 0 && !theme.review.open && (
-                // 시안 Home behind "아직 안 푼 문제 1개 · 화요일". 둘 이상이면 가장 앞 요일부터 열고, 다른 요일은 아래 요일 칩으로 고른다.
-                // 되돌아보기가 열린 날(토요일·프리미엄 일요일)은 뭉치 말풍선과 같은 말이라 빼고 요일 칸 "?"로 연다(#1110 v2 6)
-                <button type="button" className="sh-missed" onClick={() => open(missed[0].missionId, 'THEME_DAY')}>
-                  <b>
-                    아직 안 푼 문제 {missed.length}개 · {dayList(missed)}
-                  </b>
-                  <span>
-                    {until} 풀 수 있어요{missed.length > 1 && ` · ${DAY_LABELS[missed[0].day]}요일부터`} →
-                  </span>
-                </button>
-              )}
               {/* 모은 단서는 위 단서 칸, 내 포인트는 섬 왼쪽 위 칩(#1110 v3, 같은 정보는 한 번만) */}
               {/* 평일에만: 토요일·프리미엄 일요일은 큰 버튼이 되돌아보기, 무료 일요일은 다시 풀 수 없음(#487 45행) */}
               {stage === 'RETRY' && !theme.review.open && !closed && (
@@ -400,29 +447,8 @@ export function StudentHome({
                   <b>토요일에 금요일 문제를 다시 풀면 이야기의 끝을 볼 수 있어요.</b>
                 </p>
               )}
-            </>
-          ) : themeQuery.isPending ? null /* 불러오는 동안 "테마 없음"을 잠깐 보이지 않게(점검 2026-11-15) */ : (
-            <>
-              <h1 className="sh-title">이번 주 테마를 준비하고 있어요</h1>
-              <p className="sh-cta-note">
-                <span>테마가 열리면 여기에서 오늘 문제를 풀 수 있어요.</span>
-                <span>그동안 내 공책에서 지난 기록을 볼 수 있어요.</span>
-              </p>
-              <button type="button" className="sh-cta" onClick={onJournal}>
-                내 공책 보기
-              </button>
-              {/* 테마가 없는 학년도 미션 고르기로 갈 수 있게(실서버 E2E 2026-11-16 발견: 버튼이 테마 있을 때만 있었음) */}
-              <div className="sh-links">
-                <button type="button" onClick={onMissions}>
-                  더 풀어 보기(미션 고르기) →
-                </button>
-              </div>
-            </>
+            </div>
           )}
-        </div>
-        <div className="sh-scene-col">
-          <HomeScene t={t} companion={companion} worn={worn} lines={lines(theme, t.place, missed, today, until)} onRoom={onRoom}
-            points={points.data ? points.data.balance : null} onPoints={onPoints} />
         </div>
       </div>
     </main>

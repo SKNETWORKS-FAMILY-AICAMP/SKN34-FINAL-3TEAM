@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { useCompleteOnboarding, useOnboarding } from '../../../data/onboarding/queries.ts'
 import { companionToFriend, friendById } from '../../../domain/studentLook.ts'
 import { Companion } from './Companion.tsx'
+import { studentZoom } from './bigScreen.ts'
 import { useLook } from './lookContext.ts'
 import { SpeechBubble } from './SpeechBubble.tsx'
 import type { StudentPage } from './StudentWorld.tsx'
@@ -55,7 +56,8 @@ function useSpotlight(target: string | null, dock: RefObject<HTMLDivElement | nu
     const el = tourEl(target)
     if (!el) return
     // 대화창이 화면 아래에 있을 때의 윗선(대화창이 위로 올라가 있어도 아래 자리 기준으로 판단)
-    const dockH = dock.current?.offsetHeight ?? 0
+    // offsetHeight는 배율 전 길이라 화면 좌표(innerHeight·getBoundingClientRect)와 맞추려면 배율을 곱한다(#1195 큰 화면 배율)
+    const dockH = (dock.current?.offsetHeight ?? 0) * studentZoom()
     const dockTop = innerHeight - dockH - 14
     const r = el.getBoundingClientRect()
     const gap = 16
@@ -68,7 +70,7 @@ function useSpotlight(target: string | null, dock: RefObject<HTMLDivElement | nu
     if (scrolled) {
       const fits = r.height <= dockTop - gap * 2
       el.style.scrollMarginTop = `${gap}px`
-      el.style.scrollMarginBottom = `${innerHeight - dockTop + gap}px`
+      el.style.scrollMarginBottom = `${(innerHeight - dockTop + gap) / studentZoom()}px`
       el.scrollIntoView({ block: fits ? 'end' : 'start', behavior: reduceMotion() ? 'auto' : 'smooth' })
     }
     // 스크롤하는 동안은 대화창 자리를 바꾸지 않고, 스크롤이 멈춘 뒤(위치가 3틀 그대로) 한 번만 판단한다.
@@ -196,8 +198,10 @@ export function StudentTour({ childId, page, shell }: { childId: string; page: S
     }
   }
   const pad = 8
+  // rect는 화면 좌표, 강조 테두리는 배율이 걸린 학생 틀 안에 그려지므로 배율로 나눈다(#1195)
+  const z = studentZoom()
   const ring: CSSProperties | undefined = rect
-    ? { top: rect.top - pad, left: rect.left - pad, width: rect.width + pad * 2, height: rect.height + pad * 2 }
+    ? { top: rect.top / z - pad, left: rect.left / z - pad, width: rect.width / z + pad * 2, height: rect.height / z + pad * 2 }
     : undefined
   const done = !!picked && shown >= line.length
   const top = !!spot?.top
