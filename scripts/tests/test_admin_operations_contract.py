@@ -346,6 +346,10 @@ class AdminOperationsContracts(unittest.TestCase):
                     self.assertEqual(added['properties'].pop('hasCompleted')['type'],'boolean')
                     added['required'].remove('hasCompleted')
                     self.assertIn('가장 최근 시도',added['properties']['status'].pop('description'))
+                # #1200 adds only the optional approverNames map (approver ID -> admin display name); keep the original fingerprint.
+                if section=='schemas' and name=='ModelVersionPage':
+                    self.assertEqual(reviewed['properties'].pop('approverNames')['additionalProperties'],{'type':'string'})
+                    self.assertNotIn('approverNames',reviewed['required'])
                 canonical=json.dumps(reviewed,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode('utf-8')
                 self.assertEqual(expected,hashlib.sha256(canonical).hexdigest(),f'{section}/{name}')
     def test_admin_paths_and_retry_key(self):
