@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { adminApi } from '../../data/admin/api.ts'
 import { adminRetentionApi as api } from '../../data/admin/retentionApi.ts'
 import { ApiError } from '../../data/apiClient.ts'
-import { useAdminMutation, useAdminQuery } from '../../data/admin/queries.ts'
+import { useAdminMutation, useAdminQuery, usePublishedMissionCandidates } from '../../data/admin/queries.ts'
 import { thinkingLabels } from '../../domain/classroom.ts'
 import { ALL_ITEM_SLOTS, DAY_LABELS, SLOT_LABELS, THEME_DAYS } from '../../domain/retention.ts'
 import type { ItemSlot, ThemeDay } from '../../domain/retention.ts'
@@ -20,19 +20,6 @@ import { ErrorNotice, Modal } from '../shared/ClassroomParts.tsx'
 import { Badge, Empty, Panel, TableScroll } from './AdminUi.tsx'
 import { WeeklyThemePlanner } from './WeeklyThemePlanner.tsx'
 import { busyProps } from './busyButton.ts'
-
-/** 요일 문제 후보: 테마 학년에 맞는 게시 미션을 페이지 끝까지(목록 API 한 번에 최대 100개). 게시 검사가 다른 학년(GRADE_MISMATCH)을 막으므로 학년으로 거른다 */
-const PICKER_PAGE_SIZE = 100
-const PICKER_MAX_PAGES = 20
-async function publishedMissionsFor(grade: number, signal: AbortSignal) {
-  const items: AdminMission[] = []
-  for (let page = 0; page < PICKER_MAX_PAGES; page++) {
-    const res = await adminApi.missions({ status: 'PUBLISHED', grade: String(grade), page: String(page), size: String(PICKER_PAGE_SIZE) }, signal)
-    items.push(...res.items)
-    if (!res.items.length || items.length >= res.totalElements) break
-  }
-  return items
-}
 
 function missionChoice(m: AdminMission) {
   const v = m.versions.find((x) => x.version === (m.publishedVersion ?? m.currentVersion)) ?? m.versions.at(-1)
@@ -103,8 +90,8 @@ function ThemeEditor({
   const returnFocus = useRef<HTMLSelectElement>(null)
   useEffect(()=>{ if (activeDay) returnFocus.current?.focus() },[activeDay])
   const pickGrade = Number((fixedSchedule?.grade ?? grade).slice(1))
-  const missions = useAdminQuery(['missions', 'theme-picker', pickGrade], (s) => publishedMissionsFor(pickGrade, s))
-  const choices = (missions.error ? [] : (missions.data ?? [])).map(missionChoice)
+  const missions = usePublishedMissionCandidates(pickGrade)
+  const choices = (missions.error ? [] : (missions.data?.items ?? [])).map(missionChoice)
   // 후보에 없는 연결 미션(게시 내림·다른 학년)은 따로 읽어 실제 제목과 상태를 보여 준다
   const unlisted = missions.data && !missions.error
     ? [...new Set(THEME_DAYS.map((d) => days[d]).filter((id) => id && !choices.some((c) => c.id === id)))].sort()
@@ -198,7 +185,10 @@ function ThemeEditor({
         <fieldset>
           <legend>요일별 문제 (게시된 미션, 다섯 생각 유형 하나씩)</legend>
           <QueryFeedback query={missions} />
-          {missions.data && !missions.error && !choices.length && (
+          {missions.data && !missions.error && !missions.data.complete && (
+            <p role="note">초{pickGrade} 게시 미션 {missions.data.totalElements}개 중 {choices.length}개만 불러왔습니다. 찾는 미션이 목록에 없으면 미션 관리에서 확인해 주세요.</p>
+          )}
+          {missions.data && !missions.error && missions.data.complete && !choices.length && (
             <p role="note">초{pickGrade}에 맞는 게시된 미션이 없어 요일 문제를 고를 수 없습니다. 미션 관리에서 먼저 게시해 주세요.</p>
           )}
           {THEME_DAYS.map((d) => (

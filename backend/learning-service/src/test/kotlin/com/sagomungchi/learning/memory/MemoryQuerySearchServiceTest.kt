@@ -49,7 +49,8 @@ class MemoryQuerySearchServiceTest {
         // 키워드가 있으면 기간이 있어도 하이브리드. 하이브리드 기간 필터는 16.3 그대로(주말 시작 보정 없음)
         verify(repository).hybrid(student,before,vector,"test",0.35,listOf("동물"),period.from,period.to)
         verify(repository,never()).search(student,before,vector,"test",0.35)
-        verify(repository,never()).latestInPeriod(student,before,vector,"test",LocalDate.parse("2026-11-01"),before)
+        verify(repository,never()).latestInPeriod(any(UUID::class.java) ?: student,any(LocalDate::class.java) ?: before,anyList(),anyString(),
+            any(LocalDate::class.java) ?: before,any(LocalDate::class.java) ?: before,anyInt())
     }
     @Test fun `기간 낱말 없는 질문의 변환 장애는 꺼짐과 같은 원문 벡터 결과`() {
         val hit=hit(before.minusWeeks(1),0.8)
@@ -76,7 +77,7 @@ class MemoryQuerySearchServiceTest {
         verify(repository,never()).search(any(UUID::class.java) ?: student,any(LocalDate::class.java) ?: before,anyList(),anyString(),anyDouble())
         verify(repository,never()).hybrid(any(UUID::class.java) ?: student,any(LocalDate::class.java) ?: before,anyList(),anyString(),anyDouble(),anyList(),any(),any())
         verify(repository,never()).latestInPeriod(any(UUID::class.java) ?: student,any(LocalDate::class.java) ?: before,anyList(),anyString(),
-            any(LocalDate::class.java) ?: before,any(LocalDate::class.java) ?: before)
+            any(LocalDate::class.java) ?: before,any(LocalDate::class.java) ?: before,anyInt())
     }
     @Test fun `기능 꺼짐은 기간 낱말이 있어도 원문 벡터 검색`() {
         assertEquals("NO_RESULTS",service(false).search(student,"지난달에 인영이 쓴 고양이").state)
@@ -90,7 +91,7 @@ class MemoryQuerySearchServiceTest {
         val newer=hit(LocalDate.parse("2026-10-05"),0.1); val older=hit(LocalDate.parse("2026-09-28"),0.0)
         `when`(queryClient.rewrite(MemoryQueryRequest(query,before.toString())))
             .thenReturn(MemoryQueryResponse(emptyList(),MemoryQueryPeriod("2026-10-01","2026-10-12"),query,versions))
-        `when`(repository.latestInPeriod(student,before,vector,"test",period.from,period.to))
+        `when`(repository.latestInPeriod(student,before,vector,"test",period.from,period.to,5))
             .thenReturn(listOf(newer,older))
         val result=service().search(student,query)
         assertEquals("RESULTS",result.state)
@@ -100,6 +101,22 @@ class MemoryQuerySearchServiceTest {
         verify(embedding).embedQuery(query) // score를 위해 임베딩은 계속 부름
         verify(repository,never()).hybrid(any(UUID::class.java) ?: student,any(LocalDate::class.java) ?: before,anyList(),anyString(),anyDouble(),anyList(),any(),any())
     }
+    @Test fun `기간만 질문의 포함 기준은 Service가 정해 저장소에 넘긴다`() {
+        // 월요일에 묻는 "어제"(일요일 하루): 평일이 없어 7일 기준
+        val sunday=MemorySearchPeriod(before.minusDays(1),before)
+        `when`(queryClient.rewrite(MemoryQueryRequest("어제 푼 문제",before.toString())))
+            .thenReturn(MemoryQueryResponse(emptyList(),MemoryQueryPeriod(sunday.from.toString(),sunday.to.toString()),"어제 푼 문제",versions))
+        service().search(student,"어제 푼 문제")
+        verify(repository).latestInPeriod(student,before,vector,"test",sunday.from,sunday.to,7)
+    }
+    @Test fun `기간 포함 기준은 평일이 하루라도 있으면 5 없으면 7`() {
+        val saturday=LocalDate.parse("2026-11-14")
+        assertEquals(7,MemorySearchPeriod(saturday,saturday.plusDays(2)).overlapDays) // 토·일
+        assertEquals(5,MemorySearchPeriod(saturday,saturday.plusDays(3)).overlapDays) // 토·일·월
+        assertEquals(5,MemorySearchPeriod(LocalDate.parse("2026-11-09"),LocalDate.parse("2026-11-10")).overlapDays) // 월 하루
+        assertEquals(7,MemorySearchPeriod(saturday.plusDays(1),saturday.plusDays(2)).overlapDays) // 일 하루
+        assertEquals(5,MemorySearchPeriod(LocalDate.parse("2026-10-01"),LocalDate.parse("2026-11-16")).overlapDays) // 긴 기간
+    }
     @Test fun `기간도 키워드도 없으면 하이브리드 벡터만`() {
         // 진행 주 이후 기간은 지금처럼 기간을 버림(16.3, 결정 A4) → 기간만 경로가 아님
         for(period in listOf(null,MemoryQueryPeriod("2026-11-16","2026-11-23"),MemoryQueryPeriod("2026-02-30","2026-11-01"))) {
@@ -108,7 +125,7 @@ class MemoryQuerySearchServiceTest {
             assertNull(service().search(student,"인영의 동물").period)
             verify(repository).hybrid(student,before,vector,"test",0.35,emptyList(),null,null)
             verify(repository,never()).latestInPeriod(any(UUID::class.java) ?: student,any(LocalDate::class.java) ?: before,anyList(),anyString(),
-                any(LocalDate::class.java) ?: before,any(LocalDate::class.java) ?: before)
+                any(LocalDate::class.java) ?: before,any(LocalDate::class.java) ?: before,anyInt())
         }
     }
     @Test fun `기록 없으면 AI와 프로필 호출 없음`() {

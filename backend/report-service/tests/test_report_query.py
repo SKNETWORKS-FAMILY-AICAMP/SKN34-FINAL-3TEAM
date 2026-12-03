@@ -439,7 +439,7 @@ def test_file_key_scope_mismatch_is_not_signed(api, report_factory, report_stude
     assert storage.calls == []
 
 
-@pytest.mark.parametrize("supplier", ["deleted", "empty", 503])
+@pytest.mark.parametrize("supplier", ["deleted", "empty", 503, "broken"])
 def test_actual_learning_client_deleted_and_unavailable_evidence(
     api, report_factory, report_student_id, supplier
 ):
@@ -458,6 +458,11 @@ def test_actual_learning_client_deleted_and_unavailable_evidence(
             answer_ids = request.url.params["answerIds"].split(",")
             items = [{"answerId": answer_id, "available": False} for answer_id in answer_ids]
             return httpx.Response(200, json={"items": items})
+        if supplier == "broken":
+            # 200이지만 본문이 JSON이 아니다(중간 프록시 오류 페이지·잘린 본문)
+            return httpx.Response(
+                200, content=b'{"items": [', headers={"content-type": "application/json"}
+            )
         return httpx.Response(200 if supplier == "empty" else supplier, json={"items": []})
 
     async def service():

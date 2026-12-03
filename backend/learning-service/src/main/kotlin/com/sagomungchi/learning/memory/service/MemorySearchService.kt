@@ -20,7 +20,14 @@ import java.util.UUID
 
 data class MemoryMission(val missionId: UUID,val title: String,val attemptId: UUID,val answerExcerpt: String)
 data class MemoryCard(val themeId: UUID,val weekStart: LocalDate,val title: String,val imageUrl: String?,val missions: List<MemoryMission>,val score: Double)
-data class MemorySearchPeriod(val from: LocalDate, val to: LocalDate)
+data class MemorySearchPeriod(val from: LocalDate, val to: LocalDate) {
+    /**
+     * 기간만 질문(#879)에서 회차를 넣는 기준: 회차 주 월~금 중 기간 안 날이 1일 이상이면 5(주말에만 겹친 주 제외).
+     * 기간 [from, to)에 평일이 하나도 없으면(월요일에 묻는 "어제" = 일요일) 7, 즉 하루라도 겹치는 회차를 넣는다.
+     */
+    val overlapDays: Int
+        get() = if(generateSequence(from) { it.plusDays(1) }.takeWhile { it<to }.take(7).any { it.dayOfWeek.value<=5 }) 5 else 7
+}
 data class MemorySearchResult(
     val state: String,
     val cards: List<MemoryCard> = emptyList(),
@@ -67,7 +74,7 @@ class MemorySearchService(private val repository: MemorySearchRepository,private
             rewritten==null -> repository.search(studentId,before,vector,result.model,minimum)
             // 기간만 질문(#879): 키워드가 없고 보정한 기간이 있으면 기간 안 회차 최신순, 유사도 기준 없음
             rewritten.keywords.isEmpty() && period!=null ->
-                repository.latestInPeriod(studentId,before,vector,result.model,period.from,period.to)
+                repository.latestInPeriod(studentId,before,vector,result.model,period.from,period.to,period.overlapDays)
             else -> repository.hybrid(studentId,before,vector,result.model,minimum,
                 rewritten.keywords,period?.from,period?.to)
         }
