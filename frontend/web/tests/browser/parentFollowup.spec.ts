@@ -103,8 +103,6 @@ for (const lockedCount of [0, 2]) test(`empty report and memory shelf distinguis
   }, lockedCount)
   await login(page)
   await page.goto('/parent/journal?childId=demo-doyun')
-  const guide = page.getByRole('dialog', { name: '학부모 첫 사용 안내' })
-  if (await guide.isVisible()) await guide.getByRole('button', { name: '건너뛰기' }).click()
   const card = page.getByRole('region', { name: '최근 주간 리포트' })
   await expect(card).toContainText('다음 월요일부터')
   await card.getByRole('button', { name: '주간 리포트 예시 보기' }).click()

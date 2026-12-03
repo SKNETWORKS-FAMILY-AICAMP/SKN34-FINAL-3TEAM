@@ -1,15 +1,17 @@
 import { expect, type Page } from '@playwright/test'
 import type { ConsentDocument } from '../../../src/domain/parent.ts'
+import { parentTourWelcomeKey, parentTourWelcomeTitle } from '../../support/parentTour.ts'
 
-/** 학부모 첫 사용 안내(#1037) 창 */
-export const parentGuide = (page: Page) => page.getByRole('dialog', { name: '학부모 첫 사용 안내' })
+/** 가입 뒤 처음 표시되는 학부모 화면 둘러보기의 환영 창 */
+export const parentGuide = (page: Page) => page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: parentTourWelcomeTitle, exact: true }) })
 
 /**
  * 학부모 Google 로그인 → 현재 시행 중인 필수 문서 동의 → 자녀 등록(기본 초3) → 대시보드.
- * 대시보드에 처음 뜨는 첫 사용 안내는 기본으로 건너뛴다(완료 기록 저장). keepGuide면 안내를 띄운 채 돌려준다.
+ * 대시보드의 첫 환영 안내는 기본으로 닫는다(브라우저 첫 방문 기록). keepGuide면 안내를 띄운 채 돌려준다.
  */
 export async function onboardParent(page: Page, nickname: string, { grade = 3, keepGuide = false }: { grade?: 3 | 5; keepGuide?: boolean } = {}) {
   await page.goto('/login')
+  const welcomeSeen = await page.evaluate(key => localStorage.getItem(key) === 'true', parentTourWelcomeKey)
   const documentsLoaded = page.waitForResponse('**/api/v1/consent-documents')
   await page.getByRole('link', { name: 'Google 계정으로 계속하기' }).click()
   await page.waitForURL('**/parent/onboarding**')
@@ -37,10 +39,14 @@ export async function onboardParent(page: Page, nickname: string, { grade = 3, k
   await page.getByRole('button', { name: '자녀 등록하기' }).click()
   await page.waitForURL('**/parent/journal**')
   await expect(page.getByRole('heading', { name: `${nickname}의 학습 현황` })).toBeVisible()
+  if (welcomeSeen) {
+    await expect(page.getByRole('button', { name: '안내받기', exact: true })).toBeVisible()
+    await expect(parentGuide(page)).toHaveCount(0)
+    if (!keepGuide) return
+    await page.getByRole('button', { name: '안내받기', exact: true }).click()
+  }
   await expect(parentGuide(page)).toBeVisible()
   if (keepGuide) return
-  const saved = page.waitForResponse(r => r.request().method() === 'PUT' && new URL(r.url()).pathname.endsWith('/me/onboarding'))
-  await parentGuide(page).getByRole('button', { name: '건너뛰기', exact: true }).click()
-  expect((await saved).ok()).toBe(true)
+  await parentGuide(page).getByRole('button', { name: '안내 종료', exact: true }).click()
   await expect(parentGuide(page)).toHaveCount(0)
 }

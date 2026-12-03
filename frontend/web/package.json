@@ -13,6 +13,7 @@
     "test:types": "tsc -p tsconfig.tests.json --noEmit",
     "test:browser": "playwright test",
     "test:parent-tour": "playwright test -c playwright.parent-tour.config.ts",
+    "test:parent-tour-prod": "playwright test -c playwright.parent-tour-prod.config.ts",
     "test:mock-page-runtime": "playwright test -c playwright.mock-page-runtime.config.ts",
     "test:rewards": "playwright test -c playwright.reward.config.ts",
     "test:auth": "playwright test -c playwright.auth.config.ts",
