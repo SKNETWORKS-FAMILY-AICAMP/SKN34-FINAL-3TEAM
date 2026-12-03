@@ -160,7 +160,23 @@ export function useConversationRequests() {
   }, [cache, control])
 }
 
-/** 답변이 가리키는 현재 근거 위치 조회. 새로 고르거나 지우면 이전 조회를 취소한다. */
+/**
+ * 근거 원문 조회(#1188, 두 진입점 공통): 메시지마다 열 때 서버의 현재 원문을 다시 읽는다.
+ * 삭제·비공개로 바뀐 원문을 남기지 않게 캐시를 재사용하지 않고(staleTime·gcTime 0), 실패는 재시도하지 않는다.
+ * 닫히면(구독이 없어지면) 진행 중 요청은 signal로 취소된다.
+ */
+export const messageEvidenceQuery = (childId: string, conversationId: string, messageId: string) => ({
+  queryKey: ['parent', 'conversation-originals', childId, conversationId, messageId],
+  queryFn: ({ signal }: { signal: AbortSignal }) => parentApi.messageEvidence(conversationId, messageId, signal),
+  retry: false,
+  staleTime: 0,
+  gcTime: 0,
+} as const)
+/** 대화 화면의 "원문 보기": 펼쳐 보일 때 자동으로 조회 */
+export const useConversationOriginals = (childId: string, conversationId: string, messageId: string) =>
+  useQuery(messageEvidenceQuery(childId, conversationId, messageId))
+
+/** 답변이 가리키는 현재 근거 위치 조회(분석 화면, 고른 뒤 조회). 같은 API를 쓰되 새로 고르거나 지우면 이전 조회를 취소한다. */
 export function useMessageEvidence() {
   const { control, busy } = useLatestRequest()
   const actions = useMemo(() => ({

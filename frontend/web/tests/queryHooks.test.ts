@@ -487,3 +487,86 @@ test('#433 친구 공개 설정은 창으로 돌아오면 다시 읽어 보호�
   await until(() => h.get().data?.consentGranted === true)
   assert.equal(calls, 2)
 })
+
+test('#1188 테마 편성 미션 후보는 다 받으면 complete, 상한·빈 쪽에서 멈추면 일부만으로 구분한다', async () => {
+  const { publishedMissionCandidates, MISSION_CANDIDATE_MAX_PAGES } = await import('../src/data/admin/queries.ts')
+  const mission = (id: string) => ({ missionId: id }) as never
+  const signal = new AbortController().signal
+  const pages = (total: number, perPage: (page: number) => string[]) => {
+    const asked: Record<string, string>[] = []
+    return { asked, fetch: async (filters: Record<string, string>) => {
+      asked.push(filters)
+      return { items: perPage(Number(filters.page)).map(mission), totalElements: total }
+    } }
+  }
+  // 다 받음: 결과는 지금과 같고 complete
+  const all = pages(3, (p) => p === 0 ? ['a', 'b'] : p === 1 ? ['c'] : [])
+  assert.deepEqual(await publishedMissionCandidates(4, signal, all.fetch), { items: ['a', 'b', 'c'].map(mission), totalElements: 3, complete: true })
+  assert.deepEqual(all.asked[0], { status: 'PUBLISHED', grade: '4', page: '0', size: '100' })
+  // 중간 쪽이 빔: 받은 것까지만, complete=false
+  const empty = pages(5, (p) => p === 0 ? ['a', 'b'] : [])
+  assert.deepEqual(await publishedMissionCandidates(4, signal, empty.fetch), { items: ['a', 'b'].map(mission), totalElements: 5, complete: false })
+  // 상한: 20쪽까지 받고 멈춤
+  const many = pages(5000, (p) => [`m${p}`])
+  const capped = await publishedMissionCandidates(4, signal, many.fetch)
+  assert.equal(many.asked.length, MISSION_CANDIDATE_MAX_PAGES)
+  assert.equal(capped.complete, false)
+  assert.equal(capped.items.length, MISSION_CANDIDATE_MAX_PAGES)
+  // 쪽 사이에 같은 미션이 다시 오면 한 번만
+  const shifted = pages(3, (p) => p === 0 ? ['a', 'b'] : ['b', 'c'])
+  assert.deepEqual((await publishedMissionCandidates(4, signal, shifted.fetch)).items, ['a', 'b', 'c'].map(mission))
+})
+
+test('#1188 포인트 원장은 데이터 훅이 쪽을 모으고, 앞에 새 적립이 생겨도 같은 거래를 두 번 보이지 않는다', async t => {
+  const { useMyPointLedger, useUnlock } = await import('../src/data/retention/queries.ts')
+  const at = (n: number) => ({ eventType: 'THEME_COMPLETED', amount: 1, createdAt: new Date(Date.UTC(2026, 10, 1, 0, n)).toISOString() })
+  // 원장은 최신순. 처음 25건(e24..e0), 첫 쪽을 받은 뒤 새 적립 2건(e26, e25)
+  let ledger = Array.from({ length: 25 }, (_, i) => at(24 - i))
+  const asked: string[] = []
+  mockFetch(t, (url) => {
+    if (url.includes('/purchase') || url.includes('/unlock')) return Response.json({ itemKey: 'THEME:forest', unlocked: true, balance: 3 })
+    const page = Number(new URL(url, 'http://x').searchParams.get('page'))
+    asked.push(url)
+    return Response.json({ balance: ledger.length, items: ledger.slice(page * 20, page * 20 + 20), page, size: 20, totalElements: ledger.length })
+  })
+  const cache = client()
+  const h = await mount(t, () => ({ ledger: useMyPointLedger(child.id), unlock: useUnlock(child.id) }), cache)
+  await until(() => h.get().ledger.isSuccess)
+  assert.equal(h.get().ledger.data?.items.length, 20)
+  assert.equal(h.get().ledger.hasNextPage, true)
+  ledger = [at(26), at(25), ...ledger]
+  await act(async () => { await h.get().ledger.fetchNextPage() })
+  await until(() => (h.get().ledger.data?.items.length ?? 0) > 20)
+  const items = h.get().ledger.data!.items
+  assert.equal(items.length, 25)
+  assert.equal(new Set(items.map((e) => e.createdAt)).size, 25) // 쪽 경계 e5·e6이 두 번 나오지 않음
+  assert.deepEqual(items.at(-1), at(0))
+  assert.equal(h.get().ledger.data?.balance, 27)
+  assert.equal(h.get().ledger.hasNextPage, false)
+  assert.equal(asked.length, 2)
+  // 해금 응답의 확정 잔액은 원장 쪽 묶음 캐시에도 반영된다
+  t.mock.method(globalThis, 'fetch', () => Promise.resolve(Response.json({ itemKey: 'THEME:forest', unlocked: true, balance: 3 })))
+  await act(async () => { await h.get().unlock.mutateAsync({ itemKey: 'THEME:forest', key: crypto.randomUUID() }).catch(() => {}) })
+  const cached = cache.getQueryData<{ pages: { balance: number }[] }>(['points', child.id, 'ledger'])
+  assert.ok(cached?.pages.every((p) => p.balance === 3))
+})
+
+test('#1188 대화 원문 보기는 Data 훅으로 열 때마다 새로 읽고 닫으면 캐시를 남기지 않는다', async t => {
+  const { useConversationOriginals, messageEvidenceQuery } = await import('../src/data/parent/queries.ts')
+  let calls = 0
+  mockFetch(t, (url) => {
+    assert.equal(url, '/api/v1/conversations/c-1/messages/m-1/evidence')
+    calls++
+    return Response.json({ items: [] })
+  })
+  const options = messageEvidenceQuery(child.id, 'c-1', 'm-1')
+  assert.equal(options.gcTime, 0)
+  assert.equal(options.staleTime, 0)
+  assert.equal(options.retry, false)
+  const cache = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } })
+  const first = await mount(t, () => useConversationOriginals(child.id, 'c-1', 'm-1'), cache)
+  await until(() => first.get().isSuccess)
+  assert.deepEqual(first.get().data, { items: [] })
+  const second = await mount(t, () => useConversationOriginals(child.id, 'c-1', 'm-1'), cache)
+  await until(() => calls === 2 && second.get().isSuccess) // 앱 기본 staleTime과 관계없이 다시 읽음
+})

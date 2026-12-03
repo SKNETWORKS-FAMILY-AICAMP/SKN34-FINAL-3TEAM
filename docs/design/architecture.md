@@ -268,6 +268,7 @@ CONVERSATION은 DB의 conversation_job_retry를 core 작업자가 선점하고 �
   - 여러 기능 controller가 쓰는 기능 타입 없는 요청 검사는 `_common/web`(예: 관리자 목록 페이지 범위 `operationPage`, #422)
   - 응답 DTO(Spring): 여러 기능 응답이 같은 OpenAPI component를 공유하면 `_common/web`(예: learning `MissionResponse`·`MissionListItemResponse`·`AnswerItem`), 스키마가 다르면 기능별 controller DTO. `_common/web` DTO는 기능 타입 없이 열거값은 이름 문자열, 값 객체는 같은 모양의 DTO, 기능 타입이 필요한 칸은 타입 인자로 두고, domain → DTO 변환은 쓰는 기능의 controller에 둔다(데이터 표현이라 매핑 중복 허용, 업무 로직은 service 재사용) (#251)
 - DB 트랜잭션은 Application 레이어에서만 시작, 트랜잭션 안에서 외부 HTTP·AMQP 호출 금지
+  - 예외(#1188): 잠금과 조건부 UPDATE 한 번으로 끝나는 원자적 선점은 Repository 메서드 하나가 짧은 트랜잭션을 가져도 된다(예: learning `ThemeDraftRepository.claimNext`의 advisory 잠금 + 조건부 UPDATE, [class-diagram](class-diagram.md) 테마 초안). 그 안에서 다른 Repository·외부 호출을 하지 않고, Application은 이 메서드가 돌아온 뒤(커밋 뒤) AI 등 외부 호출을 한다. 여러 저장을 묶는 업무 트랜잭션은 그대로 Application에서 시작한다
 - 멱등성: `_common/web/IdempotencyService`가 `idempotency_record`와 PostgreSQL 세션 잠금을 관리. HTTP 동안 auto-commit 연결 1개만 보유하고 트랜잭션·행 잠금은 보유하지 않음 (api-spec 1.4)
 - 서비스 간 내부 호출: 호출자별 내부 토큰 헤더 필터(참고 레포 `CatalogInternalAuthFilter` 패턴) + NetworkPolicy
   - 호출 주체(core·learning·ai·scoring·report-api·report-worker·운영 스크립트 ops)마다 서로 다른 토큰. 보내는 쪽은 `INTERNAL_TOKEN`(자기 토큰), 받는 쪽은 허용한 호출자 토큰만 `INTERNAL_TOKEN_<호출자>`로 받음(빈 값이면 그 호출자 거부)

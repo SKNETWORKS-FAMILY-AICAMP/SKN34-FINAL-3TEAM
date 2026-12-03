@@ -1,5 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
-import { parentApi } from '../../data/parent/api.ts'
+import { useConversationOriginals } from '../../data/parent/queries.ts'
 import { ApiError } from '../../data/apiClient.ts'
 import { QueryFeedback } from '../common/Workspace.tsx'
 import { formatKoreanDateTime } from '../common/dateTime.ts'
@@ -10,13 +9,7 @@ export function ConversationOriginals({ childId, conversationId, messageId }: {
   conversationId: string
   messageId: string
 }) {
-  const query = useQuery({
-    queryKey: ['parent', 'conversation-originals', childId, conversationId, messageId],
-    queryFn: ({ signal }) => parentApi.messageEvidence(conversationId, messageId, signal),
-    retry: false,
-    staleTime: 0,
-    gcTime: 0,
-  })
+  const query = useConversationOriginals(childId, conversationId, messageId)
   return <div className="pc-originals">
     <p className="pc-originals-intro">이 답변에 인용된 아이의 글을 전체 내용으로 보여 드려요.</p>
     {query.isFetching ? <p role="status">원문을 불러오고 있어요.</p> : <>

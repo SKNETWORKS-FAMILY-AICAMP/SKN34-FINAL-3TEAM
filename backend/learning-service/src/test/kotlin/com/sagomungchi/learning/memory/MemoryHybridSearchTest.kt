@@ -3,6 +3,7 @@ package com.sagomungchi.learning.memory
 import com.sagomungchi.learning.TestRows
 import com.sagomungchi.learning._common.persistence.PostgresRepositoryTest
 import com.sagomungchi.learning.memory.repository.MemorySearchRepository
+import com.sagomungchi.learning.memory.service.MemorySearchPeriod
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -88,7 +89,7 @@ class MemoryHybridSearchTest : PostgresRepositoryTest() {
         assertEquals(hits,search(listOf("고양이","집")))
     }
 
-    private fun latest(from: LocalDate,to: LocalDate)=repository.latestInPeriod(student,before,vector,"test",from,to)
+    private fun latest(from: LocalDate,to: LocalDate)=repository.latestInPeriod(student,before,vector,"test",from,to,MemorySearchPeriod(from,to).overlapDays)
 
     @Test fun `기간만 검색은 유사도와 키워드 없이 기간 안 최신 세 회차`() {
         // 유사도 0이라 hybrid 벡터 순위에도, 키워드가 없어 키워드 순위에도 안 걸리는 문서들
