@@ -95,7 +95,7 @@ export function ParentInsights({ child, scope, onScope, periodControl, mode = 'r
         <span>{chatScope.from} ~ {chatScope.to}</span>
       </span> : periodControl}
     </header> : <header className="parent-page-head">
-      <h1 className="parent-insights-switch">
+      <h1 className="parent-insights-switch" data-parent-tour="insights-switch">
         <button type="button" aria-pressed onClick={() => switchTo('report')}>리포트</button>
         <span aria-hidden="true">|</span>
         <button type="button" aria-pressed={false} onClick={() => switchTo('chat')}>기록에 물어보기</button>

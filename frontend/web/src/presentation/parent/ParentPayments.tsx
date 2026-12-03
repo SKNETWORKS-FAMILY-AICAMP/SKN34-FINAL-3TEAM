@@ -97,10 +97,10 @@ export function ParentPayments({ child }: { child?: Child }) {
     } catch (e) { setError(e) } finally { setBusy(false) }
   }
   return <section className={checkoutMode ? "payment-page" : "payment-page premium-billing"}>
-    <header><div><h1>{checkoutMode ? paymentAvailable ? '결제수단 선택' : '결제 준비 중' : '이용권·결제'}</h1><p>{child ? child.nickname + '의 이용권과 결제 내역을 확인하세요.' : '신규 구매는 연결된 자녀를 선택해 주세요. 기존 구독과 본인 거래는 아래에서 확인할 수 있습니다.'}</p></div>
+    <header data-parent-tour="billing-heading"><div><h1>{checkoutMode ? paymentAvailable ? '결제수단 선택' : '결제 준비 중' : '이용권·결제'}</h1><p>{child ? child.nickname + '의 이용권과 결제 내역을 확인하세요.' : '신규 구매는 연결된 자녀를 선택해 주세요. 기존 구독과 본인 거래는 아래에서 확인할 수 있습니다.'}</p></div>
       {!checkoutMode && <div className="premium-header-actions ws-actions">
-        <Link to={{ search: params.toString(), hash: '#plan-compare' }}>무료·프리미엄 비교</Link>
-        <button ref={changePlanButton} className="premium-change-plan" aria-controls="plan-change-preview" aria-expanded={catalogOpen} onClick={openCatalog}>이용권 변경</button>
+        <Link data-parent-tour="billing-compare" to={{ search: params.toString(), hash: '#plan-compare' }}>무료·프리미엄 비교</Link>
+        <button ref={changePlanButton} className="premium-change-plan" data-parent-tour="billing-change-plan" aria-controls="plan-change-preview" aria-expanded={catalogOpen} onClick={openCatalog}>이용권 변경</button>
       </div>}
     </header>
     {!checkoutMode && <PremiumComparison key={hash} initiallyOpen />}

@@ -79,7 +79,7 @@ export function ParentReports({
 
   return <>
     <div className="parent-report-entry"><h2>{child.nickname}의 학습 리포트</h2>
-      <button type="button" className="cj-secondary" aria-haspopup="dialog" onClick={() => setExampleOpen(true)}>주간 리포트 예시 보기</button>
+      <button type="button" className="cj-secondary" data-parent-tour="reports-example" aria-haspopup="dialog" onClick={() => setExampleOpen(true)}>주간 리포트 예시 보기</button>
     </div>
     {exampleOpen && <Modal title="주간 리포트 예시" onClose={() => setExampleOpen(false)} scrollIndicator>
       <Suspense fallback={<p role="status">리포트 예시를 불러오고 있어요.</p>}><ReportExamplePreview /></Suspense>
@@ -148,7 +148,7 @@ function ReportPeriodPicker({ items, selected, onSelect }: {
     document.addEventListener('pointerdown', dismiss)
     return () => document.removeEventListener('pointerdown', dismiss)
   }, [])
-  return <div className="report-period-heading">
+  return <div className="report-period-heading" data-parent-tour="reports-period">
     <details className="report-period-picker" ref={picker} onKeyDown={event => {
       if (event.key !== 'Escape' || !picker.current?.open) return
       event.stopPropagation()
@@ -275,7 +275,7 @@ function ReportDetail({
     <section className="ws-card report-detail" data-period-type={daily ? 'DAILY' : 'WEEKLY'} ref={panel}>
       <header className="report-toolbar">
         {periodPicker}
-        <div className="report-toolbar-actions">
+        <div className="report-toolbar-actions" data-parent-tour="reports-actions">
           {ready && <button className="cj-secondary" onClick={() => daily ? openActivities({ indices: [] }) : setWeeklySelection({ category: null, attemptId: null })}>
             리포트 전체 보기
           </button>}
