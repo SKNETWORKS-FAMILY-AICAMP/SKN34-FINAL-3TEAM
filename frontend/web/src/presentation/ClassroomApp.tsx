@@ -459,7 +459,7 @@ export function ClassroomApp() {
               <ThemeReview child={child} onJournal={() => setPage('journal')} onEnding={() => setPage('theme/ending')}
                 onHome={() => setPage('home')} onStartTheme={openTheme} />
             ) : studentPage === 'theme' ? (
-              <ThemeClues child={child} onHome={() => setPage('home')} onPick={() => setPage('theme/pick')} />
+              <ThemeClues child={child} onHome={() => setPage('home')} onPick={() => setPage('theme/pick')} onAttempt={setWork} />
             ) : studentPage === 'help' || studentPage === 'support' || studentPage === 'notices' || studentPage === 'notifications' ? (
               // 학생 도움말·문의·공지·알림도 학생 틀 안에서(#648)
               <StudentHelp page={studentPage === 'support' && location.pathname.split('/')[3] === 'results' ? 'results' : studentPage} />

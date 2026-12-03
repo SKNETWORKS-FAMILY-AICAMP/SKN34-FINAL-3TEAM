@@ -618,3 +618,22 @@ test('#803 일일 리포트 생각·작성 시간 문구는 report 파일과 같
   assert.equal(answerTimeLine({ version: 2, thinkingSeconds: 600, writingSeconds: 59 }), '되묻기 뒤 답: 생각 10분 · 작성 1분 미만')
   assert.equal(answerTimeLine({ version: 3, thinkingSeconds: 60, writingSeconds: 60 }), '두 번째 되묻기 뒤 답: 생각 1분 · 작성 1분')
 })
+
+// #1195 단서 칸 "푼 문제 보기": 이번 주에 가장 먼저 마친 테마 시도, 없으면 가장 최근(목업의 지난주 날짜 기록)
+test('clueAttempt는 이번 주 첫 테마 완료를 고르고, 더 풀어 본 문제·진행 중은 빼며, 이번 주 것이 없으면 가장 최근 것', async () => {
+  const { clueAttempt } = await import('../src/domain/retention.ts')
+  const at = (attemptId: string, completedAt: string, extra: Record<string, unknown> = {}) =>
+    ({ attemptId, mission: { id: 'm1' }, status: 'COMPLETED', context: 'THEME_DAY', completedAt, answers: [], ...extra }) as never
+  const rows = [
+    at('last-week', '2026-11-25T10:00:00+09:00'),
+    at('review', '2026-12-03T10:00:00+09:00', { context: 'THEME_REVIEW' }),
+    at('first', '2026-12-01T10:00:00+09:00'),
+    at('extra', '2026-11-30T09:00:00+09:00', { context: 'EXTRA' }),
+    at('doing', '2026-11-30T08:00:00+09:00', { status: 'IN_PROGRESS' }),
+    at('other', '2026-11-30T08:00:00+09:00', { mission: { id: 'm2' } }),
+  ]
+  assert.equal(clueAttempt(rows, 'm1', '2026-11-30')?.attemptId, 'first')
+  assert.equal(clueAttempt(rows, 'm1', '2026-12-07')?.attemptId, 'review') // 이번 주 것이 없으면 가장 최근
+  assert.equal(clueAttempt(rows, 'nope', '2026-11-30'), undefined)
+  assert.equal(clueAttempt(undefined, 'm1', '2026-11-30'), undefined)
+})

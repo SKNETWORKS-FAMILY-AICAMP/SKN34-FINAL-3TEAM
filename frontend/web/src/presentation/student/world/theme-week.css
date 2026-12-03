@@ -853,6 +853,8 @@
 
 /* 단서 근거 접기(#1110 clues): 작은 글 단추 "근거 보기 ▾", 펼치면 지금 상자 */
 #class-journal .st-world .tw-clues .tw-facts-toggle { margin: 0; }
+/* 단서 칸 "푼 문제 보기"(#1195): 근거 보기와 같은 작은 글 단추, 누르는 높이 44px */
+#class-journal .st-world .tw-clues .tw-clue-attempt { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: none; color: #2c5566; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 #class-journal .st-world .tw-clues .tw-facts-toggle > summary { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; color: #2c5566; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; list-style: none; cursor: pointer; }
 #class-journal .st-world .tw-clues .tw-facts-toggle > summary::-webkit-details-marker { display: none; }
 #class-journal .st-world .tw-clues .tw-facts-toggle[open] > summary span { display: inline-block; rotate: 180deg; }

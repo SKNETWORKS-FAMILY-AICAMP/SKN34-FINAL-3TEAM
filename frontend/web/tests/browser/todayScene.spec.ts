@@ -356,6 +356,10 @@ test('문제를 마치면 미션 완료 화면: 그 요일 단서가 열렸다�
   await expect(done.getByRole('button', { name: '같은 미션 친구 생각 보기' })).toBeVisible()
   await done.getByRole('button', { name: /단서 모음 보기/ }).click()
   await expect(page).toHaveURL(/\/student\/theme\/clues$/)
+  // 단서 칸에서 그 단서를 받은 문제(방금 마친 시도의 기록 상세)로 간다(#1195)
+  await page.getByRole('button', { name: '월요일 단서를 받은 문제 보기' }).click()
+  await expect(page).toHaveURL(/\/student\/attempts\//)
+  await expect(page.getByText('잎의 색과 크기').first()).toBeVisible()
 })
 
 // 마무리(#1110 v3): 화면 크기와 상관없이 920px 한 칸을 위에서부터 이어 붙인다(예전 D안의 한 화면 맞춤·세 칸 배치는 뺌).
