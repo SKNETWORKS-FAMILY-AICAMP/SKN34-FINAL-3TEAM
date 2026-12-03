@@ -163,7 +163,7 @@ test('관리자 작업 대기열은 작업명을 먼저 보여주고 큐 이름�
   await expect(page).toHaveURL(/\/admin\/queues/)
   await expect(page.getByRole('link', { name: '작업 대기열', exact: true })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('link', { name: '작업 재처리', exact: true })).not.toHaveAttribute('aria-current', 'page')
-  await expect(page.getByRole('heading', { name: '작업 대기열 현황' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '작업 대기열' })).toBeVisible()
   await expect(page.getByRole('heading', { name: '주간 리포트 생성 · 1차 재시도' })).toBeVisible()
   const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: '주간 리포트 생성 · 실패 보관' }) })
   await expect(card.getByText('실패 원인 확인', { exact: true })).toHaveCount(0)
@@ -178,7 +178,7 @@ test('운영 전용 관리자는 결제 메뉴가 없고 모델 운영 화면을
   await expect(page.getByRole('link', { name: '결제·환불', exact: true })).toHaveCount(0)
   // SPA 내에서 권한 없는 경로로 이동해 동일 세션의 접근 제어를 검증한다.
   await page.getByRole('link', { name: '모델·프롬프트', exact: true }).click()
-  await expect(page.getByRole('heading', { name: '모델·프롬프트 버전', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '모델·프롬프트', exact: true })).toBeVisible()
   await page.getByText('직접 새 버전 등록', { exact: true }).click()
   await expect(page.getByLabel('모델 이름')).toBeVisible()
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)

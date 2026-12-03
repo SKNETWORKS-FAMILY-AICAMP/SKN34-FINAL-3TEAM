@@ -29,7 +29,7 @@ async function login(page: Page, label: string) {
   await page.getByLabel('로그인 ID', { exact: true }).fill('content@example.test')
   await page.getByRole('button', { name: '로그인', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/home/)
-  await expect(page.getByRole('heading', { name: '운영 요약', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '운영 홈', exact: true })).toBeVisible()
   const menu = page.getByRole('button', { name: '메뉴', exact: true })
   if (await menu.isVisible()) await menu.click()
   await page.getByRole('navigation', { name: '관리자 메뉴' }).getByRole('link', { name: label, exact: true }).click()

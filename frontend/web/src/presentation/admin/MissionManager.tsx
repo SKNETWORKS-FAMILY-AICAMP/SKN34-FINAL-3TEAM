@@ -21,7 +21,7 @@ import { QueryFeedback } from '../common/Workspace.tsx'
 import { ErrorNotice, Modal } from '../shared/ClassroomParts.tsx'
 import { MissionScene } from '../student/MissionScene.tsx'
 import { AnswerFields } from '../student/StudentWorkPage.tsx'
-import { date } from './adminFormatting.ts'
+import { date, gradeLabel, gradeRangeLabel } from './adminFormatting.ts'
 import { busyProps } from './busyButton.ts'
 export function MissionManager() {
   const navigate = useNavigate()
@@ -85,7 +85,7 @@ export function MissionManager() {
           >
             <option value="">전체</option>
             {[3, 4, 5, 6].map((g) => (
-              <option key={g}>{g}</option>
+              <option key={g} value={g}>{gradeLabel(g)}</option>
             ))}
           </select>
         </label>
@@ -119,8 +119,7 @@ export function MissionManager() {
                 <span className="ad-resource-icon"><BookOpen size={21} strokeWidth={1.6} aria-hidden="true" /></span>
                 <div><h3>{m.versions.at(-1)!.title}</h3>
                 <p>
-                  {missionLabels[m.status]} · 초{m.versions.at(-1)!.gradeMin}~
-                  {m.versions.at(-1)!.gradeMax} · {thinkingLabels[m.versions.at(-1)!.thinkingType]}
+                  {missionLabels[m.status]} · {gradeRangeLabel(m.versions.at(-1)!.gradeMin, m.versions.at(-1)!.gradeMax)} · {thinkingLabels[m.versions.at(-1)!.thinkingType]}
                 </p></div>
                 <button className="cj-secondary" onClick={() => setId(m.missionId)}>
                   미션 편집·검토

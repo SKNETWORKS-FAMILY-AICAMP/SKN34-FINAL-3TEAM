@@ -1,6 +1,7 @@
 /* Shared admin design. Existing feature styles remain in admin.css. */
 body:has(.admin-shell){margin:0;background:#fff}
-#class-journal:has(>.admin-shell){background:#fff}
+/* #1200 A7: 공통 #class-journal 최대 폭(1600)이 관리자 틀을 왼쪽에 묶지 않게 한다. 본문 폭은 .ad-main이 정한다. */
+#class-journal:has(>.admin-shell){background:#fff;max-width:none}
 #class-journal .admin-shell{--cj-ink:#23312e;--cj-muted:#636f6a;--cj-line:#e1e6e3;--ad-control-line:#cdd5d0;--cj-accent:#236b52;--cj-accent-dark:#174b39;--cj-bg:#fff;--cj-mint:#eaf3ed;--cj-danger:#ad3b3b;grid-template-columns:232px minmax(0,1fr);grid-template-rows:64px 1fr;font-size:14px;letter-spacing:-.015em}
 #class-journal .admin-shell svg{flex-shrink:0}
 #class-journal .admin-shell :is(button,.cj-secondary),#class-journal .admin-shell .ad-main button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;max-width:100%;padding:7px 13px;border:1px solid var(--ad-control-line);border-radius:7px;background:#fff;color:var(--cj-ink);font-weight:550;line-height:1.5;box-shadow:0 1px 2px #192b2110;transition:background .15s,border-color .15s}

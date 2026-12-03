@@ -27,6 +27,14 @@
         SELECT * FROM model_version <if test="kind != null">WHERE kind=#{kind}</if>
         ORDER BY created_at DESC, id DESC LIMIT #{size} OFFSET #{offset}
     </select>
+    <resultMap id="adminName" type="com.sagomungchi.core.admin.repository.AdminNameRow">
+        <constructor><idArg column="id" javaType="java.util.UUID"/><arg column="name" javaType="java.lang.String"/></constructor>
+    </resultMap>
+    <!-- #1200 A14 승인자 표시 이름. 관리자 계정만, 표시 이름이 없으면 로그인 ID -->
+    <select id="adminNames" resultMap="adminName">
+        SELECT id, COALESCE(NULLIF(btrim(display_name),''),login_id) AS name FROM user_account
+        WHERE role='ADMIN' AND id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
     <select id="count" resultType="long">
         SELECT count(*) FROM model_version <if test="kind != null">WHERE kind=#{kind}</if>
     </select>

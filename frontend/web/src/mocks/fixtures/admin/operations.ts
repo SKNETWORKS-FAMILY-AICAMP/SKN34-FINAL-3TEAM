@@ -161,6 +161,8 @@ export function audit(
   audits.unshift({
     id: crypto.randomUUID(),
     actorUserId: 'mock-admin',
+    actorName: '시연 관리자',
+    actorRole: 'ADMIN',
     action,
     targetType,
     targetId,

@@ -1,21 +1,4 @@
-#class-journal:has(.expression-review.ops-page) { max-width: none; }
-#class-journal .admin-shell:has(.expression-review.ops-page) {
-  background: #f5f7f9;
-  font-family: "Pretendard", "Inter", "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-}
-#class-journal .admin-shell:has(.expression-review.ops-page) .ad-sidebar { background: #182c39; }
-#class-journal .admin-shell:has(.expression-review.ops-page) .ad-sidebar nav a[aria-current="page"] {
-  color: #fff; background: #324b57; box-shadow: inset 3px 0 #b9e6d6;
-}
-#class-journal .admin-shell:has(.expression-review.ops-page) .ad-sidebar nav a[aria-current="page"] svg { color: #d4efe5; }
-#class-journal #admin-main[data-page="expressions"] { max-width: 1580px; padding: 33px clamp(20px,3vw,52px) 52px; }
-@media (min-width:1171px) {
-  #class-journal .admin-shell:has(.expression-review.ops-page) { grid-template-columns: 216px minmax(0,1fr); grid-template-rows: 62px 1fr; }
-}
-@media (min-width:761px) and (max-width:1170px) {
-  #class-journal .admin-shell:has(.expression-review.ops-page) { grid-template-columns: 180px minmax(0,1fr); }
-  #class-journal #admin-main[data-page="expressions"] { padding: 27px 22px 44px; }
-}
+/* #1200 A6·A7: 사이드바·배경·틀 폭은 관리자 공통(admin-design.css)을 따른다. */
 
 .ops-page.expression-review { --ops-ink: #192a3a; --ops-muted: #546477; --ops-line: #dce3e8; --ops-blue: #3259d9; min-width: 0; color: var(--ops-ink); line-height: 1.5; }
 .expression-review .page-intro { display: block; margin: 0 0 16px; }

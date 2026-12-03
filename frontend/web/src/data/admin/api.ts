@@ -102,11 +102,12 @@ export const adminApi = {
   models: (signal?: AbortSignal) =>
     apiFetch<Page<ModelVersion>>('/admin/model-versions', { signal }),
   allModels: async (signal?: AbortSignal) => {
-    const items: ModelVersion[] = []
+    const items: ModelVersion[] = [], approverNames: Record<string, string> = {}
     for (let page = 0; ; page++) {
-      const result = await apiFetch<Page<ModelVersion>>(`/admin/model-versions?page=${page}&size=100`, { signal, cache: 'no-store' })
+      const result = await apiFetch<Page<ModelVersion> & { approverNames?: Record<string, string> }>(`/admin/model-versions?page=${page}&size=100`, { signal, cache: 'no-store' })
       items.push(...result.items)
-      if (items.length >= result.totalElements) return { ...result, items }
+      Object.assign(approverNames, result.approverNames)
+      if (items.length >= result.totalElements) return { ...result, items, approverNames }
       if (!result.items.length) throw new Error('전체 모델 목록을 확인하지 못했습니다. 다시 조회해 주세요.')
     }
   },

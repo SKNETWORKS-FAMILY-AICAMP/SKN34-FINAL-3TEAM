@@ -20,10 +20,11 @@ import { ErrorNotice, Modal } from '../shared/ClassroomParts.tsx'
 import { Badge, Empty, Panel, TableScroll } from './AdminUi.tsx'
 import { WeeklyThemePlanner } from './WeeklyThemePlanner.tsx'
 import { busyProps } from './busyButton.ts'
+import { gradeLabel, gradeRangeLabel } from './adminFormatting.ts'
 
 function missionChoice(m: AdminMission) {
   const v = m.versions.find((x) => x.version === (m.publishedVersion ?? m.currentVersion)) ?? m.versions.at(-1)
-  return { id: m.missionId, title: v?.title ?? m.missionId, type: v?.thinkingType, grades: v ? `초${v.gradeMin}~${v.gradeMax}` : '',
+  return { id: m.missionId, title: v?.title ?? m.missionId, type: v?.thinkingType, grades: v ? gradeRangeLabel(v.gradeMin, v.gradeMax) : '',
     gradeMin: v?.gradeMin, gradeMax: v?.gradeMax, status: m.status }
 }
 
@@ -103,8 +104,10 @@ function ThemeEditor({
     .filter((m) => Array.isArray(m?.versions)).map(missionChoice)
   const unlistedLabel = (id: string) => {
     const c = linkedChoices.find((x) => x.id === id)
-    if (!c) return '연결된 미션 · 미션 관리에서 게시 상태 확인'
-    const why = c.status !== 'PUBLISHED' ? '게시되지 않음' : c.gradeMin != null && c.gradeMax != null && (pickGrade < c.gradeMin || pickGrade > c.gradeMax) ? `초${pickGrade} 학년 범위 밖` : '후보 목록 밖'
+    // 조회 중·실패 때도 상태를 그대로 말한다 (#1200 참고 A11)
+    if (!c) return linkedMissions.isFetching ? '연결된 미션 · 정보 확인 중'
+      : linkedMissions.error ? '연결된 미션 · 정보를 불러오지 못함(미션 관리에서 확인)' : '연결된 미션 · 미션 관리에서 게시 상태 확인'
+    const why = c.status !== 'PUBLISHED' ? '게시되지 않음' : c.gradeMin != null && c.gradeMax != null && (pickGrade < c.gradeMin || pickGrade > c.gradeMax) ? `${gradeLabel(pickGrade)} 범위 밖` : '후보 목록 밖'
     return `${c.title}${c.type ? ` · ${thinkingLabels[c.type]}` : ''}${c.grades ? ` · ${c.grades}` : ''} · ${why}`
   }
   const input = () => ({ grade: fixedSchedule?.grade ?? grade, weekStart: fixedSchedule?.weekStart ?? weekStart,
@@ -189,7 +192,7 @@ function ThemeEditor({
             <p role="note">초{pickGrade} 게시 미션 {missions.data.totalElements}개 중 {choices.length}개만 불러왔습니다. 찾는 미션이 목록에 없으면 미션 관리에서 확인해 주세요.</p>
           )}
           {missions.data && !missions.error && missions.data.complete && !choices.length && (
-            <p role="note">초{pickGrade}에 맞는 게시된 미션이 없어 요일 문제를 고를 수 없습니다. 미션 관리에서 먼저 게시해 주세요.</p>
+            <p role="note">{gradeLabel(pickGrade)}에 맞는 게시된 미션이 없어 요일 문제를 고를 수 없습니다. 미션 관리에서 먼저 게시해 주세요.</p>
           )}
           {THEME_DAYS.map((d) => (
             <label key={d}>
@@ -248,7 +251,7 @@ export function LookItemManager() {
   return (
     <div className="ad-two">
       <Panel title="꾸미기 아이템" action={<button onClick={() => setEditing('new')}>새 아이템</button>}>
-        <p>테마·캐릭터 해금값은 코드 상수(테마 100·캐릭터 150)이며 여기서 바꾸지 않습니다.</p>
+        <p>테마는 100포인트, 캐릭터는 150포인트에 열리며 이 화면에서는 바꿀 수 없습니다.</p>
         <div className="ad-filters"><label>칸 필터
           <select aria-label="아이템 칸 필터" value={slot} onChange={(e) => { setSlot(e.target.value); setPage(0) }}>
             <option value="">전체</option>
