@@ -74,6 +74,9 @@ test('소개 이동과 공책 앞뒤 전환 및 시작 링크 @responsive', asyn
   await expect(page.locator('#learning-example')).toContainText('오늘의 미션')
   await expect(page.locator('.lp-learning .lp-text-link')).toHaveAttribute('href', /student\/login/)
   await expect(page.locator('.lp-parent-story .lp-text-link')).toHaveAttribute('href', /login/)
+  // 공개 첫 화면은 관리자 주소를 링크하지 않는다. 관리자는 /admin/login으로 직접 들어간다.
+  await expect(page.locator('a[href*="/admin"]')).toHaveCount(0)
+  await expect(page.getByText('관리자', { exact: false })).toHaveCount(0)
 })
 
 test('제본선을 따라 글씨가 함께 넘어가고 완료 후 단계를 바꾼다 @responsive', async ({ page }) => {
