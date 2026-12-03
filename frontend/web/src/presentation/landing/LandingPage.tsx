@@ -307,7 +307,7 @@ export function LandingPage() {
     <a className="lp-skip" href="#landing-main">본문으로 건너뛰기</a>
     <header className="lp-header lp-width">
       <Link className="lp-brand" to="/" aria-label="사고뭉치 홈"><img src="/brand-idea-transparent.png" alt="사고뭉치 · 생각을 잇는 배움" /></Link>
-      <nav aria-label="서비스 소개 메뉴"><a href="#about" onClick={event => { event.preventDefault(); document.getElementById('about')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' }) }}>서비스 소개</a><button className="lp-guide-trigger" type="button" aria-haspopup="dialog" onClick={() => setGuideOpen(true)}>이용 안내</button><Link className="lp-admin-entry" to={landingEntryHref('/admin/login')}>관리자 로그인 <ArrowRight size={14} aria-hidden="true" /></Link></nav>
+      <nav aria-label="서비스 소개 메뉴"><a href="#about" onClick={event => { event.preventDefault(); document.getElementById('about')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' }) }}>서비스 소개</a><button className="lp-guide-trigger" type="button" aria-haspopup="dialog" onClick={() => setGuideOpen(true)}>이용 안내</button></nav>
     </header>
     <main id="landing-main">
       <div className="lp-hero-wrap"><section className="lp-hero lp-width" aria-labelledby="landing-title">
