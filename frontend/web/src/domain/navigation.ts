@@ -12,6 +12,9 @@ export function landingLoginEntry(path: string, search: string): LoginPath | nul
   return isLoginPath(path) && new URLSearchParams(search).get('entry') === 'landing' ? path : null
 }
 
+/** 관리자 화면 주소는 관리자 로그인으로 보낸다(#1199 A5, 학부모 로그인으로 보내지 않음). */
+export const isAdminPath = (path: string) => path === '/admin' || path.startsWith('/admin/')
+
 /** 보호자 인증이 필요한 탭에서도 사용자가 고른 가입·관리자 로그인 화면을 유지한다. */
 export const adultLoginPath = (path: string) =>
-  isLoginPath(path) && path !== '/student/login' ? path : '/login'
+  isLoginPath(path) && path !== '/student/login' ? path : isAdminPath(path) ? '/admin/login' : '/login'

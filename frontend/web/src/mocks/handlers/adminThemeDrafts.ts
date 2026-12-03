@@ -1,7 +1,7 @@
 import { http } from 'msw/http'
 import type { AdminMission } from '../../domain/admin/operations.ts'
 import type { ThinkingType } from '../../domain/classroom.ts'
-import { REGEN_TARGETS, regenTargetLabel, themeDraftLabels, themeDraftRequestErrors, THEME_SCENES } from '../../domain/admin/themeDrafts.ts'
+import { REGEN_TARGETS, draftDisplayTitle, regenTargetLabel, themeDraftLabels, themeDraftRequestErrors, THEME_SCENES } from '../../domain/admin/themeDrafts.ts'
 import type { RegenTarget, ThemeDraftRequest, ThemeDraftStatus, ThemeSceneName } from '../../domain/admin/themeDrafts.ts'
 import type { SceneHistory, VersionAnnotation } from '../../domain/admin/sceneVersions.ts'
 import { reviewStageLabels, type ThemeDraftReviewRow } from '../../domain/admin/themeDraftReviews.ts'
@@ -95,7 +95,7 @@ const DEFAULT_INPUT: Record<ThinkingType, string> = { ANALYZE: 'NARRATIVE', EVAL
 function filledInput(body: ThemeDraftRequest): MockThemeDraft['input'] {
   const grade = Number(body.grade.slice(1)), code = STANDARD_BY_BAND[grade <= 4 ? 'G3_4' : 'G5_6']
   return {
-    topic: body.topic?.trim() || '뭉치 역할: 탐정 / 장소: 마을 광장 / 찾는 대상: 사라진 종',
+    topic: body.topic?.trim() || '줄거리: 잃어버린 것 찾기 / 뭉치 역할: 탐정 / 장소: 마을 광장 / 찾는 대상: 사라진 종',
     missions: THINKING_ORDER.map((thinkingType) => body.missions?.find((m) => m.thinkingType === thinkingType)
       ?? { thinkingType, inputType: DEFAULT_INPUT[thinkingType], standardCodes: [code] }),
   }
@@ -210,7 +210,7 @@ function view(d: MockThemeDraft) {
 }
 export function mockPlannerDrafts() {
   return drafts.map(advance).filter(d=>d.status==='READY'&&!d.input.regenerate).map(d=>({
-    draftId:d.draftId,grade:d.grade,title:String((d.draft?.theme as {title?:string})?.title??d.input.topic??'테마 초안'),
+    draftId:d.draftId,grade:d.grade,title:draftDisplayTitle((d.draft?.theme as {title?:string})?.title,d.input.topic),
     generationWeek:d.weekStart,plannedWeek:plannedWeek(d.draftId),
   }))
 }
@@ -358,7 +358,7 @@ export const adminThemeDraftHandlers = [
       const progress=d.status==='DISCARDED'?'discarded':theme?.status==='PUBLISHED'?'published':assigned&&weekLocked(d.grade,assigned)?'closed':
         theme?.status==='REVIEW_REQUIRED'?'ready':d.status==='ADOPTED'?'adopted':d.status==='GENERATING'?'generating':
         d.status==='CHECK_FAILED'?'check_failed':d.status==='FAILED'?'failed':pending?'pair':'review'
-      const title=theme?.title||(d.draft?.theme as {title?:string}|undefined)?.title||d.input.topic||'테마 초안'
+      const title=draftDisplayTitle(theme?.title||(d.draft?.theme as {title?:string}|undefined)?.title,d.input.topic)
       return {draftId:d.draftId,title,thumbnailUrl:theme?theme.introImageUrl??null:image,grade:d.grade,source:d.source,status:d.status,
         stage:progress,weekStart:d.weekStart,appliedWeek,plannedWeek:planned,updatedAt:d.updatedAt,themeId:d.themeId,comparisonScene:pending??null}
     })

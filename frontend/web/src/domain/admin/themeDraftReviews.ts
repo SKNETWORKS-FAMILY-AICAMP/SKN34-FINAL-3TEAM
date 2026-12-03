@@ -7,6 +7,22 @@ export const reviewStageLabels = {
   ready: '게시 대기', published: '게시 완료', discarded: '버림', generating: '생성 중', check_failed: '검사 실패', failed: '생성 실패',
 } as const
 export type ThemeReviewStage = keyof typeof reviewStageLabels
+/**
+ * 초안 상세의 검수 단계. 검수 목록 `stage`(learning `ThemeDraftMapper.xml` reviewStage, state-diagram 3.5.1)와 같은 순서로 골라
+ * 목록과 상세에 같은 이름을 쓴다(#1199 A9). `adoptedStatus`는 채택한 테마 상태, `comparisonPending`은 장면 이력의 비교 대기.
+ */
+export function draftReviewStage(draft: { status: ThemeDraftStatus; weekLocked: boolean }, adoptedStatus: string | null | undefined,
+  comparisonPending: boolean): ThemeReviewStage {
+  if (draft.status === 'DISCARDED') return 'discarded'
+  if (adoptedStatus === 'PUBLISHED') return 'published'
+  if (draft.weekLocked) return 'closed'
+  if (adoptedStatus === 'REVIEW_REQUIRED') return 'ready'
+  if (draft.status === 'ADOPTED') return 'adopted'
+  if (draft.status === 'GENERATING') return 'generating'
+  if (draft.status === 'CHECK_FAILED') return 'check_failed'
+  if (draft.status === 'FAILED') return 'failed'
+  return comparisonPending ? 'pair' : 'review'
+}
 export interface ThemeDraftReviewRow {
   draftId: string; title: string; thumbnailUrl: string | null; grade: ThemeGrade; source: ThemeDraftSource; status: ThemeDraftStatus
   stage: ThemeReviewStage; weekStart: string; appliedWeek: string; plannedWeek: string | null; updatedAt: string
