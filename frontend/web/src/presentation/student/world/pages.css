@@ -1036,6 +1036,10 @@
 #class-journal .cj-app-student .st-community-right h2 { margin: 0; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 26px; }
 #class-journal .cj-app-student .st-community-right .st-scroll { padding: 4px 6px 8px 4px; }
 #class-journal .cj-app-student .st-community-right .st-posts { gap: 18px; }
+/* 오른쪽 글 쪽 넘기기(#1195): 한 쪽 3개, 목록 아래 가운데 */
+#class-journal .cj-app-student .st-pager { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 18px; font-weight: 700; }
+#class-journal .cj-app-student .st-pager .st-button { min-height: 44px; padding: 8px 18px; }
+#class-journal .cj-app-student .st-pager .st-button:disabled { opacity: 0.45; cursor: default; }
 #class-journal .cj-app-student .st-community-right .st-post {
   display: flex;
   flex-direction: column;

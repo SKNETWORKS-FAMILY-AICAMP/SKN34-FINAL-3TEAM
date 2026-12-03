@@ -109,7 +109,8 @@ export const retentionApi = {
     readCommunitySettings(await apiFetch<unknown>('/students/me/community-settings', json({ enabled }, 'PUT'))),
   missionPosts: async (missionId: string, seed: string, signal?: AbortSignal): Promise<CommunityPost[]> =>
     readCommunityPosts(
-      await apiFetch<unknown>(`/missions/${e(missionId)}/community-posts?seed=${e(seed)}&${pageQuery()}`, { signal }),
+      // 한 번에 계약 최대 100개를 받아 화면에서 3개씩 넘긴다(#1195, 예전 기본 20개라 21번째부터는 보이지 않았음)
+      await apiFetch<unknown>(`/missions/${e(missionId)}/community-posts?seed=${e(seed)}&${pageQuery(0, 100)}`, { signal }),
     ),
   myPosts: async (signal?: AbortSignal): Promise<MyCommunityPost[]> =>
     readMyPosts(await apiFetch<unknown>('/students/me/community-posts', { signal })),
