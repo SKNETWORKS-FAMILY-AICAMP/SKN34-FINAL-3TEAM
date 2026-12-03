@@ -1,25 +1,18 @@
 <div align="center">
 
-# 💡 사고뭉치
+# <img src="frontend/web/public/brand-idea-transparent.png" width="300" alt="사고뭉치 · 생각을 잇는 배움">
 
-### 아이의 생각을 기록하고, 그 기록을 학부모가 대화로 분석하는 사고력 학습 플랫폼
+**초등 3–6학년을 위한 AI 사고력 학습 서비스**
 
-**미션을 풀고 → 질문을 받고 → 생각을 보완하고 → 함께 돌아봅니다.**
+학생이 이야기 속 미션에 답하면 AI 캐릭터 뭉치가 그 이유를 되묻습니다.<br/>
+학부모는 “질문을 받고 뭐가 달라졌어?”라고 물어보고, 아이의 첫 답과 보완한 답을 직접 읽을 수 있습니다.
 
-학생의 답변과 되묻기 전후 변화를 기록하고, 학부모에게 근거가 있는 분석 상담과 주간 리포트를 제공합니다.
+**[서비스 체험하기](https://www.sagomungchi.co.kr/) · [최종 발표 자료 (PDF)][slides] · [학습 그림책 예시 (PDF)](frontend/web/public/demo/memory-book-sample.pdf)**
 
-| 분야 | 기술 |
-|:---:|---|
-| **Frontend** | ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black) ![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white) ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white) |
-| **Backend** | ![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.5-6DB33F?logo=springboot&logoColor=white) ![Kotlin](https://img.shields.io/badge/Kotlin-2.2-7F52FF?logo=kotlin&logoColor=white) ![Java](https://img.shields.io/badge/Java-21-ED8B00) ![FastAPI](https://img.shields.io/badge/FastAPI-Python_3.12-009688?logo=fastapi&logoColor=white) |
-| **AI / ML** | ![LangGraph](https://img.shields.io/badge/LangGraph-Analysis_Agent-1C3C3C?logo=langgraph&logoColor=white) ![PyTorch](https://img.shields.io/badge/PyTorch-M2_Scoring-EE4C2C?logo=pytorch&logoColor=white) |
-| **DB / 메시징** | ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white) ![Redis](https://img.shields.io/badge/Redis-8-DC382D?logo=redis&logoColor=white) ![RabbitMQ](https://img.shields.io/badge/RabbitMQ-4-FF6600?logo=rabbitmq&logoColor=white) |
-| **인프라 / CI·CD** | ![Kubernetes](https://img.shields.io/badge/Kubernetes-AWS_EKS-326CE5?logo=kubernetes&logoColor=white) ![Helm](https://img.shields.io/badge/Helm-Deployment-0F1689?logo=helm&logoColor=white) ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-CI%2FCD-2088FF?logo=githubactions&logoColor=white) |
-
-**SK Networks Family AI Camp 34기 · 최종 프로젝트 · 3팀**<br/>
+SK Networks Family AI Camp 34기 · 최종 프로젝트 · 3팀<br/>
 김태윤 · 김동섭 · 김재현 · 최인영 · 최성욱 · 황수빈
 
-[서비스 화면](#experience) · [시스템 구조](#architecture) · [AI 평가 결과](#models) · [빠른 실행](#getting-started) · [설계 문서](#design-docs) · [서비스 열기](https://www.sagomungchi.co.kr/) · [발표 자료 (PDF)][slides]
+[서비스 화면](#experience) · [기술 스택](#tech-stack) · [시스템 구조](#architecture) · [AI 평가 결과](#models) · [빠른 실행](#getting-started) · [설계 문서](#design-docs)
 
 </div>
 
@@ -35,7 +28,7 @@
 6. [데이터와 AI 모델 검증](#models)
 7. [결과의 근거 확인과 학생 데이터 보호](#trust)
 8. [실행 방법과 배포 환경](#getting-started)
-9. [개발 성과와 개선 과제](#results)
+9. [문제 해결과 검증](#results)
 10. [팀원과 프로젝트 문서](#team-docs)
 
 ---
@@ -68,15 +61,14 @@
 
 [기능 명세](docs/design/functional-spec.md) · [기획 결정·모델 평가 해석](docs/report/planning.md)
 
-### 1.3 2026-11-06 결정 기능
+<a id="13-2026-11-06-결정-기능"></a>
+### 1.3 학생과 학부모의 한 주
 
-리텐션과 리포트 개편 기능입니다. 모두 구현했습니다.
-
-- **주간 테마:** 학년(초3·초4·초5·초6)별 주 1테마, 그 주 처음 '오늘 단서 찾기' 때 시작 이야기(#589), 월~금 KST 0시마다 1문제 누적 공개(다섯 생각 유형)·토요일까지 풀기, 토요일 되돌아보기·다시 풀기, 일요일 닫힘(프리미엄은 토요일과 같이 이용)·정답 즉시 엔딩(2026-11-10 개정 #483). 포인트는 당일 풀이·개근·주간 완주(core #485·learning #484·web #487 반영)
-- **커뮤니티:** 학생이 공개 설정(기본 끔, 보호자 선택 동의)을 켜면 미션을 처음 마무리한 답을 공유하고, 같은 미션을 마무리한 학생만 정해진 반응 4종으로 의견을 남김. 순위·인기순 없음
-- **포인트·꾸미기:** 판정 결과와 무관하게 참여로만 적립, 포인트 조회와 테마·캐릭터·캐릭터 아이템 해금·착용
-- **일일 리포트:** 매일 자정(다음 날 00:00) 그날 기록을 템플릿으로 정리(LLM 미호출, 무료 포함), 주간 리포트는 유지하고 테마 요약 추가. 일일 리포트 대화는 프리미엄
-- **무료 범위:** 주간 테마 문제 주 5개(공개된 만큼, 하루 상한 없음, 2026-11-10 개정), 생각 유형별 미션 고르기(추가 문제)와 일요일 테마는 프리미엄
+- **주간 테마:** 학생이 ‘오늘 단서 찾기’를 열면 학년별 이야기가 시작됩니다. 월요일부터 금요일까지 매일 한 문제가 열리고, 토요일에는 놓친 문제를 풀거나 이전 답을 돌아볼 수 있습니다.
+- **커뮤니티:** 보호자의 선택 동의 후 학생이 공유를 켜면, 같은 미션을 마친 친구끼리 처음 완성한 답을 읽고 네 가지 반응을 남길 수 있습니다.
+- **포인트·꾸미기:** 오늘의 문제에 참여하거나 한 주를 완주해 모은 포인트로 테마와 캐릭터 아이템을 열고 착용합니다.
+- **일일·주간 리포트:** 학부모는 다음 날 자정에 정리된 일일 기록을 읽고, 주간 리포트에서 한 주의 테마와 답변 변화를 함께 살펴봅니다.
+- **이용 범위:** 주간 테마 다섯 문제와 일일 리포트는 무료입니다. 프리미엄에서는 생각 유형별 추가 미션, 일요일 테마, 일일 리포트에 대해 질문하는 기능을 이용할 수 있습니다.
 
 [결정 기록](docs/report/planning.md#3-서비스-기획-방향-리텐션일일-리포트-2026-11-06-p20p25) · [기능 명세 1.4 정책](docs/design/functional-spec.md#14-확정-정책)
 
@@ -117,7 +109,7 @@ flowchart LR
 
 </details>
 
-세 화면은 2026-11-06 기준 개발용 MSW 합성 데이터로 촬영했습니다. 화면 속 이름·학습 건수·운영 지표는 실제 사용자 자료나 성능 측정값이 아닙니다. [화면 구현·시연 안내](docs/report/frontend.md)
+학생·학부모·관리자 화면은 2026년 11월 6일 시연용 데이터(MSW)로 촬영했습니다. [화면 구현·시연 안내](docs/report/frontend.md)
 
 ### 2.2 기록이 답변의 근거가 되는 예시
 
@@ -131,6 +123,14 @@ flowchart LR
 
 <a id="tech-stack"></a>
 ## 3. 기술 스택과 선정 이유
+
+| 분야 | 기술 |
+|:---:|---|
+| **Frontend** | ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black) ![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white) ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white) |
+| **Backend** | ![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.5-6DB33F?logo=springboot&logoColor=white) ![Kotlin](https://img.shields.io/badge/Kotlin-2.2-7F52FF?logo=kotlin&logoColor=white) ![Java](https://img.shields.io/badge/Java-21-ED8B00) ![FastAPI](https://img.shields.io/badge/FastAPI-Python_3.12-009688?logo=fastapi&logoColor=white) |
+| **AI / ML** | ![LangGraph](https://img.shields.io/badge/LangGraph-Analysis_Agent-1C3C3C?logo=langgraph&logoColor=white) ![PyTorch](https://img.shields.io/badge/PyTorch-M2_Scoring-EE4C2C?logo=pytorch&logoColor=white) |
+| **DB / 메시징** | ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white) ![Redis](https://img.shields.io/badge/Redis-8-DC382D?logo=redis&logoColor=white) ![RabbitMQ](https://img.shields.io/badge/RabbitMQ-4-FF6600?logo=rabbitmq&logoColor=white) |
+| **인프라 / CI·CD** | ![Kubernetes](https://img.shields.io/badge/Kubernetes-AWS_EKS-326CE5?logo=kubernetes&logoColor=white) ![Helm](https://img.shields.io/badge/Helm-Deployment-0F1689?logo=helm&logoColor=white) ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-CI%2FCD-2088FF?logo=githubactions&logoColor=white) |
 
 | 영역 | 사용 기술 | 역할·선정 이유 |
 |---|---|---|
@@ -299,7 +299,7 @@ flowchart LR
 - 리포트 내용은 자녀의 이용권에 따릅니다. 연결된 보호자는 법정대리인 동의서 1.2에 동의한 뒤 자녀의 답변과 돌아보기 원문을 열람합니다.
 - 보호자 웹에서는 리포트의 **기록에 물어보기**로 해당 기록에 대해 대화합니다. 표시 설정 API는 AI의 변경안을 사용자가 확인하면 core에 저장하며, 수치 계산식과 열람 권한은 별도로 관리합니다.
 - 발행 실패 격리·재시도, 중복 소비 방지, 완료 이벤트 유실 복구, 관리자 재처리로 작업을 추적합니다. 재처리는 원작업과 새 작업의 관계를 남깁니다.
-- 같은 경로로 매일 자정(다음 날 00:00) 그날 기록 일일 리포트를 만들고(LLM 미호출), 주간 리포트에는 테마 요약을 더합니다([1.3](#13-2026-11-06-결정-기능)).
+- 같은 경로로 매일 자정(다음 날 00:00) 그날 기록 일일 리포트를 만들고(LLM 미호출), 주간 리포트에는 테마 요약을 더합니다. [학생과 학부모의 한 주](#13-학생과-학부모의-한-주)
 - 프리미엄 주간 리포트에는 SageMaker에서 실행하는 Gemma가 한 주의 기록, 저녁 질문, 대표 답변 설명을 작성합니다. [설명 모델 학습·서빙](ml/sllm/README.md)
 
 [리포트 생성·설정·복구](docs/report/report.md) · [이벤트 계약](contracts/events)
@@ -520,7 +520,7 @@ npm run dev
 | **로컬 개발** | Docker Compose + Vite, 선택 MinIO | 서비스 통합·기능별 재현 |
 | **로컬 Kubernetes** | kind·Calico·Ingress·Helm·Argo CD | GitOps 동기화·네트워크 정책·관측 구성 |
 | **AWS 데모** | CloudFront·ALB·EKS, RDS·S3, ECR·Secrets Manager | 백엔드는 ECR 이미지 digest PR 승인·병합 후 prod Argo CD 동기화. 웹은 S3 게시·CloudFront 캐시 갱신 |
-| **관측·확장** | 서비스·큐·DB 지표, 감사·이벤트·LLM 사용량, HPA·Karpenter | core·learning·ai HPA 반영. 부하에 따른 HPA·Karpenter 노드 확장·축소 실측 완료([infra 9.14](docs/report/infra.md#914-aws-데모-부하-시험-2차-hpakarpenter-확장축소-384-2026-11-18)), scoring·worker 확장은 후속 검증 |
+| **관측·확장** | 서비스·큐·DB 지표, 감사·이벤트·LLM 사용량, HPA·Karpenter | AWS 데모에서 core·learning·ai의 Pod 수와 클러스터 노드 수가 부하에 따라 변하는 과정을 기록했습니다. [자동 확장 측정 기록](docs/report/infra.md#914-aws-데모-부하-시험-2차-hpakarpenter-확장축소-384-2026-11-18) |
 
 ```text
 feature 브랜치 → develop 통합·CI → main 배포 기준
@@ -528,12 +528,12 @@ feature 브랜치 → develop 통합·CI → main 배포 기준
   → 담당자 PR 생성 → 다른 코드 소유자 승인·병합 → prod Argo CD 동기화 → 배포 후 경로 확인 → PR 댓글 기록
 ```
 
-AWS 데모의 정규 배포는 **digest PR 승인·병합 뒤 Argo CD 동기화**를 사용합니다. 비상 배포는 승인을 거쳐 `helm-emergency`로 실행합니다. 실패 시 자동 롤백했다고 간주하지 않으며, 배포 이력과 준비된 복귀 절차를 따릅니다. [운영 클러스터 구성](docs/design/architecture.md#42-운영-클러스터-eks) · [배포 절차](infrastructure/cd/README.md)
+AWS 데모의 정규 배포는 **digest PR 승인·병합 뒤 Argo CD 동기화**를 사용합니다. 비상 배포는 승인을 거쳐 `helm-emergency`로 실행하며, 이전 버전으로 복귀할 때는 배포 이력에서 대상 버전을 확인합니다. [운영 클러스터 구성](docs/design/architecture.md#42-운영-클러스터-eks) · [배포 절차](infrastructure/cd/README.md)
 
 [로컬 kind](infrastructure/kind/README.md) · [AWS 구축·운영](docs/report/infra.md#4-aws-데모-구성-185) · [배포 승인·복귀](docs/report/infra.md#7-cd-배포-승인이력롤백-186) · [릴리스 워크플로](.github/workflows/cd-release.yml)
 
 <a id="results"></a>
-## 9. 개발 성과와 개선 과제
+## 9. 문제 해결과 검증
 
 ### 9.1 대표 문제 해결
 
@@ -556,13 +556,10 @@ AWS 데모의 정규 배포는 **digest PR 승인·병합 뒤 Argo CD 동기화*
 
 12월 1–2일에는 AWS 데모 릴리스(`bd1c6155`)를 기준으로 학생·학부모·관리자 시나리오를 점검했습니다. 시나리오별 결과와 재시험 항목은 서비스 테스트 보고서에 정리했습니다. [서비스 테스트 계획 및 결과 v1.0.0][service-test] · [Compose E2E 시험 범위](docs/report/testing-ci.md) · [CI 워크플로](.github/workflows)
 
-### 9.3 AWS 데모 부하 시험
+<a id="93-aws-데모-부하-시험"></a>
+<a id="94-남은-과제"></a>
 
-AWS 데모 부하 시험에서 학습 기록과 되묻기를 조회하는 두 쿼리에 DB 부하가 집중되는 것을 확인해 인덱스를 추가했습니다. LLM 응답 지연을 모사한 같은 k6 시나리오로 다시 측정해 비교한 네 부하 단계 모두에서 API 응답 시간(p95)과 RDS CPU 최대 사용률이 낮아진 것을 확인했습니다. [1차 시험](docs/report/infra.md#9-aws-데모-부하-시험-1차-361) · [2차 병목 분석](docs/report/infra.md#914-aws-데모-부하-시험-2차-hpakarpenter-확장축소-384-2026-11-18) · [3차 인덱스 적용 전후 비교](docs/report/infra.md#939-aws-데모-부하-시험-3차-learning-인덱스-뒤-재측정-1140-2026-12-01)
-
-### 9.4 남은 과제
-
-학년별 판정 평가 표본과 공개 미션을 늘리는 작업, 실제 LLM 동시 요청과 장시간 부하 검증을 후속 과제로 두고 있습니다. [프로젝트 이슈](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-3TEAM/issues)
+[AWS 부하 시험과 인덱스 적용 전후 측정](docs/report/infra.md#939-aws-데모-부하-시험-3차-learning-인덱스-뒤-재측정-1140-2026-12-01) · [프로젝트 이슈](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-3TEAM/issues)
 
 <a id="team-docs"></a>
 ## 10. 팀원과 프로젝트 문서
