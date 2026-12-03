@@ -849,7 +849,7 @@ for (const kind of ['FREE', 'DAILY', 'INVALID'] as const) test(`#481: ${kind} �
   else await expect(area.getByRole('note')).toContainText('확인하지 못했습니다.')
 })
 
-// #998 무료·프리미엄 비교표: 상품은 공개 API GET /products, 비교표는 이용권·결제의 #plan-compare 하나뿐이다.
+// #998 무료·프리미엄 비교: 상품은 공개 API GET /products, 이용권 변경 카드는 #plan-compare 한 곳에서 연다.
 const compareProducts = [
   { id: 'free', code: 'FREE', name: '무료', price: 0, billingCycle: 'NONE', childLimit: 1, active: true, features: { memoryBook: false, sundayTheme: false, extraMissions: false }, limits: { dailyConversations: 0, dailyMemoryBooks: 3 } },
   { id: 'premium', code: 'PREMIUM', name: '프리미엄', price: 14900, billingCycle: 'MONTHLY', childLimit: 1, active: true, features: { memoryBook: true, sundayTheme: true, extraMissions: true }, limits: { dailyConversations: 30, dailyMemoryBooks: 3 } },
@@ -862,28 +862,44 @@ async function billingServer(context: BrowserContext) {
 const compareHref = `/parent/billing?childId=${childId}#plan-compare`
 async function expectComparison(page: Page) {
   const compare = page.locator('section#plan-compare')
+  const heading = compare.getByRole('heading', { name: '이용권 변경', exact: true })
+  const free = compare.getByRole('region', { name: '무료 이용권', exact: true })
+  const premium = compare.getByRole('region', { name: '프리미엄 이용권', exact: true })
   await expect(compare).toHaveCount(1)
-  await expect(compare.getByRole('heading', { name: '무료·프리미엄 비교', exact: true })).toBeVisible()
+  await expect(heading).toBeVisible()
+  await expect(compare.getByRole('region')).toHaveCount(2)
+  await expect(free).toBeVisible()
+  await expect(premium).toBeVisible()
+  await expect(compare.getByRole('table')).toHaveCount(0)
   await expect(compare).toBeInViewport()
-  // 붙어 있는 위쪽 머리글이 비교표 제목을 가리지 않는다.
+  // 붙어 있는 위쪽 머리글이 이용권 변경 제목을 가리지 않는다.
   await expect.poll(async () => {
-    const heading = await compare.getByRole('heading').boundingBox(), bar = await page.locator('.ws-parent-topbar').boundingBox()
-    return !!heading && !!bar && heading.y >= bar.y + bar.height
+    const title = await heading.boundingBox(), bar = await page.locator('.ws-parent-topbar').boundingBox()
+    return !!title && !!bar && title.y >= bar.y + bar.height
   }).toBe(true)
-  const rows = compare.getByRole('row')
-  await expect(rows.filter({ hasText: '대표 답변 설명' })).toHaveCount(1)
-  await expect(rows.filter({ hasText: '추억 그림책' })).toContainText('한 주를 엮은 그림책')
-  await expect(rows.filter({ hasText: '추억 그림책' })).toContainText('전체 보기 + 발급 하루 3권')
-  await expect(rows.filter({ hasText: '추억 그림책' })).toContainText('표지만 · 최근 4주')
-  await expect(rows.filter({ hasText: '기록에 물어보기' })).toContainText('하루 30회')
-  await expect(rows.filter({ hasText: '주간 테마' })).toContainText('월~일')
-  await expect(compare).toContainText('월 14,900원')
+  const freeRows = free.getByRole('listitem'), premiumRows = premium.getByRole('listitem')
+  await expect(freeRows.filter({ hasText: '대표 답변 설명' })).toHaveCount(1)
+  await expect(freeRows.filter({ hasText: '대표 답변 설명' })).toHaveAttribute('data-availability', 'unavailable')
+  await expect(freeRows.filter({ hasText: '대표 답변 설명' })).toHaveAttribute('aria-label', '대표 답변 설명: 미포함')
+  await expect(premiumRows.filter({ hasText: '대표 답변 설명' })).toHaveCount(1)
+  await expect(premiumRows.filter({ hasText: '대표 답변 설명' })).not.toContainText('미포함')
+  await expect(freeRows.filter({ hasText: '추억 그림책' })).toContainText('표지만 · 최근 4주')
+  await expect(premiumRows.filter({ hasText: '추억 그림책' })).toContainText(`전체 보기 + 발급 하루 ${compareProducts[1].limits.dailyMemoryBooks}권`)
+  await expect(freeRows.filter({ hasText: '기록에 물어보기' })).toHaveAttribute('data-availability', 'unavailable')
+  await expect(freeRows.filter({ hasText: '기록에 물어보기' })).toHaveAttribute('aria-label', '기록에 물어보기: 미포함')
+  await expect(premiumRows.filter({ hasText: '기록에 물어보기' })).toContainText(`하루 ${compareProducts[1].limits.dailyConversations}회`)
+  await expect(freeRows.filter({ hasText: '주간 테마' })).toContainText('월~토')
+  await expect(premiumRows.filter({ hasText: '주간 테마' })).toContainText('월~일')
+  await expect(free.locator('.premium-price')).toContainText(`${compareProducts[0].price.toLocaleString('ko-KR')}원`)
+  await expect(premium.locator('.premium-price')).toContainText(`${compareProducts[1].price.toLocaleString('ko-KR')}원`)
+  await expect(premium.locator('.premium-price')).toContainText('/ 1개월')
+  await expect(compare.getByRole('link', { name: '예시 그림책 보기(PDF)', exact: false })).toBeVisible()
   await expect(page.getByText(/AI 관찰|생각 노트/)).toHaveCount(0)
   expect(await compare.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 }
 
-test('#998: 무료 주간 리포트는 프리미엄 칸 제목·한 줄 설명만 보이고 이용권·결제 비교표로 간다', async ({ page, context }) => {
+test('#998: 무료 주간 리포트는 프리미엄 칸 제목·한 줄 설명만 보이고 이용권 변경 카드로 간다', async ({ page, context }) => {
   const { report, entitlement, calls } = await parentServer(context, 'WEEKLY', true)
   Object.assign(entitlement, { status: 'FREE', conversationEnabled: false, narrativeEnabled: false })
   report.explanations = null as never
@@ -926,7 +942,7 @@ for (const kind of ['PREMIUM', 'DAILY'] as const) test(`#998: ${kind} 리포트�
   }
 })
 
-test('#998: 이용권·결제 #plan-compare 주소로 들어오면 비교표 위치를 연다', async ({ page, context }) => {
+test('#998: 이용권·결제 #plan-compare 주소로 들어오면 이용권 변경 카드를 연다', async ({ page, context }) => {
   await parentServer(context)
   await billingServer(context)
   for (const width of [1440, 768, 390]) {

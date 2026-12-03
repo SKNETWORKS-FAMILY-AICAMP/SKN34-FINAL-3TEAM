@@ -49,7 +49,7 @@ for (const premium of [false, true]) for (const route of ['support', 'billing'])
     await page.getByText('결제수단·자동 갱신 관리', { exact: true }).click()
     await expect(page.getByRole('button', { name: '결제수단 변경', exact: true })).toBeDisabled()
     // 동의 철회 후에도 기존 구독 해지는 서버가 허용하는 회복 경로다.
-    await expect(page.getByRole('button', { name: '무료 플랜으로 전환', exact: true })).toBeEnabled()
+    await expect(page.getByRole('button', { name: '자동 갱신 해지', exact: true })).toBeEnabled()
   }
   await page.evaluate(() => { for (let i = 0; i < 10; i++) dispatchEvent(new Event('sagomungchi:consent-required')) })
   await page.waitForTimeout(400)
