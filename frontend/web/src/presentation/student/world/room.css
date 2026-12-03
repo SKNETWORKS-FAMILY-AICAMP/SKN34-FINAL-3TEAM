@@ -217,7 +217,7 @@
 #class-journal .cj-app-student .st-room-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: flex-start; /* 제목은 늘 줄 맨 위(다른 페이지 .st-page-head와 같게, #1195) */
   justify-content: space-between;
   gap: 12px 16px;
 }
@@ -805,8 +805,10 @@
 }
 
 /* ── 걷기·갈 곳 메뉴 (사용자 결정 2026-11-16): 안내 한 줄, 발판에 서면 말풍선 ── */
-/* 걷기 안내는 오른쪽 아래, 내 기록 칩(.st-room-chips, bottom 18px) 바로 위(#1093: 위에 두면 옷장 팻말과 겹쳤다) */
+/* 걷기 안내는 오른쪽 아래, 내 기록 칩(.st-room-chips, bottom 18px) 바로 위(#1093: 위에 두면 옷장 팻말과 겹쳤다).
+   꾸밈 글이라 누르면 아래 바닥이 눌리고 걷기도 막지 않는다(#1195: 낮은 창에서 문 앞 바닥을 덮어 뭉치가 문까지 못 갔다) */
 #class-journal .cj-app-student .st-room-hint {
+  pointer-events: none;
   position: absolute;
   right: 20px;
   bottom: 74px;

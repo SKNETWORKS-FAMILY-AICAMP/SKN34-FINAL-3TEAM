@@ -634,7 +634,7 @@ test('가로 모바일 844×390에서 설명창 내부를 스크롤하여 다음
 
 for (const viewport of [
   { width: 1440, height: 900 }, { width: 1024, height: 768 },
-  { width: 390, height: 844 }, { width: 1920, height: 1080 },
+  { width: 390, height: 844 }, { width: 320, height: 640 }, { width: 1920, height: 1080 },
 ]) {
   test(`33개 안내 대상의 보이는 자식이 강조 영역 밖으로 잘리지 않는다 ${viewport.width} @overflow-audit`, async ({ page }, info) => {
     test.setTimeout(180_000)
@@ -715,14 +715,17 @@ for (const viewport of [
         })
         const intersects = (a: { left: number; top: number; right: number; bottom: number }, b: typeof a) =>
           Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
-        return { target: describe(selected), targetBounds: box.toJSON(), overflow, blockedControls, maskedControls,
+        // 단추 없는 대상(제목 등)도 가운데가 다른 요소(좁은 화면 하단 메뉴 줄 등)에 깔리면 안 됨(#1195)
+        const centerHit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+        const targetHidden = centerHit && selected.contains(centerHit) ? null : (centerHit ? describe(centerHit) : { tag: 'none' })
+        return { target: describe(selected), targetBounds: box.toJSON(), overflow, blockedControls, maskedControls, targetHidden,
           viewport: { innerWidth, clientWidth: document.documentElement.clientWidth, clientHeight: document.documentElement.clientHeight },
           outsideViewport: box.left < -1 || box.top < -1 || box.right > document.documentElement.clientWidth + 1 || box.bottom > document.documentElement.clientHeight + 1,
           cardOverlapsTarget: card ? intersects(card, box) : false }
       })
       const filename = `audit-${viewport.width}-${String(index + 1).padStart(2, '0')}-${step.id}.png`
       await page.screenshot({ path: info.outputPath(filename), fullPage: false })
-      if (issue.overflow.some(item => item.hiddenPoints.length) || issue.blockedControls.length || issue.maskedControls.length || issue.outsideViewport || issue.cardOverlapsTarget)
+      if (issue.overflow.some(item => item.hiddenPoints.length) || issue.blockedControls.length || issue.maskedControls.length || issue.targetHidden || issue.outsideViewport || issue.cardOverlapsTarget)
         findings.push({ step: step.id, title: step.title, screenshot: filename, ...issue })
       if (index < spotlightSteps.length - 1) {
         await next(page).scrollIntoViewIfNeeded()

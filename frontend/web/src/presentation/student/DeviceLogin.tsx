@@ -13,7 +13,7 @@ import {
 } from '../../domain/studentDevice.ts'
 import type { DeviceLoginState, StudentProfile } from '../../domain/studentDevice.ts'
 import { useSession } from '../auth/sessionContext.ts'
-import { ErrorNotice } from '../shared/ClassroomParts.tsx'
+import { Brand, ErrorNotice } from '../shared/ClassroomParts.tsx'
 import { PinPad } from './PinPad.tsx'
 import { Companion } from './world/Companion.tsx'
 import '../classroom.css'
@@ -55,6 +55,8 @@ export function DeviceLogin() {
       <ThemeFrame>
       <div className="device-login">
         <div className="sl-top">
+          {/* 로그인 전이라 로고는 메인 페이지(/)로(#1195 3번, 학부모 로그인과 같은 로고) */}
+          <Brand />
           {(DemoStudentEntry || isDemo) && (
             <div className="sl-demo">
               {DemoStudentEntry && <Suspense fallback={null}><DemoStudentEntry /></Suspense>}

@@ -1,5 +1,6 @@
-/* 학생 홈(#589·#648, #1110 v3 게임 홈 "이번 주 사건"): 왼쪽 글 칸(사건 → 제목 → 질문 → 시작 이야기 → 모은 단서 → 주 단추) + 오른쪽 섬.
-   1440×900에서 스크롤 없이 보이게 섬 크기와 시작 이야기 카드 높이를 창 높이에 맞춘다(카드는 왼쪽 열에 남는 자리를 채움) */
+/* 학생 홈(#589·#648, #1110 v3 게임 홈 "이번 주 사건", #1195 배치): 왼쪽 글 칸(사건 → 제목 → 질문 → 시작 이야기 → 모은 단서·안 푼 문제)
+   + 오른쪽 섬과 그 밑 큰 단추 묶음. 두 칸 위쪽을 맞추고(예전 세로 가운데 정렬은 섬이 아래로 처졌음), PC는 홈 높이를 창에 맞춰 스크롤 없이 한 화면.
+   시작 이야기 카드는 왼쪽 열에 남는 높이를 채우고, 섬 폭은 남는 높이에서 단추 묶음 높이를 뺀 만큼(사용자 결정 2026-12-03) */
 #class-journal .st-world .sh-home {
   display: flex;
   flex-direction: column;
@@ -8,7 +9,7 @@
 #class-journal .st-world .sh-hero {
   display: flex;
   gap: 28px;
-  align-items: center;
+  align-items: stretch;
 }
 #class-journal .st-world .sh-left {
   flex: 1;
@@ -46,7 +47,6 @@
   width: 100%;
   flex: 1 1 0;
   min-height: 80px;
-  max-height: 200px;
   margin: 2px 0 5px;
   padding: 0;
   overflow: hidden;
@@ -56,11 +56,9 @@
   box-shadow: 0 5px 0 var(--st-line);
   cursor: pointer;
 }
-/* 카드 높이 = 왼쪽 열에 남는 자리(80~200px). 왼쪽 열을 창 높이에서 머리·메뉴·여백(227px, 1440×900에서 잰 값)을 뺀 높이로 두고
-   카드만 늘어나 채운다. 글이 더 많은 날(지난 문제 단추·토요일 등)은 카드가 낮아지고, 그래도 넘치면 열이 글만큼 커진다(min-content).
-   1440×900 한 화면은 studentHome.spec.ts 홈 상태마다 시험이 지킨다 */
-#class-journal .st-world .sh-left:has(.sh-intro) { height: calc(100dvh - 227px); min-height: min-content; }
-#class-journal .st-world .sh-intro img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; }
+/* 그림은 자르지 않고 칸 안에 통째로(contain), 남는 양옆(또는 위아래)은 같은 그림을 크게 흐리게 깐다(#1195 "그림이 다 보였으면") */
+#class-journal .st-world .sh-intro-blur { position: absolute; inset: -24px; width: calc(100% + 48px); height: calc(100% + 48px); object-fit: cover; filter: blur(18px) brightness(0.9); }
+#class-journal .st-world .sh-intro-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 #class-journal .st-world .sh-intro-go {
   position: absolute;
   left: 14px;
@@ -153,8 +151,12 @@
   font-size: 15px;
   color: var(--st-ink);
 }
-#class-journal .st-world .sh-clue-bonus { margin: -4px 0 0; font-size: 15px; color: var(--st-sub); }
+#class-journal .st-world .sh-clue-bonus { margin: 0; font-size: 15px; color: var(--st-sub); }
 #class-journal .st-world .sh-clue-bonus b { color: var(--st-ink); font-weight: 800; }
+/* 단서 칸 아래 줄: 왼쪽 단서 문장·개근, 오른쪽 "아직 안 푼 문제". 자리가 모자라면 카드가 아래로 내려감 */
+#class-journal .st-world .sh-clue-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+#class-journal .st-world .sh-clue-texts { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+#class-journal .st-world .sh-clue-foot .sh-missed { flex: 0 1 300px; align-self: auto; margin-bottom: 5px; }
 #class-journal .st-world .sh-cta-row {
   display: flex;
   flex-direction: column;
@@ -220,20 +222,30 @@
   cursor: pointer;
 }
 
-/* 우리 집 장면(#1110 v3): 틀 = 그림 비율 5:4(그림을 자르지 않음). 폭 = min(너비 52%, (창 높이 − 위쪽 여백·메뉴) × 1.25). 위치 값(homeScene.ts)은 그림 기준 그대로 */
+/* 우리 집 장면(#1110 v3): 틀 = 그림 비율 5:4(그림을 자르지 않음). 위치 값(homeScene.ts)은 그림 기준 그대로.
+   오른쪽 칸 = 섬 + 그 밑 큰 단추 묶음(.sh-actions, 칸 아래 끝에 붙음). PC 섬 폭(--sh-scene-w) = (홈 높이 − 단추 묶음 높이 − 사이 16px·섬 아랫단 8px) × 5/4,
+   최대 창 폭 46%, 최소 360px(아주 낮은 창은 섬을 더 줄이지 않고 홈이 조금 내려감). 홈 높이 = 창 높이 − 227px(머리·메뉴·바깥 여백, 1440×900에서 잰 값).
+   단추 묶음 높이 --sh-act는 StudentHome이 그린 뒤 잰다 */
 #class-journal .st-world .sh-scene-col {
   flex: none;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 10px;
+  gap: 16px;
+}
+#class-journal .st-world .sh-actions { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
+#class-journal .st-world .sh-actions .sh-cta-row { margin-top: 0; }
+@media (min-width: 901px) {
+  #class-journal .st-world .sh-hero {
+    --sh-h: calc(calc(100 * 1dvh / var(--st-z, 1)) - 227px);
+    --sh-scene-w: max(360px, min(calc(46 * 1vw / var(--st-z, 1)), calc((var(--sh-h) - var(--sh-act, 150px) - 24px) * 1.25)));
+    min-height: var(--sh-h);
+  }
+  #class-journal .st-world .sh-scene-col { width: var(--sh-scene-w); }
 }
 #class-journal .st-world .sh-scene {
   position: relative;
-  width: min(52vw, calc((100dvh - 300px) * 1.25));
-  max-width: 100%;
+  width: 100%;
   aspect-ratio: 5 / 4;
-  margin-bottom: 8px;
   border: 3px solid var(--st-line);
   border-radius: 28px;
   box-shadow: 0 8px 0 var(--st-line);
@@ -396,11 +408,11 @@
   #class-journal .st-world .sh-bubble { animation: none; }
   #class-journal .st-world :is(.sh-clue, .sh-intro, .sh-missed, .sh-scene-points):active { transform: none; }
 }
+/* 좁은 화면: 한 줄로 쌓되 큰 단추 묶음은 섬보다 위(글 → 단추 → 섬, 예전 순서와 같게). 시작 이야기 카드는 생성 그림 비율(16:9) 그대로 */
 @media (max-width: 900px) {
-  #class-journal .st-world .sh-hero { flex-direction: column; align-items: stretch; }
-  #class-journal .st-world .sh-scene { width: 100%; }
-  #class-journal .st-world .sh-left:has(.sh-intro) { height: auto; }
-  #class-journal .st-world .sh-intro { flex: none; height: 160px; max-height: none; }
+  #class-journal .st-world .sh-hero { flex-direction: column; }
+  #class-journal .st-world .sh-actions { order: -1; margin-top: 0; }
+  #class-journal .st-world .sh-intro { flex: none; aspect-ratio: 16 / 9; }
 }
 @media (max-width: 640px) {
   #class-journal .st-world .sh-clue-row { gap: 6px; }
@@ -415,7 +427,7 @@
 #class-journal .st-world .sh-note-row .sh-links { margin-left: auto; justify-content: flex-end; gap: 0 14px; }
 #class-journal .st-world .sh-note-row .sh-links button { min-height: 32px; }
 /* 창 높이 900 미만 PC(1280×800 등): 카드를 180px 아래로 줄이지 않는다. 대신 홈이 조금 스크롤될 수 있다(사용자 결정 2026-11-29,
-   1440×900 한 화면은 위 남는 자리 규칙 그대로) */
+   #1195 배치 뒤에도 그대로 — 단추 묶음이 섬 밑으로 가 왼쪽 열이 넉넉해져 1280×720까지는 180px 위) */
 @media (min-width: 901px) and (max-height: 899px) {
   #class-journal .st-world .sh-intro { min-height: 180px; }
 }
