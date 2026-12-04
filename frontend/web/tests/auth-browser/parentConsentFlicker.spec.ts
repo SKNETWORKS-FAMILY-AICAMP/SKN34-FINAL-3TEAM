@@ -1,4 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
+import { parentTourSeenState } from '../support/parentTour.ts'
+
+test.use({ storageState: parentTourSeenState('http://127.0.0.1:5279', 'synthetic') })
 
 async function server(page: Page, premium: boolean, consented = false) {
   const state = { consented, calls: [] as string[] }

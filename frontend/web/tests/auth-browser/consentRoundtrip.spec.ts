@@ -1,7 +1,10 @@
 import { test, expect, type Page } from '@playwright/test'
 import type { ConsentDocument, ConsentHistory } from '../../src/domain/parent'
+import { parentTourSeenState } from '../support/parentTour.ts'
 
 async function consentServer(page: Page, plan: 'FREE' | 'PREMIUM') {
+  const seen = parentTourSeenState('http://127.0.0.1:5279', `synthetic-${plan}`)
+  await page.addInitScript(entries => entries.forEach(({ name, value }) => localStorage.setItem(name, value)), seen.origins[0].localStorage)
   const documents: ConsentDocument[] = [
     { documentId: 'terms', kind: 'TERMS', title: '이용약관', version: '2', required: true, content: '합성 이용약관' },
     { documentId: 'privacy', kind: 'PRIVACY', title: '개인정보 동의', version: '2', required: true, content: '합성 개인정보 동의서' },

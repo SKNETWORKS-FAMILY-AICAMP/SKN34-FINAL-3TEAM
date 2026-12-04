@@ -104,7 +104,7 @@ export function ParentWorkspace() {
             }
           }} />}
       </div> : null}
-  </Workspace>{tourReady && <ParentSpotlightTour entryTarget={tourEntry} />}</>
+  </Workspace>{tourReady && <ParentSpotlightTour key={session?.loginId ?? 'parent-session'} entryTarget={tourEntry} loginId={session?.loginId} />}</>
 }
 function ChatPeriodPicker({ period, onApply }: { period: Period; onApply: (period: Period) => void }) {
   const [open, setOpen] = useState(false)

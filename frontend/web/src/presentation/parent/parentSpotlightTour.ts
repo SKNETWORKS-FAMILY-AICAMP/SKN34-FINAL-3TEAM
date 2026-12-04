@@ -1,4 +1,4 @@
-export type ParentTourSectionId = 'header' | 'menus' | 'journal' | 'report' | 'settings' | 'devices' | 'billing'
+export type ParentTourSectionId = 'journal' | 'report' | 'settings' | 'devices' | 'billing' | 'chat' | 'help' | 'support' | 'support-results' | 'notices' | 'notifications'
 
 export type ParentSpotlightStep = {
   id: string
@@ -11,13 +11,17 @@ export type ParentSpotlightStep = {
 }
 
 export const spotlightSections: { id: ParentTourSectionId; title: string; route?: string }[] = [
-  { id: 'header', title: '상단 메뉴' },
-  { id: 'menus', title: '메뉴 안내' },
   { id: 'journal', title: '학습 현황', route: '/parent/journal' },
-  { id: 'report', title: '리포트·기록에 물어보기', route: '/parent/report' },
+  { id: 'report', title: '리포트', route: '/parent/report' },
   { id: 'settings', title: '계정·자녀 설정', route: '/parent/settings' },
   { id: 'devices', title: '기기·PIN', route: '/parent/devices' },
   { id: 'billing', title: '이용권·결제', route: '/parent/billing' },
+  { id: 'chat', title: '기록에 물어보기', route: '/parent/report?view=chat' },
+  { id: 'help', title: '이용 도움말', route: '/parent/help' },
+  { id: 'support', title: '문의·오류 신고', route: '/parent/support' },
+  { id: 'support-results', title: '신고·문의 처리 결과', route: '/parent/support/results' },
+  { id: 'notices', title: '공지·점검', route: '/parent/notices' },
+  { id: 'notifications', title: '알림', route: '/parent/notifications' },
 ]
 
 const target = (name: string) => `[data-parent-tour="${name}"]`
@@ -25,44 +29,14 @@ const target = (name: string) => `[data-parent-tour="${name}"]`
 /** Keep the same order for every account, including pages with no records. */
 export const spotlightSteps: ParentSpotlightStep[] = [
   {
-    id: 'header-child', section: 'header', title: '자녀 선택',
+    id: 'header-child', section: 'journal', title: '자녀 선택',
     body: '해당 메뉴에서 자녀를 선택할 수 있습니다.',
     target: '.parent-header-child-picker select[aria-label="현재 자녀 선택"]',
   },
   {
-    id: 'header-notifications', section: 'header', title: '알림',
+    id: 'header-notifications', section: 'journal', title: '알림',
     body: '해당 아이콘을 누르면 알림을 확인할 수 있습니다.',
     target: '.ws-header .notification-trigger[aria-label="알림 열기"]',
-  },
-  {
-    id: 'menu-journal', section: 'menus', title: '학습 현황',
-    body: '자녀의 학습량과 생각 활동별 기록을 확인합니다.',
-    target: target('menu-journal'), menuPath: '/parent/journal',
-  },
-  {
-    id: 'menu-report', section: 'menus', title: '리포트·기록에 물어보기',
-    body: '일일·주간 리포트와 추억 그림책을 확인합니다. 기록에 물어보기에서는 자녀의 학습 기록에 대해 질문합니다.',
-    target: target('menu-report'), menuPath: '/parent/report',
-  },
-  {
-    id: 'menu-settings', section: 'menus', title: '계정·자녀 설정',
-    body: '가족 프로필과 동의 여부, 계정 정보를 관리합니다.',
-    target: target('menu-settings'), menuPath: '/parent/settings',
-  },
-  {
-    id: 'menu-devices', section: 'menus', title: '기기·PIN',
-    body: '자녀의 로그인 PIN과 보호자 비밀번호를 설정하고 학습 기기를 연결합니다.',
-    target: target('menu-devices'), menuPath: '/parent/devices',
-  },
-  {
-    id: 'menu-billing', section: 'menus', title: '이용권·결제',
-    body: '이용권을 비교하고 현재 구독과 결제 내역을 확인합니다.',
-    target: target('menu-billing'), menuPath: '/parent/billing',
-  },
-  {
-    id: 'menu-support', section: 'menus', title: '이용 지원',
-    body: '이용 지원에 대한 도움을 얻고 싶으면 해당 목록을 확인해 주세요.',
-    target: target('support-links'), menuPath: '/parent/help',
   },
   {
     id: 'journal-period', section: 'journal', title: '조회 기간',
@@ -184,16 +158,70 @@ export const spotlightSteps: ParentSpotlightStep[] = [
     body: '거래별 결제 상태와 취소·환불 진행 내역을 확인합니다.',
     route: '/parent/billing', target: target('billing-history'),
   },
+  {
+    id: 'chat-period', section: 'chat', title: '질문할 기록의 기간',
+    body: '질문할 학습 기록의 기간을 확인합니다. 리포트에서 연결한 대화는 해당 리포트의 기록을 사용합니다.',
+    target: '.parent-chat-header .chat-period-control',
+  },
+  {
+    id: 'chat-history', section: 'chat', title: '대화와 연결한 기록',
+    body: '이전 대화를 선택하거나 새로운 대화를 시작합니다. 리포트에서 들어온 경우에는 질문에 연결한 리포트를 확인합니다.',
+    target: '.pc-layout > aside > h3',
+  },
+  {
+    id: 'chat-question', section: 'chat', title: '기록에 질문하기',
+    body: '자녀의 학습 기록에 대해 궁금한 내용을 적어 질문합니다. 이용권에 따라 질문 기능 제공 여부가 달라질 수 있습니다.',
+    target: '.pc-composer textarea, .pc-conversation-panel .premium-compare-link, .pc-thread > p.ws-card',
+  },
+  {
+    id: 'help-topics', section: 'help', title: '도움말 읽기',
+    body: '궁금한 도움말 제목을 누르면 자세한 이용 방법을 펼쳐 볼 수 있습니다.',
+    target: '.service-help .parent-page-head',
+  },
+  {
+    id: 'help-contact', section: 'help', title: '문의와 접수 내역',
+    body: '도움말로 해결되지 않은 내용은 문의하기로 접수하고, 내 접수 내역 보기에서 처리 상태를 확인합니다.',
+    target: '.service-help-footer',
+  },
+  {
+    id: 'support-kind', section: 'support', title: '문의 종류 선택',
+    body: '일반 이용 문의와 학습 결과 오류 중 접수하려는 내용을 선택합니다.',
+    target: '.support-kind-tabs',
+  },
+  {
+    id: 'support-form', section: 'support', title: '문의 내용 작성',
+    body: '유형과 내용을 작성한 뒤 접수하기를 누릅니다. 비밀번호나 실제 아동 개인정보는 적지 마세요.',
+    target: '.support-compose textarea',
+  },
+  {
+    id: 'support-results-list', section: 'support-results', title: '신고·문의 처리 결과',
+    body: '내 신고와 내 문의 목록에서 접수 내용을 선택하면 처리 상태와 답변을 확인할 수 있습니다.',
+    target: '.ws-main h1',
+  },
+  {
+    id: 'notices-filter', section: 'notices', title: '공지 찾기',
+    body: '공지 종류를 선택하거나 제목으로 검색해 필요한 공지를 찾습니다.',
+    target: '.service-notices .service-list-tools',
+  },
+  {
+    id: 'notices-read', section: 'notices', title: '공지 내용 보기',
+    body: '공지 제목을 누르면 상세 내용과 게시 기간을 확인할 수 있습니다.',
+    target: '.service-notices .service-reading-list > details:first-child > summary, .service-notices .service-empty',
+  },
+  {
+    id: 'notifications-tabs', section: 'notifications', title: '알림 목록과 수신 설정',
+    body: '알림 목록에서 도착한 소식을 확인하고, 수신 설정에서 받을 앱 안 알림을 선택합니다.',
+    target: '.notification-center .notification-tabs',
+  },
 ]
 
-export function sectionStartIndex(id: ParentTourSectionId): number {
-  const index = spotlightSteps.findIndex(step => step.section === id)
-  return index < 0 ? spotlightSteps.length : index
+/** Child/date filters do not start another tour; chat has its own visible controls. */
+export function parentTourSectionForRoute(pathname: string, search = ''): ParentTourSectionId | null {
+  const path = pathname.replace(/\/$/, '')
+  if (path === '/parent/report' && new URLSearchParams(search).get('view') === 'chat') return 'chat'
+  return spotlightSections.find(section => section.route === path)?.id ?? null
 }
 
-export function nextSectionIndex(index: number): number {
-  const section = spotlightSteps[index]?.section
-  if (!section) return spotlightSteps.length
-  const next = spotlightSteps.findIndex((step, candidate) => candidate > index && step.section !== section)
-  return next < 0 ? spotlightSteps.length : next
+export function parentTourSeenKey(loginId: string, section: ParentTourSectionId): string {
+  return `parent-spotlight:seen:v2:${encodeURIComponent(loginId)}:${section}`
 }
