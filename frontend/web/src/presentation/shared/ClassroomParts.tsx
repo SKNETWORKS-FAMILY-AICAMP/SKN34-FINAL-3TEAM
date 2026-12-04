@@ -15,10 +15,10 @@ import type { Mission } from '../../domain/classroom.ts'
  */
 /** 코드를 숨긴 화면에서 한글 제목·설명이 없어 「요청을 처리하지 못했습니다」만 보일 때 덧붙일 쉬운 안내(#1243). 404·연결 끊김은 아래에서 따로 안내한다 */
 function plainHint(status: number | undefined): string | null {
-  if (!status || status === 404) return null
+  // 404는 아래에서 따로 안내, 409는 '이미 있음·한도·충돌' 등 뜻이 여러 가지라 틀린 말이 될 수 있어 덧붙이지 않는다
+  if (!status || status === 404 || status === 409) return null
   if (status === 401) return '로그인이 끝났어요. 다시 로그인해 주세요.'
   if (status === 403) return '이 기능은 지금 계정으로 쓸 수 없어요.'
-  if (status === 409) return '다른 곳에서 먼저 바뀌었어요. 화면을 새로 고친 뒤 다시 해 주세요.'
   if (status === 429) return '요청이 많아요. 잠시 뒤 다시 해 주세요.'
   if (status >= 500) return '서버에 잠깐 문제가 생겼어요. 잠시 뒤 다시 해 주세요.'
   if (status >= 400) return '입력한 내용을 다시 확인해 주세요.'

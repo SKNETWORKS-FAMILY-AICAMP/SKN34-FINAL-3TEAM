@@ -255,7 +255,7 @@ test('내 공책은 테마 문제와 더 풀어 본 문제 탭으로 나뉘고 �
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
 })
 
-test('#1243 생각 열기를 다 연 뒤 또 누르면 몇 번까지인지 알려 준다 @responsive', async ({ page }) => {
+test('#1243 생각 열기는 몇 번째인지 보여 주고 마지막을 열 때 바로 알려 준다 @responsive', async ({ page }) => {
   await student(page)
   const attemptId = await page.evaluate(async () => {
     const path = '/src/mocks/fixtures/student.ts'
@@ -270,10 +270,10 @@ test('#1243 생각 열기를 다 연 뒤 또 누르면 몇 번까지인지 알�
   await navigate(page, `/student/attempts/${attemptId}`)
   const open = page.getByRole('button', { name: '생각 열기', exact: true })
   const status = page.locator('.sw-hint-text')
-  // 시연 미션의 생각 열기 질문은 하나: 처음 누르면 질문만, 다시 누르면 한도 안내가 붙는다
+  // 시연 미션의 생각 열기 질문은 하나: 처음 열 때 1/1과 마지막 안내, 또 눌러도 그대로
   await open.click()
-  await expect(status).toBeVisible()
-  await expect(status.locator('.sw-hint-limit')).toHaveCount(0)
+  await expect(status.locator('.sw-chip')).toHaveText('생각 열기 1/1')
+  await expect(status.locator('.sw-hint-limit')).toHaveText('마지막 생각 열기야. 이제 내 생각을 써 볼까?')
   await open.click()
-  await expect(status.locator('.sw-hint-limit')).toHaveText('생각 열기는 1번까지야. 지금 질문을 다시 읽어 봐!')
+  await expect(status.locator('.sw-hint-limit')).toBeVisible()
 })
