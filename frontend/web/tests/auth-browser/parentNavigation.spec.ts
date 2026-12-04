@@ -159,6 +159,8 @@ for (const tier of ['FREE', 'PREMIUM'] as const) for (const width of [1440, 390]
   await expect(area.locator('.weekly-key-metrics strong')).toHaveText(['—', '—', '—'])
   for (const label of ['리포트 전체 보기', '이 리포트로 질문하기', '리포트 다운로드']) await expect(area.getByRole('button', { name: label, exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: '주간 리포트 예시 보기' })).toBeEnabled()
+  const periodToggleSizes = () => area.getByRole('group', { name: '리포트 종류' }).getByRole('button').evaluateAll(buttons => buttons.map(button => { const { width, height } = button.getBoundingClientRect(); return `${Math.round(width)}x${Math.round(height)}` }))
+  const weeklyToggleSizes = await periodToggleSizes()
   await page.screenshot({ path: info.outputPath('empty-weekly.png'), fullPage: true })
   await area.getByRole('button', { name: '일일', exact: true }).click()
   await expect(area.getByRole('status')).toContainText('완료된 일일 리포트 0건')
@@ -169,6 +171,8 @@ for (const tier of ['FREE', 'PREMIUM'] as const) for (const width of [1440, 390]
   await expect(area.locator('.daily-number strong')).toHaveText(['—', '—', '—', '—'])
   await expect(area).not.toContainText('오늘 완료한 활동0')
   await page.screenshot({ path: info.outputPath('empty-daily.png'), fullPage: true })
+  // 주간 기간이 일일 날짜보다 길어도 전환 버튼 크기는 그대로다(#1215).
+  expect(await periodToggleSizes()).toEqual(weeklyToggleSizes)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await area.getByRole('button', { name: '주간', exact: true }).click()
   await expect(area.getByRole('heading', { name: '주간 리포트', exact: true })).toBeVisible()
