@@ -6,11 +6,11 @@
 #class-journal .cj-modal:has(.pd-record-explorer)>.cj-modal-head h2{font-size:18px;margin:0}
 #class-journal .cj-modal:has(.pd-record-explorer)>.cj-modal-body{padding:0;overflow:hidden;flex:1;min-height:0;display:flex}
 #class-journal .pd-record-explorer{display:grid;grid-template-columns:190px minmax(0,1fr);width:100%;height:100%;background:white;color:#26332d}
-#class-journal .pd-explorer-nav{display:flex;flex-direction:column;gap:9px;background:#2458d9;padding:28px 0 22px 16px;color:#fff}
+#class-journal .pd-explorer-nav{display:flex;flex-direction:column;gap:9px;background:#253a30;padding:28px 0 22px 16px;color:#fff}
 #class-journal .pd-explorer-brand{display:flex;gap:12px;align-items:center;font-weight:600;font-size:17px;padding:0 12px 30px}
-#class-journal .pd-explorer-nav button{border:0;background:transparent;color:#eef3ff;border-radius:24px 0 0 24px;text-align:left;padding:17px 19px;display:flex;align-items:center;justify-content:space-between;font-size:14px;cursor:pointer}
-#class-journal .pd-explorer-nav button[aria-current=page]{background:white;color:#2458d9;font-weight:650}
-#class-journal .pd-explorer-nav small{margin-top:auto;padding:20px 12px 0;color:#dbe5ff;font-size:12px}
+#class-journal .pd-explorer-nav button{border:0;background:transparent;color:#dae7dc;border-radius:24px 0 0 24px;text-align:left;padding:17px 19px;display:flex;align-items:center;justify-content:space-between;font-size:14px;cursor:pointer}
+#class-journal .pd-explorer-nav button[aria-current=page]{background:white;color:#245d3d;font-weight:650}
+#class-journal .pd-explorer-nav small{margin-top:auto;padding:20px 12px 0;color:#dae7dc;font-size:12px}
 #class-journal .pd-explorer-content{overflow:auto;min-width:0;padding:28px 30px;overscroll-behavior:contain}
 #class-journal .pd-explorer-period{text-align:right;font-size:12px;color:#6a7681;margin-bottom:18px}
 #class-journal .pd-explorer-heading{display:flex;justify-content:space-between;gap:18px;align-items:center;margin-bottom:16px}
@@ -23,8 +23,8 @@
 #class-journal :is(.pd-explorer-table,.pd-record-explorer .pd-table) td{padding:14px 12px;border-top:1px solid #e9edf3;border-bottom:1px solid #e9edf3;background:#fff;line-height:1.6}
 #class-journal :is(.pd-explorer-table,.pd-record-explorer .pd-table) td:first-child{border-left:1px solid #e9edf3;border-radius:8px 0 0 8px;color:#89928e}
 #class-journal :is(.pd-explorer-table,.pd-record-explorer .pd-table) td:last-child{border-right:1px solid #e9edf3;border-radius:0 8px 8px 0}
-#class-journal :is(.pd-explorer-table,.pd-record-explorer .pd-table) tr:hover td{background:#eff4ff;border-color:#cbd9ff}
-#class-journal .pd-explorer-table button{white-space:nowrap;background:#f0f4ff;border:0;border-radius:7px;padding:8px 10px;color:#2458d9;font-size:12px;cursor:pointer}
+#class-journal :is(.pd-explorer-table,.pd-record-explorer .pd-table) tr:hover td{background:#eef4ef;border-color:#dae7dc}
+#class-journal .pd-explorer-table button{white-space:nowrap;background:#eef4ef;border:0;border-radius:7px;padding:8px 10px;color:#245d3d;font-size:12px;cursor:pointer}
 #class-journal .pd-explorer-type{display:flex;gap:8px;align-items:center;white-space:nowrap;color:var(--type-ink)}
 #class-journal .pd-explorer-pagination,#class-journal .pd-record-explorer nav[aria-label='학습 기록 페이지']{display:flex;align-items:center;justify-content:flex-end;gap:14px;margin-top:20px;font-size:12px}
 #class-journal .pd-explorer-pagination>span:first-child{margin-right:auto;color:#718078}
@@ -32,7 +32,7 @@
 #class-journal .pd-explorer-pagination button:disabled{opacity:.4;cursor:default}
 #class-journal .pd-record-explorer :is(.ws-card,.pd-card){border:0;padding:0;background:white;box-shadow:none}
 #class-journal .pd-record-explorer .ws-card article{border:1px solid #e6ebf3;padding:18px;border-radius:10px;margin:12px 0}
-#class-journal .pd-record-explorer blockquote{white-space:pre-wrap;overflow-wrap:anywhere;border-left:3px solid #bed0fb;padding:12px 16px;background:#f6f8fc}
+#class-journal .pd-record-explorer blockquote{white-space:pre-wrap;overflow-wrap:anywhere;border-left:3px solid #dae7dc;padding:12px 16px;background:#f6f8fc}
 #class-journal .pd-record-explorer .pd-foot{font-size:11px;color:#778079}
 @media(max-width:700px){#class-journal .pd-record-explorer{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}#class-journal .pd-explorer-nav{flex-direction:row;padding:10px;gap:5px}#class-journal .pd-explorer-brand,#class-journal .pd-explorer-nav small{display:none}#class-journal .pd-explorer-nav button{border-radius:10px;padding:10px;font-size:12px;flex:1;justify-content:center;gap:5px}#class-journal .pd-explorer-content{padding:18px}#class-journal .pd-explorer-heading{align-items:flex-start;flex-direction:column}}
 #class-journal .pd-activity-search{display:flex;align-items:center;border:1px solid #dfe5ef;border-radius:9px;background:#fff;gap:10px;padding:0 12px;min-height:42px}
@@ -46,15 +46,15 @@
 #class-journal .pd-activity-table td:nth-child(4){white-space:nowrap;font-variant-numeric:tabular-nums;color:#52606c}
 #class-journal .pd-column-filter{position:relative;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 #class-journal .pd-column-filter>button{border:0;background:none;padding:2px 5px;color:#7a8796;cursor:pointer;font-size:13px;border-radius:4px;min-height:24px}
-#class-journal .pd-column-filter>button[aria-expanded=true]{background:#e9efff;color:#2458d9}
+#class-journal .pd-column-filter>button[aria-expanded=true]{background:#e8f2eb;color:#245d3d}
 #class-journal .pd-column-popover{position:absolute;top:calc(100% + 8px);left:calc(100% - 20px);right:auto;background:#fff;border:1px solid #e2e7ef;border-radius:12px;box-shadow:0 10px 40px #26344c26;z-index:20;color:#26332d;white-space:normal;font-weight:400;text-align:left}
 #class-journal .pd-type-options{width:160px;padding:6px}
 #class-journal .pd-type-options button{display:block;width:100%;text-align:left;padding:10px 12px;background:white;border:0;border-radius:6px;font-size:13px;color:#34453b;cursor:pointer}
-#class-journal .pd-type-options button[aria-pressed=true],#class-journal .pd-type-options button:hover{background:#edf3ff;color:#2458d9}
+#class-journal .pd-type-options button[aria-pressed=true],#class-journal .pd-type-options button:hover{background:#eef4ef;color:#245d3d}
 #class-journal .pd-date-picker{width:340px;padding:16px}
 #class-journal .pd-date-mode{display:flex;gap:4px;background:#f3f5f9;padding:3px;border-radius:7px;margin-bottom:12px}
 #class-journal .pd-date-mode button{flex:1;border:0;background:none;border-radius:5px;padding:6px;color:#647282;cursor:pointer;font-size:12px}
-#class-journal .pd-date-mode button[aria-pressed=true]{background:white;color:#2458d9;box-shadow:0 1px 4px #0001}
+#class-journal .pd-date-mode button[aria-pressed=true]{background:white;color:#245d3d;box-shadow:0 1px 4px #0001}
 #class-journal .pd-date-inputs{display:flex;gap:6px;align-items:center;margin-bottom:14px}
 #class-journal .pd-date-inputs input{width:0;flex:1;min-width:0;border:1px solid #dfe5ef;border-radius:6px;font-size:12px;padding:7px 5px;min-height:34px}
 #class-journal .pd-calendar-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
@@ -63,36 +63,36 @@
 #class-journal .pd-calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
 #class-journal .pd-calendar-grid span{font-size:11px;color:#8a95a1;padding:5px}
 #class-journal .pd-calendar-grid button{border:0;background:white;color:#394653;padding:8px 0;border-radius:5px;font-size:12px;cursor:pointer}
-#class-journal .pd-calendar-grid button[aria-pressed=true]{background:#eaf0ff;color:#2458d9}
-#class-journal .pd-calendar-grid button[data-edge]{background:#2458d9;color:white}
+#class-journal .pd-calendar-grid button[aria-pressed=true]{background:#e8f2eb;color:#245d3d}
+#class-journal .pd-calendar-grid button[data-edge]{background:#245d3d;color:white}
 #class-journal .pd-date-picker p{font-size:11px;margin:12px 0;color:#6d7784}
 #class-journal .pd-date-picker footer{display:flex;justify-content:flex-end;gap:8px;border-top:1px solid #edf0f4;padding-top:12px}
 #class-journal .pd-date-picker footer button{border:1px solid #dfe5ef;background:white;border-radius:6px;padding:7px 14px;font-size:12px;cursor:pointer}
-#class-journal .pd-date-picker footer .pd-date-confirm{background:#2458d9;color:white;border-color:#2458d9}
+#class-journal .pd-date-picker footer .pd-date-confirm{background:#245d3d;color:white;border-color:#245d3d}
 #class-journal .pd-date-note{color:#7b8791;font-size:11px;margin-top:16px}
 @media(max-width:700px){#class-journal .pd-activity-search{width:100%}#class-journal .pd-activity-search input{flex:1}}
 #class-journal .ws-parent .pd-record-explorer .pd-column-filter>button{padding:0;width:20px;height:24px;min-height:24px;border:0;background:transparent;border-radius:4px;font-size:12px}
 #class-journal .ws-parent .pd-record-explorer .pd-date-mode button{padding:5px 10px;min-height:28px;border:0;background:transparent;box-shadow:none}
-#class-journal .ws-parent .pd-record-explorer .pd-date-mode button[aria-pressed=true]{background:white;color:#2458d9}
+#class-journal .ws-parent .pd-record-explorer .pd-date-mode button[aria-pressed=true]{background:white;color:#245d3d}
 #class-journal .ws-parent .pd-record-explorer .pd-calendar-grid button{padding:0;min-height:28px;height:28px;min-width:0;width:100%;border:0;background:white;border-radius:4px;font-size:12px}
-#class-journal .ws-parent .pd-record-explorer .pd-calendar-grid button[aria-pressed=true]{background:#eaf0ff;color:#2458d9}
-#class-journal .ws-parent .pd-record-explorer .pd-calendar-grid button[data-edge]{background:#2458d9;color:white}
+#class-journal .ws-parent .pd-record-explorer .pd-calendar-grid button[aria-pressed=true]{background:#e8f2eb;color:#245d3d}
+#class-journal .ws-parent .pd-record-explorer .pd-calendar-grid button[data-edge]{background:#245d3d;color:white}
 #class-journal .ws-parent .pd-record-explorer .pd-calendar-head button{min-height:26px;padding:4px;border:0;background:white}
 #class-journal .ws-parent .pd-record-explorer .pd-date-inputs input{padding:5px 4px;font-size:12px;min-height:30px}
 #class-journal .ws-parent .pd-record-explorer .pd-date-picker{padding:12px;width:320px}
 #class-journal .ws-parent .pd-record-explorer .pd-calendar-grid{gap:2px}
 #class-journal .ws-parent .pd-record-explorer .pd-date-picker footer button{min-height:28px;padding:5px 12px;font-size:12px}
 #class-journal .ws-parent .pd-record-explorer .pd-type-options button{min-height:34px;padding:6px 10px;border:0;background:white;width:100%}
-#class-journal .ws-parent .pd-record-explorer .pd-type-options button[aria-pressed=true]{background:#edf3ff;color:#2458d9}
-#class-journal .ws-parent .pd-record-explorer .pd-explorer-nav button{background:transparent;color:#eef3ff;border:0;border-radius:24px 0 0 24px;padding:17px 19px}
-#class-journal .ws-parent .pd-record-explorer .pd-explorer-nav button[aria-current=page]{background:white;color:#2458d9}
+#class-journal .ws-parent .pd-record-explorer .pd-type-options button[aria-pressed=true]{background:#eef4ef;color:#245d3d}
+#class-journal .ws-parent .pd-record-explorer .pd-explorer-nav button{background:transparent;color:#dae7dc;border:0;border-radius:24px 0 0 24px;padding:17px 19px}
+#class-journal .ws-parent .pd-record-explorer .pd-explorer-nav button[aria-current=page]{background:white;color:#245d3d}
 #class-journal .pd-participation{min-width:0}
 #class-journal .pd-participation .pd-explorer-heading{align-items:center;margin-bottom:18px}
 #class-journal .pd-point-balance{display:flex;align-items:center;gap:12px;font-size:12px;color:#758194}
-#class-journal .pd-point-balance strong{color:#2557d7;font-size:22px}
+#class-journal .pd-point-balance strong{color:#245d3d;font-size:22px}
 #class-journal .pd-participation-tabs{display:flex;gap:24px;border-bottom:1px solid #e5e9f0;margin-bottom:20px}
 #class-journal .ws-parent .pd-participation-tabs button{border:0;border-radius:0;background:transparent;padding:10px 0;color:#788391;font-weight:600}
-#class-journal .ws-parent .pd-participation-tabs button[aria-pressed=true]{border-bottom:2px solid #2458d9;color:#2458d9}
+#class-journal .ws-parent .pd-participation-tabs button[aria-pressed=true]{border-bottom:2px solid #245d3d;color:#245d3d}
 #class-journal .pd-participation [role=note]{font-size:12px;color:#768293;line-height:1.8;margin:0 0 20px}
 #class-journal .pd-participation [role=note] a{padding:0;border:0;background:none;text-decoration:underline;margin-left:8px;font-size:12px}
 #class-journal .pd-shared-labels,#class-journal .pd-shared-row summary{display:grid;grid-template-columns:minmax(180px,1fr) 100px 155px 16px;align-items:center;gap:16px;padding:16px}
@@ -105,14 +105,14 @@
 #class-journal .pd-shared-status{color:#467567;font-size:12px}
 #class-journal .pd-shared-row time{font-size:12px;color:#7b8593}
 #class-journal .pd-shared-detail{padding:4px 22px 18px;background:#f7f9fc}
-#class-journal .pd-shared-detail blockquote{margin:8px 0 16px;padding:12px 16px;border-left:3px solid #bcccf5;white-space:pre-wrap;font-size:14px;line-height:1.9}
+#class-journal .pd-shared-detail blockquote{margin:8px 0 16px;padding:12px 16px;border-left:3px solid #dae7dc;white-space:pre-wrap;font-size:14px;line-height:1.9}
 #class-journal .pd-shared-detail p{font-size:12px;color:#708079}
-#class-journal .pd-point-amount{font-weight:600;color:#2458d9;white-space:nowrap}
+#class-journal .pd-point-amount{font-weight:600;color:#245d3d;white-space:nowrap}
 #class-journal .pd-original{max-width:840px;margin:20px auto;color:#29394a}
 #class-journal .pd-original-question{padding:24px;margin-bottom:24px;background:#eef4ef;border-radius:12px}
 #class-journal .pd-original-question p{max-width:75ch;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;margin:12px 0 0}
 #class-journal .pd-original-heading{padding:24px 26px;border:1px solid #e3e9f1;border-radius:12px;background:#fff;margin-bottom:20px}
-#class-journal .pd-original-heading>span{font-size:12px;font-weight:600;color:#5277c5}
+#class-journal .pd-original-heading>span{font-size:12px;font-weight:600;color:#526b5b}
 #class-journal .pd-original-heading h2{font-size:24px;line-height:1.5;margin:10px 0}
 #class-journal .pd-original-heading p{font-size:12px;color:#8591a1;margin:0}
 #class-journal .pd-original-answer{margin-bottom:26px;border:1px solid #e3e9f1;border-radius:12px;overflow:hidden;background:white}
@@ -120,8 +120,8 @@
 #class-journal .pd-original h3{margin:0;font-size:15px}
 #class-journal .pd-original time,#class-journal .pd-original-reflection header span{font-size:12px;color:#7a8799}
 #class-journal .pd-original-answer blockquote{margin:0;padding:26px;border:0;background:white;font-size:16px;line-height:2;white-space:pre-wrap;overflow-wrap:anywhere}
-#class-journal .pd-original-followup{margin:0 22px 22px;padding:16px 20px;background:#eef4ff;border-radius:8px;border-left:3px solid #7ea0e4}
-#class-journal .pd-original-followup strong{font-size:12px;color:#4870b9}
+#class-journal .pd-original-followup{margin:0 22px 22px;padding:16px 20px;background:#eef4ef;border-radius:8px;border-left:3px solid #82b69f}
+#class-journal .pd-original-followup strong{font-size:12px;color:#526b5b}
 #class-journal .pd-original-followup p{margin:8px 0 0;line-height:1.8;font-size:14px}
 #class-journal .pd-original-reflection{border:1px solid #dfeae5;border-radius:12px;overflow:hidden;padding-bottom:18px}
 #class-journal .pd-original-reflection>header{background:#f0f7f3;margin-bottom:18px}
@@ -142,7 +142,7 @@
 #class-journal .pd-explorer-heading h2{font-size:24px;line-height:1.4;letter-spacing:-.025em;margin:0 0 6px}
 #class-journal .pd-explorer-heading p{margin:0;font-size:13px;color:#566473}
 #class-journal .pd-filter-summary{align-items:center;color:#526171;gap:8px;margin-bottom:18px}
-#class-journal .ws-parent .pd-reset-filter{padding:4px 8px;min-height:32px;font-size:12px;background:none;border:0;color:#2458d9;text-decoration:underline;text-underline-offset:4px}
+#class-journal .ws-parent .pd-reset-filter{padding:4px 8px;min-height:32px;font-size:12px;background:none;border:0;color:#245d3d;text-decoration:underline;text-underline-offset:4px}
 #class-journal .pd-table-scroll{overflow-x:auto;max-width:100%;border-radius:8px}
 #class-journal .pd-explorer-table{font-size:14px;border-spacing:0 8px}
 #class-journal .pd-explorer-table th{font-size:12px;color:#526171;font-weight:600}
@@ -150,17 +150,17 @@
 #class-journal .pd-explorer-table td:first-child{color:#5e6c7c;font-variant-numeric:tabular-nums}
 #class-journal .pd-explorer-table td:nth-child(2){word-break:keep-all;overflow-wrap:anywhere}
 #class-journal .pd-date-cell{font-size:13px}
-#class-journal .pd-activity-search:focus-within{border-color:#2458d9;outline:2px solid #2458d9;outline-offset:0}
+#class-journal .pd-activity-search:focus-within{border-color:#245d3d;outline:2px solid #245d3d;outline-offset:0}
 #class-journal .pd-activity-search input::placeholder{color:#647182;opacity:1}
-#class-journal .pd-record-explorer :is(button,input,summary,a,[tabindex]):focus-visible{outline:2px solid #2458d9;outline-offset:3px}
+#class-journal .pd-record-explorer :is(button,input,summary,a,[tabindex]):focus-visible{outline:2px solid #245d3d;outline-offset:3px}
 #class-journal .pd-explorer-nav button:focus-visible{outline-color:#fff;outline-offset:-5px}
-#class-journal .pd-record-explorer ::selection{background:#dce7ff;color:#193f91}
+#class-journal .pd-record-explorer ::selection{background:#e8f2eb;color:#174b2c}
 #class-journal .pd-column-popover[popover]{position:fixed;inset:auto;margin:0;overflow:auto;max-width:calc(100vw - 24px);border:0;box-shadow:0 8px 36px #1b2b4933}
 #class-journal .ws-parent .pd-record-explorer .pd-column-filter>button{width:32px;min-height:32px;height:32px;display:inline-grid;place-items:center;color:#4d5f77}
-#class-journal .ws-parent .pd-record-explorer .pd-column-filter>button:hover,#class-journal .ws-parent .pd-record-explorer .pd-column-filter>button[aria-expanded=true]{background:#e8efff;color:#204fb9}
+#class-journal .ws-parent .pd-record-explorer .pd-column-filter>button:hover,#class-journal .ws-parent .pd-record-explorer .pd-column-filter>button[aria-expanded=true]{background:#e8f2eb;color:#174b2c}
 #class-journal .ws-parent .pd-record-explorer .pd-calendar-grid button{height:32px;min-height:32px}
-#class-journal .ws-parent .pd-record-explorer .pd-calendar-grid button:hover{background:#e8efff;color:#204fb9}
-#class-journal .ws-parent .pd-record-explorer .pd-calendar-grid button[data-edge]{background:#2458d9;color:#fff}
+#class-journal .ws-parent .pd-record-explorer .pd-calendar-grid button:hover{background:#e8f2eb;color:#174b2c}
+#class-journal .ws-parent .pd-record-explorer .pd-calendar-grid button[data-edge]{background:#245d3d;color:#fff}
 #class-journal .pd-explorer-period,#class-journal .pd-date-note,#class-journal .pd-explorer-pagination>span:first-child{color:#5b6878;font-size:12px}
 #class-journal .pd-participation [role=note]{font-size:13px;color:#566473;line-height:1.8;margin-bottom:22px}
 #class-journal .pd-shared-labels{font-size:12px;color:#566473}
@@ -169,7 +169,7 @@
 #class-journal .pd-shared-row time{color:#5d6b7c;font-variant-numeric:tabular-nums}
 #class-journal .pd-shared-status{color:#36614f}
 #class-journal .pd-shared-status:not([data-status=VISIBLE]){color:#755323}
-#class-journal .pd-shared-row[open] summary{background:#f0f5ff}
+#class-journal .pd-shared-row[open] summary{background:#eef4ef}
 #class-journal .pd-shared-row[open] summary>svg{transform:rotate(180deg)}
 #class-journal .pd-shared-detail{padding:12px 24px 24px;background:#f7f9fc}
 #class-journal .pd-shared-detail blockquote{border:0;padding:4px 0;margin:8px 0 20px;max-width:70ch;line-height:1.9;font-size:15px;background:transparent}
@@ -180,8 +180,8 @@
 #class-journal .pd-original-heading p,#class-journal .pd-original time,#class-journal .pd-original-reflection header span{color:#5c6a7b;font-size:13px}
 #class-journal .pd-original-answer>header,#class-journal .pd-original-reflection>header{padding:18px 28px}
 #class-journal .pd-original-answer blockquote{padding:26px 30px;line-height:1.95;max-width:75ch;word-break:normal}
-#class-journal .pd-original-followup{border:0;margin:0 28px 24px;padding:20px;background:#eef4ff;border-radius:10px}
-#class-journal .pd-original-followup strong{font-size:13px;color:#31598d}
+#class-journal .pd-original-followup{border:0;margin:0 28px 24px;padding:20px;background:#eef4ef;border-radius:10px}
+#class-journal .pd-original-followup strong{font-size:13px;color:#245d3d}
 #class-journal .pd-original-followup p{font-size:15px;line-height:1.8;color:#2e4563}
 #class-journal .pd-original-reflection>p{font-size:15px;color:#334b41}
 @media(min-width:701px) and (max-width:1300px){#class-journal .pd-record-explorer{grid-template-columns:160px minmax(0,1fr)}}
@@ -355,3 +355,7 @@
 }
 
 #class-journal .ws-parent .pd-overview .pd-report .ux-error .cj-secondary { color:#663d25; border-color:#b99a83; background:#fff; }
+/* #1235 학습 기록 창 표가 좁은 폭에서 잘리지 않게: 표를 감싼 칸 폭으로 줄이고, 아주 좁으면 한 활동을 한 칸 카드로 */
+#class-journal .pd-table-scroll{container:pd-table/inline-size}
+@container pd-table (max-width:640px){#class-journal .pd-table-scroll .pd-explorer-table,#class-journal .pd-table-scroll .pd-activity-table{min-width:0}#class-journal .pd-table-scroll .pd-activity-table :is(th,td):first-child{display:none}#class-journal .pd-table-scroll .pd-activity-table th:nth-child(2){width:auto}#class-journal .pd-table-scroll .pd-activity-table td:nth-child(2){border-left:1px solid #e9edf3;border-radius:8px 0 0 8px}#class-journal .pd-table-scroll .pd-explorer-table :is(th,td){padding-left:10px;padding-right:10px}#class-journal .pd-table-scroll .pd-explorer-table button{padding:7px 8px}}
+@container pd-table (max-width:440px){#class-journal .pd-table-scroll .pd-activity-table,#class-journal .pd-table-scroll .pd-activity-table :is(thead,tbody){display:block}#class-journal .pd-table-scroll .pd-activity-table thead tr{display:flex;gap:6px;padding:4px;border-radius:8px;background:#f5f6f9}#class-journal .pd-table-scroll .pd-activity-table thead th{display:block;padding:6px 8px;background:none}#class-journal .pd-table-scroll .pd-activity-table thead th:is(:nth-child(2),:nth-child(5)){display:none}#class-journal .pd-table-scroll .pd-activity-table tbody tr{display:grid;grid-template-columns:auto auto 1fr;gap:6px 12px;align-items:center;margin-top:10px;padding:12px 14px;border:1px solid #e9edf3;border-radius:8px;background:#fff}#class-journal .pd-table-scroll .pd-activity-table tbody tr:hover{background:#eef4ef;border-color:#dae7dc}#class-journal .pd-table-scroll .pd-activity-table tbody td{display:block}#class-journal .pd-table-scroll .pd-activity-table tbody :is(tr,tr:hover) td{padding:0;border:0;border-radius:0;background:none}#class-journal .pd-table-scroll .pd-activity-table tbody :is(tr,tr:hover) td:first-child{display:none}#class-journal .pd-table-scroll .pd-activity-table tbody td:nth-child(2){grid-column:1/-1;font-weight:500}#class-journal .pd-table-scroll .pd-activity-table tbody td:last-child{justify-self:end}}
