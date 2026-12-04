@@ -1,5 +1,6 @@
 import { apiFetch, setAccessToken } from '../apiClient.ts'
 import type { Session } from '../../domain/classroom.ts'
+import { createApiGateway } from './apiGateway.ts'
 
 /**
  * 개발 시연(MSW) 전용 이메일 로그인 (#97). 실제 학부모·관리자는 Google 인증,
@@ -15,6 +16,7 @@ export async function demoEmailLogin(email: string, password: string): Promise<S
   if (raw.role !== 'PARENT' && raw.role !== 'ADMIN' || typeof raw.accessToken !== 'string')
     throw new Error('학부모/관리자 로그인 응답이 계약과 다릅니다.')
   setAccessToken(raw.accessToken, raw.role)
-  const me = raw.role === 'ADMIN' ? ((await apiFetch<Record<string, unknown>>('/me')) ?? {}) : raw
-  return { role: raw.role, permissions: me.permissions } as Session
+  // Keep the initial session identical to /me restoration, including the parent
+  // loginId used for account-scoped preferences such as first-visit guides.
+  return createApiGateway().restore()
 }

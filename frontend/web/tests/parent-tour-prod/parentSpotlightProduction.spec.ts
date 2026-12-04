@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
-import { parentTourWelcomeKey, parentTourWelcomeTitle } from '../support/parentTour.ts'
+import { parentTourSeenKey, spotlightSections } from '../../src/presentation/parent/parentSpotlightTour.ts'
+const parentTourWelcomeKey = parentTourSeenKey('tour@example.test', 'journal')
 
 const childId = 'tour-child'
-const welcome = (page: Page) => page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: parentTourWelcomeTitle, exact: true }) })
+const welcome = (page: Page) => page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: /안내를 시작하겠습니다\.$/ }) })
 const guide = (page: Page) => page.getByRole('dialog', { name: '학부모 화면 둘러보기', exact: true })
 
-async function parentServer(page: Page, options: { consentRequired?: boolean; guardianConsentRequired?: boolean; noChildren?: boolean; childrenFailed?: boolean; waitForChildren?: Promise<void> } = {}) {
+async function parentServer(page: Page, options: { loginId?: string; consentRequired?: boolean; guardianConsentRequired?: boolean; noChildren?: boolean; childrenFailed?: boolean; waitForChildren?: Promise<void> } = {}) {
   const calls: string[] = []
   await page.route(/https:\/\/fonts\.(googleapis|gstatic)\.com\//, route => route.abort())
   await page.route('**/api/v1/**', async route => {
@@ -13,7 +14,7 @@ async function parentServer(page: Page, options: { consentRequired?: boolean; gu
     calls.push(`${request.method()} ${path}`)
     const json = (value: unknown, status = 200) => route.fulfill({ status, json: value })
     if (path === '/auth/refresh') return json({ role: 'PARENT', accessToken: 'synthetic-parent-tour', expiresIn: 900 })
-    if (path === '/me') return json({ role: 'PARENT', authMethod: 'GOOGLE', loginId: 'tour@example.test', name: '합성 보호자', nextAction: options.consentRequired ? 'CONSENT_REQUIRED' : 'READY', startPath: options.consentRequired ? '/parent/onboarding' : '/parent/journal' })
+    if (path === '/me') return json({ role: 'PARENT', authMethod: 'GOOGLE', loginId: options.loginId ?? 'tour@example.test', name: '합성 보호자', nextAction: options.consentRequired ? 'CONSENT_REQUIRED' : 'READY', startPath: options.consentRequired ? '/parent/onboarding' : '/parent/journal' })
     if (path === '/children') {
       await options.waitForChildren
       if (options.childrenFailed) return json({ status: 503, code: 'UNAVAILABLE', title: '자녀를 불러오지 못했습니다.' }, 503)
@@ -64,13 +65,13 @@ test('운영 빌드의 첫 방문에도 안내가 뜨고 닫은 뒤 다시 시�
 
 test('도움말의 다시 보기도 새 안내를 열고 새로고침하면 자동 재생하지 않는다', async ({ page }) => {
   await parentServer(page)
-  await page.addInitScript(key => localStorage.setItem(key, 'true'), parentTourWelcomeKey)
+  await page.addInitScript(keys => keys.forEach(key => localStorage.setItem(key, 'true')), spotlightSections.map(section => parentTourSeenKey('tour@example.test', section.id)))
   await page.goto(`/parent/help?childId=${childId}`)
-  await page.getByRole('button', { name: '처음 안내 다시 보기', exact: true }).click()
-  await expect(page).toHaveURL(/\/parent\/journal\?childId=/)
+  await page.getByRole('button', { name: '이 탭 안내 다시 보기', exact: true }).click()
+  await expect(page).toHaveURL(/\/parent\/help\?childId=/)
   await expect(welcome(page)).toBeVisible()
   await welcome(page).getByRole('button', { name: '안내 시작', exact: true }).click()
-  await expect(guide(page).getByRole('heading', { name: '자녀 선택', exact: true })).toBeVisible()
+  await expect(guide(page).getByRole('heading', { name: '도움말 읽기', exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
   await page.reload()
   await expect(page.getByRole('button', { name: '안내받기', exact: true })).toBeVisible()
@@ -169,4 +170,27 @@ for (const scenario of [
   await expect(welcome(page)).toHaveCount(0)
   await expect(page.getByRole('button', { name: '안내받기', exact: true })).toHaveCount(0)
   expect(await page.evaluate(key => localStorage.getItem(key), parentTourWelcomeKey)).toBeNull()
+})
+
+test('같은 브라우저에서도 다른 계정의 첫 방문 안내를 숨기지 않는다', async ({ page }) => {
+  const identity = { loginId: 'first-parent@example.test' }
+  await parentServer(page, identity)
+  await page.goto(`/parent/journal?childId=${childId}`)
+  await expect(welcome(page)).toBeVisible()
+  await page.keyboard.press('Escape')
+  identity.loginId = 'second-parent@example.test'
+  await page.reload()
+  await expect(welcome(page)).toBeVisible()
+  await page.keyboard.press('Escape')
+  identity.loginId = 'first-parent@example.test'
+  await page.reload()
+  await expect(page.getByRole('button', { name: '안내받기', exact: true })).toBeVisible()
+  await expect(welcome(page)).toHaveCount(0)
+})
+
+test('예전 전체 안내를 본 계정도 새 탭별 안내는 처음 방문할 때 표시한다', async ({ page }) => {
+  await parentServer(page)
+  await page.addInitScript(() => localStorage.setItem('parent-spotlight:welcome-seen:v1', 'true'))
+  await page.goto(`/parent/journal?childId=${childId}`)
+  await expect(welcome(page)).toBeVisible()
 })

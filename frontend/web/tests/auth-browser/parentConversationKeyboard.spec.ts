@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { Conversation, ConversationMessage } from '../../src/domain/parent.ts'
+import { parentTourSeenState } from '../support/parentTour.ts'
+
+test.use({ storageState: parentTourSeenState('http://127.0.0.1:5279', 'keyboard@example.test') })
 
 const childId = 'keyboard-child'
 

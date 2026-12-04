@@ -1,9 +1,9 @@
 import { test, expect, type Page } from '@playwright/test'
-import { parentTourWelcomeKey, parentTourWelcomeTitle } from '../support/parentTour.ts'
+import { parentTourWelcomeKey } from '../support/parentTour.ts'
 
 // Unlike unrelated screen suites, this file starts with a genuinely fresh browser.
 test.use({ storageState: { cookies: [], origins: [] } })
-const welcome = (page: Page) => page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: parentTourWelcomeTitle, exact: true }) })
+const welcome = (page: Page) => page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: /안내를 시작하겠습니다\.$/ }) })
 const guide = (page: Page) => page.getByRole('dialog', { name: '학부모 화면 둘러보기', exact: true })
 
 async function login(page: Page) {
@@ -33,15 +33,17 @@ test('도움말 다시 보기는 새 안내를 열고 안내 중 저장 요청�
   await expect(welcome(page)).toBeVisible()
   await page.keyboard.press('Escape')
   await page.goto('/parent/help?childId=demo-seoyun')
+  await expect(welcome(page)).toBeVisible()
+  await page.keyboard.press('Escape')
   const writes: string[] = []
   page.on('request', request => {
     const path = new URL(request.url()).pathname
     if (path.startsWith('/api/') && path !== '/api/v1/auth/refresh' && !['GET', 'HEAD', 'OPTIONS'].includes(request.method())) writes.push(`${request.method()} ${path}`)
   })
-  await page.getByRole('button', { name: '처음 안내 다시 보기', exact: true }).click()
+  await page.getByRole('button', { name: '이 탭 안내 다시 보기', exact: true }).click()
   await expect(welcome(page)).toBeVisible()
   await welcome(page).getByRole('button', { name: '안내 시작', exact: true }).click()
-  await expect(guide(page).getByRole('heading', { name: '자녀 선택', exact: true })).toBeVisible()
+  await expect(guide(page).getByRole('heading', { name: '도움말 읽기', exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
   await page.reload()
   await expect(page.getByRole('button', { name: '안내받기', exact: true })).toBeVisible()
