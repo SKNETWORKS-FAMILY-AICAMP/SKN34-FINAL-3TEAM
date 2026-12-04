@@ -24,7 +24,7 @@ export function FamilyProfiles({ childItems, selectedId, onSelect, onAdd }: {
     <QueryFeedback query={me} />
     {me.data && !me.error && <div className="family-members">
       <article className="family-member family-parent">
-        <header><h3>{me.data.name || '보호자'}</h3><button className="family-settings-button" aria-label="보호자 정보 설정" onClick={() => setParentOpen(true)}><Settings size={19} aria-hidden="true" /></button></header>
+        <header><h3 title={me.data.name || '보호자'}>{me.data.name || '보호자'}</h3><button className="family-settings-button" aria-label="보호자 정보 설정" onClick={() => setParentOpen(true)}><Settings size={19} aria-hidden="true" /></button></header>
         <div className="family-portrait family-parent-portrait" aria-hidden="true"><UserRound size={76} strokeWidth={1.2} /></div>
         <div className="family-member-info"><strong>보호자</strong><span>{me.data.email}</span></div>
       </article>
@@ -43,7 +43,7 @@ function ChildCard({ parentId, child, selected, onSelect }: { parentId: string; 
   const [editing, setEditing] = useState(false)
   const portrait = friendById(friend)
   return <article className="family-member" data-selected={selected} aria-label={`${child.nickname} 자녀 카드`}>
-    <header><h3>{child.nickname}</h3><button className="family-settings-button" aria-label={`${child.nickname} 프로필 설정`} onClick={() => setEditing(true)}><Settings size={19} aria-hidden="true" /></button></header>
+    <header><h3 title={child.nickname}>{child.nickname}</h3><button className="family-settings-button" aria-label={`${child.nickname} 프로필 설정`} onClick={() => setEditing(true)}><Settings size={19} aria-hidden="true" /></button></header>
     <div className="family-portrait" style={{ '--family-color': portrait.color } as CSSProperties}><Companion friend={friend} size={158} /></div>
     <div className="family-member-info"><strong>{gradeLabel(child.grade)}</strong><span>{child.birthYear}년생</span></div>
     <button className="family-select" aria-pressed={selected} onClick={onSelect}>{selected ? <><Check size={16} aria-hidden="true" />선택한 자녀</> : '이 자녀 선택'}</button>
