@@ -69,6 +69,9 @@ export function ParentConversation({
     setError(null)
     onAnswer?.(null)
     setLastQuestion(text)
+    // 보내는 즉시 입력창을 비운다(#1230). 실패하면 그 사이 새로 쓴 글이 없을 때만 보낸 글을 되살린다.
+    const sent = retry ? question : text
+    setQuestion('')
     followThread.current = true
     setState({ phase: 'RUNNING', temporary: '' })
     try {
@@ -83,8 +86,8 @@ export function ParentConversation({
         const context = detail.data?.conversationId === conversationId ? detail.data : conversationRef.current
         onAnswer?.({ conversationId, message: { ...result, question: text, status: 'COMPLETED' }, reportId: context?.reportId, reportRevision: context?.reportRevision })
       }
-      setQuestion('')
     } catch (e) {
+      if (submitting.current === submission) setQuestion((current) => (current ? current : sent))
       setError(e)
       setState((previous) => ({ ...previous, phase: 'FAILED', temporary: '', result: undefined }))
     } finally {
@@ -259,7 +262,6 @@ export function ParentConversation({
             {!id && !pending && state.phase === 'IDLE' && <ExampleQuestions
               childId={child.id}
               onPick={text => {
-                setQuestion(text)
                 void ask(undefined, undefined, text)
               }}
             />}

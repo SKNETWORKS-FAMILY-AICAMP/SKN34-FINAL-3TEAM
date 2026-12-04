@@ -6,7 +6,8 @@ test.use({ storageState: parentTourSeenState('http://127.0.0.1:5279', 'keyboard@
 
 const childId = 'keyboard-child'
 
-async function parentServer(page: Page, waitForCreate?: Promise<void> | ((index: number) => Promise<void> | undefined)) {
+async function parentServer(page: Page, waitForCreate?: Promise<void> | ((index: number) => Promise<void> | undefined),
+  messageResponse?: (index: number) => Promise<number | undefined>) {
   const state = { creates: 0, questions: [] as string[] }
   const conversation: Conversation = {
     conversationId: 'keyboard-conversation', childId, title: '키보드 질문',
@@ -36,6 +37,8 @@ async function parentServer(page: Page, waitForCreate?: Promise<void> | ((index:
     if (path === '/conversations/keyboard-conversation/messages') {
       const { question } = request.postDataJSON() as { question: string }
       state.questions.push(question)
+      const failure = await messageResponse?.(state.questions.length)
+      if (failure) return json({ code: 'INTERNAL', message: '합성 실패' }, failure)
       const message: ConversationMessage = {
         messageId: `keyboard-message-${state.questions.length}`, question, status: 'COMPLETED', answer: '합성 기록의 답변입니다.', source: 'LLM',
         scope: { childId, ...conversation.period, changed: false }, recordCount: 1, metrics: [], evidence: [],
@@ -104,7 +107,7 @@ test('빠른 Enter와 처리 중 제출은 대화나 질문을 중복 생성하�
     await input.dispatchEvent('keydown', { key: 'Enter', code: 'Enter', repeat: true })
     // Even a second form submit before the request resolves must not replace the in-flight question.
     await send.evaluate(button => { const submitter = button as HTMLButtonElement; submitter.form?.requestSubmit(submitter) })
-    await expect(input).toHaveValue('한 번만 보내 주세요')
+    await expect(input).toHaveValue('')
     expect(state.creates).toBe(1)
     expect(state.questions).toEqual([])
   } finally { release() }
@@ -160,4 +163,41 @@ test('새 대화로 취소한 이전 요청은 새 질문을 막거나 중복 �
   await expect.poll(() => state.questions).toEqual(['새 대화의 질문'])
   await expect(input).toHaveValue('')
   expect(state.creates).toBe(2)
+})
+
+test('질문을 보내면 답을 기다리는 동안 입력창이 바로 비고, 그 사이 쓴 글은 답이 와도 남는다 (#1230)', async ({ page }) => {
+  let release!: () => void
+  const answered = new Promise<void>(resolve => { release = resolve })
+  const { state, input } = await parentServer(page, undefined, async () => { await answered; return undefined })
+  try {
+    await input.fill('이번 주에 무엇을 배웠나요?')
+    await input.press('Enter')
+    await expect(page.locator('.pc-progress')).toHaveText('답변을 준비하고 있어요')
+    await expect(input).toHaveValue('')
+    await input.fill('다음 질문을 미리 써 둡니다')
+  } finally { release() }
+  await expect.poll(() => state.questions).toEqual(['이번 주에 무엇을 배웠나요?'])
+  await expect(page.getByText('합성 기록의 답변입니다.')).toBeVisible()
+  await expect(input).toHaveValue('다음 질문을 미리 써 둡니다')
+})
+
+test('요청이 실패하면 보낸 글을 입력창에 되살리고, 그 사이 새로 쓴 글은 덮어쓰지 않는다 (#1230)', async ({ page }) => {
+  let release!: () => void
+  const failed = new Promise<void>(resolve => { release = resolve })
+  const { state, input } = await parentServer(page, undefined, async index => {
+    if (index === 2) await failed
+    return 500
+  })
+  await input.fill('실패할 질문')
+  await input.press('Enter')
+  await expect.poll(() => state.questions).toEqual(['실패할 질문'])
+  await expect(input).toHaveValue('실패할 질문')
+  try {
+    await input.press('Enter')
+    await expect.poll(() => state.questions.length).toBe(2)
+    await expect(input).toHaveValue('')
+    await input.fill('새로 쓴 질문')
+  } finally { release() }
+  await expect(page.locator('.pc-progress')).toBeHidden()
+  await expect(input).toHaveValue('새로 쓴 질문')
 })
