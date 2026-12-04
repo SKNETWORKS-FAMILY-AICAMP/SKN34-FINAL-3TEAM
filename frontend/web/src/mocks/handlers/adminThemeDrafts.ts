@@ -10,6 +10,7 @@ import { THEME_DAYS } from '../../domain/retention.ts'
 import { achievementStandards, audit, missions, stamp } from '../fixtures/admin/operations.ts'
 import { persistRetention, retentionState } from '../fixtures/retention.ts'
 import { assignWeek, plannedWeek, requireOpenWeek, weekLocked } from '../fixtures/themePlanning.ts'
+import { REVIEW_NOTES_DRAFT_ID, reviewNotesWarnings } from '../fixtures/admin/themeReviewNotes.ts'
 import { allow } from './admin.ts'
 import { fail } from './parent.ts'
 import { respond } from './student.ts'
@@ -278,6 +279,16 @@ function create(body: ThemeDraftRequest, source: 'AUTO' | 'ADMIN'): MockThemeDra
 if (!drafts.length) {
   const seed = create({ grade: 'G4', weekStart: (() => { const t = new Date(); t.setUTCDate(t.getUTCDate() + ((8 - t.getUTCDay()) % 7 || 7)); return t.toISOString().slice(0, 10) })() }, 'AUTO')
   result(seed)
+  persist()
+}
+// 검수 메모 확인용 초안(5학년, 2026-12-07 주, 경고 13개)
+if (!drafts.some((d) => d.draftId === REVIEW_NOTES_DRAFT_ID)) {
+  const d = create({ grade: 'G5', weekStart: '2026-12-07', topic: '줄거리: 잃어버린 것 찾기 / 장소: 수련 연못' }, 'ADMIN')
+  result(d)
+  d.draftId = REVIEW_NOTES_DRAFT_ID
+  const content = d.draft as { theme: { title: string }; warnings: unknown[] }
+  content.theme.title = '연못에 남은 작은 실마리'
+  content.warnings = reviewNotesWarnings
   persist()
 }
 

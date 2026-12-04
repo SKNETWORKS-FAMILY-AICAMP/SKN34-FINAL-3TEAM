@@ -8,7 +8,7 @@ import { ApiError } from '../../data/apiClient.ts'
 import { thinkingLabels, inputLabels } from '../../domain/classroom.ts'
 import { THEME_GRADE_LABELS } from '../../domain/admin/retention.ts'
 import { THEME_SCENES, draftDisplayTitle, failureStageLabels, regenButtonLabels, regenConfirmText, regenKindsOf, regenTargetLabel,
-  sceneLabels, themeDraftActions, themeDraftLabels, warningText } from '../../domain/admin/themeDrafts.ts'
+  sceneLabels, themeDraftActions, themeDraftLabels } from '../../domain/admin/themeDrafts.ts'
 import { draftReviewStage, reviewStageLabels } from '../../domain/admin/themeDraftReviews.ts'
 import type { RegenKind, RegenTarget, ThemeDraft, ThemeSceneName } from '../../domain/admin/themeDrafts.ts'
 import { versionName } from '../../domain/admin/sceneVersions.ts'
@@ -21,6 +21,7 @@ import { ThemeDraftList } from './ThemeDraftList.tsx'
 import { ThemeSceneReview } from './ThemeSceneReview.tsx'
 import { useAdoptedTheme, useStoryboardScenes } from '../../data/admin/themeReviewQueries.ts'
 import { ThemeStoryboard } from './ThemeStoryboard.tsx'
+import { ThemeReviewNotes } from './ThemeReviewNotes.tsx'
 import { ThemeWeekMissions, ThemeAdoptedFooter } from './ThemeWeekMissions.tsx'
 import { ThemeWeekPlayback } from './ThemeWeekPlayback.tsx'
 import type { ScenePairs, SceneSettings, SceneView } from './ThemeSceneReview.tsx'
@@ -206,7 +207,7 @@ function ThemeDraftDetail({ draftId, params, change, leave, choose, requestedNot
       {d.status==='DISCARDED' && <p>버린 초안입니다. 보존된 장면과 요일 미션을 열어볼 수 있습니다.</p>}
       {d.input.regenerate && <p>{d.input.regenerate.targets.map(regenTargetLabel).join(', ')}만 다시 만듦 · <button className="ad-link-button" onClick={()=>choose(d.input.regenerate!.baseDraftId)}>원래 초안 열기</button></p>}
       {d.checkResults.some(v=>v.failures.length>0) && <div className="ad-note"><h3>검사 실패</h3>{d.checkResults.flatMap(r=>r.failures.map((f,i)=><p key={r.attempt+'-'+i}>{r.attempt}회차 · {failureStageLabels[f.stage]??f.stage}: {f.reasons.join(' / ')}</p>))}</div>}
-      {d.draft?.warnings.map((w,i)=><p key={i} className="ad-note">{warningText(w)}</p>)}
+      {d.draft && <ThemeReviewNotes warnings={d.draft.warnings} onOpenScene={(s,g)=>g==='STORY'&&s!=='INTRO'&&s!=='OUTRO'?open(s,'mission'):route(s,sceneView(s))} />}
     {generationId && <div className="ad-note" aria-live="polite"><QueryFeedback query={work}/>
       {work.data && <span>부분 생성 · {themeDraftLabels[work.data.status]}{work.data.failureCode?' · '+work.data.failureCode:''}</span>}
       <button className="ad-link-button" onClick={()=>choose(generationId)}>요청한 초안 열기</button></div>}
