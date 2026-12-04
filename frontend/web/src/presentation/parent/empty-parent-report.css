@@ -1,7 +1,8 @@
 /* Preserve the populated report's layout while making unavailable values explicit. */
 #class-journal .ws-parent .report-empty .report-period-heading > h2 { margin: 0; }
-#class-journal .ws-parent .report-empty .report-period-types { margin-top: 14px; }
-#class-journal .ws-parent .report-empty .report-period-types button[aria-pressed=true] { background: #e6f1e9; border-color: #7a9e87; color: #245f3d; font-weight: 600; }
+/* 제목·기간 글자 폭과 무관하게 기간 선택 팝오버(내부 폭 296px)와 같은 버튼 크기를 유지한다. */
+#class-journal .ws-parent .report-empty .report-period-types { width: 296px; max-width: 100%; margin-top: 14px; }
+#class-journal .ws-parent .report-empty .report-period-types button[aria-pressed=true] { background: var(--pd-accent-soft); border-color: #7a9e87; color: var(--pd-accent-ink); font-weight: 600; }
 #class-journal .ws-parent .report-empty-notice { margin: 20px 0 28px; padding: 20px 24px; border-radius: 12px; background: #f0f5f1; color: #304b3b; }
 #class-journal .ws-parent .report-empty-notice strong { font-size: 16px; }
 #class-journal .ws-parent .report-empty-notice p { margin: 18px 0 0; font-size: 14px; line-height: 1.8; }
