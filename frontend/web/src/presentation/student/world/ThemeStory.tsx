@@ -84,7 +84,7 @@ export function ThemeStory({ child, kind, onHome, onAlbum, onCommunity }: {
     return (
       <main className="tw-video-stage" aria-label={kind === 'INTRO' ? '시작 영상' : '끝 영상'}>
         <div className="tw-video-box">
-          <ThemeMotionPlayer imageUrl={m.image} videoUrl={m.video} motion={m.motion} label={label} onEnded={() => setStage('story')}
+          <ThemeMotionPlayer imageUrl={m.image} videoUrl={m.video} motion={m.motion} label={label} soundButton onEnded={() => setStage('story')}
             onImageError={() => fail(m.image)} onVideoError={() => fail(m.video)} />
         </div>
         <div className="tw-video-foot">
@@ -227,7 +227,7 @@ function StoryArt({ m, label, still, onImageError, onVideoError }: {
   onVideoError: () => void
 }) {
   return (
-    <ThemeMotionPlayer imageUrl={m.image} videoUrl={still ? null : m.video} motion={m.motion} label={label} still={still}
+    <ThemeMotionPlayer imageUrl={m.image} videoUrl={still ? null : m.video} motion={m.motion} label={label} still={still} soundButton
       onImageError={onImageError} onVideoError={onVideoError} />
   )
 }

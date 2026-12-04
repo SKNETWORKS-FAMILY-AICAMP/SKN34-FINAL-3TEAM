@@ -12,8 +12,9 @@ import './theme-motion.css'
  * - still이거나 기기 '동작 줄이기'면 정지 그림만(영상은 자동 재생하지 않고 직접 재생)
  * - 영상을 못 불러오면 그림으로, 그림도 못 불러오면 "그림을 불러오지 못했어요" 칸(onImageError·onVideoError로 부르는 쪽도 앎)
  * 움직임이 형식 v1이 아니면 움직임 없이 그림·영상만 보인다.
+ * - 영상은 브라우저 자동 재생 규칙 때문에 소리 없이 시작한다. soundButton이면 영상 위에 "소리 켜기" 단추(학생 이야기 화면, #1243)
  */
-export function ThemeMotionPlayer({ imageUrl, videoUrl, motion: raw, label, still = false, showSpots = false, onEnded, onImageError, onVideoError, videoRef, stillSeconds, paused, autoPlay = true }: {
+export function ThemeMotionPlayer({ imageUrl, videoUrl, motion: raw, label, still = false, showSpots = false, onEnded, onImageError, onVideoError, videoRef, stillSeconds, paused, autoPlay = true, soundButton = false }: {
   imageUrl: string | null
   videoUrl: string | null
   motion: unknown
@@ -32,6 +33,8 @@ export function ThemeMotionPlayer({ imageUrl, videoUrl, motion: raw, label, stil
   onImageError?: () => void
   /** 영상을 못 불러왔을 때(그림이 있으면 그림으로 이어 감) */
   onVideoError?: () => void
+  /** 영상 위에 소리 켜기·끄기 단추(학생 화면). 영상 기본 조작(controls)만으로는 아이들이 소리를 못 찾음(#1243) */
+  soundButton?: boolean
 }) {
   const motion = readThemeMotion(raw)
   const reduce = useReducedMotion() || still
@@ -43,6 +46,17 @@ export function ThemeMotionPlayer({ imageUrl, videoUrl, motion: raw, label, stil
   const image = imageUrl && imageUrl !== badImage ? imageUrl : null
   const video = videoUrl && videoUrl !== badVideo ? videoUrl : null
   const img = useRef<HTMLImageElement>(null)
+  // 소리 단추용 영상 요소. 바깥에서 준 videoRef도 같은 요소를 가리키게 한다
+  const ownVideo = useRef<HTMLVideoElement | null>(null)
+  const [muted, setMuted] = useState(true)
+  const setVideo = (el: HTMLVideoElement | null) => { ownVideo.current = el; if (videoRef) videoRef.current = el }
+  function toggleSound() {
+    const el = ownVideo.current
+    if (!el) return
+    el.muted = !el.muted
+    // 소리를 켜는 건 누른 순간(사용자 동작)이라 자동 재생 규칙에 막히지 않는다. 멈춰 있으면 이어서 재생
+    if (!el.muted && el.paused) void el.play().catch(() => {})
+  }
   const [loadedImage, setLoadedImage] = useState<string | null>(null)
   const onEndedRef = useRef(onEnded)
   useEffect(() => { onEndedRef.current = onEnded }, [onEnded])
@@ -105,8 +119,9 @@ export function ThemeMotionPlayer({ imageUrl, videoUrl, motion: raw, label, stil
       <div className="tm-stage" key={run}>
         <div className="tm-shot" data-transition={transition?.kind} style={transition ? { animationDuration: `${transition.seconds}s` } : undefined}>
           {video && (!reduce || !image) ? (
-            <video ref={videoRef} src={video} poster={image ?? undefined} controls muted playsInline autoPlay={autoPlay && paused === undefined && !reduce} aria-label={label.endsWith('영상') ? label : `${label} 영상`}
+            <video ref={setVideo} src={video} poster={image ?? undefined} controls muted playsInline autoPlay={autoPlay && paused === undefined && !reduce} aria-label={label.endsWith('영상') ? label : `${label} 영상`}
               onTimeUpdate={(e) => setSeconds(e.currentTarget.currentTime)} onEnded={onEnded}
+              onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
               onError={() => { setBadVideo(videoUrl); onVideoError?.() }} />
           ) : (
             <img ref={img} src={image!} alt={label.endsWith('장면') ? label : `${label} 장면`} onLoad={stillSeconds === undefined ? undefined : () => setLoadedImage(image)} onError={() => { setBadImage(imageUrl); onImageError?.() }} />
@@ -118,6 +133,9 @@ export function ThemeMotionPlayer({ imageUrl, videoUrl, motion: raw, label, stil
             title={s.line ? `${s.label}: ${s.line}` : s.label}>{i + 1}</span>
         ))}
         {caption && <figcaption className="tm-caption" aria-live="polite">{caption}</figcaption>}
+        {soundButton && video && (!reduce || !image) && (
+          <button type="button" className="tm-sound" aria-pressed={!muted} onClick={toggleSound}>{muted ? '🔈 소리 켜기' : '🔊 소리 끄기'}</button>
+        )}
       </div>
       {paused === undefined && !reduce && !video && motion && (motion.camera || motion.captions.length > 0) && (
         <button type="button" className="tm-replay" onClick={() => { setSeconds(0); setRun((n) => n + 1) }}>움직임 다시 보기</button>

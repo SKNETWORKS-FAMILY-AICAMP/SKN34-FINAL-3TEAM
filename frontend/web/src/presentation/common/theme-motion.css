@@ -61,6 +61,9 @@
 .tm-spot[data-evidence] { background: #f2c14e; }
 .tm-spot-list { margin: 6px 0 0; padding-left: 1.4em; font-size: 0.9rem; }
 .tm-replay { margin-top: 6px; }
+/* #1243 영상 위 소리 켜기 단추(학생 이야기 화면). 영상 기본 조작 막대와 겹치지 않게 위 오른쪽 */
+.tm-sound { position: absolute; top: 12px; right: 12px; z-index: 2; min-height: 44px; padding: 8px 16px; border: 2px solid #fff; border-radius: 999px; background: rgb(20 30 25 / 72%); color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; }
+.tm-sound:focus-visible { outline: 3px solid #ffd54f; outline-offset: 2px; }
 
 /* 효과 층(effects): 입자마다 시작·끝 위치(--x0·--y0 → --x1·--y1, px)를 MotionEffects가 계약 단위로 계산해 넣는다 */
 .tm-effects { position: absolute; inset: 0; overflow: hidden; pointer-events: none; border-radius: inherit; }
