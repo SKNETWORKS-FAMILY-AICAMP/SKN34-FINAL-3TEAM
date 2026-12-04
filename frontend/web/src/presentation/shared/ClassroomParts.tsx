@@ -9,12 +9,25 @@ import { isDemo } from '../../data/classroom/useClassroom.ts'
 import type { Mission } from '../../domain/classroom.ts'
 
 /**
- * technical: 오류 코드·확인 번호(개발·문의용)를 "문제 자세히 보기"로 접어 보일지(#1093). 기본은 로그인 역할이 학생이 아니면 보임.
- * 학생 화면(학생 로그인, 또는 로그인 전 /student 화면)에서는 코드·확인 번호를 숨기고 설명(detail)만 접지 않고 바로 보여 준다.
+ * technical: 오류 코드·확인 번호(개발·문의용)를 "문제 자세히 보기"로 접어 보일지(#1093). 기본은 관리자 화면(관리자 로그인 또는 /admin)에서만 보임(#1243:
+ * 학부모 화면 중 technical={false}를 빠뜨린 곳에서 영어 코드가 보이던 것을 기본값으로 막음). 학생·학부모 화면은 코드·확인 번호를 숨기고
+ * 한글 설명(detail)을 바로 보여 주고, 한글 설명이 없으면 상태에 맞춘 쉬운 안내 한 줄을 보여 준다.
  */
+/** 코드를 숨긴 화면에서 한글 제목·설명이 없어 「요청을 처리하지 못했습니다」만 보일 때 덧붙일 쉬운 안내(#1243). 404·연결 끊김은 아래에서 따로 안내한다 */
+function plainHint(status: number | undefined): string | null {
+  // 404는 아래에서 따로 안내, 409는 '이미 있음·한도·충돌' 등 뜻이 여러 가지라 틀린 말이 될 수 있어 덧붙이지 않는다
+  if (!status || status === 404 || status === 409) return null
+  if (status === 401) return '로그인이 끝났어요. 다시 로그인해 주세요.'
+  if (status === 403) return '이 기능은 지금 계정으로 쓸 수 없어요.'
+  if (status === 429) return '요청이 많아요. 잠시 뒤 다시 해 주세요.'
+  if (status >= 500) return '서버에 잠깐 문제가 생겼어요. 잠시 뒤 다시 해 주세요.'
+  if (status >= 400) return '입력한 내용을 다시 확인해 주세요.'
+  return null
+}
+
 export function ErrorNotice({ error, retry, technical }: { error: unknown; retry?: () => void; technical?: boolean }) {
   const auth = useContext(AuthContext)
-  const showTechnical = technical ?? !(auth?.session?.role === 'STUDENT' || window.location.pathname.startsWith('/student'))
+  const showTechnical = technical ?? (auth?.session?.role === 'ADMIN' || window.location.pathname.startsWith('/admin'))
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     // 관리자 화면(#917): 처리 중에도 초점은 단추에 남으므로, 새 오류 글이 보이는 영역 밖이면 보이게 스크롤한다(이미 보이면 움직이지 않음). 초점은 옮기지 않는다.
@@ -40,7 +53,7 @@ export function ErrorNotice({ error, retry, technical }: { error: unknown; retry
           {problem?.detail && <p>{problem.detail}</p>}
           <small>{problem?.code ?? (error instanceof Error ? error.message : '')}{problem?.traceId ? ` · 확인 번호 ${problem.traceId}` : ''}</small>
         </details>
-        : problem?.detail && /[가-힣]/.test(problem.detail) && <p>{problem.detail}</p>}
+        : problem?.detail && /[가-힣]/.test(problem.detail) ? <p>{problem.detail}</p> : !(problem?.title && /[가-힣]/.test(problem.title)) && plainHint(problem?.status) && <p>{plainHint(problem?.status)}</p>}
       {problem?.missingFields?.length ? (
         <ul aria-label="게시 누락 항목">
           {problem.missingFields.map((field) => (

@@ -19,7 +19,7 @@ import {
   validateAnswer,
   studentThinkingLabels,
 } from '../../domain/classroom.ts'
-import type { AnswerContent, Attempt, Draft, Reflection } from '../../domain/classroom.ts'
+import type { AnswerContent, Attempt, Draft, HintOpened, Reflection } from '../../domain/classroom.ts'
 import { ErrorNotice, MemoCanvas, Modal } from '../shared/ClassroomParts.tsx'
 import type { MemoStroke } from '../shared/ClassroomParts.tsx'
 import { StartError } from './startBlock.tsx'
@@ -92,7 +92,8 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
     [error, setError] = useState<unknown>(null)
   // 오른쪽 쪽지(#1110 help): 낱말 도우미·생각 메모는 같은 자리에 한 번에 하나만
   const [sheet, setSheet] = useState<'word' | 'memo' | null>(null),
-    [hint, setHint] = useState(''),
+    // 생각 열기(#1243): 연 질문과 서버가 준 순서(seq)·질문 수(total). 순서는 서버 기준이라 새로고침해도 맞다
+    [hint, setHint] = useState<HintOpened | null>(null),
     [more, setMore] = useState(false)
   const memo = sheet === 'memo', words = sheet === 'word'
   // 생각 메모 탭(글 메모가 있으면 글, 없으면 그림)과 그림 선 목록(쪽지를 닫거나 탭을 바꿔도 이 화면 안에서는 남게, 저장은 안 함)
@@ -740,7 +741,9 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
               )}
               {hint && (
                 <p className="sw-hint-text" role="status">
-                  <span className="sw-chip">생각 열기</span> {hint}
+                  <span className="sw-chip">생각 열기 {hint.seq}/{hint.total}</span> {hint.question}
+                  {/* 마지막 질문을 여는 순간 바로 알린다. 다 연 뒤 또 누르면 서버가 마지막 질문을 다시 주므로 이 안내도 그대로 보인다 */}
+                  {hint.seq >= hint.total && <small className="sw-hint-limit">마지막 생각 열기야. 이제 내 생각을 써 볼까?</small>}
                 </p>
               )}
               {/* 시작 문장 줄: 지금 쓰는 글에 맞춘 안내 한 줄 + 시작 문장 칩(누르면 칸에 넣기) */}

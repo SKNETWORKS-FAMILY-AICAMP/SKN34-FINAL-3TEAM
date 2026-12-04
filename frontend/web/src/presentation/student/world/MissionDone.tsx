@@ -70,6 +70,8 @@ export function MissionDone({ attempt, childId, onEnding }: { attempt: Attempt; 
         <button type="button" className="sw-done-home" onClick={() => navigate('/student/home')}>홈으로<span aria-hidden="true"> →</span></button>
         <div className="sw-done-actions">
           <button type="button" className="sw-done-sub" onClick={() => navigate('/student/journal')}>내 공책 보기</button>
+          {/* #1243: 홈에만 있던 더 풀어 보기(미션 고르기)를 끝난 자리에서도. 무료 학생은 미션을 시작할 때 프리미엄 안내(#487) 그대로 */}
+          <button type="button" className="sw-done-sub" onClick={() => navigate('/student/missions')}>더 풀어 보기</button>
           {community && (
             <button type="button" className="sw-done-sub" onClick={() => navigate(`/student/community?mission=${encodeURIComponent(attempt.mission.id)}`)}>
               같은 미션 친구 생각 보기
