@@ -52,7 +52,7 @@
 | 보고서 | 내용 |
 |---|---|
 | [planning](report/planning.md) | 10/29 멘토링 결정, 국어(M2) 우선·생각 유형 매핑, 리텐션·일일 리포트 기획 방향(P20~P25), 설명 sLLM 재포함 |
-| [auth-account](report/auth-account.md) | OAuth·토큰, 동의·자녀, 재인증·삭제·탈퇴, 학생 기기·PIN·미사용 만료, 자녀 이관, 보호자 비밀번호, 관리자·학부모 ID 로그인, 학년 자동 진급, Google 이메일 아이디, 첫 사용 안내 완료 기록, 원문 제공 법정대리인 필수 동의(20절) |
+| [auth-account](report/auth-account.md) | OAuth·토큰, 동의·자녀, 재인증·삭제·탈퇴, 학생 기기·PIN·미사용 만료, 자녀 이관, 보호자 비밀번호, 관리자·학부모 ID 로그인, 학년 자동 진급, Google 이메일 아이디, 첫 사용 안내 완료 기록, 원문 제공 법정대리인 필수 동의(20절), 이전 버전 동의 철회 거절(21절) |
 | [core-gateway](report/core-gateway.md) | core 학습 프록시·멱등성, 피드백 SSE, 대시보드, 알림, 분석 대화, Redis 결정, 이벤트 기록·Outbox 격리, 주간 테마 프록시·무료 한도, 포인트·꾸미기, 신고·문의·관리자 운영, 결제·구독, 생활공간·추억 프록시, LLM 단가·미산정 경보, 재학습 자동 등록·표현 검토 중계, 추억 그림책 책장·같이 읽음, 관리자 LLMOps 지표, 원문 공개 차단·호환 경로 제거 |
 | [learning](report/learning.md) | 미션·시도·답변·피드백·기록, 판정 규칙·정정, 표현 필터·분류 모델·재학습·표현 검토 대기, 생각 요소 표준 코드, 성취기준 표·미션 초안, 주간 테마(초안·장면 검수·주차 편성·게시), 커뮤니티, 지식 RAG 계약·저장소, 답변 생각·작성 시간, 자동 성취기준 제외·주제 씨앗 장소 목록, 그림책 회차 조립 |
 | [ai](report/ai.md) | 판정·되묻기, 분석 대화 에이전트, 모델 레지스트리·등록·사전 검사·로딩 보고, M2 정렬·교차 확인, 리포트 서술·설명·상세 설명 재생성, 미션 초안, 지식 임베딩, 주간 테마 초안 생성·품질·줄거리 종류·미션과 사건 연결(27절), 응답 시간·원가, 질의 변환, 부분 다시 생성, 리포트 Gemma SageMaker 전환, 낱말 물어보기, AI 품질 신호 지표 |
@@ -127,4 +127,5 @@ feature/* → develop → main
 - `main`은 `develop`에서만 병합
 - 순서를 건너뛴 병합(`feature/*` → `main`) 금지
 - 예외(2026-11-20, #858): `infrastructure/gitops/environments/prod/images/**`**만** 바꾸는 prod digest PR은 `main`에 직접 병합한다. cd-release가 만드는 `cd/prod-images-*` 브랜치 PR, 그 PR의 revert, 비상용 Helm 배포 뒤 값 맞춤 PR이 해당한다. 승인은 CODEOWNERS(김동섭·김태윤) 1명, 절차는 [CD README](../infrastructure/cd/README.md#digest-pr-배포-기본-858)
-  - `develop`은 images 파일을 고치지 않는다(#857이 처음 만든 뒤). 그래서 main에 digest 커밋이 쌓여도 `develop` → `main` 릴리스 병합과 충돌하지 않고, main의 배포 값이 유지된다. `develop`의 images 파일은 처음 값으로 남으며 Argo CD는 main만 읽는다
+  - 평소 `develop`은 images 파일을 고치지 않는다(#857이 처음 만든 뒤). main에 digest 커밋이 쌓여도 `develop` → `main` 릴리스 병합과 충돌하지 않고 main의 배포 값이 유지된다. Argo CD는 main만 읽는다
+  - 예외: 계정 전환처럼 저장소 주소가 바뀌거나 main에만 들어간 digest를 develop에 맞춰야 할 때는 `develop`에서도 images 파일을 고친다. B 전환 때 #1144가 저장소 주소를 B ECR로 바꿨고, #1147이 main의 B 운영 digest(#1145) 값을 그대로 옮겨 다음 릴리스에서 충돌이 나지 않게 했다. 이때 값은 main과 같게 맞추고, main을 `develop`에 병합하지는 않는다
