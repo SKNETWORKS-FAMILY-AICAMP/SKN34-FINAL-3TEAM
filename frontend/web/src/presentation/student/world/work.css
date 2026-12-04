@@ -1828,6 +1828,9 @@
 #class-journal .st-world .sw-talk-links button[aria-expanded='true'] { color: var(--st-ink); }
 #class-journal .st-world .sw-talk-links svg { width: 18px; height: 18px; }
 #class-journal .st-world .sw-hint-text { margin: 0; color: var(--st-ink); font-size: 17px; line-height: 1.5; }
+/* #1223 M2 글 정리 안내 한 줄(되묻기 질문 아래). 질문보다 작게, 생각 열기와 같은 노란 칩 */
+#class-journal .st-world .sw-m2-tip { display: flex; gap: 8px; align-items: center; width: fit-content; max-width: 100%; margin: 12px 0 0; padding: 8px 14px; border-radius: 12px; background: #fff4d6; color: #5b4a1f; font-size: 16px; line-height: 1.5; }
+#class-journal .st-world .sw-m2-tip b { flex: none; padding: 2px 9px; border-radius: 999px; background: #ffd66b; color: #4a3a10; font-size: 13px; font-weight: 700; }
 /* #1243 생각 열기를 다 연 뒤 또 누르면 한도 안내 한 줄(질문 아래, 시작 문장 줄과 같은 색) */
 #class-journal .st-world .sw-hint-text .sw-hint-limit { display: block; margin-top: 6px; color: var(--st-sub); font-size: 15px; }
 #class-journal .st-world .sw-talk-starters { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 10px; }

@@ -50,7 +50,7 @@ class JudgmentServiceTest : PostgresRepositoryTest() {
         assertTrue(service.saveResult(acquired, judged, null))
         val result = service.result(answer.id)
         assertEquals(JudgmentResult.CORRECT, result.judgment!!.result)
-        assertEquals(listOf("정리 후 남은 답변이 없어요"), result.judgment!!.m2Notices)
+        assertEquals(listOf("문제 문장 말고 내 생각을 써 볼까요?"), result.judgment!!.m2Notices)
         assertEquals(null, result.judgment!!.modelScores)
         val json = com.fasterxml.jackson.module.kotlin.jacksonObjectMapper().writeValueAsString(result.toResponse())
         assertFalse(json.contains("modelScores"))
