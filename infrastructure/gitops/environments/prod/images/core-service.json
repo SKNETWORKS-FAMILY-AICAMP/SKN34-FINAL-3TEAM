@@ -1,13 +1,13 @@
 {
   "image": {
     "repository": "453569741021.dkr.ecr.ap-northeast-2.amazonaws.com/sagomungchi/core-service",
-    "digest": "sha256:993570ccfc9e7f083e5185e4ebe3ac9189e47aac1e8890a7f3e38d8bce8c1aa1"
+    "digest": "sha256:5f1988337715f818241c2e1d67675651f2d516a67b6e275787f9ab5581b61e8d"
   },
   "migration": {
     "image": {
       "repository": "453569741021.dkr.ecr.ap-northeast-2.amazonaws.com/sagomungchi/core-migrate",
-      "digest": "sha256:1d82bf1788cd1ba095771b3ded8bf23e047739dbca3606e587cebfb108e6ee7b"
+      "digest": "sha256:37f75ac9ed98b87d7b4093bcedd211013f2d4dfb59de49e29fdcdd8c7f3203ba"
     },
-    "revision": "main-3dfa587c18dd"
+    "revision": "main-9a5adcf6c706"
   }
 }
