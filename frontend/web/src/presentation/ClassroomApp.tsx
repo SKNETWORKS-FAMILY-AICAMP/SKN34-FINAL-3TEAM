@@ -305,7 +305,6 @@ export function ClassroomApp() {
               >
                 자녀 기기로 시작하기 (PIN)
               </button>
-              <span className="cj-tag">초등 3~6학년</span>
               <p className="ux-help">
                 {isDemo
                   ? '화면 시연용 계정입니다. 실제 이메일·아동 개인정보를 입력하지 마세요.'

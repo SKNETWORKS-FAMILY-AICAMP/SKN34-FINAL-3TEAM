@@ -50,7 +50,7 @@ export function WeeklyReportDialog({ report, initial, onClose, renderActivity, m
       </> : <ul className="daily-navigation-list" aria-label={`${category.label} 활동 목록`}>{activities.filter(item => category.ids.includes(item.id)).map(item => <li key={item.id}><button className="daily-navigation-row weekly-problem-row" onClick={() => choose(item.id)}><strong>{item.title}</strong>{item.type && <span>[{thinkingLabels[item.type]}]</span>}<ChevronRight size={16} aria-hidden="true" /></button></li>)}</ul>
       : history.current.category === 'metrics' ? metrics
       : history.current.category === 'theme' ? theme
-      : <section className="weekly-narrative-reader">{report.narrative?.text.split(/\n\s*\n/).map((text, index) => <p key={index}>{text}</p>)}{report.narrative && <details className="report-source"><summary>요약 출처</summary><p>{report.narrative.source}</p></details>}{report.eveningQuestion && <section><h4>[이번 주 저녁 질문]</h4><p>{report.eveningQuestion}</p></section>}</section>}
+      : <section className="weekly-narrative-reader">{report.narrative?.text.split(/\n\s*\n/).map((text, index) => <p key={index}>{text}</p>)}{report.eveningQuestion && <section><h4>이번 주 저녁 질문</h4><p>{report.eveningQuestion}</p></section>}</section>}
       {children}
     </div>
   </Modal>
