@@ -73,7 +73,9 @@ SK Networks Family AI Camp 34기 · 최종 프로젝트 · 3팀<br/>
 
 학생은 **단서 모음**에서 요일별로 얻은 단서와 아직 남은 후보를 살펴봅니다. 후보 카드에 찍힌 ‘제외’ 표시를 보면 어느 날의 단서로 후보를 좁혔는지도 되짚을 수 있습니다.
 
-> **이미지 자리** · 학생의 ‘단서 모음’ 화면. 주중에 모은 단서와 제외된 후보, 남은 후보가 함께 보이는 장면
+![학생 단서 모음 화면. 요일별 단서와 제외된 후보, 남은 후보](docs/assets/readme/student-clues.png)
+
+<sub>2026년 12월 4일 develop 코드를 로컬에서 시연용 데이터(MSW)로 띄워 촬영했습니다.</sub>
 
 [결정 기록](docs/report/planning.md#3-서비스-기획-방향-리텐션일일-리포트-2026-11-06-p20p25) · [기능 명세 1.4 정책](docs/design/functional-spec.md#14-확정-정책)
 
@@ -99,22 +101,22 @@ flowchart LR
 | 5 | 학부모가 자녀·기간을 골라 기록에 질문 | 학습 기록 조회·계산, 숫자·인용 확인을 거친 답변과 근거 |
 | 6 | 주간 리포트를 확인하고 자녀와 대화 | 유형별 관찰 기록, 되묻기 전후 변화, 돌아보기, 저녁 질문 |
 
-**학생 화면: 미션과 다섯 가지 생각 유형**
+**학생 화면: 이번 주 사건과 단서**
 
-![학생 홈과 생각 지도](docs/assets/readme/student.png)
+![학생 홈. 이번 주 사건 그림, 모은 단서, 정답 고르러 가기](docs/assets/readme/student.png)
 
-**학부모 화면: 자녀별 기록을 확인하는 공책**
+**학부모 화면: 자녀별 학습 현황**
 
-![학부모 학습 기록 화면](docs/assets/readme/parent.png)
+![학부모 학습 현황 화면](docs/assets/readme/parent.png)
 
 <details>
-<summary>관리자 운영 화면 보기</summary>
+<summary>관리자 화면 보기</summary>
 
-![관리자 운영 현황 화면](docs/assets/readme/admin.png)
+![관리자 주간 테마 검수의 주간 스토리보드](docs/assets/readme/admin.png)
 
 </details>
 
-학생·학부모·관리자 화면은 2026년 11월 6일 시연용 데이터(MSW)로 촬영했습니다. [화면 구현·시연 안내](docs/report/frontend.md)
+학생·학부모·관리자 화면은 2026년 12월 4일 develop 코드를 로컬에서 시연용 데이터(MSW)로 띄워 촬영했습니다. 관리자 스토리보드의 장면 그림만 운영에 게시된 초5 테마 「도서관의 별 종이 길」의 실제 생성 그림으로 바꿔 넣었고, 제목과 글은 시연용 데이터입니다. [화면 구현·시연 안내](docs/report/frontend.md)
 
 ### 2.2 기록이 답변의 근거가 되는 예시
 
@@ -131,7 +133,15 @@ flowchart LR
 | 학생의 보완 답 | 학생은 큰 안내는 표준어로 쓰고, 그 아래에 마을말 인사를 한 줄 넣자고 제안합니다. 두 의견을 함께 담는 방법이 답에 새로 생겼습니다. |
 | 보호자의 근거 확인 | 연결된 자녀의 리포트에서 **기록에 물어보기**를 열어 위 질문을 입력합니다. 답변에 인용된 구절의 **원문 보기**를 누르면 어느 활동에서 나온 말인지 확인할 수 있습니다. |
 
-> **이미지 자리** · 같은 회차의 학생 풀이와 보호자 원문 확인을 잇는 시연 영상 또는 연속 캡처
+**① 학생: 내 공책에서 다시 본 첫 답 → 되묻기 → 보완 답**
+
+![학생 내 공책의 풀이. 처음 남긴 답, 뭉치의 되묻기, 덧붙인 답](docs/assets/readme/student-answer.png)
+
+| ② 보호자: 같은 기간 기록에 질문 | ③ 원문 보기로 인용된 학생 글 확인 |
+|---|---|
+| ![기록에 물어보기 답변](docs/assets/readme/parent-ask-answer.png) | ![원문 보기 창](docs/assets/readme/parent-ask-source.png) |
+
+<sub>2026년 12월 4일 develop 코드를 로컬에서 시연용 데이터(MSW)로 띄워 촬영했습니다. 위 표의 빨래터 예시와는 다른 시연 회차(초3 「같은 수를 다르게 세기」)이며, 학생 화면과 원문 보기가 같은 회차의 답을 가리킵니다.</sub>
 
 프리미엄 보호자는 자녀가 기념 액자를 받은 지난 회차의 첫 답과 보완 답을 그림책으로도 함께 읽을 수 있습니다. [예시의 화요일 장면](docs/assets/readme/memory-book-tuesday.jpg) · [그림책 전체 예시 (PDF)](frontend/web/public/demo/memory-book-sample.pdf)
 
@@ -206,7 +216,9 @@ AWS 데모의 배포 구성과 주요 진입 경로입니다. CloudFront가 웹 
 | 웹 | React 빌드 결과물을 S3에 게시한 뒤 CloudFront 캐시를 갱신합니다. |
 | 백엔드 | 이미지를 ECR에 게시하고 해당 이미지의 digest를 지정한 PR을 승인·병합합니다. Argo CD는 EKS에서 필요한 DB 마이그레이션을 먼저 실행한 뒤 앱을 동기화합니다. |
 
-> **이미지 자리** · 현재 AWS 구성도. 웹의 S3·CloudFront 배포 경로와 백엔드의 ECR·Argo CD·EKS 배포 경로
+**현재 AWS 구성도** · 2026년 12월 3일 기준
+
+[![사고뭉치 AWS 구성도. CloudFront·S3 웹, ALB·EKS 서비스, SageMaker·RDS·S3·ECR, Argo CD](docs/assets/readme/system-architecture-aws.png)](docs/assets/readme/system-architecture-aws.png)
 
 **기존 전체 구성도** · 그림 하단에는 초기 Helm 배포 경로가 표시돼 있습니다.
 
@@ -316,7 +328,9 @@ LangGraph는 질문 분류·조회·계산·답변·검증 분기를 연결합�
 
 보호자가 프리미엄 주간 리포트에서 **한 주의 기록 읽기**를 열면, 아이가 한 주 동안 어떤 답을 쓰고 보완했는지 읽을 수 있습니다. 같은 화면의 **이번 주 저녁 질문**은 그 기록에서 가족이 함께 이야기할 주제를 꺼내 줍니다.
 
-> **이미지 자리** · 보호자의 주간 리포트. 한 주의 관찰 내용과 ‘이번 주 저녁 질문’이 함께 보이는 화면
+![주간 리포트 예시 화면. 한 주의 기록 요약, 활동별 기록, 대표 답변 설명](docs/assets/readme/parent-weekly-report.png)
+
+<sub>보호자 리포트의 ‘주간 리포트 예시 보기’ 화면입니다. 화면 구성을 안내하는 가상 예시이며, 이번 주 저녁 질문은 같은 리포트의 ‘한 주의 기록 읽기’에 나옵니다. 2026년 12월 4일 develop 코드를 로컬에서 시연용 데이터(MSW)로 띄워 촬영했습니다.</sub>
 
 ```mermaid
 flowchart LR
@@ -359,7 +373,9 @@ flowchart LR
 
 **주간 테마 장면을 고르는 과정.** 관리자는 스토리보드에서 한 장면의 **현재 선택본**과 다른 후보를 비교한 뒤 **이 버전 사용**을 눌러 그 장면에 쓸 그림을 정합니다.
 
-> **이미지 자리** · 관리자 주간 테마 검수 화면. 같은 장면의 현재 선택본과 다른 후보, ‘이 버전 사용’ 버튼이 함께 보이는 장면
+![관리자 주간 테마 검수. 월요일 장면의 최초 생성본(현재 선택)과 재생성 1차, 이 버전 사용 버튼](docs/assets/readme/admin-theme-review.png)
+
+<sub>2026년 12월 4일 develop 코드를 로컬에서 시연용 데이터(MSW)로 띄워 촬영했습니다. 비교한 두 그림은 11월 23일 테마 생성 실측에서 같은 월요일 장면을 실제로 다시 그린 최초본과 재생성본이고, 제목과 글은 시연용 데이터입니다.</sub>
 
 | 항목 | 사용하는 것 |
 |---|---|
@@ -646,7 +662,50 @@ AWS 데모의 정규 배포는 **digest PR 승인·병합 뒤 Argo CD 동기화*
 
 **2차에서 확인한 결과.** 가상 사용자 100명 단계에서 learning Pod를 배치할 공간이 부족해지자 Karpenter가 노드를 추가했습니다. 배치 대기부터 새 노드 준비까지 **41초**가 걸렸고, 부하를 낮춘 뒤 두 차례 모두 **약 11분** 만에 추가 노드를 회수했습니다. 300명 단계에서는 세 서비스가 각각 3개 Pod까지 늘었습니다.
 
-> **이미지 자리** · 2차 시험 자동 확장·회수 시간표. 배치 대기부터 노드 준비(41초)와 learning Pod 준비(약 1분 55초)까지, 부하 종료부터 추가 노드 회수(약 11분)까지를 각각 표시
+```mermaid
+---
+config:
+  gantt:
+    barHeight: 30
+    barGap: 8
+    fontSize: 15
+    sectionFontSize: 15
+    leftPadding: 90
+    rightPadding: 110
+---
+gantt
+  title 확장 · learning Pod 배치 대기부터 (11월 18일, 가상 사용자 100명)
+  dateFormat HH:mm:ss
+  axisFormat %M:%S
+  section 노드
+  Karpenter 새 노드 준비 41초 :00:00:00, 00:00:41
+  section learning Pod
+  배치 대기 37초 :00:00:00, 00:00:37
+  JVM 기동 → Ready (누적 약 1분 55초) :00:00:37, 00:01:56
+```
+
+```mermaid
+---
+config:
+  gantt:
+    barHeight: 30
+    barGap: 8
+    fontSize: 15
+    sectionFontSize: 15
+    leftPadding: 90
+    rightPadding: 110
+---
+gantt
+  title 회수 · 부하 종료부터 (200명 단계, 2회차)
+  dateFormat HH:mm:ss
+  axisFormat %M:%S
+  section Pod
+  HPA로 3→1 축소 끝 5분 5초 :00:00:00, 00:05:05
+  section 노드
+  Karpenter 노드 빔 → 0대 (부하 종료 뒤 10분 46초) :00:04:35, 00:10:46
+```
+
+<sub>가로축은 경과 시간(분:초)입니다. 1회차(1,000명 단계 중단 뒤)에는 노드 0대까지 11분 20초가 걸렸습니다. [실측 기록](docs/report/infra.md#9144-karpenter-확장상한)</sub>
 
 시험 계정과 실제 판정에 들어간 요청 수가 달라 응답 시간은 각 시험 조건에서 읽어야 합니다. 2차 고부하 구간을 분석한 결과, DB 부하의 약 82%가 학습 기록과 최근 되묻기를 조회하는 두 쿼리에 집중됐습니다. 이 결과를 바탕으로 인덱스를 추가하고 후속 시험에서 다시 측정했습니다. [1차 측정 기록](docs/report/infra.md#9-aws-데모-부하-시험-1차-361) · [2차 자동 확장과 병목 분석](docs/report/infra.md#914-aws-데모-부하-시험-2차-hpakarpenter-확장축소-384-2026-11-18) · [인덱스 적용 후 재측정](docs/report/infra.md#939-aws-데모-부하-시험-3차-learning-인덱스-뒤-재측정-1140-2026-12-01)
 
