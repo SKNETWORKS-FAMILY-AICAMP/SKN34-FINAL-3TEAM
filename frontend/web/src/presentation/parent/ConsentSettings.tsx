@@ -182,7 +182,7 @@ function CommunityConsent({ child }: { child: Child }) {
     {!blocked && doc && <>
       <div className="community-consent-status" role="status"><span>현재 상태</span><strong>{history.isPending ? '확인 중' : history.error ? '확인할 수 없음' : agreed ? '동의함' : '동의하지 않음'}</strong></div>
       <dl className="community-consent-guide"><div><dt>공유 시작</dt><dd>보호자가 동의한 뒤, 자녀가 직접 공개 설정을 켜야 합니다.</dd></div><div><dt>동의 철회</dt><dd>자녀가 공유한 풀이가 바로 비공개로 바뀝니다.</dd></div></dl>
-      <details className="community-consent-document"><summary>동의 문서 전문 보기 <span>v{doc.version}</span></summary><div className="parent-document-body">{doc.content}</div></details>
+      <details className="community-consent-document"><summary>동의 문서 전문 보기 <span>v{doc.version}</span></summary><div className="parent-document-body"><div className="parent-document-text">{doc.content}</div></div></details>
       <div className="community-consent-actions">
       {agreed ? (
         <button className="cj-secondary" disabled={busy || !!history.error || history.isPending} onClick={() => { void withdraw.mutateAsync(current!.consentId).catch(() => {}) }}>

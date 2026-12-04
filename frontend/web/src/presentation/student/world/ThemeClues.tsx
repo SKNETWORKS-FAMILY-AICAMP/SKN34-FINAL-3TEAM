@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import type { CSSProperties } from 'react'
+import { displayPeriods, useRecords } from '../../../data/classroom/useClassroom.ts'
 import { useWeeklyTheme } from '../../../data/retention/queries.ts'
 import type { Child } from '../../../domain/classroom.ts'
-import { clueCount, pickStage, remainingCandidates, ruledOutOn } from '../../../domain/retention.ts'
+import { clueAttempt, clueCount, pickStage, remainingCandidates, ruledOutOn } from '../../../domain/retention.ts'
 import type { WeeklyTheme } from '../../../domain/retention.ts'
 import { QueryStateNotice } from '../../common/QueryStateNotice.tsx'
 import { ErrorNotice } from '../../shared/ClassroomParts.tsx'
@@ -28,6 +29,10 @@ function buddyLine(theme: WeeklyTheme) {
   return line
 }
 
+const { previousWeek, thisWeek } = displayPeriods
+/** 단서 칸 "푼 문제 보기"가 찾는 기록 기간: 지난주~이번 주(목업은 미리 마친 요일 기록이 지난주 날짜라서) */
+const CLUE_PERIOD = { from: previousWeek.from, to: thisWeek.to }
+
 /** 돋보기·자물쇠 작은 그림(글이 이름이라 그림은 숨김) */
 const Magnifier = () => (
   <svg className="tw-ico" width="18" height="18" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" aria-hidden="true" focusable="false">
@@ -48,9 +53,16 @@ const Lock = () => (
  * 단서·제외되는 후보·근거는 그날 문제를 학습 완료한 요일만 응답에 오므로 받은 것만 그린다. 숫자 점수·순위는 없다.
  * 데이터·기능은 예전 그대로이고 모양과 말만 바꿨다. 후보 얼굴은 목업 테마만(candidateFace), 나머지는 이름 첫 글자.
  */
-export function ThemeClues({ child, onHome, onPick }: { child: Child; onHome: () => void; onPick: () => void }) {
+export function ThemeClues({ child, onHome, onPick, onAttempt }: {
+  child: Child
+  onHome: () => void
+  onPick: () => void
+  /** 단서 칸 "푼 문제 보기": 그 단서를 연 시도의 기록 상세(#1195, 사용자 의견 2026-12-03) */
+  onAttempt: (attemptId: string) => void
+}) {
   const query = useWeeklyTheme(child.id)
   const theme = query.error ? null : (query.data ?? null)
+  const records = useRecords(child, 'STUDENT', CLUE_PERIOD)
   const [coverBroken, setCoverBroken] = useState<string | null>(null)
   if (query.isPending) return <main className="st-paper st-sheet tw-page"><QueryStateNotice state="PROCESSING" /></main>
   if (!theme)
@@ -177,6 +189,15 @@ export function ThemeClues({ child, onHome, onPick }: { child: Child; onHome: ()
                     )}
                   </span>
                 )}
+                {got && (() => {
+                  const a = clueAttempt(records.data, d.missionId, thisWeek.from)
+                  return a ? (
+                    <button type="button" className="tw-clue-attempt" onClick={() => onAttempt(a.attemptId)}
+                      aria-label={`${dayName(d.day)} 단서를 받은 문제 보기`}>
+                      푼 문제 보기 <span aria-hidden="true">→</span>
+                    </button>
+                  ) : null
+                })()}
               </li>
             )
           })}

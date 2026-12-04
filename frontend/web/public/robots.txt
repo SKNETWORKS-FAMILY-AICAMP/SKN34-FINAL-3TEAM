@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+# 로그인 뒤 화면과 결제·인증 결과 화면은 검색에 내보내지 않는다.
+Disallow: /admin/
+Disallow: /parent/
+Disallow: /student/
+Disallow: /payment/
+Disallow: /oauth/
+Disallow: /withdrawal-status
+
+Sitemap: https://www.sagomungchi.co.kr/sitemap.xml

@@ -81,6 +81,8 @@ class DailyReportBuilder:
                     if a.followup
                 ],
                 "finalAnswer": last.text,
+                "finalAnswerId": str(last.id),
+                "finalAnswerVersion": last.version,
                 "elements": [
                     {"label": e.label or e.code, "satisfied": e.satisfied} for e in elements
                 ]

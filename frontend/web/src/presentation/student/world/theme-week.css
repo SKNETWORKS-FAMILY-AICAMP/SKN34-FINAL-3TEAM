@@ -25,6 +25,7 @@
   color: var(--sk-ink);
 }
 #class-journal .st-world .tw-kicker { font-size: var(--st-fs-md, 20px); }
+#class-journal .st-world .tw-reused-note { margin: 0; font-size: var(--st-fs-sm, 15px); color: var(--st-sub, #5b6670); }
 #class-journal .st-world .tw-lead { margin: 4px 0 0; font-size: var(--st-fs-base, 18px); }
 #class-journal .st-world .tw-badge {
   display: inline-block;
@@ -377,7 +378,7 @@
   color: #fff;
 }
 /* 화면 가득 재생: 16:9 그대로 창 높이 안에 다 들어오게(아래 건너뛰기까지 보이게), 재생 중에는 "움직임 다시 보기" 대신 건너뛰기만 */
-#class-journal .st-world .tw-video-box { width: min(100%, 1180px, calc((100dvh - 290px) * 16 / 9)); }
+#class-journal .st-world .tw-video-box { width: min(100%, 1180px, calc((calc(100 * 1dvh / var(--st-z, 1)) - 290px) * 16 / 9)); }
 #class-journal .st-world .tw-video-box .tm-replay { display: none; }
 /* 재생기 자막·그림 대체 칸도 학생 글자 크기 단계(#431)로 */
 #class-journal .st-world .tm-caption { font-size: var(--st-fs-xs, 14px); }
@@ -581,7 +582,7 @@
   #class-journal .st-world .tw-review-card:active { transform: none; }
 }
 /* 이번 주 시작(#1110): 주 단추는 넓은 화면에서도 한 줄 */
-#class-journal .st-world .tw-intro .tw-go-big { white-space: nowrap; padding-inline: 24px; font-size: clamp(19px, 1.35vw, 25px); }
+#class-journal .st-world .tw-intro .tw-go-big { white-space: nowrap; padding-inline: 24px; font-size: clamp(19px, calc(1.35 * 1vw / var(--st-z, 1)), 25px); }
 /* 이번 주 시작(#1110 fix2_story): 수수께끼 묶음은 바탕색만, 질문 27px 굵게, 후보 칩 크게(바탕색만), 한 주 안내는 번호 동그라미 세 줄 */
 #class-journal .st-world .tw-intro .tw-answer-card { gap: 12px; padding: 24px 26px; border: 0; }
 #class-journal .st-world .tw-intro .tw-answer-card > span:first-child { font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 15px; color: var(--st-sub); }
@@ -628,7 +629,7 @@
 #class-journal#class-journal .st-world .tw-clues { gap: 26px; }
 /* 머리: 테마 그림 | 작은 줄·큰 제목·크림 질문 알약 | 모은 단서·남은 후보 알약 */
 #class-journal#class-journal .st-world .tw-clues .tw-board-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 18px 28px; }
-#class-journal#class-journal .st-world .tw-clues .tw-board-head[data-cover] { grid-template-columns: clamp(260px, 22vw, 380px) minmax(0, 1fr) auto; }
+#class-journal#class-journal .st-world .tw-clues .tw-board-head[data-cover] { grid-template-columns: clamp(260px, calc(22 * 1vw / var(--st-z, 1)), 380px) minmax(0, 1fr) auto; }
 #class-journal .st-world .tw-board-cover { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 18px; object-fit: cover; box-shadow: 0 12px 28px rgba(15, 59, 54, 0.14); }
 #class-journal#class-journal .st-world .tw-clues .tw-board-title { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
 #class-journal#class-journal .st-world .tw-clues .tw-kicker { color: #2c5566; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 17px; }
@@ -640,7 +641,7 @@
   color: #0f3b36;
   font-family: var(--st-ui);
   font-weight: var(--st-ui-weight);
-  font-size: clamp(20px, 1.7vw, 26px);
+  font-size: clamp(20px, calc(1.7 * 1vw / var(--st-z, 1)), 26px);
   line-height: 1.4;
   rotate: none;
   transform: none;
@@ -698,7 +699,7 @@
   overflow: visible;
 }
 #class-journal#class-journal .st-world .tw-clues .tw-cands > li > .tw-face { width: 88px; height: 88px; border: 4px solid #ffffff; box-shadow: 0 0 0 2px var(--st-line); font-size: 34px; }
-#class-journal#class-journal .st-world .tw-clues .tw-cands > li > strong { margin-top: 4px; padding-right: 0; color: #0f3b36; font-size: clamp(21px, 1.7vw, 26px); opacity: 1; }
+#class-journal#class-journal .st-world .tw-clues .tw-cands > li > strong { margin-top: 4px; padding-right: 0; color: #0f3b36; font-size: clamp(21px, calc(1.7 * 1vw / var(--st-z, 1)), 26px); opacity: 1; }
 #class-journal#class-journal .st-world .tw-clues .tw-cand-note {
   align-self: flex-start;
   display: inline-block;
@@ -843,7 +844,7 @@
    제외된 후보: 특징 표 없이 얼굴·이름·"{요일} 단서로 제외"·도장만 가운데(도장은 이름 아래 반듯하게).
    "아직 남아 있어요"는 연초록, 요일 동그라미는 크림 갈색(노랑은 주 단추에만). 잠긴 요일 칸은 좁게, 자물쇠 + 요일과 한 줄만 가운데 */
 #class-journal#class-journal .st-world .tw-clues .tw-cands > li[data-out] { align-items: center; justify-content: center; text-align: center; gap: 6px; }
-#class-journal#class-journal .st-world .tw-clues .tw-cands > li[data-out] > strong { font-size: clamp(19px, 1.5vw, 23px); }
+#class-journal#class-journal .st-world .tw-clues .tw-cands > li[data-out] > strong { font-size: clamp(19px, calc(1.5 * 1vw / var(--st-z, 1)), 23px); }
 #class-journal#class-journal .st-world .tw-clues .tw-cands > li[data-out] .tw-cand-note { align-self: center; font-family: var(--st-body); font-weight: 400; }
 #class-journal#class-journal .st-world .tw-clues .tw-cands > li[data-out] .tw-stamp { position: static; align-self: center; margin-top: 6px; }
 #class-journal#class-journal .st-world .tw-clues .tw-clue-cards > li[data-state="locked"] { background: #f7fbfe; }
@@ -853,6 +854,8 @@
 
 /* 단서 근거 접기(#1110 clues): 작은 글 단추 "근거 보기 ▾", 펼치면 지금 상자 */
 #class-journal .st-world .tw-clues .tw-facts-toggle { margin: 0; }
+/* 단서 칸 "푼 문제 보기"(#1195): 근거 보기와 같은 작은 글 단추, 누르는 높이 44px */
+#class-journal .st-world .tw-clues .tw-clue-attempt { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: none; color: #2c5566; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 #class-journal .st-world .tw-clues .tw-facts-toggle > summary { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; color: #2c5566; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; list-style: none; cursor: pointer; }
 #class-journal .st-world .tw-clues .tw-facts-toggle > summary::-webkit-details-marker { display: none; }
 #class-journal .st-world .tw-clues .tw-facts-toggle[open] > summary span { display: inline-block; rotate: 180deg; }

@@ -151,6 +151,9 @@ export interface DailyProblem {
   judgment: 'CORRECT' | 'PARTIAL' | 'RETHINK' | 'HELD' | null
   followups: { question: string; answer: string | null }[]
   finalAnswer: string | null
+  /** Older saved reports may omit the final answer identity. */
+  finalAnswerId?: string | null
+  finalAnswerVersion?: number | null
   elements: { label: string; satisfied: boolean }[]
   reflection: { difficulty: string | null; text: string | null; written: boolean } | null
   quotes: { answerId: string; text: string; verified: boolean }[]

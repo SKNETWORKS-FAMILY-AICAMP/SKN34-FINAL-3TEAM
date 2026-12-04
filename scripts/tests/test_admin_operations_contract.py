@@ -67,6 +67,16 @@ class AdminOperationsContracts(unittest.TestCase):
                 if section=='schemas' and name in ('DashboardAttempt','DashboardPublicAttempt','DashboardAttemptDetail'):
                     self.assertEqual(reviewed['properties'].pop('context')['enum'],['THEME_DAY','THEME_REVIEW','EXTRA'])
                     self.assertNotIn('context',reviewed['required'])
+                # #1196 forwards the optional scene pinned to the attempt; keep prior fields fingerprinted.
+                if section=='schemas' and name in ('DashboardAttempt','DashboardPublicAttempt','DashboardAttemptDetail'):
+                    scene = reviewed['properties']['themeScene']
+                    self.assertEqual(set(scene), {'description', 'oneOf'})
+                    self.assertEqual(scene['oneOf'], [
+                        {'$ref': '#/components/schemas/DashboardThemeScene'},
+                        {'type': 'null'},
+                    ])
+                    self.assertNotIn('themeScene',reviewed['required'])
+                    reviewed['properties'].pop('themeScene')
                 # #801 documents the optional answer times core already forwards from learning AnswerItem.
                 if section=='schemas' and name=='DashboardAnswerItem':
                     for field in ('thinkingSeconds','writingSeconds'):
@@ -336,6 +346,10 @@ class AdminOperationsContracts(unittest.TestCase):
                     self.assertEqual(added['properties'].pop('hasCompleted')['type'],'boolean')
                     added['required'].remove('hasCompleted')
                     self.assertIn('가장 최근 시도',added['properties']['status'].pop('description'))
+                # #1200 adds only the optional approverNames map (approver ID -> admin display name); keep the original fingerprint.
+                if section=='schemas' and name=='ModelVersionPage':
+                    self.assertEqual(reviewed['properties'].pop('approverNames')['additionalProperties'],{'type':'string'})
+                    self.assertNotIn('approverNames',reviewed['required'])
                 canonical=json.dumps(reviewed,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode('utf-8')
                 self.assertEqual(expected,hashlib.sha256(canonical).hexdigest(),f'{section}/{name}')
     def test_admin_paths_and_retry_key(self):

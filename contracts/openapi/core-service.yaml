@@ -11133,6 +11133,13 @@ components:
             reason: {type: string}
             reanalysisPlanned: {type: boolean}
             previousVersionId: {type: [string, 'null'], format: uuid}
+        actorName:
+          description: 처리자가 관리자 계정일 때만 표시 이름(없으면 로그인 ID). 학생·보호자 계정은 null이다 (#1200).
+          type: [string, 'null']
+        actorRole:
+          description: 처리자 계정 역할. 계정 기록이 없으면 null이다 (#1200).
+          type: [string, 'null']
+          enum: [ADMIN, PARENT, STUDENT, null]
     OperationJobPage:
       type: object
       additionalProperties: false
@@ -12592,6 +12599,14 @@ components:
           type:
           - string
           - 'null'
+        finalAnswerId:
+          type: [string, 'null']
+          format: uuid
+          description: 생성 당시 finalAnswer에 해당하는 답변 ID. 이전 저장본은 null 또는 생략하며 다른 답변으로 추정하지 않는다.
+        finalAnswerVersion:
+          type: [integer, 'null']
+          minimum: 1
+          description: 생성 당시 finalAnswer 답변의 버전. 이전 저장본은 null 또는 생략한다.
         elements:
           type: array
           items:
@@ -13125,6 +13140,11 @@ components:
           type: integer
           format: int64
           minimum: 0
+        approverNames:
+          description: 이 페이지 승인자 ID → 관리자 표시 이름. 관리자 계정이 아닌 ID는 빠진다 (#1200).
+          type: object
+          additionalProperties:
+            type: string
     ActiveModelVersion:
       type: object
       additionalProperties: false
@@ -13872,6 +13892,11 @@ components:
           description: 시도 종류. learning attempt.context를 그대로 전달(#385). 선택 칸
         mission:
           $ref: '#/components/schemas/DashboardMission'
+        themeScene:
+          description: 시도 당시 테마 게시본의 장면을 learning에서 그대로 전달. 선택·nullable, EXTRA는 null, 이전 응답은 생략 가능하다.
+          oneOf:
+          - $ref: '#/components/schemas/DashboardThemeScene'
+          - type: 'null'
         status:
           type: string
           enum:
@@ -14353,6 +14378,11 @@ components:
           description: 시도 종류. learning attempt.context를 그대로 전달(#385). 선택 칸
         mission:
           $ref: '#/components/schemas/DashboardMission'
+        themeScene:
+          description: 시도 당시 테마 게시본의 장면을 learning에서 그대로 전달. 선택·nullable, EXTRA는 null, 이전 응답은 생략 가능하다.
+          oneOf:
+          - $ref: '#/components/schemas/DashboardThemeScene'
+          - type: 'null'
         status:
           type: string
           enum:
@@ -14418,6 +14448,31 @@ components:
               openedAt:
                 type: string
                 format: date-time
+    DashboardThemeScene:
+      type: object
+      required: [dialogue, hintSpots, videoUrl]
+      description: 시도 시작 시 고정한 테마 게시 버전의 해당 문제 장면. 게시본을 복원할 수 없으면 내부 칸은 null이며 현재 게시본으로 대체하지 않는다.
+      properties:
+        dialogue:
+          type: [array, 'null']
+          items:
+            type: object
+            required: [speaker, text]
+            properties:
+              speaker: {type: string, minLength: 1, maxLength: 40}
+              text: {type: string, minLength: 1, maxLength: 200}
+        hintSpots:
+          type: [array, 'null']
+          items:
+            type: object
+            required: [seq, x, y]
+            properties:
+              seq: {type: integer, minimum: 1}
+              x: {type: number, minimum: 0, maximum: 100}
+              y: {type: number, minimum: 0, maximum: 100}
+        videoUrl:
+          type: [string, 'null']
+          description: 문제 전 영상의 단기 presigned URL. 영상 없는 테마는 null.
     DashboardPeriod:
       type: object
       required:
@@ -14700,6 +14755,11 @@ components:
           description: 시도 종류. learning attempt.context를 그대로 전달(#385). 선택 칸
         mission:
           $ref: '#/components/schemas/DashboardMission'
+        themeScene:
+          description: 시도 당시 테마 게시본의 장면을 learning에서 그대로 전달. 선택·nullable, EXTRA는 null, 이전 응답은 생략 가능하다.
+          oneOf:
+          - $ref: '#/components/schemas/DashboardThemeScene'
+          - type: 'null'
         status:
           type: string
           enum:

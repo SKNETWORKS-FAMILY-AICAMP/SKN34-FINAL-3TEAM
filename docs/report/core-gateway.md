@@ -892,7 +892,8 @@ P13·FN-ADM-19 월 예산(300 USD) 80% 경보(`llm-budget-80`)가 합산하는 `
 - **레지스트리 이름**: 정확한 모델명이 표에 없으면 `이름@버전`의 `이름`으로 찾는다. scoring은 `name@version`으로 보내므로(`m2-klue-essay@3.1-1112b`) 새 모델 버전을 올릴 때마다 단가를 다시 넣지 않아도 된다. 정확한 이름이 있으면 그쪽이 우선이다
 - **별도 청구**: 새 설정 `app.llm-billed-externally`(모델 이름 목록, 같은 이름 규칙)와 V53 `llm_usage.billed_externally`(기존 행은 false로 채우고 기본값은 두지 않음, core가 매번 넣음). `cost_usd`처럼 소비 시점에 정해 저장하므로 목록을 바꿔도 과거 행은 바뀌지 않는다. 단가가 있으면 단가가 우선이다. 테이블에 표시를 남긴 이유: 조회 때 설정 목록으로 나누면 목록 변경이 과거 집계를 바꾸기 때문이다
 - **Gemma 전환**: 리포트 Gemma가 EKS 안 sLLM으로 옮기면(#742·#747) `gemma-4-26b-a4b-it-qat-awq-int4`를 별도 청구 목록에서 빼고 단가 0으로 넣는다
-- **API**: `UsageSummary.externallyBilledCalls`(필수, 0 이상)를 더했다. `costUsd`는 미산정이 없으면 별도 청구를 뺀 저장 비용 합계(그 종류가 모두 별도 청구면 0)이고, 미산정이 있으면 지금처럼 null이다. 웹은 별도 청구가 있을 때만 "· 별도 청구 N건"을 붙인다
+- **API**: `UsageSummary.externallyBilledCalls`(필수, 0 이상)를 더했다. `costUsd`는 미산정이 없으면 별도 청구를 뺀 저장 비용 합계(그 종류가 모두 별도 청구면 0)이고, 미산정이 있으면 지금처럼 null이다(#764 당시). 웹은 별도 청구가 있을 때만 "· 별도 청구 N건"을 붙인다
+- **#1187 뒤 규칙**: `costUsd`는 비용이 산정된 호출만 더하고, 산정된 호출이 0건이고 미산정이 있을 때만 null이다(미산정 수는 그대로 `unpricedCalls`). 응답 전에 끊긴 실패 몇 건 때문에 묶음 전체 비용이 미측정으로 보이던 것을 고쳤다. 토큰이 빠진 호출은 `unmeasuredTokenCalls`로 센다(M1·M2·`THEME_VIDEO`는 토큰 개념이 없어 제외). 근거는 `LlmUsageRepository.xml` `summarize`, [api-spec](../design/api-spec.md)
 - **경보**: `max(delta(llm_usage_month_to_date_unpriced_calls[1h])) > 0`, for 1m. 최근 1시간에 새 미산정이 생기면 울리고 1시간 동안 더 생기지 않으면 해제된다. 월초에 누적이 0으로 돌아가면 delta가 음수라 울리지 않는다. gauge는 core가 DB에서 다시 읽은 값이라 core 재시작으로 값이 튀지 않는다
 - **model 라벨은 붙이지 않음**: 모델별 시계열로 나누면 처음 미산정이 생긴 모델의 시계열은 첫 값부터 1이라 그 시계열 안의 delta가 0이 되어 오히려 놓친다. 경보가 울리면 `llm_usage`에서 최근 1시간 `cost_usd IS NULL AND NOT billed_externally` 행의 model을 본다
 - 11월 운영 누적 6,803건은 그대로 남는다. 새 규칙은 누적값과 무관해 배포 직후 해제된다

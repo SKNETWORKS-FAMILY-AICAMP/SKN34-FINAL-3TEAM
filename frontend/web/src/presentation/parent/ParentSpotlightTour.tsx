@@ -1,14 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useLocation, useNavigate } from 'react-router'
-import { ChevronDown, ChevronLeft, ChevronRight, List, X } from 'lucide-react'
-import { spotlightSteps, spotlightSections, nextSectionIndex, sectionStartIndex, type ParentTourSectionId } from './parentSpotlightTour.ts'
+import { useLocation } from 'react-router'
+import { ChevronLeft, ChevronRight, List, X } from 'lucide-react'
+import { spotlightSteps, spotlightSections, parentTourSectionForRoute, parentTourSeenKey, type ParentTourSectionId } from './parentSpotlightTour.ts'
 import './parent-spotlight-tour.css'
 
 type Rect = { left: number; top: number; right: number; bottom: number; width: number; height: number }
 type Layout = { rect: Rect | null; width: number; height: number; fallback: 'open' | 'close' | null }
 const replayStorage = 'parent-spotlight:consumed-replays'
-const welcomeStorage = 'parent-spotlight:welcome-seen:v1'
 // Fixed-position CSS uses the layout viewport, excluding a classic scrollbar.
 // innerWidth includes that scrollbar and would scale the SVG hole to the left.
 function viewportSize() {
@@ -49,18 +48,21 @@ function positionCard(rect: Rect | null, width: number, height: number, cardWidt
     top: below >= above ? rect.bottom + gap : rect.top - gap - h, maxHeight }
 }
 
-function tourRouteKey(pathname: string, search: string) {
-  const params = new URLSearchParams(search)
-  return `${pathname}:${params.get('view') ?? ''}:${params.get('section') ?? ''}`
+/** A page change closes the previous guide; filters within the page keep its place. */
+export function ParentSpotlightTour({ entryTarget, loginId }: { entryTarget: HTMLElement | null; loginId?: string }) {
+  const location = useLocation()
+  const [seenSections] = useState(() => new Set<ParentTourSectionId>())
+  const sectionId = parentTourSectionForRoute(location.pathname, location.search)
+  return sectionId ? <ParentTabTour key={`${loginId ?? 'session'}:${sectionId}`} entryTarget={entryTarget}
+    loginId={loginId} sectionId={sectionId} seenSections={seenSections} /> : null
 }
 
-/** Fixed sections. Section changes navigate to read-only pages; form actions remain user-operated. */
-export function ParentSpotlightTour({ entryTarget }: { entryTarget: HTMLElement | null }) {
+function ParentTabTour({ entryTarget, loginId, sectionId, seenSections }: {
+  entryTarget: HTMLElement | null; loginId?: string; sectionId: ParentTourSectionId; seenSections: Set<ParentTourSectionId>
+}) {
   const location = useLocation()
-  const navigate = useNavigate()
   const [index, setIndex] = useState(0), [running, setRunning] = useState(false), [paused, setPaused] = useState(false)
   const [listOpen, setListOpen] = useState(false)
-  const [expandedSections, setExpandedSections] = useState<Set<ParentTourSectionId>>(() => new Set(['header']))
   const [welcome, setWelcome] = useState(false)
   const checkedFirstVisit = useRef(false)
   const [host, setHost] = useState<HTMLElement>(document.body)
@@ -68,41 +70,26 @@ export function ParentSpotlightTour({ entryTarget }: { entryTarget: HTMLElement 
   const [cardSize, setCardSize] = useState({ width: 360, height: 400 })
   const target = useRef<HTMLElement | null>(null), card = useRef<HTMLElement>(null), heading = useRef<HTMLHeadingElement>(null)
   const trigger = useRef<HTMLButtonElement>(null), priorFocus = useRef<HTMLElement | null>(null)
-  const previousRoute = useRef(tourRouteKey(location.pathname, location.search))
-  const expectedRoute = useRef<string | null>(null)
   const consumedReplay = useRef(new Set<string>())
-  const step = spotlightSteps[index]
-  const section = spotlightSections.find(item => item.id === step.section)!
-  const sectionSteps = spotlightSteps.filter(item => item.section === step.section)
-  const positionInSection = index - sectionStartIndex(step.section) + 1
+  const section = spotlightSections.find(item => item.id === sectionId)!
+  const sectionSteps = useMemo(() => spotlightSteps.filter(item => item.section === sectionId), [sectionId])
+  const step = sectionSteps[index]
+  const positionInSection = index + 1
+  const seenKey = loginId ? parentTourSeenKey(loginId, sectionId) : null
 
   const showStep = useCallback((at: number) => {
-    const next = spotlightSteps[at]
-    const fullScreen = location.pathname === '/parent/report' && new URLSearchParams(location.search).get('view') === 'chat'
-    const route = next.route ?? (fullScreen ? '/parent/journal' : undefined)
-    if (route) {
-      // Close only the navigation drawer. Never submit or dismiss a user's form.
-      document.querySelector<HTMLElement>('.ws-parent-menu')?.closest('.cj-modal')?.querySelector<HTMLButtonElement>('.cj-close')?.click()
-      const current = new URLSearchParams(location.search)
-      const changingPage = next.section !== spotlightSteps[index].section || location.pathname !== route || fullScreen
-      const params = changingPage ? new URLSearchParams() : new URLSearchParams(current)
-      if (changingPage) for (const key of ['childId', 'from', 'to']) { const value = current.get(key); if (value) params.set(key, value) }
-      const search = params.size ? '?' + params : ''
-      const nextKey = tourRouteKey(route, search)
-      if (location.pathname + location.search !== route + search) {
-        expectedRoute.current = nextKey === tourRouteKey(location.pathname, location.search) ? null : nextKey
-        navigate(route + search)
-      }
-      if (at === sectionStartIndex(next.section)) window.scrollTo({ top: 0, behavior: 'instant' })
-    }
+    if (!sectionSteps[at]) return
+    // Close only the navigation drawer. Never navigate or dismiss a user's form.
+    document.querySelector<HTMLElement>('.ws-parent-menu')?.closest('.cj-modal')?.querySelector<HTMLButtonElement>('.cj-close')?.click()
     setWelcome(false); setIndex(at); setListOpen(false); setPaused(false); setRunning(true)
-  }, [index, location.pathname, location.search, navigate])
+  }, [sectionSteps])
 
   const start = useCallback(() => {
     priorFocus.current = document.activeElement as HTMLElement | null
-    try { localStorage.setItem(welcomeStorage, 'true') } catch { /* Optional across visits. */ }
+    seenSections.add(sectionId)
+    try { if (seenKey) localStorage.setItem(seenKey, 'true') } catch { /* The session guard still works. */ }
     setWelcome(true); setIndex(0); setListOpen(false); setPaused(false); setRunning(true)
-  }, [])
+  }, [sectionId, seenKey, seenSections])
   const finish = useCallback(() => {
     setWelcome(false); setRunning(false); setPaused(false); setListOpen(false)
     requestAnimationFrame(() => {
@@ -111,33 +98,28 @@ export function ParentSpotlightTour({ entryTarget }: { entryTarget: HTMLElement 
       if (destination && visible(destination)) destination.focus({ preventScroll: true })
     })
   }, [])
+  function resume() {
+    if (welcome) { setPaused(false); setRunning(true) }
+    else showStep(index)
+  }
   function advance() {
-    if (index === spotlightSteps.length - 1) finish()
+    if (index === sectionSteps.length - 1) finish()
     else showStep(index + 1)
   }
-  function skipSection() {
-    const next = nextSectionIndex(index)
-    if (next === spotlightSteps.length) finish()
-    else showStep(next)
-  }
   function toggleContents() {
-    if (!listOpen) setExpandedSections(new Set([step.section]))
     setListOpen(!listOpen)
-  }
-  function toggleSection(id: ParentTourSectionId) {
-    setExpandedSections(current => new Set(current.has(id) ? [] : [id]))
   }
 
   useEffect(() => {
     if (!entryTarget || checkedFirstVisit.current) return
     const frame = requestAnimationFrame(() => {
       checkedFirstVisit.current = true
-      let seen = false
-      try { seen = localStorage.getItem(welcomeStorage) === 'true' } catch { /* Show once in this mount. */ }
+      let seen = seenSections.has(sectionId)
+      try { seen ||= !!seenKey && localStorage.getItem(seenKey) === 'true' } catch { /* The session guard still works. */ }
       if (!seen) start()
     })
     return () => cancelAnimationFrame(frame)
-  }, [entryTarget, start])
+  }, [entryTarget, sectionId, seenKey, seenSections, start])
 
   useEffect(() => {
     if (location.state?.parentGuide !== 'replay' || consumedReplay.current.has(location.key)) return
@@ -154,17 +136,6 @@ export function ParentSpotlightTour({ entryTarget }: { entryTarget: HTMLElement 
     })
     return () => cancelAnimationFrame(frame)
   }, [location.key, location.state, start])
-
-  useEffect(() => {
-    let frame = 0
-    const current = tourRouteKey(location.pathname, location.search)
-    if (previousRoute.current !== current) {
-      if (expectedRoute.current === current) expectedRoute.current = null
-      else if (running) frame = requestAnimationFrame(() => { setRunning(false); setPaused(true) })
-    }
-    previousRoute.current = current
-    return () => cancelAnimationFrame(frame)
-  }, [location.pathname, location.search, running])
 
   useLayoutEffect(() => {
     if (!running && !paused) return
@@ -194,7 +165,10 @@ export function ParentSpotlightTour({ entryTarget }: { entryTarget: HTMLElement 
       else el?.removeAttribute('data-parent-spotlight-target')
       if (el && (lastTarget !== el || shouldReveal) && !listOpen) {
         const bounds = targetBounds(el)
-        const nearEdge = bounds.top < 12 || bounds.bottom > viewportSize().height - 12
+        // 좁은 화면 하단 메뉴 줄(fixed)에 깔린 본문 대상도 가운데로 올린다(#1195). 메뉴 안의 대상은 그대로
+        const bar = [...document.querySelectorAll<HTMLElement>('.ws-bottom-nav')].find(visible)
+        const bottom = bar && !bar.contains(el) ? Math.min(viewportSize().height, bar.getBoundingClientRect().top) : viewportSize().height
+        const nearEdge = bounds.top < 12 || bounds.bottom > bottom - 12
         el.scrollIntoView({ behavior: 'instant', block: nearEdge ? 'center' : 'nearest', inline: 'nearest' })
         lastTarget = el
       }
@@ -255,10 +229,11 @@ export function ParentSpotlightTour({ entryTarget }: { entryTarget: HTMLElement 
 
   useEffect(() => {
     if (!running) return
-    function useTarget(event: Event) {
-      if (!(event.target instanceof Element) || !target.current?.contains(event.target)) return
-      if (!event.target.closest('a[href],button,input,select,summary,[role="tab"]')) return
-      if (layout.fallback) return // Opening/closing the menu is layout access, not a tour step.
+    function useOutside(event: Event) {
+      if (!(event.target instanceof Node) || card.current?.contains(event.target) || trigger.current?.contains(event.target)) return
+      // Any outside click pauses, including the shade and non-interactive target text.
+      // Keep native control actions intact, including keyboard-driven value changes.
+      if (event.type === 'change' && !target.current?.contains(event.target)) return
       setRunning(false); setPaused(true); setListOpen(false)
     }
     function keydown(event: KeyboardEvent) {
@@ -273,11 +248,11 @@ export function ParentSpotlightTour({ entryTarget }: { entryTarget: HTMLElement 
       const next = current < 0 ? (event.shiftKey ? elements.length - 1 : 0) : (current + (event.shiftKey ? -1 : 1) + elements.length) % elements.length
       event.preventDefault(); event.stopImmediatePropagation(); elements[next].focus({ preventScroll: true })
     }
-    document.addEventListener('click', useTarget, true)
-    document.addEventListener('change', useTarget, true)
+    document.addEventListener('click', useOutside, true)
+    document.addEventListener('change', useOutside, true)
     document.addEventListener('keydown', keydown, true)
-    return () => { document.removeEventListener('click', useTarget, true); document.removeEventListener('change', useTarget, true); document.removeEventListener('keydown', keydown, true) }
-  }, [running, listOpen, layout.fallback, finish])
+    return () => { document.removeEventListener('click', useOutside, true); document.removeEventListener('change', useOutside, true); document.removeEventListener('keydown', keydown, true) }
+  }, [running, listOpen, finish])
 
   const { width, height } = layout
   const rect = welcome ? null : layout.rect
@@ -293,7 +268,7 @@ export function ParentSpotlightTour({ entryTarget }: { entryTarget: HTMLElement 
   ] : [{ left: 0, top: 0, width, height }, ...Array.from({ length: 3 }, () => ({ left: 0, top: 0, width: 0, height: 0 }))]
 
   return <>
-    {!running && !paused && entryTarget && createPortal(<div className="parent-tour-entry">
+    {entryTarget && createPortal(<div className="parent-tour-entry">
       <button ref={trigger} type="button" className="pt-primary" onClick={() => start()}>안내받기</button>
     </div>, entryTarget)}
     {running && createPortal(<div className="parent-spotlight-layer">
@@ -302,7 +277,7 @@ export function ParentSpotlightTour({ entryTarget }: { entryTarget: HTMLElement 
       {welcome ? <section ref={card} className="parent-spotlight-card pt-welcome" role="dialog" aria-modal="true" aria-label="학부모 화면 둘러보기" aria-describedby="parent-tour-welcome-title">
         <img className="pt-welcome-mascot" src="/parent-assets/onboarding-detective.png?v=1" alt="" aria-hidden="true" onError={event => { event.currentTarget.style.visibility = 'hidden' }} onLoad={event => { event.currentTarget.style.visibility = 'visible' }} />
         <div className="pt-welcome-bubble">
-          <h2 id="parent-tour-welcome-title" ref={heading} tabIndex={-1}>사고뭉치 학부모 페이지 안내를 시작하겠습니다.</h2>
+          <h2 id="parent-tour-welcome-title" ref={heading} tabIndex={-1}>{section.title} 안내를 시작하겠습니다.</h2>
           <div className="pt-controls">
             <button type="button" className="pt-primary" onClick={() => showStep(0)}>안내 시작<ChevronRight size={16} aria-hidden="true" /></button>
             <button type="button" className="pt-secondary" onClick={finish}>안내 종료</button>
@@ -311,27 +286,26 @@ export function ParentSpotlightTour({ entryTarget }: { entryTarget: HTMLElement 
       </section> : <section ref={card} className="parent-spotlight-card" style={cardPosition} role="dialog" aria-modal="false" aria-label="학부모 화면 둘러보기" aria-describedby="parent-tour-description">
         <header className="pt-header"><p className="pt-progress">{section.title} · {positionInSection} / {sectionSteps.length}</p>
           <button type="button" className="pt-close" onClick={finish}><X size={16} aria-hidden="true" />안내 종료</button></header>
-        <h2 ref={heading} tabIndex={-1}>{listOpen ? '전체 안내 목록' : step.title}</h2>
-        <p id="parent-tour-description" className={listOpen ? 'pt-body' : 'pt-body pt-description-box'}>{listOpen ? '설명을 확인할 메뉴를 선택하세요.' : step.body}</p>
-        {listOpen && <ol className="pt-list">{spotlightSections.map((group, groupIndex) => <li key={group.id}>
-          <button type="button" className="pt-list-item pt-section-item" aria-label={`${group.title} 세부 안내`} aria-expanded={expandedSections.has(group.id)} aria-controls={`parent-tour-section-${group.id}`} aria-current={step.section === group.id ? 'step' : undefined} onClick={() => toggleSection(group.id)}><span aria-hidden="true">{groupIndex + 1}</span><span>{group.title}</span><ChevronDown className="pt-section-chevron" size={16} aria-hidden="true" /></button>
-          {expandedSections.has(group.id) && <ol id={`parent-tour-section-${group.id}`} className="pt-section-steps" aria-label={`${group.title}의 세부 안내`}>{spotlightSteps.map((item, i) => item.section === group.id && <li key={item.id}>
-            <button type="button" className="pt-list-item" aria-label={item.title} aria-current={index === i ? 'step' : undefined} onClick={() => showStep(i)}>{item.title}</button>
-          </li>)}</ol>}
+        <h2 ref={heading} tabIndex={-1}>{listOpen ? '이 탭의 안내 목록' : step.title}</h2>
+        <p id="parent-tour-description" className={listOpen ? 'pt-body' : 'pt-body pt-description-box'}>{listOpen ? `${section.title}에서 확인할 안내를 선택하세요.` : step.body}</p>
+        {listOpen && <ol className="pt-list" aria-label={`${section.title}의 세부 안내`}>{sectionSteps.map((item, i) => <li key={item.id}>
+          <button type="button" className="pt-list-item" aria-label={item.title} aria-current={index === i ? 'step' : undefined} onClick={() => showStep(i)}><span aria-hidden="true">{i + 1}</span><span>{item.title}</span></button>
         </li>)}</ol>}
         <div className="pt-controls">
           <button type="button" className="pt-secondary" disabled={index === 0} onClick={() => showStep(index - 1)}><ChevronLeft size={16} aria-hidden="true" />이전</button>
-          <button type="button" className="pt-primary" onClick={advance}>{index === spotlightSteps.length - 1 ? '안내 마치기' : '다음'}<ChevronRight size={16} aria-hidden="true" /></button>
-          <button type="button" className="pt-list-button" onClick={skipSection} title={`${section.title} 설명 전체 건너뛰기`}>이 단계 건너뛰기</button>
+          <button type="button" className="pt-primary" onClick={advance}>{index === sectionSteps.length - 1 ? '안내 마치기' : '다음'}<ChevronRight size={16} aria-hidden="true" /></button>
+          <button type="button" className="pt-list-button" onClick={finish} title={`${section.title} 설명 전체 건너뛰기`}>이 탭 안내 건너뛰기</button>
         </div>
-        <button type="button" className="pt-list-button" aria-expanded={listOpen} onClick={toggleContents}><List size={16} aria-hidden="true" />{listOpen ? '설명으로 돌아가기' : '전체 안내 목록'}</button>
+        <button type="button" className="pt-list-button" aria-expanded={listOpen} onClick={toggleContents}><List size={16} aria-hidden="true" />{listOpen ? '설명으로 돌아가기' : '이 탭의 안내 목록'}</button>
       </section>}
     </div>, host)}
     {paused && createPortal(<section className="parent-tour-paused" role="region" aria-label="일시 정지한 안내">
-      <p>안내를 잠시 멈췄어요.<br /><strong>{section.title} · {positionInSection} / {sectionSteps.length}</strong></p>
-      <div><button type="button" className="pt-primary" onClick={() => showStep(index)}>안내 계속</button>
-        <button type="button" className="pt-secondary" onClick={advance}>{index === spotlightSteps.length - 1 ? '안내 마치기' : '다음 안내'}</button>
-        <button type="button" className="pt-list-button" onClick={skipSection}>이 단계 건너뛰기</button>
+      <p>안내를 잠시 멈췄어요.<br /><strong>{welcome ? '시작 안내' : `${section.title} · ${positionInSection} / ${sectionSteps.length}`}</strong></p>
+      <div><button type="button" className="pt-primary" onClick={resume}>안내 계속</button>
+        {!welcome && <>
+          <button type="button" className="pt-secondary" onClick={advance}>{index === sectionSteps.length - 1 ? '안내 마치기' : '다음 안내'}</button>
+          <button type="button" className="pt-list-button" onClick={finish}>이 탭 안내 건너뛰기</button>
+        </>}
         <button type="button" className="pt-list-button" onClick={finish}>안내 종료</button></div>
     </section>, host)}
   </>

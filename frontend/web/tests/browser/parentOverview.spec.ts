@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test'
-// 이 화면 시험은 첫 사용 안내(#1037, parentGuide.spec.ts에서 따로 확인)를 끝낸 시연 계정으로 본다. 브라우저 MSW 기록만 바꾼다.
-test.beforeEach(async({page})=>{await page.addInitScript(()=>sessionStorage.setItem('sagomungchi:msw-onboarding:v1',JSON.stringify({'parent:parent@example.test':'2026-11-24T09:00:00+09:00'})))})
+// 첫 방문 안내는 공통 storageState에서 확인한 상태이며, 실제 표시·재시작은 parentGuide.spec.ts에서 검증한다.
 test('기록 팝업 필터·원문 복귀·반응형 @responsive', async ({page}, info) => {
  const errors:string[]=[]; page.on('pageerror',e=>errors.push(e.message))
  await page.goto('/login'); await page.getByRole('button',{name:'시연 계정으로 로그인',exact:true}).click()
@@ -27,7 +26,14 @@ test('기록 팝업 필터·원문 복귀·반응형 @responsive', async ({page}
  await expect(dialog.getByRole('button',{name:'날짜 필터'})).toBeFocused()
  await dialog.getByRole('button',{name:'유형 필터'}).click()
  await page.getByRole('group',{name:'유형 선택'}).getByRole('button',{name:'전체',exact:true}).click()
- await dialog.getByRole('textbox',{name:'활동 검색'}).fill('없는활동98765')
+ const search=dialog.getByRole('textbox',{name:'활동 검색'}),searchBox=dialog.locator('.pd-activity-search')
+ const searchShot=async(name:string)=>{const b=(await searchBox.boundingBox())!;await page.screenshot({path:info.outputPath(name),clip:{x:b.x-12,y:b.y-12,width:b.width+24,height:b.height+24}})}
+ await search.click();await expect(search).toHaveCSS('outline-style','none');await expect(searchBox).toHaveCSS('outline-style','solid')
+ await searchShot('activity-search-click.png')
+ await page.keyboard.press('Shift+Tab');await page.keyboard.press('Tab');await expect(search).toBeFocused()
+ await expect(search).toHaveCSS('outline-style','none');await expect(searchBox).toHaveCSS('outline-style','solid')
+ await searchShot('activity-search-tab.png')
+ await search.fill('없는활동98765')
  await expect(dialog.getByText('조건에 맞는 활동이 없습니다.')).toBeVisible()
  await dialog.getByRole('button',{name:'검색·유형 초기화'}).click()
  await dialog.getByRole('button',{name:'원문 보기 ↗'}).first().click()
@@ -79,8 +85,12 @@ test('긴 활동 제목과 유형별 10건을 표시하고 목록으로 이동 @
   await expect(rows.nth(i).locator('.pd-recent-missions>button')).toHaveCount(5)
   expect(await rows.nth(i).evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true)
  }
+ const definitionTop = () => page.locator('.pd-metric-definition summary').first().evaluate(el => Math.round(el.getBoundingClientRect().top + scrollY))
+ const closedTop = await definitionTop()
  await page.locator('.pd-metric-definition summary').first().click()
  await expect(page.locator('.pd-metric-definition[open] p')).toBeVisible()
+ // 펼치면 설명이 제목 아래로 열리고 「집계 기준」 제목은 제자리에 있다(#1213).
+ expect(await definitionTop()).toBe(closedTop)
  await page.locator('.pd-metric-definition summary').first().click()
  await page.evaluate(()=>document.fonts.ready)
  await page.screenshot({path:info.outputPath('overview-dense.png'),fullPage:true})

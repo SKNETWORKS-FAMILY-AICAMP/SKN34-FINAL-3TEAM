@@ -100,6 +100,8 @@ export function ThemeStory({ child, kind, onHome, onAlbum, onCommunity }: {
         <header className="tw-head">
           <div>
             <p className="tw-kicker">이번 주 테마{theme.reused ? ' · 지난 테마를 다시 만나요' : ''}</p>
+            {/* 지난 테마를 다시 쓰는 주: 단서는 그 주에 새로 모은다는 한 줄(#1202) */}
+            {theme.reused && <p className="tw-reused-note">단서는 이번 주에 처음부터 새로 모아요.</p>}
             <h1 ref={head} tabIndex={-1} className="st-title-mix tw-story-title">{theme.title}</h1>
           </div>
           {canPlay && <button type="button" className="tw-go tw-go-plain tw-go-small" onClick={() => setStage('video')}>{m.video ? '시작 영상 다시 보기' : '시작 장면 다시 보기'}</button>}

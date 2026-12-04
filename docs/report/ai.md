@@ -178,7 +178,7 @@ data: {}
 
 - 정책(사용자 결정): 평가 근거 필수, SERVICE_OPS의 명시적 사람 승인, 평가 범위 안에서만 활성화, 복귀는 원 승인 범위의 부분 집합, 자동 합격선·새 승인 상태 없음. 근거의 사실성·통계적 합격은 운영자 판단(서버가 평가를 실행했다고 주장하지 않음)
 - 흐름: `PublicAuthFilter` → `AuthService` SERVICE_OPS 검사 → `ModelVersionService`. 같은 kind·name의 transaction advisory lock → 재조회 → 기존 ACTIVE를 INACTIVE → 대상 ACTIVE·범위·revision → 감사 행 → `OutboxWriter.append`가 한 트랜잭션. 부분 unique index가 ACTIVE 단일성을 최종 강제
-- 사용량 조회: KST 양 끝 포함 최대 366일, 범위 밖은 DB 조회 전 400. 미산정 비용이 섞이면 `costUsd` null + `unpricedCalls`
+- 사용량 조회: KST 양 끝 포함 최대 366일, 범위 밖은 DB 조회 전 400. `costUsd`는 비용이 산정된 호출만 더하고 미산정 호출 수는 `unpricedCalls`로 따로 준다. 산정된 호출이 0건이고 미산정이 있을 때만 `costUsd` null(#1187, 그 전에는 미산정이 하나라도 섞이면 null). 토큰이 빠진 호출(응답 전 시간 초과·연결 실패 등)은 `unmeasuredTokenCalls`로 센다(M1·M2·`THEME_VIDEO`는 토큰 개념이 없어 제외, `LlmUsageRepository.xml`)
 - scope 배열의 null 요소는 명시적으로 422
 - 기존 NULL 평가 행은 목록에 null로 남기고 활성화·복귀는 422, 불완전한 기존 ACTIVE는 내부 snapshot에서 503 `MODEL_VERSION_STATE_INVALID`
 - scoring 소비는 [scoring 2절](scoring.md#2-활성-버전-이벤트롤백-86), ai 소비는 7장

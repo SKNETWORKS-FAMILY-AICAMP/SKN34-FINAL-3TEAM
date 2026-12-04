@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import type { Session, DemoScenario } from '../../domain/classroom.ts'
 import { restoreSession } from '../../data/classroom/useClassroom.ts'
 import { queryClient } from '../../data/queryClient.ts'
 import { ApiError, watchStudentActivity, watchAuthChange, waitForPendingRefresh, hasAccessToken, parentLoginRequired, prepareLoginEntry } from '../../data/apiClient.ts'
 import { adultLoginPath, landingLoginEntry } from '../../domain/navigation.ts'
 import { AuthContext } from './sessionContext.ts'
+
+/** 관리자 화면에서 로그아웃·세션 정리되면 학부모가 아닌 관리자 로그인으로 보낸다(#1205). */
+const adminArea = (path: string) => path === '/admin' || path.startsWith('/admin/')
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
@@ -20,6 +23,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [scenario, setScenario] = useState<DemoScenario>('normal')
   const [retry, setRetry] = useState(0)
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  // 세션이 먼저 비워지고 주소 이동은 나중에 끝나므로, 관리자 주소에 있는 동안은 관리자 로그인을 로그인 경로로 쓴다.
+  const effectiveLoginPath = loginPath === '/login' && adminArea(pathname) ? '/admin/login' : loginPath
 
   useEffect(() => {
     const stopStudentActivity = watchStudentActivity()
@@ -92,7 +98,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const stop = watchAuthChange((mode) => {
       if (mode === 'STUDENT') studentEntry()
       else if (mode === 'LOGOUT') {
-        setLoginPath('/login'); revision++; clear(); setReady(true); setExpired(false); navigate('/login', { replace: true })
+        setLoginPath('/login'); revision++; clear(); setReady(true); setExpired(false)
+        // 다른 탭의 로그아웃이어도 관리자 탭은 관리자 로그인으로 간다.
+        navigate(adminArea(window.location.pathname) ? '/admin/login' : '/login', { replace: true })
       } else changed()
     })
     window.addEventListener('sagomungchi:session-expired', expire)
@@ -112,7 +120,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('sagomungchi:consent-required', consentRequired)
     }
   }, [navigate, retry])
-  return <AuthContext.Provider value={{ session, setSession, ready, loginPath, selected, setSelected, expired, setExpired, scenario, setScenario }}>
+  return <AuthContext.Provider value={{ session, setSession, ready, loginPath: effectiveLoginPath, selected, setSelected, expired, setExpired, scenario, setScenario }}>
     {restoreError ? (
       <main style={{ maxWidth: 560, margin: '15vh auto', padding: '0 20px', fontFamily: 'system-ui, sans-serif', lineHeight: 1.6 }}>
         {restoreError === 'SERVER_DOWN' ? (

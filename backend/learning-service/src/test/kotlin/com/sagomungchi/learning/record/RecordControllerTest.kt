@@ -2,10 +2,12 @@ package com.sagomungchi.learning.record
 
 import com.sagomungchi.learning._common.config.AppProperties
 import com.sagomungchi.learning.attempt.domain.Attempt
+import com.sagomungchi.learning.attempt.domain.AttemptContext
 import com.sagomungchi.learning.attempt.domain.AttemptDraft
 import com.sagomungchi.learning.attempt.domain.Difficulty
 import com.sagomungchi.learning.attempt.domain.Reflection
 import com.sagomungchi.learning.attempt.domain.DraftContent
+import com.sagomungchi.learning.attempt.domain.ThemeAttempt
 import com.sagomungchi.learning.attempt.service.AttemptDetail
 import com.sagomungchi.learning.judgment.domain.FeedbackResult
 import com.sagomungchi.learning.judgment.domain.JudgmentResult
@@ -32,6 +34,9 @@ import com.sagomungchi.learning.record.service.RecordService
 import com.sagomungchi.learning.record.service.Summary
 import com.sagomungchi.learning.record.service.ThinkingActivities
 import com.sagomungchi.learning.record.service.ThinkingActivity
+import com.sagomungchi.learning.theme.domain.DialogueLine
+import com.sagomungchi.learning.theme.domain.HintSpot
+import com.sagomungchi.learning.theme.domain.ThemeScene
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.not
 import org.junit.jupiter.api.Test
@@ -175,19 +180,31 @@ class RecordControllerTest {
         val attempt = Attempt.start(student, mission.id, MissionSnapshot(UUID.randomUUID(), UUID.randomUUID()), 3, now)
         val draft = AttemptDraft.empty(attempt.id, now).update(DraftContent(mapOf("text" to "쓰던 답"), "비밀 메모"), now)
         val detail = AttemptDetail(attempt, mission, draft, helped = true, answers = emptyList(), feedbacks = emptyMap(), revealed = null, reflection = null)
+        val theme = ThemeAttempt(UUID.randomUUID(), week.from, UUID.randomUUID(), 3)
+        val themeAttempt = Attempt.start(student, mission.id, MissionSnapshot(UUID.randomUUID(), UUID.randomUUID()), 3, now, AttemptContext.THEME_DAY, theme)
+        val themeScene = ThemeScene(listOf(DialogueLine("윤우", "그때 게시된 이야기예요.")), listOf(HintSpot(1, 0.25, 0.75)), "https://example.com/fixed-day.mp4")
+        val themeDetail = detail.copy(attempt = themeAttempt, themeScene = themeScene)
         given(service.attempts(any(UUID::class.java) ?: student, any(Period::class.java) ?: week, isNull(), anyInt(), anyInt(), eq(false)))
-            .willReturn(RecordPage(QueryState.INSUFFICIENT_SAMPLE, listOf(RecordAttempt(detail, listOf(now), null)), 0, 20, 1))
+            .willReturn(RecordPage(QueryState.INSUFFICIENT_SAMPLE, listOf(RecordAttempt(detail, listOf(now), null), RecordAttempt(themeDetail, emptyList(), null)), 0, 20, 2))
 
         mockMvc.get("/internal/records/students/$student/attempts?from=2026-11-02&to=2026-11-08") { caller() }.andExpect {
             status { isOk() }
             jsonPath("$.items[0].context") { value("EXTRA") }
+            jsonPath("$.items[0].themeScene") { value(null) }
             jsonPath("$.items[0].attemptId") { value(attempt.id.toString()) }
             jsonPath("$.items[0].helped") { value(true) }
             jsonPath("$.items[0].draft") { doesNotExist() }
             jsonPath("$.items[0].reveal") { value(null) }
             jsonPath("$.items[0].completedAt") { value(null) }
             jsonPath("$.items[0].hintUsages[0].openedAt") { value("2026-11-03T01:00:00Z") }
-            jsonPath("$.totalElements") { value(1) }
+            jsonPath("$.items[1].context") { value("THEME_DAY") }
+            jsonPath("$.items[1].themeScene.dialogue[0].speaker") { value("윤우") }
+            jsonPath("$.items[1].themeScene.dialogue[0].text") { value("그때 게시된 이야기예요.") }
+            jsonPath("$.items[1].themeScene.hintSpots[0].x") { value(0.25) }
+            jsonPath("$.items[1].themeScene.videoUrl") { value("https://example.com/fixed-day.mp4") }
+            jsonPath("$.items[1].draft") { doesNotExist() }
+            content { string(not(containsString("비밀 메모"))) }
+            jsonPath("$.totalElements") { value(2) }
             jsonPath("$.studentId") { value(student.toString()) }
             jsonPath("$.state") { value("INSUFFICIENT_SAMPLE") }
             jsonPath("$.inclusionRule") { value(RecordService.INCLUSION_RULE) }
@@ -255,8 +272,11 @@ class RecordControllerTest {
     fun `기록 상세는 시도에 화면이 유지할 기간과 상태 OK를 붙이고, 전후 변화는 1·1 페이지`() {
         val mission = missionView(grade = 3)
         val now = Instant.parse("2026-11-03T01:00:00Z")
-        val attempt = Attempt.start(student, mission.id, MissionSnapshot(UUID.randomUUID(), UUID.randomUUID()), 3, now)
-        val detail = AttemptDetail(attempt, mission, AttemptDraft.empty(attempt.id, now), helped = false, answers = emptyList(), feedbacks = emptyMap(), revealed = null, reflection = null)
+        val theme = ThemeAttempt(UUID.randomUUID(), week.from, UUID.randomUUID(), 3)
+        val attempt = Attempt.start(student, mission.id, MissionSnapshot(UUID.randomUUID(), UUID.randomUUID()), 3, now, AttemptContext.THEME_REVIEW, theme)
+        val draft = AttemptDraft.empty(attempt.id, now).update(DraftContent(mapOf("text" to "쓰던 답"), "비밀 메모"), now)
+        val scene = ThemeScene(listOf(DialogueLine("윤우", "다시 풀기도 처음 게시본의 이야기예요.")), emptyList(), "https://example.com/fixed-review.mp4")
+        val detail = AttemptDetail(attempt, mission, draft, helped = false, answers = emptyList(), feedbacks = emptyMap(), revealed = null, reflection = null, themeScene = scene)
         given(service.attempt(student, attempt.id)).willReturn(RecordAttempt(detail, emptyList(), null))
         given(service.changes(student, week, 1, 2)).willReturn(Changes(QueryState.OK, emptyList(), 1, 2, 3))
 
@@ -266,6 +286,11 @@ class RecordControllerTest {
             jsonPath("$.state") { value("OK") }
             jsonPath("$.period.from") { value("2026-11-02") }
             jsonPath("$.draft") { doesNotExist() }
+            content { string(not(containsString("비밀 메모"))) }
+            jsonPath("$.context") { value("THEME_REVIEW") }
+            jsonPath("$.themeScene.dialogue[0].text") { value("다시 풀기도 처음 게시본의 이야기예요.") }
+            jsonPath("$.themeScene.hintSpots.length()") { value(0) }
+            jsonPath("$.themeScene.videoUrl") { value("https://example.com/fixed-review.mp4") }
             jsonPath("$.hintUsages.length()") { value(0) }
         }
         mockMvc.get("/internal/records/students/$student/changes?from=2026-11-02&to=2026-11-08&page=1&size=2") { caller("SYSTEM") }.andExpect {

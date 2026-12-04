@@ -334,7 +334,7 @@ try {
       if (scenario === 'held')
         await p.getByText('답을 잘 받았어요.', { exact: true }).waitFor()
       if (scenario === 'correct') {
-        await p.getByText(/^(정답을 확인했어요\.|정답이야!)$/).waitFor()
+        await p.getByText(/^(필요한 생각을 다 담았어요\.|정답이야!)$/).waitFor()
         // 판정 신고 대상은 답변 ID가 아니라 판정 ID (#146)
         const report = await p.getByRole('link', { name: '결과가 이상해요' }).getAttribute('href')
         assert.ok(report.includes('targetType=JUDGMENT') && report.includes('-judgment'), report)

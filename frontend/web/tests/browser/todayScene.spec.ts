@@ -356,6 +356,10 @@ test('문제를 마치면 미션 완료 화면: 그 요일 단서가 열렸다�
   await expect(done.getByRole('button', { name: '같은 미션 친구 생각 보기' })).toBeVisible()
   await done.getByRole('button', { name: /단서 모음 보기/ }).click()
   await expect(page).toHaveURL(/\/student\/theme\/clues$/)
+  // 단서 칸에서 그 단서를 받은 문제(방금 마친 시도의 기록 상세)로 간다(#1195)
+  await page.getByRole('button', { name: '월요일 단서를 받은 문제 보기' }).click()
+  await expect(page).toHaveURL(/\/student\/attempts\//)
+  await expect(page.getByText('잎의 색과 크기').first()).toBeVisible()
 })
 
 // 마무리(#1110 v3): 화면 크기와 상관없이 920px 한 칸을 위에서부터 이어 붙인다(예전 D안의 한 화면 맞춤·세 칸 배치는 뺌).
@@ -412,12 +416,12 @@ test('끝낸 테마 문제의 다시 풀기는 평일엔 토요일 안내, 토�
   // 평일(화): 문제 화면도 공책 기록도 단추 없이 안내
   await go(page, attemptPath)
   const done = page.getByRole('region', { name: '돌아보기 완료' })
-  await expect(done.getByText('토요일에 다시 풀 수 있어요.', { exact: true })).toBeVisible()
+  await expect(done.getByText('이번 주 문제는 토요일에 다시 풀 수 있어요.', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '이 미션 다시 풀기' })).toHaveCount(0)
   await go(page, '/student/journal')
   await page.getByRole('button', { name: /같은 날 심었는데/ }).first().click()
   const retry = page.getByRole('region', { name: '돌아보기와 다시 풀기' })
-  await expect(retry).toContainText('토요일에 다시 풀 수 있어요.')
+  await expect(retry).toContainText('이번 주 문제는 토요일에 다시 풀 수 있어요.')
   await expect(retry.getByRole('button', { name: '다시 풀기', exact: true })).toHaveCount(0)
 
   // 토요일: 다시 풀기 → 그 요일 오늘 장면 → 첫 대사부터 문제 시작하기(다시 풀기) → THEME_REVIEW 시작

@@ -22,7 +22,8 @@ class ModelVersionService(private val repository: ModelVersionRepository, privat
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun list(kind: ModelKind?, page: Int, size: Int): ModelVersionPage {
         if (page < 0 || size !in 1..100) throw BusinessException(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "페이지 범위가 유효하지 않습니다.")
-        return ModelVersionPage(repository.list(kind, page, size), page, size, repository.count(kind))
+        val items = repository.list(kind, page, size)
+        return ModelVersionPage(items, page, size, repository.count(kind), repository.adminNames(items.mapNotNull { it.approvedBy }))
     }
 
     @Transactional(readOnly = true)
@@ -148,7 +149,9 @@ class PreflightRejected(val result: ModelPreflightResult) : BusinessException(Ht
     "MODEL_APPROVAL_REJECTED", "모델 파일 사전 검사를 통과하지 못했습니다.")
 data class ActivateVersion(val approved: Boolean, val scopes: List<String>, val reason: String, val reanalysisPlanned: Boolean)
 data class RollbackVersion(val scopes: List<String>, val reason: String, val reanalysisPlanned: Boolean)
-data class ModelVersionPage(val items: List<ModelVersion>, val page: Int, val size: Int, val totalElements: Long)
+/** approverNames: 이 페이지 승인자 ID → 관리자 표시 이름 (#1200 A14). 관리자 계정이 아니면 빠진다. */
+data class ModelVersionPage(val items: List<ModelVersion>, val page: Int, val size: Int, val totalElements: Long,
+    val approverNames: Map<UUID, String> = emptyMap())
 data class ActiveModelVersion(val id: UUID, val kind: ModelKind, val name: String, val version: String,
     val refId: UUID?, val artifactUri: String?, val scopes: List<String>, val revision: Long, val activatedAt: OffsetDateTime)
 

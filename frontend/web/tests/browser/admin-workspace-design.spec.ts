@@ -7,7 +7,7 @@ async function login(page: Page, email = 'admin@example.test') {
   await page.getByLabel('로그인 ID', { exact: true }).fill(email)
   await page.getByRole('button', { name: '로그인', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/home/)
-  await expect(page.getByRole('heading', { name: '운영 요약', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '운영 홈', exact: true })).toBeVisible()
 }
 async function openMenu(page: Page) {
   const button = page.getByRole('button', { name: '메뉴', exact: true })
@@ -30,7 +30,7 @@ test('메뉴 검색은 승인된 메뉴만 찾고 이동 후 모바일 메뉴를
   await expect(nav.getByRole('link')).toHaveCount(1)
   await nav.getByRole('link', { name: '모델·프롬프트', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/models/)
-  await expect(page.getByRole('heading', { name: '모델·프롬프트 버전', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '모델·프롬프트', exact: true })).toBeVisible()
   const button = page.getByRole('button', { name: '메뉴', exact: true })
   if (await button.isVisible()) {
     await expect(button).toHaveAttribute('aria-expanded', 'false')
@@ -149,7 +149,7 @@ test('감사 이력 검색과 결과 필터를 초기화하면 원래 목록이 
   await search.fill('MODEL_ACTIVATE')
   await expect(table.locator('tbody tr')).toHaveCount(1)
   await modelRow.getByText('모델 버전 조치 상세', { exact: true }).click()
-  await expect(modelRow.getByText('초등 3학년 · 서술형 판정', { exact: true })).toBeVisible()
+  await expect(modelRow.getByText('초3 · 서술형 판정', { exact: true })).toBeVisible()
   await search.clear()
   await expect(table.getByText('작업 재처리', { exact: true })).toBeVisible()
   await expect(table.getByText('미션 게시', { exact: true })).toBeVisible()
@@ -306,5 +306,5 @@ test('주간 테마 목록과 상세에서 관리자 메뉴 위치를 유지하�
   if (await closeMenu.isVisible()) await closeMenu.click()
   await page.getByRole('link', { name: '워크스페이스', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/home$/)
-  await expect(page.getByRole('heading', { name: '운영 요약', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '운영 홈', exact: true })).toBeVisible()
 })

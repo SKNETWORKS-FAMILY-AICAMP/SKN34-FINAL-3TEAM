@@ -50,6 +50,9 @@ export function ParentConversation({
     [lastQuestion, setLastQuestion] = useState('')
   const thread = useRef<HTMLDivElement>(null)
   const followThread = useRef(true)
+  const composing = useRef(false)
+  const submitting = useRef<symbol | null>(null)
+  const sendButton = useRef<HTMLButtonElement>(null)
   // 이용권은 entitlement로만 판단한다(#602). 조회 전·실패면 막지 않고 서버 응답을 따른다.
   const entitlement = knownEntitlement(useChildEntitlement(child.id)),
     conversationOff = entitlement?.conversationEnabled === false
@@ -60,10 +63,15 @@ export function ParentConversation({
       state.result?.scope ??
       (detail.data ? { ...detail.data.period, childId: child.id } : scope)
     const text = example ?? retry?.question ?? (state.phase === 'CLARIFICATION' && !question.trim() ? lastQuestion : question)
-    if (!text.trim() || conversationOff) return
+    if (!text.trim() || conversationOff || submitting.current) return
+    const submission = Symbol()
+    submitting.current = submission
     setError(null)
     onAnswer?.(null)
     setLastQuestion(text)
+    // 보내는 즉시 입력창을 비운다(#1230). 실패하면 그 사이 새로 쓴 글이 없을 때만 보낸 글을 되살린다.
+    const sent = retry ? question : text
+    setQuestion('')
     followThread.current = true
     setState({ phase: 'RUNNING', temporary: '' })
     try {
@@ -78,19 +86,25 @@ export function ParentConversation({
         const context = detail.data?.conversationId === conversationId ? detail.data : conversationRef.current
         onAnswer?.({ conversationId, message: { ...result, question: text, status: 'COMPLETED' }, reportId: context?.reportId, reportRevision: context?.reportRevision })
       }
-      setQuestion('')
     } catch (e) {
+      if (submitting.current === submission) setQuestion((current) => (current ? current : sent))
       setError(e)
       setState((previous) => ({ ...previous, phase: 'FAILED', temporary: '', result: undefined }))
+    } finally {
+      if (submitting.current === submission) submitting.current = null
     }
   }
   /** 일일 리포트에서 시작한 대화는 그 리포트에 고정한다. */
   function target(confirmedScope: Scope) {
     return { childId: child.id, scope: confirmedScope, dailyReportId: report?.periodType === 'DAILY' ? report.reportId : undefined }
   }
+  function cancelQuestion() {
+    requests.abort()
+    submitting.current = null
+  }
   function open(conversationId: string) {
     followThread.current = true
-    requests.abort()
+    cancelQuestion()
     onAnswer?.(null); conversationRef.current = null
     setId(conversationId)
     setState({ phase: 'IDLE', temporary: '' })
@@ -129,7 +143,7 @@ export function ParentConversation({
           <button
             className="cj-secondary pc-new-chat"
             onClick={() => {
-              requests.abort()
+              cancelQuestion()
               onAnswer?.(null); conversationRef.current = null
               setId(null)
               setState({ phase: 'IDLE', temporary: '' })
@@ -215,7 +229,7 @@ export function ParentConversation({
                   key={i}
                   onClick={() => {
                     if (option.scope.childId !== child.id || report?.periodType === 'DAILY' && (option.scope.from !== scope.from || option.scope.to !== scope.to)) {
-                      requests.abort()
+                      cancelQuestion()
                       onScope(option.scope)
                     } else {
                       void ask(option.scope)
@@ -248,7 +262,6 @@ export function ParentConversation({
             {!id && !pending && state.phase === 'IDLE' && <ExampleQuestions
               childId={child.id}
               onPick={text => {
-                setQuestion(text)
                 void ask(undefined, undefined, text)
               }}
             />}
@@ -263,12 +276,21 @@ export function ParentConversation({
               aria-label="기록에 대한 질문"
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
+              onCompositionStart={() => { composing.current = true }}
+              onCompositionEnd={() => { composing.current = false }}
+              onKeyDown={(e) => {
+                // Enter that confirms an IME composition must not send the question.
+                if (e.key !== 'Enter' || e.shiftKey || composing.current || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
+                e.preventDefault()
+                if (e.repeat || pending || submitting.current || !question.trim() || !sendButton.current || sendButton.current.disabled) return
+                e.currentTarget.form?.requestSubmit(sendButton.current)
+              }}
               placeholder="질문을 입력해 주세요"
               rows={1}
               maxLength={1000}
               required
             />
-            <button className="cj-primary" type="submit" aria-label="질문 보내기" disabled={pending || !question.trim()}>
+            <button ref={sendButton} className="cj-primary" type="submit" aria-label="질문 보내기" disabled={pending || !question.trim()}>
               <ArrowUp size={20} aria-hidden="true" />
             </button>
           </form>

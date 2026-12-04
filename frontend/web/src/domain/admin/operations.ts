@@ -71,6 +71,9 @@ export interface Audit {
   result: 'SUCCESS' | 'FAILURE'
   createdAt: string
   detail?: Record<string, unknown> | null
+  /** #1200 관리자 계정일 때만 이름 */
+  actorName?: string | null
+  actorRole?: 'ADMIN' | 'PARENT' | 'STUDENT' | null
 }
 export interface MissionVersion {
   version: number

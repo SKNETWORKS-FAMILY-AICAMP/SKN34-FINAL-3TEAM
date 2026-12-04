@@ -13,7 +13,7 @@ async function reauthServer(context: BrowserContext) {
     const request = route.request(), path = new URL(request.url()).pathname.replace('/api/v1', '')
     const json = (body: unknown, status = 200) => route.fulfill({ status, json: body })
     if (path === '/auth/refresh') return json({ accessToken: 'synthetic-parent', expiresIn: 900, role: 'PARENT', nextAction: 'READY', startPath: '/parent/devices' })
-    if (path === '/me') return json({ userId: 'synthetic-parent', name: '합성 보호자', email: 'parent@example.test', role: 'PARENT', permissions: [], nextAction: 'READY', startPath: '/parent/devices', child: null })
+    if (path === '/me') return json({ userId: 'synthetic-parent', name: '합성 보호자', email: 'parent@example.test', loginId: 'parent@example.test', authMethod: 'GOOGLE', role: 'PARENT', permissions: [], nextAction: 'READY', startPath: '/parent/devices', child: null })
     if (path === '/children') return json({ items: [child] })
     if (path === '/notifications' || path === '/student-devices') return json({ items: [], page: 0, size: 20, hasNext: false })
     if (path === '/me/reauth') {

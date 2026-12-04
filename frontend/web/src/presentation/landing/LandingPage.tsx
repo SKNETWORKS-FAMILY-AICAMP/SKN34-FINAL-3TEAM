@@ -307,12 +307,11 @@ export function LandingPage() {
     <a className="lp-skip" href="#landing-main">본문으로 건너뛰기</a>
     <header className="lp-header lp-width">
       <Link className="lp-brand" to="/" aria-label="사고뭉치 홈"><img src="/brand-idea-transparent.png" alt="사고뭉치 · 생각을 잇는 배움" /></Link>
-      <nav aria-label="서비스 소개 메뉴"><a href="#about" onClick={event => { event.preventDefault(); document.getElementById('about')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' }) }}>서비스 소개</a><button className="lp-guide-trigger" type="button" aria-haspopup="dialog" onClick={() => setGuideOpen(true)}>이용 안내</button><Link className="lp-admin-entry" to={landingEntryHref('/admin/login')}>관리자 로그인 <ArrowRight size={14} aria-hidden="true" /></Link></nav>
+      <nav aria-label="서비스 소개 메뉴"><a href="#about" onClick={event => { event.preventDefault(); document.getElementById('about')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' }) }}>서비스 소개</a><button className="lp-guide-trigger" type="button" aria-haspopup="dialog" onClick={() => setGuideOpen(true)}>이용 안내</button></nav>
     </header>
     <main id="landing-main">
       <div className="lp-hero-wrap"><section className="lp-hero lp-width" aria-labelledby="landing-title">
         <div className="lp-hero-copy">
-          <p className="lp-eyebrow">초등 3~6학년을 위한 사고력 학습</p>
           <h1 id="landing-title">내 생각을 쓰고,<br /><span>한 번 더 생각해요.</span></h1>
           <p className="lp-lead">이야기 속 문제를 풀고, 이어지는 질문에 답해요.<br />아이가 남긴 답은 공책과 학부모 리포트에서 볼 수 있어요.</p>
           <div className="lp-start-links">

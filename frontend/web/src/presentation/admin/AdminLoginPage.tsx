@@ -24,7 +24,7 @@ export function AdminLoginPage() {
     } catch { setPassword('') }
   }
   return <div className="admin-login-page">
-    <header><Link to="/login" className="admin-login-brand" aria-label="사고뭉치 로그인"><Brand linked={false} /><span className="admin-login-context">운영 관리</span></Link></header>
+    <header><Link to="/" className="admin-login-brand" aria-label="사고뭉치 메인으로"><Brand linked={false} /><span className="admin-login-context">운영 관리</span></Link></header>
     <div className="admin-login-layout">
     <aside className="admin-login-intro" aria-label="관리자 업무 소개">
       <span className="admin-login-eyebrow">SAGOMUNGCHI WORKSPACE</span>

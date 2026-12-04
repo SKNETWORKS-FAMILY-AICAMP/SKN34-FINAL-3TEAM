@@ -15,7 +15,7 @@ import { useReducedMotion } from '../common/useReducedMotion.ts'
 import { ThemePairPlayback } from './ThemePairPlayback.tsx'
 import { QueryFeedback } from '../common/Workspace.tsx'
 import { ErrorNotice, Modal } from '../shared/ClassroomParts.tsx'
-import { date } from './adminFormatting.ts'
+import { date, gradeLabel } from './adminFormatting.ts'
 import { busyProps } from './busyButton.ts'
 import type { reviewWeeks } from './adminFormatting.ts'
 import './theme-review-media.css'
@@ -215,7 +215,7 @@ export function ThemeSceneReview({ draft, scene, view, weeks, open, still, regen
     <header className="tw-film-header"><div><small className="tw-film-kicker">
       {compare ? <ArrowLeftRight size={15} aria-hidden="true"/> : <Film size={15} aria-hidden="true"/>}
       {compare ? '버전 비교' : '영상 검수'}</small><h3>{sceneLabel}</h3>
-      {compare && <div className="tw-film-scope">{draft.grade && <span>{draft.grade.slice(1)}학년</span>}
+      {compare && <div className="tw-film-scope">{draft.grade && <span>{gradeLabel(draft.grade)}</span>}
         {weeks.map(w=><span key={w.label}>{w.label} <time dateTime={w.date}>{w.range}</time></span>)}<span>{sceneLabel}</span></div>}</div>
       {compare ? <button onClick={() => open(scene, 'scene')}>단일 보기</button>
         : current && <span className="tw-film-badge is-blue">현재 선택본</span>}
