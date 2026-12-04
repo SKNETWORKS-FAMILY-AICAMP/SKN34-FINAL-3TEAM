@@ -68,6 +68,12 @@ export interface Draft {
   version: string
   savedAt?: string
 }
+/** 생각 열기 응답(learning HintResponse): 연 질문, 이번 순서(1부터), 미션의 질문 수 (#1243) */
+export interface HintOpened {
+  question: string
+  seq: number
+  total: number
+}
 export type ProcessStatus = 'PENDING' | 'RUNNING' | 'DONE' | 'FAILED'
 export type JudgmentResult = 'CORRECT' | 'PARTIAL' | 'RETHINK' | 'HELD'
 export type NextAction = 'ANSWER_FOLLOWUP' | 'FINISH'

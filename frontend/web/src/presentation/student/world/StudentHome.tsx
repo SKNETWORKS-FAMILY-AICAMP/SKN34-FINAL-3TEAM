@@ -74,7 +74,8 @@ function lines(theme: WeeklyTheme | null, place: string, missed: WeeklyThemeDay[
             ? '오늘 문제를 풀면 단서가 하나 더 생겨!'
             : theme.review.open
               ? '주말이야! 안 푼 문제를 풀거나 다시 풀어 볼까?'
-              : '오늘 문제를 다 풀었어! 내일 또 만나.'
+              : // #1243: 더 풀어 보기 중에도 끝난 것처럼 들리지 않게 다음 할 일을 알려 준다
+                "오늘 문제를 다 풀었어! 더 풀고 싶으면 '더 풀어 보기'를 눌러 봐."
   return [first, `우리 ${place}에 와 줘서 고마워!`]
 }
 

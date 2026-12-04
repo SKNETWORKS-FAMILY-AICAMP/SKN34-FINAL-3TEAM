@@ -492,3 +492,15 @@ test('마무리한 미션은 다시 풀기를 시작해도 친구 생각 미션 
   await go(page, '/student/community')
   await expect(page.getByRole('button', { name: new RegExp(title) }).first()).toBeVisible()
 })
+
+test('#1243 미션 완료 화면에서 더 풀어 보기로 미션 고르기를 연다', async ({ page }) => {
+  await student(page)
+  await week(page, { weekday: 4, days: '-----' })
+  await go(page, '/student/theme/scene/MON')
+  await throughTodayScene(page)
+  await expect(page.locator('.sw-qbox')).toBeVisible()
+  await page.getByRole('button', { name: /잎의 색과 크기/ }).click()
+  await finishAndReflect(page)
+  await page.getByRole('dialog', { name: '미션 완료!' }).getByRole('button', { name: '더 풀어 보기', exact: true }).click()
+  await expect(page).toHaveURL(/\/student\/missions$/)
+})

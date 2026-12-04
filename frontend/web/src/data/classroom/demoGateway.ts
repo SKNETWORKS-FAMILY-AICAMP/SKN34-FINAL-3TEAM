@@ -553,7 +553,8 @@ export function createDemoGateway({ premium = (childId: string) => childId === '
     async hint(id) {
       const a = own(id)
       a.helped = true
-      return a.mission.hint
+      // 시연 미션은 생각 열기 질문이 하나(실서버 HintResponse와 같은 모양, #1243)
+      return { question: a.mission.hint, seq: 1, total: 1 }
     },
     async submit(id, answer, key, followupId, timing) {
       const a = own(id)

@@ -1828,6 +1828,8 @@
 #class-journal .st-world .sw-talk-links button[aria-expanded='true'] { color: var(--st-ink); }
 #class-journal .st-world .sw-talk-links svg { width: 18px; height: 18px; }
 #class-journal .st-world .sw-hint-text { margin: 0; color: var(--st-ink); font-size: 17px; line-height: 1.5; }
+/* #1243 생각 열기를 다 연 뒤 또 누르면 한도 안내 한 줄(질문 아래, 시작 문장 줄과 같은 색) */
+#class-journal .st-world .sw-hint-text .sw-hint-limit { display: block; margin-top: 6px; color: var(--st-sub); font-size: 15px; }
 #class-journal .st-world .sw-talk-starters { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 10px; }
 #class-journal .st-world .sw-talk-line { margin: 0; color: var(--st-sub); font-size: 15px; }
 #class-journal .st-world .sw-talk-starters .sw-starters { display: flex; flex-wrap: wrap; gap: 8px; }

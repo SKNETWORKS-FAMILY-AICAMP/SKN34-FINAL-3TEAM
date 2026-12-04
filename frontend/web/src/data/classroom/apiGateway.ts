@@ -314,7 +314,8 @@ export function createApiGateway(): ClassroomGateway {
     },
     async hint(id) {
       const raw = object(await apiFetch<unknown>(`/attempts/${id}/hints`, body({})))
-      return text(raw.question, 'question')
+      const count = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : 1)
+      return { question: text(raw.question, 'question'), seq: count(raw.seq), total: count(raw.total) }
     },
     async submit(id, answer, key, followupId, timing) {
       await apiFetch<unknown>(`/attempts/${id}/answers`, {
