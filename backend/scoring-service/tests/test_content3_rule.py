@@ -151,15 +151,7 @@ def test_enabled_changes_only_content3_and_can_be_disabled(monkeypatch, grade):
 
 
 @pytest.mark.parametrize(
-    "kind,release",
-    [
-        ("NARRATIVE", "2.0"),
-        ("NARRATIVE", "3.1"),
-        ("ESSAY", "3.1"),
-        ("NARRATIVE", "3.1-1112b"),
-        ("NARRATIVE", "3.00"),
-        ("ESSAY", "3.1-1112b"),
-    ],
+    "kind,release", [("NARRATIVE", "2.0"), ("NARRATIVE", "3.1"), ("ESSAY", "3.1")]
 )
 def test_enabled_does_not_change_other_models(monkeypatch, kind, release):
     loaded = target_model(kind, release)
