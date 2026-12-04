@@ -2,7 +2,7 @@
 
 `cluster.json`은 현재 클러스터와 같은 eksctl `ClusterConfig`다(1.35, application 노드그룹, add-on 버전, Pod Identity). VPC·subnet ID와 공개 접근 CIDR은 placeholder이며 `infrastructure/aws/demo_stack.py render-eksctl`이 채운다. 기존 클러스터는 콘솔에서 만들어 eksctl CloudFormation stack이 없으므로, 이 파일은 **새 환경 생성과 `demo_stack.py plan`의 대조 기준**이고 기존 클러스터를 eksctl로 관리하지 않는다. `demo-observed.json`은 2026-11-03 AWS API의 선택 필드만 저장한 인벤토리다. `gp3.json`은 Kubernetes StorageClass manifest다. EKS API 공개 접근 허용 CIDR(`publicAccessCidrs`)은 작업자 공인 IP이므로 `__OPERATOR_PUBLIC_IP_n__`으로 치환했다. 실제 값은 `aws eks describe-cluster`로 확인한다.
 
-- 계정 `347161580747`, 리전 `ap-northeast-2`, 클러스터 `sagomungchi-demo-eks`, Kubernetes 1.35.
+- 계정 `453569741021`, 리전 `ap-northeast-2`, 클러스터 `sagomungchi-demo-eks`, Kubernetes 1.35.
 - 관리형 노드그룹 2개, 모두 ON_DEMAND t3.medium, private subnet, 디스크 20GiB(2026-11-04 PM 결정, `cluster.json`).
   - `application`: 2대(min 2 / max 3). 앱·ESO·LB Controller·CoreDNS 등.
   - `platform-observability`: 2대 고정, label·taint `workload=platform:NoSchedule`. EBS PVC가 2a(RabbitMQ·Prometheus·Grafana)와 2b(Redis)에 있어 AZ마다 1대가 필요하다. Spot은 쓰지 않는다(회수 시 replica 1개인 상태 저장 서비스가 멈추고, EBS가 AZ에 묶여 다른 AZ로 옮길 수 없음). Spot은 #211에서 앱 노드에 조건부로 다룬다.
@@ -52,7 +52,7 @@ application 1그룹(3대)에서 위 2그룹으로 옮기는 순서다. 상태 �
    aws iam update-assume-role-policy --role-name sagomungchi-demo-eks-ebs-csi-role --policy-document file://infrastructure/aws/iam/eks-ebs-csi-role.trust.json --profile sagomungchi-provided
    aws iam update-assume-role-policy --role-name sagomungchi-demo-eks-vpc-cni-role --policy-document file://infrastructure/aws/iam/eks-vpc-cni-role.trust.json --profile sagomungchi-provided
    ```
-2. **platform 그룹 생성**: `python infrastructure/aws/demo_stack.py --profile sagomungchi-provided apply --confirm-account 347161580747`는 없는 `platform-observability`만 만든다(private subnet 2a·2b, label·taint, 2/2/2). `aws eks wait nodegroup-active` 후 노드 2대가 Ready이고 **2a·2b에 1대씩**인지, taint가 붙었는지 확인한다. 한 AZ에 몰리면 다음 단계로 가지 않는다.
+2. **platform 그룹 생성**: `python infrastructure/aws/demo_stack.py --profile sagomungchi-provided apply --confirm-account 453569741021`는 없는 `platform-observability`만 만든다(private subnet 2a·2b, label·taint, 2/2/2). `aws eks wait nodegroup-active` 후 노드 2대가 Ready이고 **2a·2b에 1대씩**인지, taint가 붙었는지 확인한다. 한 AZ에 몰리면 다음 단계로 가지 않는다.
 3. **이동 준비**: RabbitMQ 미처리 메시지가 0인지 확인한다(`pause` dry-run의 pending queues). 리포트 생성 등 진행 중 작업이 없을 때 한다.
 4. **이동**: `platform-data`(platform)·`observability`(observability)를 prod values로 `helm upgrade`한다. RabbitMQ·Redis는 StatefulSet 순차 재시작, Prometheus·Grafana는 `Recreate`라 PVC 다중 연결 충돌이 없다. 새 Pod가 platform 노드에 뜨고 PVC가 Bound, RabbitMQ 큐·Redis 데이터·Grafana 로그인이 유지되는지 확인한다. 문제가 있으면 이전 revision으로 `helm rollback`한다(이전 노드는 아직 남아 있음).
 5. **application 축소**: 줄이기 전에 **노드별로** 남는 노드의 여유 메모리가 옮겨 갈 Pod 중 가장 큰 예약(현재 scoring 1Gi)보다 큰지 확인한다. 총량 합계로 판단하지 않는다. 지울 노드를 `kubectl drain`으로 비운 뒤 `aws autoscaling terminate-instance-in-auto-scaling-group --should-decrement-desired-capacity`로 그 인스턴스만 종료하고, 노드그룹을 min 2 / desired 2 / max 3으로 맞춘다(크기만 줄이면 임의 노드가 종료된다).
@@ -67,7 +67,7 @@ application 1그룹(3대)에서 위 2그룹으로 옮기는 순서다. 상태 �
 
 ## 데모 종료·축소·재개 실행안 (#185)
 
-2026-11-03 작성한 **미실행 계획**이다. 아래 정상 종료·재개 순서는 `python infrastructure/aws/demo_stack.py pause|resume --kubeconfig <파일> --state <저장소 밖 파일>`로 자동화했다. 기본은 현재 상태와 단계만 출력하고(2026-11-03 dry-run 확인), `--execute --confirm-account 347161580747`일 때만 RabbitMQ 미처리 메시지 확인 → 워크로드 0 → RDS·EBS snapshot → 노드그룹 0/0/3 → RDS 정지를 실행한다. resume은 저장한 replica·노드 수로 되돌린다. 유입 차단·Grafana silence는 스크립트에 없으므로 작업자가 먼저 처리한다. 현재 노드그룹·Pod Identity 구조를 바꾸지 않는다. 서비스 중단 일시·재개 일시·실행 담당·백업 보관 위치를 기록한 뒤 실행하며, 이번 문서 정리만으로 노드 축소·RDS 정지·자원 삭제를 실행하지 않는다.
+2026-11-03 작성한 **미실행 계획**이다. 아래 정상 종료·재개 순서는 `python infrastructure/aws/demo_stack.py pause|resume --kubeconfig <파일> --state <저장소 밖 파일>`로 자동화했다. 기본은 현재 상태와 단계만 출력하고(2026-11-03 dry-run 확인), `--execute --confirm-account 453569741021`일 때만 RabbitMQ 미처리 메시지 확인 → 워크로드 0 → RDS·EBS snapshot → 노드그룹 0/0/3 → RDS 정지를 실행한다. resume은 저장한 replica·노드 수로 되돌린다. 유입 차단·Grafana silence는 스크립트에 없으므로 작업자가 먼저 처리한다. 현재 노드그룹·Pod Identity 구조를 바꾸지 않는다. 서비스 중단 일시·재개 일시·실행 담당·백업 보관 위치를 기록한 뒤 실행하며, 이번 문서 정리만으로 노드 축소·RDS 정지·자원 삭제를 실행하지 않는다.
 
 ### 선택지와 남는 비용
 
@@ -134,7 +134,7 @@ NAT는 정지 버튼이 있는 자원이 아니다. 시간 요금을 없애려�
 
 아래 "재개 순서"는 클러스터가 있을 때의 절차다. 클러스터를 지운 뒤에는 이 순서를 따른다. 2026-11-17 A 계정에서 이 순서로 재생성했다(결과와 걸린 시간은 [infra 9.8.3](../../docs/report/infra.md#983-a-계정-재가동-확인-결과-2026-11-17), 당일 절차는 infra 9.11). 다른 계정으로 옮길 때는 [AWS README의 B 계정 런북](../aws/README.md#b-계정-전환-런북-809).
 
-1. `demo_stack.py plan`으로 남은 자원을 확인하고 `apply --confirm-account 347161580747`로 NAT·EIP를 다시 만든다. private route table 두 개의 blackhole `0.0.0.0/0`을 `aws ec2 replace-route ... --nat-gateway-id <새 NAT>`로 고친다(`apply`는 기존 경로를 바꾸지 않음).
+1. `demo_stack.py plan`으로 남은 자원을 확인하고 `apply --confirm-account 453569741021`로 NAT·EIP를 다시 만든다. private route table 두 개의 blackhole `0.0.0.0/0`을 `aws ec2 replace-route ... --nat-gateway-id <새 NAT>`로 고친다(`apply`는 기존 경로를 바꾸지 않음).
 2. RDS를 시작해 available을 확인한다.
 3. `render-eksctl --operator-cidr <IP>/32 --out <저장소 밖>` → `eksctl create cluster -f <파일>`로 클러스터·노드그룹·add-on·Pod Identity를 만든다. 만든 뒤 access entry가 기존 `student` 권한과 같은지, Pod Identity 11개(#652 테마 자산 ai·learning 2개, #730 재학습 1개 포함)가 이 문서의 `cluster.json`과 같은지 확인한다.
 4. `apply --after-eksctl`로 새 클러스터 SG에서 RDS 5432를 허용한다. 앱이 RDS에 붙는 것을 확인한 뒤, 옛 클러스터 SG `sg-086c7c83b3638da59`를 가리키는 규칙과 그 SG를 정리한다.

@@ -5,6 +5,7 @@ import { useSaveLook, useStudentLook } from '../../../data/studentLook/queries.t
 import { useAlbum, useDecorSpots, useFrameSlots, useLookItems, useMarkFramesSeen, useSaveDecorSpots, useSaveFrameSlots, useWeeklyTheme } from '../../../data/retention/queries.ts'
 import { blockedByDecor, cellPlane, cellsOf, cellSpan, decorCenter, decorFaces, decorFloorBlocks, drawableDecor, firstPlace, placeableCells, placeProblem, stepCell } from './decorArt.ts'
 import { RoomPanArrows } from './RoomPanArrows.tsx'
+import { studentZoom } from './bigScreen.ts'
 import { ApiError } from '../../../data/apiClient.ts'
 import type { Child } from '../../../domain/classroom.ts'
 import { DECOR_MAX_OWNED, DECOR_SPOT_LIMIT, episodeKey, FRAME_SLOT_COUNT, FURNITURE_SLOTS, NO_EQUIPPED, SLOT_LABELS, weekLabel } from '../../../domain/retention.ts'
@@ -69,6 +70,7 @@ function FrameArt({ frame }: { frame: { themeId: string; title?: string; imageUr
 /** 팻말을 방 칸 안으로 당길 때 화면 끝과 띄우는 거리(px)와, 옷장 앞면(WARDROBE.z + 65)보다 앞인 깊이 */
 const SIGN_EDGE = 8
 const SIGN_FRONT_Z = WARDROBE.z + 72
+const COMPANION_SIZE = 140
 
 /**
  * 내 방(/student/room, P27·FN-RET-09, #556·#648). 시안 MyPage의 그림체를 방 안 시점·고정 시점으로 그린다.
@@ -288,14 +290,15 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
     const perUnit = (toHolder(x, y + 10, z).y - toHolder(x, y - 10, z).y) / 20
     return `${(16 / Math.max(perUnit, 0.1)).toFixed(2)}px`
   }
-  // 걷기 안내(오른쪽 위, 꾸밈 글 aria-hidden)가 가구 팻말과 겹치면 안내를 숨긴다(누르는 팻말이 먼저, #1093: 1280×800에서 옷장 팻말이 가려졌다.
-  // 아래로 내리면 문 팻말을 덮었다). 그린 뒤 화면 위치를 재서 안내 요소의 visibility만 바꾼다(상태 없음 → 다시 그리기 없음, 숨겨도 자리는 남아 다시 잴 수 있음)
+  // 걷기 안내(오른쪽 아래, 꾸밈 글 aria-hidden)가 가구 팻말이나 뭉치와 겹치면 안내를 숨긴다(누르는 팻말이 먼저, #1093: 1280×800에서 옷장 팻말이 가려졌다.
+  // 아래로 내리면 문 팻말을 덮었다). 안내는 걷기를 막지 않는다(data-room-ui 아님): 막으면 낮은 창(1280×720 등)에서 문 앞 바닥이 안내에 가려
+  // 뭉치가 문까지 못 갔다(#1195, 사용자 의견 2026-12-03). 그린 뒤 화면 위치를 재서 안내 요소의 visibility만 바꾼다(상태 없음 → 다시 그리기 없음, 숨겨도 자리는 남아 다시 잴 수 있음)
   const hintRef = useRef<HTMLParagraphElement>(null)
   useLayoutEffect(() => {
     const hint = hintRef.current, holder = holderRef.current
     if (!hint || !holder) return
     const r = hint.getBoundingClientRect()
-    const hit = [...holder.querySelectorAll<HTMLElement>('.st-room-sign')].some((t) => {
+    const hit = [...holder.querySelectorAll<HTMLElement>('.st-room-sign, .st-room-char')].some((t) => {
       const q = t.getBoundingClientRect()
       return q.width > 0 && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top
     })
@@ -310,7 +313,7 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
     if (!holder) return
     const next: Partial<Record<MatId, number>> = {}
     for (const t of holder.querySelectorAll<HTMLElement>('.st-room-tag[data-sign]')) {
-      const w = t.querySelector('.st-room-sign')?.getBoundingClientRect().width ?? 0
+      const w = (t.querySelector('.st-room-sign')?.getBoundingClientRect().width ?? 0) / studentZoom()
       if (w > 0) next[t.dataset.sign as MatId] = Math.round(w)
     }
     const changed = (Object.keys(next) as MatId[]).some((k) => Math.abs((signW[k] ?? 0) - (next[k] ?? 0)) > 2)
@@ -333,15 +336,19 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
     return { x, y, z: SIGN_FRONT_Z }
   }
   const bubble = onMat ? SPOTS.find((s) => s.id === onMat) : undefined
-  // 말풍선 밑(꼬리 끝)은 머리 위로 띄운다(#1110: 머리에 붙거나 덮었음). 뭉치 칸 높이 140보다 35 위
-  const bubbleAt = toHolder(pos.x, -175, pos.z)
+  // 발의 투영 위치와 원근 배율을 그대로 써서 벽·액자와 캐릭터 평면이 교차하지 않게 한다.
+  const foot = toHolder(pos.x, jumping ? -70 : 0, pos.z)
+  const spriteH = COMPANION_SIZE * foot.scale
+  const footY = jumping ? Math.max(foot.y, spriteH + 10) : foot.y
+  const bubbleAt = { x: foot.x, y: footY - spriteH - 10 }
   // 뭉치에 가장 가까운 물건(말풍선이 뜨는 거리 MAT_RADIUS 안) 팻말만 천천히 둥둥(#미니룸이슈 59). 걷는 중에도 따라 바뀌고, 안에 물건이 없으면 아무것도 안 움직인다
   const nearSign: MatId | null = editing ? null : near?.id ?? null
   // 말풍선이 물건 팻말을 덮으면(768에서 추억의 벽 앞, 고칠 것 43) 뭉치 오른쪽으로 옮기고 꼬리를 왼쪽(얼굴 쪽)으로.
   // 그린 뒤 실제 상자로 판단한다(#1096: 글자 수 어림이 넉넉해 1280에서도 옆으로 갔다). 말풍선 크기는 offsetWidth·Height(튀어나오는
   // 애니메이션의 scale과 무관), 자리는 기본(위) 자리 그대로 계산해 옆으로 옮긴 뒤에도 판단이 흔들리지 않게 한다. 팻말은 글자 판(.st-room-sign) 상자
   const compact = fit.w < 640
-  const bubbleLeft = clamp(bubbleAt.x, 110, fit.w - 110), bubbleTop = Math.max(bubbleAt.y, compact ? 96 : 120)
+  const [bubbleSize, setBubbleSize] = useState({ w: 0, h: 0 })
+  const bubbleLeft = clamp(bubbleAt.x, bubbleSize.w / 2 + 6, fit.w - bubbleSize.w / 2 - 6), bubbleTop = bubbleAt.y
   const [coversSign, setCoversSign] = useState(false)
   const bubbleId = bubble?.id
   useLayoutEffect(() => {
@@ -351,12 +358,14 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
     if (holder && el) {
       const h = holder.getBoundingClientRect()
       const w = el.offsetWidth, ht = el.offsetHeight
+      setBubbleSize(before => before.w === w && before.h === ht ? before : { w, h: ht })
       // 기본 자리: CSS translate(-50%, -100% - 22px)
       const box = { left: bubbleLeft - w / 2, right: bubbleLeft + w / 2, top: bubbleTop - 22 - ht, bottom: bubbleTop - 22 }
+      const z = studentZoom() // 화면 좌표 → 방 칸 길이(#1195 큰 화면 배율)
       hit = [...holder.querySelectorAll<HTMLElement>('.st-room-sign')].some((t) => {
         const q = t.getBoundingClientRect()
-        const left = q.left - h.left - holder.clientLeft, top = q.top - h.top - holder.clientTop
-        return q.width > 0 && left < box.right && left + q.width > box.left && top < box.bottom && top + q.height > box.top
+        const left = (q.left - h.left) / z - holder.clientLeft, top = (q.top - h.top) / z - holder.clientTop
+        return q.width > 0 && left < box.right && left + q.width / z > box.left && top < box.bottom && top + q.height / z > box.top
       })
     }
     // 그린 뒤 재야 아는 값이라 측정 → 상태(그리기 전 layout effect라 깜빡임 없음, 값이 같으면 React가 다시 그리지 않음)
@@ -364,10 +373,10 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
     setCoversSign(hit)
   }, [bubbleId, bubbleLeft, bubbleTop, holderRef])
   const bubbleW = compact ? 200 : 240
-  const sideAt = toHolder(pos.x + 58, -105, pos.z)
-  // 방 위쪽에 자리가 모자라 말풍선을 머리 쪽으로 끌어내려야 하면(뒤쪽 발판) 머리를 덮는 대신 옆에 띄운다
-  const pulledDown = bubbleTop > bubbleAt.y + 1
-  const bubbleSide = !!bubble && (coversSign || pulledDown) && sideAt.x + bubbleW + 24 < fit.w
+  const sideAt = { x: foot.x + spriteH / 2 + 6, y: Math.max(footY - spriteH / 2, bubbleSize.h - 20) }
+  const needsRoom = bubbleTop < bubbleSize.h + 28
+  const bubbleSide = !!bubble && (coversSign || needsRoom) && sideAt.x + bubbleW + 24 < fit.w
+  const bubbleBelow = needsRoom && !bubbleSide
 
   // 액자 고르기 창: 열리면 첫 버튼으로, Esc로 닫으면 그 자리 버튼으로 초점을 돌린다
   const pickerRef = useRef<HTMLDivElement>(null)
@@ -585,18 +594,18 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
               })}
               <div className={`st-f st-room-shadow${moving ? ' is-moving' : ''}`} aria-hidden="true"
                 style={{ transform: `translate3d(${pos.x}px,-2px,${pos.z}px) rotateX(90deg) scale(${jumping ? 0.6 : 1})`, opacity: jumping ? 0.5 : 1 }} />
-              <div className={`st-f st-room-char${moving || dragging ? ' is-moving' : ''}`} aria-hidden="true"
-                style={{ transform: faceCamera(pos.x, jumping ? -70 : 0, pos.z) }}>
-                <div className={moving ? 'st-room-walk' : 'st-room-bob'}>
-                  <div style={{ transform: `scaleX(${facing})` }}><Companion kind={companion} size={140} decorative worn={worn} view={pose} /></div>
-                </div>
-              </div>
+            </div>
+          </div>
+          <div className={`st-f st-room-char${moving || dragging ? ' is-moving' : ''}`} aria-hidden="true"
+            style={{ transform: `translate(${foot.x}px, ${footY}px) scale(${foot.scale})` }}>
+            <div className={moving ? 'st-room-walk' : 'st-room-bob'}>
+              <div style={{ transform: `scaleX(${facing})` }}><Companion kind={companion} size={COMPANION_SIZE} decorative worn={worn} view={pose} /></div>
             </div>
           </div>
           {/* 발판에 서면 뭉치 말풍선 + 단추 하나(①). 방 그림 크기와 상관없이 읽히게 방 칸 위에 그린다 */}
           {bubble && (
-            <SpeechBubble tail={bubbleSide ? 'left' : 'down'} className={`st-room-bubble${bubbleSide ? ' is-side' : ''}`}
-              style={bubbleSide ? { left: sideAt.x, top: sideAt.y } : { left: bubbleLeft, top: bubbleTop }} role="group" aria-label="뭉치 말풍선">
+            <SpeechBubble tail={bubbleSide ? 'left' : 'down'} className={`st-room-bubble${bubbleSide ? ' is-side' : bubbleBelow ? ' is-below' : ''}`}
+              style={bubbleSide ? { left: sideAt.x, top: sideAt.y } : { left: bubbleLeft, top: bubbleBelow ? footY + 6 : bubbleTop }} role="group" aria-label="뭉치 말풍선">
               <p>{bubble.say}</p>
               {bubble.go && <button type="button" className="st-room-bubble-go" onClick={bubble.go}>{bubble.button}</button>}
               {bubble.more && <button type="button" className="st-room-bubble-go is-second" onClick={bubble.more.go}>{bubble.more.label}</button>}
@@ -607,7 +616,7 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
             추억 앨범 열기
           </button>}
           {!editing && <RoomPanArrows points={shownDecor.map(decorCenter)} toHolder={toHolder} width={fit.w} limX={limX} panX={pan.x} panTo={panTo} />}
-          {CAN_WALK && !editing && <p ref={hintRef} className="st-room-hint" data-room-ui aria-hidden="true">바닥을 누르면 걸어가요 · 방향키로 움직여요</p>}
+          {CAN_WALK && !editing && <p ref={hintRef} className="st-room-hint" aria-hidden="true">바닥을 누르면 걸어가요 · 방향키로 움직여요</p>}
           {CAN_ROTATE && (
             <div className="st-room-controls" data-room-ui>
               <span>끌어서 돌려 보기</span>

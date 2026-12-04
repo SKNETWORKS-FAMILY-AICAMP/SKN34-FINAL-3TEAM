@@ -80,6 +80,15 @@ object ThemeDraftRules {
         // 수학 그리기·조작 8개: 컴퍼스로 원 그리기, 모양 만들기·채우기, 각도기로 재기, 대칭 도형 그리기, 겨냥도·전개도 그리기,
         // 위·앞·옆에서 본 모양 그리기
         "4수03-07", "4수03-12", "4수03-24", "6수03-02", "6수03-04", "6수03-06", "6수03-08", "6수03-10",
+        // #971(사용자 결정 2026-11-24): 미션 지문이 그 주 사건 이야기가 되어야 하는데(이어 가기) 사건과 이을 수 없는 것.
+        // 국어 8개는 자기 읽기·쓰기 태도·습관·매체 이용 돌아보기라 사건 지문으로 바꿀 수 없음
+        "4국02-06", "4국03-05", "4국04-05", "4국05-05", "6국02-05", "6국03-06", "6국05-06", "6국06-04",
+        // 수학 2개는 식 배열 규칙·내각의 합 추론이라 사건의 수가 들어갈 자리가 없음
+        "4수02-02", "4수03-25",
+        // 수학 도형 19개(모양 분류·성질, 입체도형, 원주율·원의 넓이, 겉넓이·부피)는 사건 장소 물건의 모양으로만 이어짐
+        "4수03-01", "4수03-02", "4수03-03", "4수03-04", "4수03-06", "4수03-08", "4수03-09", "4수03-10", "4수03-11",
+        "6수03-01", "6수03-03", "6수03-05", "6수03-07", "6수03-09", "6수03-15", "6수03-16", "6수03-17", "6수03-18",
+        "6수03-19",
     )
 
     /** 자동 입력 방식 (FN 1.5 기본): 서술·논술·서술·풀이 단계·서술, 초3·초4 따져 보기는 서술(P03 논술 초5~6) */
@@ -133,19 +142,107 @@ object ThemeDraftRules {
         val chosen = requested.flatMap { it.standardCodes }.toMutableSet()
         val recent = recentCodes.toSet()
         val lastUse = recentCodes.withIndex().associate { (index, code) -> code to index } // 같은 코드면 나중 값(최근)이 남음
-        fun open(standards: List<AchievementStandard>) = standards.map { it.code }.filterNot { it in chosen }
         return DAY_TYPES.values.map { type ->
             requested.firstOrNull { it.thinkingType == type } ?: run {
                 val pool = pools[autoSubject(type)]
-                val tiers = pool?.tiers.orEmpty().map(::open).filter { it.isNotEmpty() }
-                    .ifEmpty { listOfNotNull(pool?.table?.let(::open)?.ifEmpty { null }) }
-                val fresh = tiers.firstNotNullOfOrNull { tier -> tier.filterNot { it in recent }.ifEmpty { null } }
+                fun tiersOf(keep: (String) -> Boolean): List<List<String>> {
+                    fun open(standards: List<AchievementStandard>) = standards.map { it.code }.filter { it !in chosen && keep(it) }
+                    return pool?.tiers.orEmpty().map(::open).filter { it.isNotEmpty() }
+                        .ifEmpty { listOfNotNull(pool?.table?.let(::open)?.ifEmpty { null }) }
+                }
+                val paired = DAY_STANDARDS[type]?.get(gradeBand(grade)).orEmpty()
+                val narrowed = tiersOf { it in paired }
+                // 짝 코드가 없으면(학기 단계·표에 없음) 예전 방식 그대로 — 다른 유형의 짝 코드는 뒤로(그것뿐이면 그것도 써서
+                // 고를 코드가 없어 초안을 못 만드는 일이 없게). 수학은 짝 표 없음
+                val tiers = narrowed.ifEmpty { tiersOf { it !in ALL_PAIRED }.ifEmpty { tiersOf { true } } }
+                // 수요일은 최근 코드도(자료가 매주 달라 같은 코드여도 됨)
+                val avoid = if (type == ThinkingType.CREATE && narrowed.isNotEmpty()) emptySet() else recent
+                val fresh = tiers.firstNotNullOfOrNull { tier -> tier.filterNot { it in avoid }.ifEmpty { null } }
                 val code = fresh?.random(random) ?: tiers.firstOrNull()?.minByOrNull { lastUse[it] ?: -1 } ?: return null
                 chosen += code
                 ThemeMissionInput(type, defaultInputType(type, grade), listOf(code))
             }
         }
     }
+
+    /**
+     * 생각 유형별 자동 성취기준 짝(#971, 사용자 결정 2026-11-27 "짝으로, 엄격하게"): 자동으로 고르는 국어 유형은 학년군별로 이
+     * 표의 코드만 고른다(학기 단계 순서·최근 코드 피하기는 그대로, 수요일만 최근 코드도). 저장 측정 328테마의 처음 요일 검토 실패율이
+     * 낮고 끼운 장치를 덜 만든 짝(방언·띄어쓰기·낱말 관계·다양한 관점·작품 감상 등 44~95% 실패한 성취기준은 자동에서 뺌). 학기마다
+     * 유형별로 하나 이상 걸리고 유형끼리 겹치지 않는다. 수학(SOLVE)은 짝 표 없음, 관리자가 고른 것은 그대로
+     */
+    val DAY_STANDARDS: Map<ThinkingType, Map<String, Set<String>>> = mapOf(
+        ThinkingType.ANALYZE to mapOf("초3~4" to setOf("4국02-02", "4국03-02"), "초5~6" to setOf("6국02-01")),
+        ThinkingType.EVALUATE to mapOf(
+            "초3~4" to setOf("4국02-05", "4국03-03", "4국02-04"),
+            "초5~6" to setOf("6국02-03", "6국06-02", "6국03-02"),
+        ),
+        // 수요일 표현 글(사용자 결정 2026-11-27): 초3·4 다짐을 전하는 글, 초5·6 느낀 점을 새 꼴로
+        ThinkingType.CREATE to mapOf("초3~4" to setOf("4국03-04"), "초5~6" to setOf("6국03-03", "6국03-04")),
+        ThinkingType.REFLECT to mapOf("초3~4" to setOf("4국02-03", "4국03-01"), "초5~6" to setOf("6국02-02", "6국05-04")),
+    )
+    val CREATE_STANDARDS: Map<String, Set<String>> = DAY_STANDARDS.getValue(ThinkingType.CREATE)
+    private val ALL_PAIRED = DAY_STANDARDS.values.flatMap { it.values }.flatten().toSet()
+
+    /** 자동 성취기준 후보 수(#971, 기준안): 고른 코드를 포함해 유형마다 최대 이만큼 */
+    const val STANDARD_CANDIDATES = 3
+
+    /**
+     * 자동으로 고른 유형에 후보를 더 붙인다(#971, 사용자 결정 2026-11-25): `autoStandards`가 고른 코드를 맨 앞에 두고, 같은 학기
+     * 단계 순서로 최근 코드·다른 유형이 쓴 코드를 빼고 남는 코드에서 무작위로 채워 최대 `STANDARD_CANDIDATES`개. 모자라면 최근 코드도
+     * 쓰고 그래도 모자라면 있는 만큼(아래 학년군은 쓰지 않음 — 미션 학년군 규칙 #353은 그대로). 후보가 둘 이상이면 candidate.
+     * 관리자가 고른 유형은 그대로.
+     * #971(사용자 결정 2026-11-26): 같은 단계 안에서 다른 영역 먼저(후보가 한 영역뿐이면 작가가 테마에 맞게 고를 게 없음, r971-cand10 auto3).
+     * 영역 = 코드의 교과 뒤 두 자리(`4수03-22`의 `03`), 이미 고른 코드(첫 코드 + 붙인 후보)와 다른 영역이 없을 때만 같은 영역
+     */
+    fun withCandidates(
+        missions: List<ThemeMissionInput>,
+        requested: List<ThemeMissionInput>,
+        recentCodes: List<String>,
+        pools: Map<String, StandardCandidates>,
+        random: Random,
+    ): List<ThemeMissionInput> {
+        val manual = requested.map { it.thinkingType }.toSet()
+        val used = missions.flatMap { it.standardCodes }.toMutableSet()
+        val recent = recentCodes.toSet()
+        return missions.map { mission ->
+            if (mission.thinkingType in manual) return@map mission
+            val pool = pools[autoSubject(mission.thinkingType)]
+            // 첫 코드가 짝 표에서 왔으면 후보도 같은 유형·학년군 짝 코드만, 아니면(예전 방식·수학) 짝 코드를 붙이지 않음
+            val paired = DAY_STANDARDS[mission.thinkingType]?.values?.firstOrNull { mission.standardCodes.firstOrNull() in it }
+            val tiers = pool?.tiers.orEmpty().ifEmpty { listOfNotNull(pool?.table) }
+                .map { tier -> tier.map { it.code }.filter { if (paired != null) it in paired else it !in ALL_PAIRED } }
+            val extra = mutableListOf<String>()
+            fun area(code: String) = code.substringBefore('-').takeLast(2)
+            fun take(codes: List<String>) {
+                val open = codes.filterNot { it in used || it in extra }.shuffled(random).toMutableList()
+                while (extra.size < STANDARD_CANDIDATES - 1 && open.isNotEmpty()) {
+                    val areas = (mission.standardCodes + extra).map(::area).toSet()
+                    val next = open.firstOrNull { area(it) !in areas } ?: open.first()
+                    open -= next
+                    extra += next
+                }
+            }
+            if (!(mission.thinkingType == ThinkingType.CREATE && paired != null)) tiers.forEach { tier -> take(tier.filterNot { it in recent }) }
+            tiers.forEach { tier -> take(tier) }
+            used += extra
+            val codes = mission.standardCodes + extra
+            mission.copy(standardCodes = codes, candidate = codes.size > 1)
+        }
+    }
+
+    /**
+     * 생성 결과의 고른 성취기준으로 입력을 바꾼다(#971): 후보 유형은 ai 응답 미션의 `standardCodes` 하나가 후보 안이면 그 코드.
+     * 아니면(예전 ai 응답·후보 밖·여럿) 후보 그대로 두어 [learningFailures]가 `STANDARD_CODE`로 걸러 다시 생성(첫 후보로 바꾸면
+     * 다른 성취기준으로 쓴 미션에 틀린 코드가 붙음). 후보가 아닌 유형은 그대로
+     */
+    fun chosenInput(input: ThemeDraftInput, output: ThemeDraftOutput): ThemeDraftInput =
+        input.copy(missions = input.missions.map { mission ->
+            if (!mission.candidate) return@map mission
+            val day = DAY_TYPES.entries.first { it.value == mission.thinkingType }.key
+            val picked = output.missions.firstOrNull { it.day == day }?.standardCodes?.singleOrNull()?.takeIf { it in mission.standardCodes }
+            if (picked == null) mission else mission.copy(standardCodes = listOf(picked), candidate = false)
+        })
 
     /** 미션 하나를 미션 초안 입력 모양으로 (학년 범위 = 테마 학년, 성취수준 없음) */
     fun missionInput(mission: ThemeMissionInput, grade: ThemeGrade): DraftInput =
@@ -177,6 +274,8 @@ object ThemeDraftRules {
             when {
                 mission == null -> reasons += "$day $SHAPE missions에 그 요일 미션이 하나가 아님"
                 mission.thinkingType != type -> reasons += "$day $SHAPE thinkingType은 $type: ${mission.thinkingType}"
+                inputs[type]?.candidate == true ->
+                    reasons += "$day STANDARD_CODE 후보 성취기준 가운데 하나를 standardCodes에 고르지 않음: ${mission.standardCodes}"
                 else -> inputs[type]?.let { missionInput ->
                     DraftRules.learningFailures(mission.draft, missionInput(missionInput, grade), standards)
                         .forEach { reasons += "$day ${it.check} ${it.reason}" }

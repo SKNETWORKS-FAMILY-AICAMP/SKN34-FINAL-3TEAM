@@ -39,16 +39,31 @@ data class AiThemeDraftRequest(
     /** 부분 다시 생성 (#537). 전체 생성은 칸을 보내지 않음(기존 요청 모양 그대로) */
     @get:JsonInclude(JsonInclude.Include.NON_NULL)
     val regenerate: AiThemeRegenerate? = null,
+    /** 같은 학년 지난 테마(#971 반복 막기, 26주·주마다 하나). 비면 칸을 보내지 않음(기존 요청 모양 그대로) */
+    @get:JsonInclude(JsonInclude.Include.NON_EMPTY)
+    val recentThemes: List<AiRecentTheme> = emptyList(),
+)
+
+/** 지난 테마 하나: 같은 종류 최근 정답·최근 돕는 사람 호칭을 ai가 피하는 데만 씀 */
+data class AiRecentTheme(
+    @get:JsonFormat(shape = JsonFormat.Shape.STRING)
+    val weekStart: LocalDate,
+    val topic: String?,
+    val answer: String?,
+    val helpers: List<String>,
 )
 
 /** 부분 다시 생성 (#537): 다시 만들 대상과 원래 초안 output 그대로(regen 포함) */
 data class AiThemeRegenerate(val targets: List<String>, val base: ThemeDraftOutput)
 
+/** chooseStandard(#971): standards가 후보라 ai 작가가 하나를 고름(관리자 지정·예전 행은 false = 그대로 다 씀) */
 data class AiThemeMission(
     val thinkingType: ThinkingType,
     val inputType: InputType,
     val standards: List<AiThemeStandard>,
     val elementCodes: List<AiThemeElementCode>,
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT)
+    val chooseStandard: Boolean = false,
 )
 
 /**
@@ -81,7 +96,7 @@ data class AiThemeDraftResponse(
 
 /**
  * ai 테마 초안 호출 (class-diagram 4.4 ThemeDraftAiClient). 재시도 없음·오류 분류는 미션 초안과 같고(postToAi), 서킷은 따로(`ai-theme-draft`):
- * 판정·미션 초안 서킷을 같이 쓰면 테마 실패가 다른 호출을 막음(#305·#353과 같은 이유). 대기는 app.theme-draft.ai-read-timeout(기준안 16분)
+ * 판정·미션 초안 서킷을 같이 쓰면 테마 실패가 다른 호출을 막음(#305·#353과 같은 이유). 대기는 app.theme-draft.ai-read-timeout(27분)
  */
 @Component
 class ThemeDraftAiClient(

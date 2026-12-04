@@ -28,8 +28,9 @@ class StudentDeviceController(private val service: StudentAuthService,private va
         service.revoke(identity(request),deviceId); return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build()
     }
     @PostMapping("/api/v1/auth/student/devices")
-    fun register(@RequestBody body: RegistrationRequest,request: HttpServletRequest): ResponseEntity<Any> {
-        val registered=service.register(body.pairingCode,body.label,request.remoteAddr)
+    fun register(@RequestBody body: RegistrationRequest,request: HttpServletRequest,
+        @CookieValue(name="student_device",required=false) cookie: String?): ResponseEntity<Any> {
+        val registered=service.register(body.pairingCode,body.label,request.remoteAddr,cookie)
         val cookie=ResponseCookie.from("student_device",registered.credential).httpOnly(true).secure(properties.cookieSecure)
             .sameSite("Strict").path("/api/v1/auth/student").maxAge(Duration.between(OffsetDateTime.now(),registered.expiresAt)).build()
         return ResponseEntity.status(HttpStatus.CREATED).header(HttpHeaders.SET_COOKIE,cookie.toString()).cacheControl(CacheControl.noStore())

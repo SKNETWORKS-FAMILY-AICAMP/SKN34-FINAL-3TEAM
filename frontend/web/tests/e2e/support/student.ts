@@ -109,8 +109,8 @@ async function writeAnswer(page: Page, text: string) {
  * llm-stub이 모든 요소를 답변 원문 인용으로 돌려주므로 정답 판정, 되묻기 질문은 llm-stub GeneratedQuestion 고정 문장이다.
  */
 export async function solveNarrative(page: Page, answer: string, { followup }: { followup?: string } = {}) {
-  // #1110: 되묻기 없이 정답으로 끝나면 큰 제목 "정답이야!"(되묻기가 있으면 칭찬 한 줄 "정답을 확인했어요.")
-  const checked = page.getByText(/^(정답을 확인했어요\.|정답이야!)$/)
+  // #1110: 되묻기 없이 정답으로 끝나면 큰 제목 "정답이야!"(되묻기가 있으면 칭찬 한 줄 "필요한 생각을 다 담았어요."(#1202))
+  const checked = page.getByText(/^(필요한 생각을 다 담았어요\.|정답이야!)$/)
   await writeAnswer(page, answer)
   await page.getByRole('button', { name: '다 썼어요' }).click()
   await expect(checked).toBeVisible({ timeout: 60_000 })
@@ -131,7 +131,8 @@ export async function solveNarrative(page: Page, answer: string, { followup }: {
   await expect(page.getByRole('heading', { name: /(정답|예시 답)과 비교해 보세요/ })).toBeAttached()
   await expect(page.getByRole('group', { name: '마무리 체크리스트' })).toBeVisible()
   await page.getByRole('button', { name: '보통이에요' }).click()
-  await page.getByRole('button', { name: '미션 완료하기' }).click()
+  // #1133: 이번 주 테마 문제를 처음 풀면 버튼이 "미션 완료하고 단서 받기"(다시 풀기·더 풀어 보기는 "미션 완료하기")
+  await page.getByRole('button', { name: /^미션 완료(하기|하고 단서 받기)/ }).click()
   // 미션 완료 화면(#807)에서 내 공책으로
   await page.getByRole('dialog', { name: '미션 완료!' }).getByRole('button', { name: '내 공책 보기' }).click()
   await page.waitForURL('**/student/journal**')

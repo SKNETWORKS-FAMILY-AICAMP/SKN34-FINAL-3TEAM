@@ -1,5 +1,6 @@
 package com.sagomungchi.learning._common.client
 
+import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.github.resilience4j.circuitbreaker.CircuitBreaker
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig
@@ -20,13 +21,15 @@ import java.time.Duration
 
 /**
  * ai 호출 실패. failureCode는 judgment.failure_code, retryable은 학생에게 다시 시도를 안내할지.
- * countsAsFailure: 서킷 브레이커가 실패로 셀지 (전송 오류·5xx만, 4xx는 정상 HTTP 결과)
+ * countsAsFailure: 서킷 브레이커가 실패로 셀지 (전송 오류·5xx만, 4xx는 정상 HTTP 결과).
+ * detail: 실패 사유 한 줄(#1169, 5xx는 ai 상태·오류 코드·외부 모델·제공자 상태, 전송 오류는 원인 예외 이름). 테마 초안이 check_results에 남김
  */
 class AiCallException(
     val failureCode: String,
     val retryable: Boolean,
     val countsAsFailure: Boolean,
     cause: Throwable? = null,
+    val detail: String? = null,
 ) : RuntimeException(failureCode, cause)
 
 /**
@@ -38,11 +41,13 @@ internal fun <T : Any> postToAi(client: RestClient, objectMapper: ObjectMapper, 
         ?: throw AiCallException("AI_BAD_RESPONSE", retryable = false, countsAsFailure = false)
 } catch (error: RestClientResponseException) {
     if (error.statusCode.is5xxServerError) {
-        throw AiCallException("AI_UNAVAILABLE", aiRetryableOf(objectMapper, error), countsAsFailure = true, error)
+        throw AiCallException("AI_UNAVAILABLE", aiRetryableOf(objectMapper, error), countsAsFailure = true, error,
+            aiErrorDetail(objectMapper, error))
     }
     throw AiCallException("AI_BAD_RESPONSE", retryable = false, countsAsFailure = false, error)
 } catch (error: ResourceAccessException) {
-    throw AiCallException(aiTransportFailureCode(error), retryable = true, countsAsFailure = true, error)
+    throw AiCallException(aiTransportFailureCode(error), retryable = true, countsAsFailure = true, error,
+        "ai 전송 오류 ${generateSequence<Throwable>(error) { it.cause }.last().javaClass.simpleName}")
 } catch (error: RestClientException) {
     // 응답 본문을 계약 형식으로 읽지 못함
     throw AiCallException("AI_BAD_RESPONSE", retryable = false, countsAsFailure = false, error)
@@ -56,6 +61,25 @@ internal fun aiTransportFailureCode(error: Throwable): String {
     val causes = generateSequence(error) { it.cause }
     return if (causes.any { it is HttpTimeoutException && it !is HttpConnectTimeoutException }) "AI_TIMEOUT" else "AI_UNAVAILABLE"
 }
+
+/**
+ * ai 5xx 사유 한 줄 (#1169): `ai <상태> <code> 모델 <외부 모델> 상태 <제공자 상태> <제공자 오류 코드>`.
+ * upstream은 ai 테마 초안 503·502 본문의 선택 칸(api-spec 4.2), 본문이 Problem이 아니면(파드가 죽어 앞단이 돌려준 응답 등) `ai <상태>`만
+ */
+internal fun aiErrorDetail(objectMapper: ObjectMapper, error: RestClientResponseException): String {
+    val body = runCatching { objectMapper.readTree(error.responseBodyAsString) }.getOrNull()
+    fun text(node: JsonNode?) = node?.takeIf { it.isTextual }?.asText()?.take(DETAIL_PART_MAX)
+    val upstream = body?.path("upstream")
+    return listOfNotNull(
+        "ai ${error.statusCode.value()}",
+        text(body?.path("code")),
+        text(upstream?.path("model"))?.let { "모델 $it" },
+        upstream?.path("status")?.takeIf { it.isInt }?.let { "상태 ${it.asInt()}" },
+        text(upstream?.path("code")),
+    ).joinToString(" ")
+}
+
+private const val DETAIL_PART_MAX = 80
 
 /** ai 503 본문의 retryable (LLM 인증 실패 등은 false, api-spec 4.2). 없으면 다시 시도 가능으로 봄 */
 private fun aiRetryableOf(objectMapper: ObjectMapper, error: RestClientResponseException): Boolean =

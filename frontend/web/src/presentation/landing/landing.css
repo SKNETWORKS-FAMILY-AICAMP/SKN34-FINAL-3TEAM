@@ -28,7 +28,6 @@
 .lp-header nav { display: flex; gap: 28px; color: var(--lp-sub); font-size: 14px; }
 .lp-header nav a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
 .lp-header nav a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.lp-admin-entry { border-left: 1px solid #dce6e8; padding-left: 25px; }
 .lp-hero-wrap { background: #deeffa; }
 .lp-hero { display: grid; grid-template-columns: 1.12fr 1fr; align-items: center; gap: 45px; padding-block: 48px 52px; }
 .lp-art { position: relative; min-height: 390px; }
@@ -343,7 +342,6 @@
   .lp-brand { font-size: 24px; gap: 3px; }
   .lp-brand .st-companion { width: 35px; height: 35px; }
   .lp-header nav { gap: 15px; font-size: 12px; }
-  .lp-header .lp-admin-entry { display: none; }
   .lp-hero { grid-template-columns: 1fr; gap: 25px; padding-block: 32px; }
   .lp-art { min-height: 280px; width: 300px; max-width: 100%; margin: 0 auto; }
   .lp-art-sun { width: 230px; height: 230px; top: 0; right: 0; }

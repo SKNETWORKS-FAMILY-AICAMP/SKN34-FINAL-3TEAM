@@ -259,6 +259,27 @@ class AttemptThemeStartTest : PostgresRepositoryTest() {
         assertThrows<org.springframework.dao.DataIntegrityViolationException> { insert("THEME_DAY", null, null) }
     }
 
+    @Test
+    fun `학년이 바뀐 주에는 시작한 테마의 새 문제를 그 테마 학년으로 안내·시작하고 다음 주는 새 학년 테마 (#1178)`() {
+        val rows = TestRows(jdbc)
+        val g5 = rows.themeMissions(gradeMin = 5, gradeMax = 5)
+        val g5Theme = rows.publishedTheme(g5.map { it.id }, WEEK, grade = "G5")
+        val tuesday = on(WEEK.plusDays(1))
+        // 3학년으로 월요일 문제를 시작한 뒤 학년이 5로 바뀜(기본 테마 미션은 3~4학년이라 지금 학년 범위 밖)
+        tuesday.start(student, missions[0].id, 3, false, AttemptContext.THEME_DAY)
+
+        assertEquals(missions[1].id, tuesday.themeGuide(student, missions[1].id, 5, false, AttemptContext.THEME_DAY, false).id)
+        val next = tuesday.start(student, missions[1].id, 5, false, AttemptContext.THEME_DAY)
+        assertTrue(next.created)
+        // 시도 학년은 그 테마 학년(판정·낱말 물어보기가 5학년 기준으로 보지 않게)
+        assertEquals(themeId to 3, next.attempt.themeId to next.attempt.grade)
+        assertError(HttpStatus.CONFLICT, "THEME_DAY_CLOSED") { tuesday.start(student, g5[1].id, 5, false, AttemptContext.THEME_DAY) }
+
+        val nextMonday = on(WEEK.plusWeeks(1))
+        val fresh = nextMonday.start(student, g5[0].id, 5, false, AttemptContext.THEME_DAY).attempt
+        assertEquals(g5Theme to 5, fresh.themeId to fresh.grade)
+    }
+
     private companion object {
         val KST: ZoneId = ZoneId.of("Asia/Seoul")
         val WEEK: LocalDate = LocalDate.of(2026, 11, 9)

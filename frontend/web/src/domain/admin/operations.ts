@@ -71,6 +71,9 @@ export interface Audit {
   result: 'SUCCESS' | 'FAILURE'
   createdAt: string
   detail?: Record<string, unknown> | null
+  /** #1200 관리자 계정일 때만 이름 */
+  actorName?: string | null
+  actorRole?: 'ADMIN' | 'PARENT' | 'STUDENT' | null
 }
 export interface MissionVersion {
   version: number
@@ -247,6 +250,8 @@ export interface UsageItem {
   costUsd: number | null
   unpricedCalls: number
   externallyBilledCalls: number
+  /** 토큰이 있어야 하는데 기록되지 않은 호출 수(응답 전 실패 등). M1·M2·테마 영상은 세지 않는다 (#1179) */
+  unmeasuredTokenCalls: number
 }
 export interface Usage {
   period: Period
@@ -290,6 +295,12 @@ export function missingFieldLabel(code: string) {
   const indexed = code.replace(/\[\d+\]/g, '')
   return missingFieldLabels[indexed] ?? `확인이 필요한 항목: ${code}`
 }
+/**
+ * 풀이 정답 키는 값 하나: 자연수·소수·분수·대분수('1 1/2'). 여러 값은 learning 채점
+ * (MathEquivalenceJudge)이 첫 수만 읽어 막고('12, 18' → 12), 대분수는 '1 1/2' 꼴 하나로 둔다(학생 답
+ * '1과 1/2'은 채점이 읽음). ai 테마 생성 검사(checks.FINAL_ONE)와 같은 패턴(#1134)
+ */
+export const FINAL_ANSWER = /^(?:[+-]?(?:\d+(?:\.\d*)?|\.\d+)|\d+\s*\/\s*[1-9]\d*|\d+\s+\d+\s*\/\s*[1-9]\d*)$/
 export function validAnswerKey(v: MissionVersion, key: Rubric['answerKey']): boolean {
   if (!key || typeof key !== 'object' || Array.isArray(key)) return false
   const ids = v.choices?.map((c) => c.id) ?? []
@@ -309,7 +320,7 @@ export function validAnswerKey(v: MissionVersion, key: Rubric['answerKey']): boo
       assignments.every((a) => ids.includes(a.choiceId) && groups.includes(a.categoryId))
   }
   return v.inputType === 'SOLUTION_STEPS' && 'finalAnswer' in key &&
-    typeof key.finalAnswer === 'string' && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(key.finalAnswer.trim())
+    typeof key.finalAnswer === 'string' && FINAL_ANSWER.test(key.finalAnswer.trim())
 }
 /**
  * 게시 전 확인 (learning PublishSnapshot.missingFields와 같은 코드·순서).

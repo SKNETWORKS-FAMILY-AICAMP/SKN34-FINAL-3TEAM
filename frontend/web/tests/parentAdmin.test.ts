@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { reduceAnalysis, metricText, validPeriod, changeCounts } from '../src/domain/parent.ts'
+import { conversationRating, reduceAnalysis, metricText, validPeriod, changeCounts } from '../src/domain/parent.ts'
 import type { StreamState, MessageResult } from '../src/domain/parent.ts'
 import type { AdminMission } from '../src/domain/admin/operations.ts'
 import { hasPermission, missingMissionFields, jobRetryMessage } from '../src/domain/admin/operations.ts'
@@ -20,6 +20,32 @@ const result: MessageResult = {
   fallback: { reason: 'AI_UNAVAILABLE', draftVerification: null },
   verification: { numbersMatched: true, quotesMatched: true, contentAllowed: true },
 }
+test('답변 평가는 지정된 AI 답변의 올바른 값만 표시한다', () => {
+  const sampled = { source: 'LLM', feedbackRequested: true }
+  assert.equal(conversationRating(sampled), null)
+  assert.equal(conversationRating({ ...sampled, rating: null }), null)
+  assert.equal(conversationRating({ ...sampled, rating: 'GOOD' }), 'GOOD')
+  assert.equal(conversationRating({ ...sampled, source: 'LLM_RETRY', rating: 'BAD' }), 'BAD')
+  assert.equal(conversationRating({ source: 'LLM' }), undefined)
+  assert.equal(conversationRating({ ...sampled, feedbackRequested: false }), undefined)
+  assert.equal(conversationRating({ ...sampled, feedbackRequested: 'true' }), undefined)
+  assert.equal(conversationRating({ ...sampled, rating: 'INVALID' }), undefined)
+  assert.equal(conversationRating({ ...sampled, source: 'TEMPLATE' }), undefined)
+})
+
+test('답변 평가는 PUT JSON으로 저장하고 204만 저장 완료로 처리한다', async (t) => {
+  let status = 204
+  const calls: { path: string; method?: string; body?: BodyInit | null }[] = []
+  t.mock.method(globalThis, 'fetch', async (path: string, init: RequestInit) => {
+    calls.push({ path, method: init.method, body: init.body })
+    return new Response(status === 204 ? null : '{}', { status })
+  })
+  await parentApi.rateMessage('c/id', 'm/id', 'BAD')
+  assert.deepEqual(calls, [{ path: '/api/v1/conversations/c%2Fid/messages/m%2Fid/rating', method: 'PUT', body: '{"rating":"BAD"}' }])
+  status = 200
+  await assert.rejects(parentApi.rateMessage('c/id', 'm/id', 'GOOD'), { problem: { code: 'CONTRACT_NOT_READY', status: 502, title: '답변 평가 응답을 확인하지 못했습니다.' } })
+})
+
 test('분석 delta는 임시·result로 교체·error/clarification에서 폐기', () => {
   const initial: StreamState = { phase: 'IDLE', temporary: '' }
   const running = reduceAnalysis(initial, { event: 'delta', data: { text: '검증 전 문장' } })

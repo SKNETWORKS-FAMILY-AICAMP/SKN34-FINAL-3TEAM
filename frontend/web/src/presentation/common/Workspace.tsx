@@ -1,4 +1,5 @@
-import { useContext, useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ArrowUp } from 'lucide-react'
 // 메뉴 이동 때는 자녀·기간 같은 쿼리만 이어가고, 화면 안에서 연 리포트(reportId)는 버린다.
 // 남기면 메뉴를 눌러도 같은 리포트 상세가 다시 열려 목록으로 못 돌아간다.
 function menuSearch(search: string, parent = false) {
@@ -12,8 +13,8 @@ function ServiceLinks({ role, onNavigate }: { role?: string; onNavigate?: () => 
   const location = useLocation()
   if (!role) return null
   const root = '/' + role.toLowerCase()
-  return <nav aria-label="이용 지원" className="ws-actions" style={{ marginBottom: 20, flexWrap: 'wrap', gap: 16 }}>
-    {role === 'PARENT' && <Link to="/" onClick={onNavigate}>서비스 소개</Link>}
+  return <nav aria-label="이용 지원" data-parent-tour={role === 'PARENT' ? 'support-links' : undefined} className="ws-actions" style={{ marginBottom: 20, flexWrap: 'wrap', gap: 16 }}>
+    {role === 'PARENT' && <Link to="/" target="_blank" rel="noopener">서비스 소개</Link>}
     {[['help', '도움말'], ['support', '문의·오류 신고'], ['notices', '공지']].map(([path, label]) => <Link key={path} to={root + '/' + path + menuSearch(location.search, role === 'PARENT')} onClick={onNavigate} aria-current={location.pathname === root + '/' + path ? 'page' : undefined}>{label}</Link>)}
     {isDemo && <Link to="/review" onClick={onNavigate}>개발 점검표</Link>}
   </nav>
@@ -126,6 +127,7 @@ export function Workspace({
             ['verification-fallback', '대조 실패·규칙 응답'],
             ['analysis-fail', '대화 처리 실패'],
             ['analysis-slow', '대화 처리 지연'],
+            ['analysis-rating', '분석 답변 평가'],
             ['scope-change', '응답 범위 변경'],
             ['report-running', '리포트 생성 중'],
             ['report-failed', '리포트 생성 실패'],
@@ -154,6 +156,7 @@ export function Workspace({
       {nav.map((n) => (
         <Link
           key={n.path}
+          data-parent-tour={variant === 'parent' ? `menu-${n.path.replace('/parent/', '')}` : undefined}
           to={n.path + menuSearch(location.search, variant === 'parent')}
           aria-current={location.pathname === n.path ? 'page' : undefined}
           onClick={navigateFromMenu}
@@ -217,13 +220,14 @@ export function Workspace({
           </div>
           {nav.some(n => n.short) && <nav className="ws-bottom-nav" aria-label="학부모 하단 메뉴">
             {nav.filter(n => n.short).map(n => (
-              <Link key={n.path} to={n.path + menuSearch(location.search, true)} aria-label={n.label} aria-current={location.pathname === n.path ? 'page' : undefined}>
+              <Link key={n.path} data-parent-tour={`menu-${n.path.replace('/parent/', '')}`} to={n.path + menuSearch(location.search, true)} aria-label={n.label} aria-current={location.pathname === n.path ? 'page' : undefined}>
                 {n.icon}<span>{n.short}</span>
               </Link>
             ))}
           </nav>}
           {expiredModal}
           {menuOpen && <Modal title="학부모 메뉴" onClose={() => setMenuOpen(false)}><div className="ws-parent-menu">{menu}<div className="ws-menu-actions" onClick={event => { if ((event.target as Element).closest('button')) setMenuOpen(false) }}>{logout}</div><ServiceLinks role={session?.role} onNavigate={navigateFromMenu} /></div></Modal>}
+          <ParentScrollTop />
         </div>
       </div>
     )
@@ -248,6 +252,21 @@ export function Workspace({
     </div>
   )
 }
+function ParentScrollTop() {
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    const update = () => setVisible(window.scrollY > 280)
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [])
+  if (!visible) return null
+  return <button type="button" className="parent-scroll-top" aria-label="맨 위로 이동" title="맨 위로" onClick={() => {
+    document.getElementById('parent-main')?.focus({ preventScroll: true })
+    window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+  }}><ArrowUp size={22} aria-hidden="true" /></button>
+}
+
 export function QueryFeedback({
   query,
 }: {

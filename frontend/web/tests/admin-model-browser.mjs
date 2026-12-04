@@ -25,7 +25,7 @@ try {
 
   // 1. 평가 기록(객체)이 있는 버전 목록을 렌더 오류 없이 그린다
   await p.goto(base + '/admin/models')
-  await p.getByRole('heading', { name: '모델·프롬프트 버전', exact: true }).waitFor()
+  await p.getByRole('heading', { name: '모델·프롬프트', exact: true }).waitFor()
   await card('judge · mock-1').getByText('평가셋 ID', { exact: true }).waitFor()
   await card('judge · mock-1').getByText(`평가 범위: ${scope}`, { exact: true }).waitFor()
   await card('judge · mock-1').getByText(`현재 범위: ${scope} · 변경 순번 2`, { exact: true }).waitFor()

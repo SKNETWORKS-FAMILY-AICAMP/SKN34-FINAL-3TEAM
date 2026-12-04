@@ -137,6 +137,8 @@ class DailyProblem(ItemResponse):
     judgment: Literal["CORRECT", "PARTIAL", "RETHINK", "HELD"] | None
     followups: list[DailyFollowup]
     final_answer: str | None
+    final_answer_id: UUID | None = None
+    final_answer_version: int | None = Field(default=None, ge=1)
     elements: list[DailyElement]
     reflection: DailyReflection
     quotes: list[DailyQuote]

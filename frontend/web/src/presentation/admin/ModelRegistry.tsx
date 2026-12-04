@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { ChevronDown, Layers } from 'lucide-react'
 import { Badge } from './AdminUi.tsx'
-import { modelKindLabel } from './adminFormatting.ts'
+import { modelKindText, shortId } from './adminFormatting.ts'
 import { adminApi } from '../../data/admin/api.ts'
 import { useAdminQuery, useAdminMutation } from '../../data/admin/queries.ts'
 import type { ModelVersion } from '../../domain/admin/operations.ts'
@@ -15,7 +15,7 @@ import '../service/service.css'
 import './modelRegistry.css'
 import { busyProps } from './busyButton.ts'
 
-function VersionCard({ version: v }: { version: ModelVersion }) {
+function VersionCard({ version: v, approverName }: { version: ModelVersion; approverName?: string }) {
   const id = useId()
   const [scopes, setScopes] = useState<string[]>([]), [reason, setReason] = useState('')
   const [approved, setApproved] = useState(false), [reanalysis, setReanalysis] = useState(false)
@@ -29,7 +29,7 @@ function VersionCard({ version: v }: { version: ModelVersion }) {
     : actionBlockers(v, action, scopes, reason, approved, mutation.isPending)
   const verb = action === 'activate' ? '활성화' : '이 버전으로 되돌리기'
   return <article className="ws-card model-version ad-version-record" aria-label={`${v.name} ${v.version}`}>
-    <details className="ad-version-disclosure"><summary><span className="ad-version-icon"><Layers size={20} aria-hidden="true" /></span><span className="ad-version-name"><h2>{v.name} · {v.version}</h2><small>{modelKindLabel[v.kind] ?? v.kind} · {record?.activeScopes.length ? `적용 범위 ${record.activeScopes.length}개` : '활성 적용 범위 없음'}</small></span><Badge active={v.status === 'ACTIVE'}>{{ACTIVE:'활성',REGISTERED:'승인 대기',INACTIVE:'비활성'}[v.status]}</Badge>{recommendation && <RecommendationTag evidence={record?.evidence} />}<ChevronDown size={18} aria-hidden="true" /></summary><div className="ad-version-body"><p>승인자 {v.approvedBy ?? '미승인'}</p>
+    <details className="ad-version-disclosure"><summary><span className="ad-version-icon"><Layers size={20} aria-hidden="true" /></span><span className="ad-version-name"><h2>{v.name} · {v.version}</h2><small>{modelKindText(v.kind, record?.activeScopes.length ? record.activeScopes : record?.evidence.evaluatedScopes)} · {record?.activeScopes.length ? `적용 범위 ${record.activeScopes.length}개` : '활성 적용 범위 없음'}</small></span><Badge active={v.status === 'ACTIVE'}>{{ACTIVE:'활성',REGISTERED:'승인 대기',INACTIVE:'비활성'}[v.status]}</Badge>{recommendation && <RecommendationTag evidence={record?.evidence} />}<ChevronDown size={18} aria-hidden="true" /></summary><div className="ad-version-body"><p>승인자 {v.approvedBy ? approverName ?? <span title={v.approvedBy}>관리자 {shortId(v.approvedBy)}</span> : '미승인'}</p>
     {v.status === 'ACTIVE' && <p role="status">core 활성화 완료, 로딩은 scoring에서 확인</p>}
     {record ? <>
       <dl className="model-evidence">{Object.entries(EVIDENCE_LABELS).map(([key, label]) => <div key={key}>
@@ -96,6 +96,6 @@ export function ModelRegistry() {
     <ModelRegistrationPanel existing={q.data?.items ?? []} listReady={!!q.data && !q.error && !q.isFetching} />
     <section aria-label="등록된 버전" className="ws-stack"><h2>등록된 버전</h2>
       {q.data && !q.error && !q.data.items.length && <p>등록된 버전이 없습니다.</p>}
-      {!q.error && q.data?.items.map(v => <VersionCard key={`${v.id}:${v.status}`} version={v} />)}
+      {!q.error && q.data?.items.map(v => <VersionCard key={`${v.id}:${v.status}`} version={v} approverName={v.approvedBy ? q.data?.approverNames?.[v.approvedBy] : undefined} />)}
     </section></div>
 }

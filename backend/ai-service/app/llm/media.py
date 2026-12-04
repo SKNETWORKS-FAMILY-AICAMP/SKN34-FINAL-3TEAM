@@ -73,6 +73,21 @@ class VideoClient(Protocol):
         """첫 그림(first)을 고정한 무음 영상 1개(MP4 바이트). last가 있을 때만 끝 그림도 고정."""
         ...
 
+    async def generate_many(
+        self,
+        prompt: str,
+        first: bytes,
+        *,
+        count: int,
+        seconds: int,
+        prompt_version: str,
+        deadline: float,
+        negative: str | None = None,
+    ) -> list[bytes]:
+        """같은 지시·첫 그림으로 후보 영상 최대 count개(한 번 호출, #779). 안전 필터로 일부가
+        빠지면 count보다 적을 수 있고, 하나도 없으면 LlmUnavailable."""
+        ...
+
 
 def _remaining(deadline: float, cap: float) -> float:
     left = min(cap, deadline - time.monotonic())
@@ -136,11 +151,11 @@ class OpenAIImageClient:
         except openai.APIConnectionError as exc:
             code = "LLM_TIMEOUT" if isinstance(exc, openai.APITimeoutError) else "LLM_CONNECTION"
             self._record(prompt_version, started, usage, code)
-            raise LlmUnavailable(code, retryable=True) from exc
+            raise LlmUnavailable(code, retryable=True, model=self.model) from exc
         except openai.APIStatusError as exc:
             code, retryable = image_status(exc.status_code)
             self._record(prompt_version, started, usage, code)
-            raise LlmUnavailable(code, retryable) from exc
+            raise LlmUnavailable(code, retryable, model=self.model, status=exc.status_code) from exc
         except LlmUnavailable as exc:
             self._record(prompt_version, started, usage, exc.code)
             raise
@@ -219,6 +234,8 @@ class VeoVideoClient:
     억지로 이어 움직임이 흐물거리고 배경이 같아짐(실측). last를 주면 lastFrame도 보낸다.
     토큰은 요청마다 tokens에서 받는다(대기 중에 만료돼도 갱신됨).
     사용량은 컷 1개(시작부터 결과 또는 실패까지)마다 THEME_VIDEO 1건(그림과 같은 방식).
+    #779: generate_many는 sampleCount로 후보 여러 개를 한 번에 받는다(사용량도 호출 1건, Veo 비용은
+    후보 수 × 초).
     """
 
     def __init__(
@@ -250,10 +267,10 @@ class VeoVideoClient:
                 url, json=body, headers={"Authorization": f"Bearer {token}"}
             )
         except httpx.HTTPError as exc:
-            raise LlmUnavailable("LLM_CONNECTION", retryable=True) from exc
+            raise LlmUnavailable("LLM_CONNECTION", retryable=True, model=self.model) from exc
         if response.status_code != 200:
             code, retryable = image_status(response.status_code)
-            raise LlmUnavailable(code, retryable)
+            raise LlmUnavailable(code, retryable, model=self.model, status=response.status_code)
         return response.json()
 
     async def generate(
@@ -267,15 +284,46 @@ class VeoVideoClient:
         deadline: float,
         negative: str | None = None,
     ) -> bytes:
+        clips = await self._call(
+            prompt, first, last, 1, seconds, prompt_version, deadline, negative
+        )
+        return clips[0]
+
+    async def generate_many(
+        self,
+        prompt: str,
+        first: bytes,
+        *,
+        count: int,
+        seconds: int,
+        prompt_version: str,
+        deadline: float,
+        negative: str | None = None,
+    ) -> list[bytes]:
+        return await self._call(
+            prompt, first, None, count, seconds, prompt_version, deadline, negative
+        )
+
+    async def _call(
+        self,
+        prompt: str,
+        first: bytes,
+        last: bytes | None,
+        count: int,
+        seconds: int,
+        prompt_version: str,
+        deadline: float,
+        negative: str | None,
+    ) -> list[bytes]:
         began = time.monotonic()
         limit = began + _remaining(deadline, self._timeout)
         try:
-            clip = await self._generate(prompt, first, last, seconds, limit, negative)
+            clips = await self._generate(prompt, first, last, count, seconds, limit, negative)
         except LlmUnavailable as exc:
             self._record(prompt_version, began, exc.code)
             raise
         self._record(prompt_version, began, None)
-        return clip
+        return clips
 
     def _record(self, version: str, started: float, error: str | None) -> None:
         self._recorder(
@@ -296,10 +344,11 @@ class VeoVideoClient:
         prompt: str,
         first: bytes,
         last: bytes | None,
+        count: int,
         seconds: int,
         limit: float,
         negative: str | None,
-    ) -> bytes:
+    ) -> list[bytes]:
         began = time.monotonic()
 
         def frame(data: bytes) -> dict:
@@ -314,7 +363,7 @@ class VeoVideoClient:
         parameters: dict = {
             "aspectRatio": "16:9",
             "durationSeconds": seconds,
-            "sampleCount": 1,
+            "sampleCount": count,
             "resolution": "720p",
             "generateAudio": False,
         }
@@ -324,18 +373,32 @@ class VeoVideoClient:
         operation = await self._post(f"{self._base}:predictLongRunning", body)
         while time.monotonic() + self._poll < limit:
             await asyncio.sleep(self._poll)
-            state = await self._post(
-                f"{self._base}:fetchPredictOperation", {"operationName": operation["name"]}
-            )
+            try:
+                state = await self._post(
+                    f"{self._base}:fetchPredictOperation", {"operationName": operation["name"]}
+                )
+            except LlmUnavailable as exc:
+                if not exc.retryable:
+                    raise
+                continue  # 확인만 끊김. 새로 주문하면 돌던 작업도 청구되니 같은 작업을 계속 확인
             if not state.get("done"):
                 continue
-            videos = (state.get("response") or {}).get("videos") or []
+            videos = [
+                v
+                for v in (state.get("response") or {}).get("videos") or []
+                if v.get("bytesBase64Encoded")
+            ]
             if "error" in state or not videos:
                 raise LlmUnavailable("LLM_INVALID_OUTPUT", retryable=True)
             logger.info(
-                "theme video %ss model=%s in %.0fs", seconds, self.model, time.monotonic() - began
+                "theme video %ss x%d/%d model=%s in %.0fs",
+                seconds,
+                len(videos),
+                count,
+                self.model,
+                time.monotonic() - began,
             )
-            return base64.b64decode(videos[0]["bytesBase64Encoded"])
+            return [base64.b64decode(v["bytesBase64Encoded"]) for v in videos]
         raise LlmUnavailable("LLM_TIMEOUT", retryable=True)
 
 
@@ -382,6 +445,7 @@ class FakeVideoClient:
         self.size = (64, 36)  # color_clip 크기
         self.calls: list[tuple[str, bytes, bytes | None, int]] = []  # (지시문, 첫, 끝, 초)
         self.negatives: list[str | None] = []
+        self.counts: list[int] = []  # generate_many 호출마다 후보 수(#779)
 
     async def generate(
         self,
@@ -398,6 +462,32 @@ class FakeVideoClient:
         self.calls.append((prompt, first, last, seconds))
         self.negatives.append(negative)
         return await asyncio.to_thread(color_clip, len(self.calls), seconds)
+
+    async def generate_many(
+        self,
+        prompt: str,
+        first: bytes,
+        *,
+        count: int,
+        seconds: int,
+        prompt_version: str,
+        deadline: float,
+        negative: str | None = None,
+    ) -> list[bytes]:
+        """후보 count개를 generate로 하나씩(calls에 후보마다 1건, 시험이 generate를 바꿔 끼우면
+        후보에도 그대로 적용, #779). counts에는 호출마다 후보 수."""
+        self.counts.append(count)
+        return [
+            await self.generate(
+                prompt,
+                first,
+                seconds=seconds,
+                prompt_version=prompt_version,
+                deadline=deadline,
+                negative=negative,
+            )
+            for _ in range(count)
+        ]
 
 
 # --- ffmpeg -------------------------------------------------------------------------
@@ -443,21 +533,30 @@ def still_clip(image: bytes, seconds: float, size: tuple[int, int]) -> bytes:
     """움직이는 그림 컷: 그림 1장을 seconds초 동안 가운데로 천천히 확대(24fps·yuv420p, size 크기).
 
     영상 컷이 끝내 검토를 통과하지 못하면 이 컷으로 대신한다(첫 그림은 그림 검토를 통과한 것).
-    확대 떨림을 줄이려고 두 배로 키운 뒤 잘라 낸다.
+    확대는 원근 필터(perspective)로 원본 위 네 점을 픽셀 아래 단위로 옮겨 보간한다. 예전
+    zoompan은 자를 위치를 정수 픽셀로 반올림해 그림 전체가 1초에 6번 약 1px씩 앞뒤로 튀었음
+    (#779 실측 2026-11-18: 프레임 사이 가운데 이동 +0.2·+0.1·+0.1·-0.4px(640px 기준) 되풀이 → 0).
     """
     width, height = size
     frames = max(1, round(seconds * 24))
-    zoom = f"1+{STILL_ZOOM - 1:.3f}*on/{frames}"
+    edge = f"(1-1/(1+{STILL_ZOOM - 1:.3f}*on/{frames}))/2"  # 가장자리에서 잘라 낼 비율
+    left, top, right, bottom = f"W*{edge}", f"H*{edge}", f"W-W*{edge}", f"H-H*{edge}"
     with tempfile.TemporaryDirectory() as tmp:
         src, out = Path(tmp) / "in.img", Path(tmp) / "c.mp4"
         src.write_bytes(image)
         _ffmpeg(
             [
+                "-loop",
+                "1",
+                "-framerate",
+                "24",
                 "-i",
                 str(src),
                 "-vf",
-                f"scale={width * 2}:{height * 2},zoompan=z='{zoom}':d={frames}"
-                f":x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={width}x{height}:fps=24",
+                f"scale={width}:{height}:flags=lanczos,perspective="
+                f"x0='{left}':y0='{top}':x1='{right}':y1='{top}':"
+                f"x2='{left}':y2='{bottom}':x3='{right}':y3='{bottom}':"
+                "interpolation=cubic:eval=frame",
                 "-frames:v",
                 str(frames),
                 "-c:v",
@@ -465,6 +564,96 @@ def still_clip(image: bytes, seconds: float, size: tuple[int, int]) -> bytes:
                 "-pix_fmt",
                 "yuv420p",
                 str(out),
+            ]
+        )
+        return out.read_bytes()
+
+
+# 2026-11-23 설계 v2(사용자 확인): 녹아듦 + 계속 확대는 입이 겹쳐 보이고 다가오기만 해 어색했음 →
+# 확대 없이 바로
+# 바뀌고 바뀌는 순간 살짝 커졌다 돌아옴(만화처럼 표정이 툭 바뀜)
+FACE_SWITCH = 0.375  # 컷 길이의 이 비율(4초 컷 1.5초)에서 끝 표정으로 바로 바뀜
+FACE_POP = 0.06  # 바뀌는 순간 커지는 비율
+FACE_POP_SECONDS = 0.3  # 커졌다 돌아오는 시간(초)
+
+
+def two_face_clip(first: bytes, second: bytes, seconds: float, size: tuple[int, int]) -> bytes:
+    """표정 그림 두 장 컷(#779 A안, 설계 v2 연출): 첫 그림 → FACE_SWITCH에서 끝 그림으로 바로 바뀌고
+    FACE_POP_SECONDS 동안 FACE_POP만큼 커졌다 돌아옴(확대·녹아듦 없음, 24fps·yuv420p, size 크기)."""
+    width, height = size
+    frames = max(1, round(seconds * 24))
+    switch = round(seconds * FACE_SWITCH, 3)
+    pop = (
+        f"scale=w='trunc({width}*(1+{FACE_POP}*sin(PI*min(t/{FACE_POP_SECONDS}\\,1)))/2)*2'"
+        f":h=-2:eval=frame,crop={width}:{height}"
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        a, b, out = Path(tmp) / "a.img", Path(tmp) / "b.img", Path(tmp) / "c.mp4"
+        a.write_bytes(first)
+        b.write_bytes(second)
+        fit = f"scale={width}:{height}:flags=lanczos,setsar=1,format=yuv420p"
+        _ffmpeg(
+            [
+                *("-loop", "1", "-framerate", "24", "-t", str(switch), "-i", str(a)),
+                *("-loop", "1", "-framerate", "24", "-t", str(seconds - switch), "-i", str(b)),
+                "-filter_complex",
+                f"[0]{fit}[a];[1]{fit},{pop}[b];[a][b]concat=n=2:v=1,format=yuv420p[v]",
+                *("-map", "[v]", "-frames:v", str(frames)),
+                *("-c:v", "libx264", "-pix_fmt", "yuv420p", str(out)),
+            ]
+        )
+        return out.read_bytes()
+
+
+# 달리기 합성 컷(#779 사용자 결정 2026-11-20 ②안, 시제품 2026-11-21 기준안)
+RUN_KEY = "0x00FF00"  # 자세 그림의 초록 배경(prompts.RUN_GREEN)
+RUN_KEY_SIMILARITY, RUN_KEY_BLEND = 0.18, 0.08  # 올리브 모자·연두 조끼는 남고 배경만 지워졌음
+RUN_STEP_FRAMES = 4  # 이 프레임마다 왼발·오른발 자세를 바꿈(24fps에서 약 0.17초)
+RUN_HEIGHT = 0.62  # 뭉치 키(화면 높이 비율)
+RUN_BOTTOM = 0.06  # 화면 아래 여백(화면 높이 비율)
+RUN_BOUNCE = 6 / 720  # 걸음마다 통통 튀는 높이(화면 높이 비율, 720p에서 6px)
+RUN_ZOOM = 1.4  # 배경 처음 배율 → 1.0으로 물러남. 옆으로 흘리면 정면 뭉치가 미끄러져 보였음
+RUN_FOCUS_Y = 0.7  # 확대한 배경에서 자를 세로 위치(길이 있는 아래쪽)
+
+
+def run_clip(road: bytes, steps: Sequence[bytes], seconds: float, size: tuple[int, int]) -> bytes:
+    """달리기 합성 컷: 길 배경을 RUN_ZOOM배에서 1배로 천천히 물리고(화면 쪽으로 달려옴), 초록을 지운
+    자세 그림(왼발·오른발, 하나면 그 하나)을 화면 가운데 아래에 RUN_STEP_FRAMES마다 번갈아 겹쳐
+    걸음마다 살짝 통통 튀게 함(24fps·yuv420p, size 크기). Veo를 쓰지 않음."""
+    if not steps:
+        raise ValueError("달리기 자세 그림 없음")
+    width, height = size
+    frames = max(1, round(seconds * 24))
+    a, b = steps[0], steps[-1]
+    tall = int(height * RUN_HEIGHT)
+    zoom = f"({RUN_ZOOM}-{RUN_ZOOM - 1:.3f}*t/{seconds})"
+    wide = 2 * round(tall * 16 / 9 / 2)  # 두 자세를 같은 크기로(blend는 크기가 같아야 함)
+    key = f"chromakey={RUN_KEY}:{RUN_KEY_SIMILARITY}:{RUN_KEY_BLEND},scale={wide}:{tall}"
+    bounce = f"{height * RUN_BOUNCE:.2f}*abs(sin(PI*t*{24 / RUN_STEP_FRAMES / 2}))"
+    with tempfile.TemporaryDirectory() as tmp:
+        bg, pa, pb, out = (Path(tmp) / x for x in ("bg.img", "a.img", "b.img", "c.mp4"))
+        bg.write_bytes(road)
+        pa.write_bytes(a)
+        pb.write_bytes(b)
+        loop = ("-loop", "1", "-framerate", "24", "-t", str(seconds), "-i")
+        _ffmpeg(
+            [
+                *loop,
+                str(bg),
+                *loop,
+                str(pa),
+                *loop,
+                str(pb),
+                "-filter_complex",
+                f"[0]scale=w='trunc({width}*{zoom}/2)*2':h='trunc({height}*{zoom}/2)*2':"
+                f"eval=frame,crop={width}:{height}:(iw-{width})/2:(ih-{height})*{RUN_FOCUS_Y},"
+                "setsar=1[bg];"
+                f"[1]{key}[ka];[2]{key}[kb];"
+                f"[ka][kb]blend=all_expr='if(lt(mod(floor(N/{RUN_STEP_FRAMES}),2),1),A,B)'[run];"
+                f"[bg][run]overlay=x=(W-w)/2:y=H-h-{int(height * RUN_BOTTOM)}-{bounce},"
+                "format=yuv420p[v]",
+                *("-map", "[v]", "-frames:v", str(frames)),
+                *("-c:v", "libx264", "-pix_fmt", "yuv420p", str(out)),
             ]
         )
         return out.read_bytes()

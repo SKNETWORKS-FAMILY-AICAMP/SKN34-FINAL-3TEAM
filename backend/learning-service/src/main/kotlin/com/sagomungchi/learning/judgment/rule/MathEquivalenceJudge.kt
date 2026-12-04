@@ -27,7 +27,7 @@ class MathEquivalenceJudge : RuleJudge {
         return Judged.byRule(correct)
     }
 
-    /** 맨 앞의 수 표현을 기약분수로. 정수·쉼표·소수·분수·대분수·"4분의 3"·"1과 4분의 3" */
+    /** 맨 앞의 수 표현을 기약분수로. 정수·쉼표·소수·분수·대분수("1 3/4"·"1과 3/4")·"4분의 3"·"1과 4분의 3" */
     fun normalize(text: String): Rational? {
         val s = text.trim()
         KOREAN_FRACTION.find(s)?.let { m ->
@@ -53,7 +53,8 @@ class MathEquivalenceJudge : RuleJudge {
 
         // 자연수 부분과 분수 사이에 "과·와"나 띄어쓰기가 있어야 함 ("14분의 3"을 "1과 4분의 3"으로 읽지 않게)
         private val KOREAN_FRACTION = Regex("""^(?:($NUM)\s*[과와]\s*|($NUM)\s+)?(\d+)\s*분의\s*(\d+)""")
-        private val MIXED_FRACTION = Regex("""^($NUM)\s+(\d+)\s*/\s*(\d+)""")
+        // "1 1/2"·"1과 1/2"(#1134: 과·와를 못 읽어 1로 채점하던 것)
+        private val MIXED_FRACTION = Regex("""^($NUM)(?:\s*[과와]\s*|\s+)(\d+)\s*/\s*(\d+)""")
         private val FRACTION = Regex("""^(-?\d+)\s*/\s*(\d+)""")
         private val NUMBER = Regex("""^$NUM""")
     }

@@ -344,8 +344,9 @@ class LearningClient:
                 )
                 response.raise_for_status()
                 parsed = EvidenceResponse.model_validate(response.json())
-            except (httpx.HTTPError, ValidationError) as exc:
-                # 전송·응답 형식 오류는 여기서 바꿔 service가 httpx를 모르게 한다
+            except (httpx.HTTPError, ValidationError, ValueError) as exc:
+                # 전송 오류, 응답 형식 오류, 깨진 JSON 본문(JSONDecodeError는 ValueError)을 모두
+                # 여기서 근거 조회 실패로 바꿔 service가 httpx·json을 모르게 한다
                 raise RecordContractError("Evidence lookup failed") from exc
             seen = set()
             for item in parsed.items:

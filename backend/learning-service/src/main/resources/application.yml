@@ -41,7 +41,7 @@ spring:
     scheduling:
       pool:
         # @Scheduled 작업마다 스레드 하나(고착 판정 탐지·처리 이벤트 정리·미션 초안 생성 #353, 테마 초안 생성·주간 자동 #438).
-        # 기본값 1이면 초안 생성(ai 대기 최대 70초, 테마 16분) 동안 고착 판정 탐지(P12 1분)가 밀림
+        # 기본값 1이면 초안 생성(ai 대기 최대 70초, 테마 27분) 동안 고착 판정 탐지(P12 1분)가 밀림
         size: 5
 
 mybatis:
@@ -97,10 +97,14 @@ app:
   theme-draft:
     enabled: true # 주간 테마 초안 생성 주기·주간 자동 (#438). GENERATING 초안이 없으면 ai를 부르지 않음
     interval: PT10S # 기준안 (미션 초안과 같음)
-    weekly-cron: "0 0 3 * * WED" # 기준안: 수요일 03:00 KST에 다음 주 G3~G6 자동 초안(그 학년·주 게시 테마가 있으면 건너뜀)
+    weekly-cron: # 학년별 주간 자동 초안(#1169, KST): 실행일 다음 주 그 학년 1개(게시 테마가 있으면 건너뜀). 2시간 간격이라 자동 생성끼리 겹치지 않음
+      g3: "0 0 2 * * MON"
+      g4: "0 0 4 * * MON"
+      g5: "0 0 2 * * WED"
+      g6: "0 0 4 * * WED"
     max-attempts: 3 # 기준안, 첫 생성 포함
-    ai-read-timeout: 16m # 기준안: 테마 ai 호출만 (P12 예외), ai 마감 15분
-    lease: 18m # 기준안: 생성 리스, ai 대기보다 길게
+    ai-read-timeout: 27m # 테마 ai 호출만 (P12 예외), ai 마감 25분 + 멈춤 그물 30초 안(#971 2026-11-26, 그림·영상 포함)
+    lease: 30m # 생성 리스, ai 대기보다 길게
   theme-frame:
     backfill-on-startup: true # 기념 액자 소급(#559, 결정): 기동마다 같은 조건 INSERT … ON CONFLICT DO NOTHING이라 멱등
   memory:

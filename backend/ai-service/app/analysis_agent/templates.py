@@ -5,10 +5,12 @@
 - 제공하지 않는 질문 안내 (FN-AGT-12): 물어볼 수 있는 범위
 """
 
+import re
+
 from app.analysis_agent.calculators import Computation
 from app.analysis_agent.models import Evidence, FallbackReason, Intent, Metric, Scope
 
-QUOTE_CHARS = 60  # 규칙 응답에 싣는 원문 길이
+QUOTE_CHARS = 200  # 규칙 응답의 발췌 상한. 전체 원문은 메시지 근거 조회로 제공한다.
 QUOTE_LIMIT = 5
 AVAILABLE = "숫자, 생각 유형별 활동, 아이가 쓴 생각, 되묻기 전후 변화, 돌아보기"
 
@@ -24,15 +26,37 @@ def fallback_answer(reason: FallbackReason, computation: Computation, scope: Sco
     quotes = fallback_evidence(computation)
     if quotes:
         lines.append("아이가 쓴 글:")
-        lines += [f"- {e.mission_title}: 「{e.quote}」" for e in quotes]
+        for evidence, source in zip(quotes, computation.sources, strict=False):
+            # 생략 안내는 원문 인용 밖에 둔다. 검증할 quote에는 원문만 남긴다.
+            partial = " (원문 일부)" if evidence.quote != source.text else ""
+            lines.append(f"- {evidence.mission_title}: 「{evidence.quote}」{partial}")
     return "\n".join(lines)
 
 
 def fallback_evidence(computation: Computation) -> list[Evidence]:
     return [
-        source.evidence.model_copy(update={"quote": source.text[:QUOTE_CHARS]})
+        source.evidence.model_copy(update={"quote": _quote_excerpt(source.text)})
         for source in computation.sources[:QUOTE_LIMIT]
     ]
+
+
+def _quote_excerpt(text: str) -> str:
+    """원문 그대로인 접두부만 사용하며, 끝부분의 문장·어절 경계를 우선한다."""
+    if len(text) <= QUOTE_CHARS:
+        return text
+    prefix = text[:QUOTE_CHARS]
+    minimum = QUOTE_CHARS * 3 // 5
+    sentence_ends = [
+        match.end()
+        for match in re.finditer(r"[.!?。！？][\"'”’」』)]*(?=\s|$)|\n", prefix)
+        if match.end() >= minimum
+    ]
+    if sentence_ends:
+        return prefix[: sentence_ends[-1]].rstrip()
+    word_ends = [match.start() for match in re.finditer(r"\s+", prefix)]
+    if word_ends and word_ends[-1] >= minimum:
+        return prefix[: word_ends[-1]].rstrip()
+    return prefix
 
 
 def insufficient_answer(kind: str, computation: Computation, scope: Scope) -> str:

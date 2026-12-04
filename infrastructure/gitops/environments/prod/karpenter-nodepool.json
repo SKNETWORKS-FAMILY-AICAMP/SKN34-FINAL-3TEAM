@@ -17,15 +17,15 @@
         ],
         "subnetSelectorTerms": [
           {
-            "id": "subnet-0674d0daefc86442f"
+            "id": "subnet-0f5e1509876aa091c"
           },
           {
-            "id": "subnet-0573cf0b2fd58a126"
+            "id": "subnet-0fdb7c415ac18c618"
           }
         ],
         "securityGroupSelectorTerms": [
           {
-            "id": "sg-086c7c83b3638da59"
+            "id": "sg-06835d16fcb18594d"
           }
         ],
         "blockDeviceMappings": [

@@ -10,7 +10,7 @@ import pytest
 from app.config import get_settings
 from app.mission_draft.models import Draft, MissionDraftRequest
 from app.theme_draft import checks, families, prompts
-from app.theme_draft.models import GeneratedStoryReview, ThemeDraftRequest
+from app.theme_draft.models import ThemeDraftRequest
 from tests.theme_draft.fixtures import (
     day_with,
     feature,
@@ -91,6 +91,7 @@ def animal_theme(story_type: str = "PRANK") -> dict[str, Any]:
         day = checks.theme_day(theme, d)
         day["clue"] = clue
         day["condition"] = {"kind": kind, "feature": feat, "allowed": allowed}
+    theme["outroCuts"][0]["caption"] = f"뭉치: 알았다! {theme['answer']}!"  # #779 종료 1컷은 정답
     return theme
 
 
@@ -137,7 +138,7 @@ def test_plan_user_gets_only_seed_type_rules_or_all_for_free_text() -> None:
     assert "주제에 가장 맞는 종류 하나를 골라" in free
     assert all(f"줄거리 종류: {t.label}" in free for t in families.STORY_TYPES.values())
     # 공통 규칙: 제복 모양은 되고 휘장·글자는 안 됨, 큰 질문 종류는 종류 규칙으로
-    assert "제복 모양은 되지만 실제 기관 휘장·글자는 쓰지" in prompts.PLAN_SYSTEM
+    assert "제복 느낌은 되지만 실제 기관 휘장·글자는 쓰지" in prompts.PLAN_SYSTEM
     assert "누구에게(누구에게 맡겼나)" not in prompts.PLAN_SYSTEM
 
 
@@ -149,8 +150,10 @@ def test_seed_story_type_overrides_model_value_in_graph() -> None:
     review = review_llm()
     response = run(gen, review, request_body(topic=SEEDS["TREASURE"]))
     assert response.failure is None
-    user = json.loads(review.users(GeneratedStoryReview.__name__)[0])
-    assert user["theme"]["storyType"].startswith("TREASURE(")
+    # #971 설계 v2: 요일 검토 user의 테마 요약에 덮어쓴 종류가 감
+    lines = review.users("GeneratedDayCheck")[0].splitlines()
+    summary = json.loads(lines[lines.index("테마 요약(JSON):") + 1])
+    assert summary["storyType"].startswith("TREASURE(")
     assert response.theme is not None
     dumped = response.theme.model_dump(by_alias=True)
     assert not {"storyType", "incident", "answerLook"} & set(dumped)  # 내부 칸(계약 그대로)
@@ -274,7 +277,7 @@ def test_unsafe_police_words(text: str, hit: list[str]) -> None:
 def test_mungchi_grabbing_is_a_hand_action() -> None:
     assert checks.cut_action_problems("뭉치가 너구리를 붙잡는다")
     assert checks.cut_action_problems("뭉치가 고양이를 잡아 올린다")
-    assert not checks.cut_action_problems("사육사가 너구리를 안아 올리고 뭉치는 통통 튄다")
+    assert not checks.cut_action_problems("사육사가 너구리를 안아 올리고 뭉치는 곁에서 지켜본다")
 
 
 def mission_inputs() -> MissionDraftRequest:
@@ -321,10 +324,13 @@ def test_mission_dialogue_and_hook_with_candidate_animal_are_flagged() -> None:
 @pytest.mark.parametrize(
     ("code", "allowed"),
     [
-        ("LOST", {("INTRO", 1), ("OUTRO", 3), ("OUTRO", 4)}),
-        ("TREASURE", {("OUTRO", 3), ("OUTRO", 4)}),
-        ("PRANK", {("OUTRO", 2), ("OUTRO", 3), ("OUTRO", 4)}),
-        ("FOOTPRINT", {("OUTRO", 2), ("OUTRO", 3), ("OUTRO", 4)}),
+        # #779 6컷 틀(콘티가 없으면 새 틀): 4컷 번호를 같은 역할 컷으로, 뭉치 혼자 컷은 뺌
+        # 설계 v2(2026-11-23): 종료 4는 함께 기뻐하는 컷이라 대상이 보임
+        ("LOST", {("INTRO", 1), ("OUTRO", 3), ("OUTRO", 4), ("OUTRO", 5), ("OUTRO", 6)}),
+        ("TREASURE", {("OUTRO", 3), ("OUTRO", 4), ("OUTRO", 5), ("OUTRO", 6)}),
+        # 동물 종류는 종료 6컷(뭉치에게 고마워함)에서 동물을 뺌(target_off_cuts)
+        ("PRANK", {("OUTRO", 3), ("OUTRO", 4), ("OUTRO", 5)}),
+        ("FOOTPRINT", {("OUTRO", 3), ("OUTRO", 4), ("OUTRO", 5)}),
     ],
 )
 def test_target_cuts_by_story_type(code: str, allowed: set[tuple[str, int]]) -> None:
@@ -332,23 +338,35 @@ def test_target_cuts_by_story_type(code: str, allowed: set[tuple[str, int]]) -> 
     shown = {
         (s, i)
         for s in ("INTRO", "OUTRO")
-        for i in range(1, 5)
+        for i in range(1, 7)
         if prompts.cut_shows_target(theme, s, i)
     }
     assert shown == allowed
 
 
-def test_animal_pictures_hide_candidates_and_keep_answer_look() -> None:
+def test_animal_pictures_hide_candidates_and_draw_an_ordinary_answer() -> None:
     theme = animal_theme()
     cut = theme["introCuts"][3]
     intro = prompts.cut_image_prompt(theme, "INTRO", 4, cut, [])
     assert "Do not draw any of these animals: 고양이, 너구리, 까치, 다람쥐." in intro
-    outro = prompts.cut_image_prompt(theme, "OUTRO", 2, theme["outroCuts"][1], [])
-    assert "귀 끝이 까맣고 꼬리가 굵은 갈색 너구리" in outro and "Do not draw" not in outro
+    outro = prompts.cut_image_prompt(theme, "OUTRO", 3, theme["outroCuts"][2], [])
+    # 사용자 결정 2026-11-30: 정답 동물은 answerLook 특징 없이 흔한 그 동물
+    assert "an ordinary 너구리 with its usual shape" in outro and "Do not draw" not in outro
+    assert "귀 끝이 까맣고" not in outro
     video = prompts.video_prompt(theme, "OUTRO", 3, theme["outroCuts"][2], [])
-    assert "gently lift it in place" in video and "귀 끝이 까맣고" in video
+    # #779(사용자 결정 2026-11-19): 아무도 동물을 만지지 않고 떨어져 바라보고, 엔딩은 배웅
+    assert "Nobody touches, lifts or holds the animal" in video and "귀 끝이 까맣고" not in video
+    assert "gently lift" not in video
+    # 공개 컷(3)은 제자리, 걸어가기는 배웅 컷(5)만(wk1g5 11-30 비둘기가 화면 밖으로 나감)
+    assert "never walks, runs or flies away" in video and "walk slowly away" not in video
+    farewell = prompts.video_prompt(theme, "OUTRO", 5, theme["outroCuts"][4], [])
+    assert "walk slowly away" in farewell and "never walks" not in farewell
+    for code in ("PRANK", "FOOTPRINT"):
+        t = families.STORY_TYPES[code]
+        assert "안아 올" not in " ".join(t.outro_cuts) and "배웅" in t.outro_cuts[3]
+        assert "만지거나 안거나 붙잡지 않고" in t.outro_rule
     lost_video = prompts.video_prompt(valid_theme(), "OUTRO", 2, valid_theme()["outroCuts"][1], [])
-    assert "Do not show 강아지 보리." in lost_video and "these animals" not in lost_video
+    assert "Do not show 강아지 보리" in lost_video and "these animals" not in lost_video
 
 
 def test_review_users_use_answer_keys_and_story_type() -> None:
@@ -364,7 +382,7 @@ def test_review_users_use_answer_keys_and_story_type() -> None:
     )
     assert user["storyType"].startswith("PRANK(")
     video = json.loads(prompts.video_review_user(theme, theme["outroCuts"][2], True, True, True))
-    assert video["answerAllowed"] is True and video["answerLook"].startswith("귀 끝")
+    assert video["answerAllowed"] is True and video["answerLook"] == "흔히 보는 너구리"
     for system in (prompts.REVIEW_SYSTEM, prompts.IMAGE_REVIEW_SYSTEM, prompts.VIDEO_REVIEW_SYSTEM):
         assert prompts.SAFETY_STORY in system
 
@@ -389,7 +407,8 @@ def test_fix_rules_follow_story_type() -> None:
     )
     treasure = {**valid_theme(), "storyType": "TREASURE"}
     assert "쪽지를 받아 들고 놀람" in prompts.fix_rules(treasure, "introCuts2.scene")[0]
-    assert "보물 속 편지" in prompts.fix_rules(treasure, "outroCuts4.action")[0]
+    # #779 설계 B표: 보물이 늘 상자·편지는 아님(씨앗 "기념 메달")
+    assert "보물을 함께 들여다봄" in prompts.fix_rules(treasure, "outroCuts5.action")[0]
     # 머리 낱말까지 쓰지 말 낱말
     assert "고양이" in " ".join(prompts.fix_rules(animal, "TUE.sceneNote"))
 

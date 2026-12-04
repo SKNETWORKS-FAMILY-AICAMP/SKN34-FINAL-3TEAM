@@ -16,5 +16,5 @@
     "create": true,
     "name": "aws-load-balancer-controller"
   },
-  "vpcId": "vpc-0f4d9134097830b4b"
+  "vpcId": "vpc-08d0eda19ee7f8eb8"
 }

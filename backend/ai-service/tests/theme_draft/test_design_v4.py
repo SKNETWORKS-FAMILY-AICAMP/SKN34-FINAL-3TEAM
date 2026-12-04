@@ -13,16 +13,16 @@ import copy
 from typing import Any
 
 from app.theme_draft import checks, families, prompts
-from tests.theme_draft.fixtures import day_with, dialogue, generated_theme, valid_theme
+from tests.theme_draft.fixtures import day_with, dialogue, valid_theme
 from tests.theme_draft.test_families_sound import sound_theme
-from tests.theme_draft.test_graph import fixes, gen_llm, review_llm, run
+from tests.theme_draft.test_graph import gen_llm, review_llm, run
 
 GRADE = 3
 
 
 def ask(theme: dict[str, Any], day: str, **fields: Any) -> dict[str, Any]:
     theme = copy.deepcopy(theme)
-    checks.theme_day(theme, day).update(missionWay=checks.ASK, **fields)
+    checks.theme_day(theme, day).update(missionWay=checks.FOLLOW, **fields)
     return theme
 
 
@@ -50,7 +50,7 @@ def test_normalize_fixes_hearsay_record_owner_and_trace_link() -> None:
 
 
 def test_normalize_trace_sense_says_how_it_was_known() -> None:
-    d = {"day": "FRI", "missionWay": checks.ASK, "evidence": {"kind": "TRACE"}, "clue": ""}
+    d = {"day": "FRI", "missionWay": checks.FOLLOW, "evidence": {"kind": "TRACE"}, "clue": ""}
     theme = {"storyType": "GIFT", "days": [d]}
     for clue, lead in (
         ("상자에서 흙 소리가 났어!", "내가 흔들어 보니 "),
@@ -75,7 +75,7 @@ def test_clue_source_catches_others_record_and_seen_sound() -> None:
     )
     sound = {
         "day": "FRI",
-        "missionWay": checks.ASK,
+        "missionWay": checks.FOLLOW,
         "evidence": {"kind": "TRACE"},
         "clue": "내가 본 상자 흔적은 흔들면 흙 소리가 난다는 거야!",
     }
@@ -132,19 +132,19 @@ def test_origin_object_is_lost_and_found_without_note() -> None:
 
 # ---------------------------------------------------------------- 구현 실수
 def test_first_line_trims_model_lines_to_grade_limit() -> None:
-    """B2: 모델이 5줄을 다 쓰면 첫 줄을 붙여 6줄 → 모델의 앞쪽 줄을 지워 5줄, 마지막 뭉치는
-    그대로."""
+    """B2: 모델이 상한만큼 다 쓰면 첫 줄을 붙여 상한+1 → 모델의 앞쪽 줄을 지워 상한, 마지막 뭉치는
+    그대로(상한은 DIALOGUE_LINES, 2026-11-29부터 6줄)."""
     theme = checks.finalize_texts(valid_theme())
-    model = [{"speaker": "지호", "text": f"줄 {i}"} for i in range(4)] + [
+    hi = checks.DIALOGUE_LINES[GRADE][1]
+    model = [{"speaker": "지호", "text": f"줄 {i}"} for i in range(hi - 1)] + [
         {"speaker": "뭉치", "text": "같이 해 보자!"}
     ]
     lines = checks.with_first_line(theme, "TUE", model, GRADE)
-    hi = checks.DIALOGUE_LINES[GRADE][1]
     assert len(lines) == hi and lines[-1]["speaker"] == "뭉치"
     assert lines[0]["text"] == checks.theme_day(theme, "TUE")["dayStep"]
     assert lines[1]["text"] == "줄 1"  # 모델의 첫 줄(오늘 온 까닭 되풀이)이 지워짐
     short = checks.with_first_line(theme, "TUE", model[2:], GRADE)
-    assert len(short) == 4  # 상한 안이면 지우지 않음
+    assert len(short) == len(model[2:]) + 1  # 상한 안이면 지우지 않음
 
 
 def test_monday_step_does_not_show_model_target() -> None:
@@ -156,7 +156,8 @@ def test_monday_step_does_not_show_model_target() -> None:
 
 def test_plan_prompt_tells_record_owner_and_trace_sense() -> None:
     plan = prompts.PLAN_SYSTEM
-    assert "'내 {매체}'로 쓰고" in plan and "'내가 흔들어 보니·맡아 보니·맛보니'" in plan
+    # #971 새 흐름: 기록 주인('내 {매체}')은 예전 이어 가기 날 규칙, 흔적 감각은 그대로
+    assert "'흔들어 보니·맡아 보니·맛보니'" in plan and "'내 {매체}'로 쓰고" not in plan
 
 
 def test_other_persons_hearing_is_not_softened_but_rewritten() -> None:
@@ -172,20 +173,7 @@ def test_other_persons_hearing_is_not_softened_but_rewritten() -> None:
 
 
 # ---------------------------------------------------------------- 다시 쓰는 길(그래프 끝까지)
-def test_graph_second_fix_uses_template_when_normalize_cannot() -> None:
-    """코드 다듬기로 못 고치는 남의 기록('받은 뒤 쓴 일지')을 모델이 두 번 다 그대로 쓰면, 두 번째
-    고쳐 쓰기는 모델을 부르지 않고 코드 틀 문장(fix_theme)."""
-    others = "받은 뒤 쓴 일지에는 보리 발바닥에 흙이 묻었다고 적혀 있어."
-    gen = gen_llm(
-        theme=lambda n, d: generated_theme(day_with(valid_theme(), "FRI", clue=others)),
-        fix=lambda n, d: fixes(("FRI.clue", others)),
-    )
-    response = run(gen, review_llm())
-    assert response.failure is None
-    assert gen.count("GeneratedFixes") == 1 and gen.count("GeneratedTheme") == 1
-    assert response.theme is not None
-    fri = response.theme.days[4].clue
-    assert fri.startswith("내 일지에") and "'흙'" in fri
+# #971 새 흐름: 남의 기록 틀 문장(이어 가기 날 기록 주인 규칙)은 자유 요일에 걸지 않아 뺌
 
 
 def test_graph_dialogue_with_five_model_lines_keeps_the_day() -> None:

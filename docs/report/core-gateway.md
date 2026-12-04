@@ -1209,3 +1209,13 @@ ROLLBACK;
 - 실제 PostgreSQL 통합 검사에 만료 1초 전·정확한 만료 시각·1초 후와 만료 뒤 자동 갱신/갱신 실패 차단을 추가했다. 원래 실패한 상품 스냅숏·권한 검사도 그대로 유지한다.
 - 로컬 `PaymentIntegrationTest` 41개와 `AccountHttpTest` 9개, 총 50개 통과(격리된 PostgreSQL 컨테이너). 외부 PG는 합성 대역을 사용했다.
 - 2026-11-29 중단했던 전체 검증 재개: core 787개 통과·기존 별도 실행 조건 3개 제외, 실패·오류 0개. JAR 빌드와 실제 생성 산출물의 core 계약 검사 9종 통과([testing-ci 11.1절](testing-ci.md#111-중단-후-로컬-전체-검증-2026-11-29)).
+
+## 41. 분석 대화 답변 평가 표본 지정·저장 API (#1161, 에픽 #1160, 2026-12-02)
+
+- 목적: 자동 품질 지표·오류 신고 밖에 "학부모가 답변에 만족했는지"를 직접 받는 신호를 둔다. 대상은 학부모 분석 대화의 LLM 답변뿐이다(에픽 #1160 적용 대상 결정).
+- 표본 지정: core가 완료 저장(`ConversationService.complete`) 때 `source`가 `LLM`·`LLM_RETRY`이면 `app.analysis.rating-sample-rate`(기본 0.2, `ANALYSIS_RATING_SAMPLE_RATE`) 확률로 `feedback_requested`를 정하고, 같은 값을 SSE `result`의 `feedbackRequested`(그리고 `rating: null`)로 보낸다. `TEMPLATE`·범위 확인·실패는 항상 false. 비율 조정·편향 확인을 서버 한 곳에서 하려고 web이 아니라 core가 정한다. 관리자 재처리도 같은 완료 경로라 같은 규칙이다.
+- 버전 저장: ai `result.versions.prompt`·`model`을 공개 응답에서 빼던 그대로 두고 `conversation_message.prompt_version`·`model_version`(V2부터 있던 빈 칸)에 저장한다. 버전별 만족도 비교(#1163)의 기준이다.
+- 저장 API: `PUT /api/v1/conversations/{conversationId}/messages/{messageId}/rating` `{rating: GOOD|BAD}` → 204. 다른 학부모의 대화는 403(기존 상세·근거 조회의 404 은닉과 달리 에픽 계약대로 403), 없는 대화·그 대화 밖 메시지 404, 평가를 요청하지 않은 메시지 422 `VALIDATION_FAILED`, 값 오류 400. 같은 값 재전송은 변화 없이 204, 다른 값은 덮어쓴다(이력 없음). 대화 상세 메시지에 `feedbackRequested`·`rating`이 있어 이력을 다시 열면 web이 상태를 복원한다(web #1164).
+- DB(V62): `feedback_requested boolean NOT NULL DEFAULT false`, `rating`(CHECK `GOOD`·`BAD`), `rated_at`, "평가는 요청한 메시지에만, 시각과 함께" CHECK. 기본값 false는 묻지 않는 쪽으로 닫힌 값이라 ERD 검사기의 기본값 예외 목록에 넣었다(평가 칸을 모르는 기존 삽입 경로 유지).
+- 지표: 저장한 값이 바뀔 때 OTel 카운터 `llm.user.ratings`(`call_type=analysis`·`rating`·`prompt_version`)를 커밋 뒤 1 늘린다. 원문·학부모/학생 ID·메시지 ID는 넣지 않는다(NFR-SEC-05). 평가를 바꾸면 한 번 더 세므로 정확한 메시지 단위 비율은 주간 SQL(#1163)로 본다.
+- 하지 않음: BAD 사유 입력(기존 오류 신고 사용), 평가 기반 자동 전환, Langfuse score, 경보.

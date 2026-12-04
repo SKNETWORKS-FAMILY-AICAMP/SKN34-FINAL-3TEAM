@@ -29,7 +29,10 @@ data class MessageRow(val id: UUID, val conversationId: UUID, val seq: Int, val 
     val scopeChanged: Boolean, val status: String, val source: String?, val clarification: JsonObject?,
     val metrics: List<JsonObject>?, val verification: JsonObject?, val recordCount: Int?, val failureCode: String?,
     val retryCount: Int, val createdAt: OffsetDateTime, val completedAt: OffsetDateTime?,
-    val fallback: JsonObject? = null, val notice: JsonObject? = null) {
+    val fallback: JsonObject? = null, val notice: JsonObject? = null,
+    /** #1161: ai `result.versions`, 평가 질문 표본 여부와 학부모 평가(GOOD·BAD). */
+    val promptVersion: String? = null, val modelVersion: String? = null,
+    val feedbackRequested: Boolean = false, val rating: String? = null) {
     fun scope() = scopeStudentId?.let { AnalysisScope(it, scopeFrom!!, scopeTo!!, scopeChanged) }
 }
 data class EvidenceRow(val id: UUID, val messageId: UUID, val attemptId: UUID, val answerId: UUID?, val answerVersion: Int?, val kind: String = "ANSWER")

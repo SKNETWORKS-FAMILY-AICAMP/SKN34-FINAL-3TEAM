@@ -62,7 +62,7 @@ def run(cmd: list[str]) -> str:
 
 def prom(kubeconfig: str, query: str, start: datetime, end: datetime) -> list[dict]:
     qs = urllib.parse.urlencode({"query": query, "start": start.timestamp(), "end": end.timestamp(), "step": "15"})
-    out = run(["kubectl", "--kubeconfig", kubeconfig, "exec", "-n", "observability", "deploy/prometheus", "--",
+    out = run(["kubectl", "--kubeconfig", kubeconfig, "exec", "-n", "observability", "deploy/prometheus", "-c", "prometheus", "--",
                "wget", "-qO-", f"http://127.0.0.1:9090/api/v1/query_range?{qs}"])
     return json.loads(out)["data"]["result"]
 

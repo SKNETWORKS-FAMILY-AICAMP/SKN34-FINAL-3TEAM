@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { ThinkingTag } from './ThinkingTag.tsx'
 import { Volume2 } from 'lucide-react'
 import { ApiError } from '../../../data/apiClient.ts'
@@ -13,6 +13,7 @@ import { useLook } from './lookContext.ts'
 import { MissionBoard, PointCoin } from './MissionBoard.tsx'
 import { SpeechBubble } from './SpeechBubble.tsx'
 import { StartError } from '../startBlock.tsx'
+import { useSpeech } from '../useSpeech.ts'
 import './mission-guide.css'
 
 /** "이렇게 써요": 입력 방식마다 쓸 칸(답 칸 이름과 같은 뜻, 규칙 기반). 점선 칩은 꼭 쓰지 않아도 되는 칸 */
@@ -79,9 +80,10 @@ export function MissionGuide({
   const premiumOnly = error instanceof ApiError && error.problem?.code === 'PREMIUM_REQUIRED'
   // 하루 추가 문제 한도(429, #1093): 아이 말로 안내하고 시작 단추를 끈다(같은 화면에서 다시 눌러도 같은 답)
   const limitReached = error instanceof ApiError && error.problem?.code === 'USAGE_LIMIT_REACHED'
-  const [speaking, setSpeaking] = useState(false)
+  const speech = useSpeech()
+  const question = m ? `${m.title}. ${m.question}` : ''
+  const speaking = !!m && speech.speaking === question
   const title = useRef<HTMLHeadingElement>(null)
-  useEffect(() => () => window.speechSynthesis?.cancel(), [])
   // 화면이 바뀌면 제목으로 초점을 옮기고(화면 읽기 프로그램), Esc로 닫는다(예전 안내 창과 같은 조작, #640)
   useEffect(() => {
     if (m) title.current?.focus()
@@ -93,14 +95,9 @@ export function MissionGuide({
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [onClose])
+  // 읽는 중에 다시 누르면 멈춘다(#1179 DEF-11, 예전에는 처음부터 다시 읽었다)
   const read = () => {
-    if (!m || !window.speechSynthesis) return
-    window.speechSynthesis.cancel()
-    const voice = new SpeechSynthesisUtterance(`${m.title}. ${m.question}`)
-    voice.lang = 'ko-KR'
-    voice.onend = () => setSpeaking(false)
-    setSpeaking(true)
-    window.speechSynthesis.speak(voice)
+    if (m) speech.toggle(question)
   }
   return (
     <main className="mg-page" aria-labelledby="mg-title">
@@ -148,7 +145,7 @@ export function MissionGuide({
             <div className="mg-actions">
               <button type="button" className="mg-read" onClick={read} aria-pressed={speaking}>
                 <Volume2 aria-hidden="true" />
-                {speaking ? '읽는 중…' : '질문 읽어 주기'}
+                {speaking ? '읽기 멈추기' : '질문 읽어 주기'}
               </button>
               {premiumOnly ? (
                 <button type="button" className="mg-start" onClick={onClose}>

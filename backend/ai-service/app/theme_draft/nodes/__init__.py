@@ -5,6 +5,7 @@ reducer를 쓴다. 요일 값이 빈 목록·None이면 '그 요일 문제 없�
 (다시 만들어 통과하면 이전 값을 지운다).
 """
 
+import asyncio
 import operator
 import time
 from collections.abc import Callable
@@ -57,33 +58,45 @@ class ThemeState(TypedDict, total=False):
     hook_fixes: Annotated[dict[str, str], merge]
     # 요일 노드가 미션 검토 '[지문]' 사유로 고쳐 쓴 그날 지문(#782 설계 v8, missions_done이 넣음)
     material_fixes: Annotated[dict[str, str], merge]
+    # #971 새 흐름: 미션 단계가 고친 그날 문제 초안(그날 대화는 새로 씀)
+    question_fixes: Annotated[dict[str, str], merge]
+    # #971 한 묶음: 미션 단계가 문제 초안과 함께 고친 그날 단서·이어짐 {요일: {칸: 글}}
+    bundle_fixes: Annotated[dict[str, dict[str, str]], merge]
+    # #971 요일 두 번 고쳐도 안 될 때 뼈대부터 한 번 다시 했는지
+    frame_redone: bool
+    # #971 요일 고르기에서 끝내 통과하지 못해 '확인 필요'로 표시한 요일(응답 경고)
+    day_flags: list[dict]
+    # #971 설계 v2: 뼈대를 다시 짜도 남은 설계 검사·검토 사유(응답 경고 PLAN_FLAG)
+    plan_flags: list[dict]
+    # #971 2026-11-26: 설계 검토 SOURCE_REPEAT로 걸린 요일 {요일: [사유]} — 요일 고르기가 그
+    # 요일만 고쳐 씀(한 주를 다시 쓰지 않음)
+    source_repeat: dict[str, list[str]]
+    # #971 2026-11-26: 요일 고르기에서 글을 고쳐 쓴 요일(끝맺음 요약을 다시 맞출지)
+    rewritten_days: list[str]
+    # #971 설계 v2: 요일 검토가 설계 문제(PLAN)를 짚어 뼈대부터 다시 한 횟수
+    plan_redo: int
+    pick_route: str
     dialogues: Annotated[dict[str, list[dict] | None], merge]
-    # 요일 대화 경고(DIALOGUE): 빠진 요일의 사유, #782 설계 v10부터 약속 줄을 코드 문장으로 대신
-    # 넣은 날(PROMISE_FALLBACK)도 — 이때는 대화가 남아 있음
+    # 요일 대화 경고(DIALOGUE): 끝내 실패해 빠진 요일의 사유
     dialogue_omitted: Annotated[dict[str, list[str]], merge]
     review_runs: int
     review_reasons: list[str]  # 마지막 검토 FAIL 사유
     # PASS·FAIL·AGAIN(형식만 틀림)·CLUE(단서만 고쳐 씀)·PLAN(줄거리부터)·DAYS(그 요일 미션·대화)
-    # ·TALK(그 요일 대화만, #782 설계 v12)·HELPER(그 요일 돕는 사람·일 칸 고쳐 쓰기, #782 설계 v13)
+    # ·FOLLOW(그 요일 지문·다음 행동 칸 고쳐 쓰기, #971 — #782 v13 HELPER 자리)
     review_route: str
     clue_fixed: bool  # 글 검토 CLUE_LOGIC으로 단서 문장만 고쳐 쓰기를 한 번 했는지(실행마다 한 번)
-    # #782 설계 v12: 대화만 다시 만들 요일 → 처음부터 넣을 사유(글 검토가 약속 줄만 틀렸다고 함,
-    # 단서를 고쳐 약속 감각이 바뀜). 비면 없음
-    talk_seed: dict[str, list[str]]
-    talk_fixed: bool  # 글 검토 TALK(대화만 다시)를 한 번 했는지(첫 재검토는 상한에 넣지 않음)
-    # #782 설계 v13: 같은 주 같은 약속 줄을 한 번 다시 만들었는지(테마마다 한 번만)
-    promise_deduped: bool
-    # #782 설계 v13: 글 검토 HELPER_FIT으로 돕는 사람·일 칸을 한 번 고쳤는지(두 번째 FAIL은 경고)
-    helper_fixed: bool
-    # #782 설계 v13: 대화만 다시(TALK)가 끝내 실패하면 원래 대화를 남길지(같은 주 약속 다시
-    # 만들기만 남김)
-    talk_keep: bool
+    # #971: NEXT_FIT으로 지문·다음 행동 칸을 고친 요일(요일마다 한 번, 그 뒤 그 요일 NEXT_FIT FAIL은
+    # 경고)
+    follow_fixed_days: list[str]
     review_warnings: list[dict]
     failure: dict | None
     # 그림·영상·움직임(review_story PASS 뒤 차례로 실행)
     # 테마 옷 뭉치(뭉치가 나오는 그림의 참조, 모든 그림 검토의 비교 그림)
     outfit_image: bytes
-    scene_images: dict[str, bytes]  # MON~FRI 미션 그림, INTRO1~4·OUTRO1~4 컷 첫 그림(통과한 것만)
+    # MON~FRI 미션 그림, INTRO1~n·OUTRO1~n 컷 첫 그림, 끝 표정 그림(INTRO5END 등, #779 A안)·달리기
+    # 자세 그림(INTRO4POSE·RUNA·RUNB 등, #779 ②안).
+    # 통과한 것만
+    scene_images: dict[str, bytes]
     image_keys: dict[str, str]  # 장면 → S3 키(INTRO·OUTRO는 4번째 컷 첫 그림)
     video_skip: list[str]  # 컷 그림이 끝내 실패해 영상을 만들지 않을 장면(INTRO·OUTRO)
     video_keys: dict[str, str]
@@ -91,16 +104,25 @@ class ThemeState(TypedDict, total=False):
     motions: dict[str, dict]  # 장면 → ThemeMotion 모양
     media_warnings: Annotated[list[dict], operator.add]  # {stage, item, reason}
     # 부분 다시 생성 재료 그림 S3 키(#537): OUTFIT·PERSON(인물 기준 = 처음 생성의 INTRO1)·
-    # INTRO1~4·OUTRO1~4
+    # INTRO1~n·OUTRO1~n·끝 표정 그림(INTRO5END 등)·달리기 자세 그림(INTRO4POSE 등)
     assets: dict[str, str]
     # 부분 다시 생성(#537, restore가 채움). partial이 없으면 전체 생성
     partial: bool
     person_image: bytes | None  # 인물 기준 그림(부분 다시 생성은 처음 생성의 INTRO1을 그대로 씀)
-    redo_images: list[str]  # 다시 그릴 그림(MON~FRI, INTRO1~4·OUTRO1~4)
+    redo_images: list[str]  # 다시 그릴 그림(MON~FRI, INTRO1~n·OUTRO1~n)
     redo_videos: list[str]  # 다시 만들 영상(INTRO·OUTRO)
+    # 부분 다시 생성에서 읽어 온 컷별 영상(INTRO1CLIP 등, 2026-11-30): 잘 나온 컷은 다시 찍지 않음
+    cut_clips: dict[str, bytes]
     redo_motions: list[str]  # 다시 정할 장면 움직임
     redo_targets: list[str]  # 요청 대상(검토가 대상 밖을 고치려 하면 실패로 끝냄)
     base_warnings: list[dict]  # 원래 결과 경고 중 다시 만들지 않은 항목 것
+
+
+def plan_client(settings: Settings, llm: LlmClient, review_llm: LlmClient) -> LlmClient:
+    """theme_plan_model이 검토 모델과 같으면 검토 클라이언트, 그 밖(빈 값 포함)은 생성
+    클라이언트."""
+    plan = settings.theme_plan_model
+    return review_llm if plan and plan == review_llm.model else llm
 
 
 @dataclass
@@ -109,7 +131,7 @@ class ThemeContext:
     settings: Settings
     llm: LlmClient  # 테마 생성 모델
     review_llm: LlmClient  # 생성과 다른 검토 모델
-    missions: MissionDraftService  # 미션 생성은 미션 초안 재사용(테마 생성 모델로)
+    missions: MissionDraftService  # 미션 생성은 미션 초안 재사용(작가 모델로, 2026-11-27)
     prompt: PromptChoice  # themeDraft
     deadline: float
     clock: Callable[[], float] = field(default=time.monotonic)
@@ -119,13 +141,34 @@ class ThemeContext:
     storage: ThemeStorage | None = None
     run_id: str = field(default_factory=new_run_id)  # S3 theme-drafts/{run_id}/
     mungchi: bytes = b""  # 기본 뭉치 그림(assets/mungchi-2d.png)
+    # 영상 컷 로컬 처리(ffmpeg) 동시 개수 상한(#1169, theme_video_cut_concurrency). 실행마다 하나
+    cut_slots: asyncio.Semaphore | None = None
+
+    def media_slot(self) -> asyncio.Semaphore:
+        if self.cut_slots is None:
+            self.cut_slots = asyncio.Semaphore(self.settings.theme_video_cut_concurrency)
+        return self.cut_slots
 
     @property
     def grade(self) -> int:
         return self.request.grade
 
+    @property
+    def plan_llm(self) -> LlmClient:
+        """한 주 설계·요일 글을 쓰는 클라이언트(#971 설계 v2, theme_plan_model). 2026-11-27부터 미션
+        단계(미션 초안·예시 답·문제/자료 고쳐 쓰기)와 대화 다시 쓰기도 이것으로(사용자 결정)."""
+        return plan_client(self.settings, self.llm, self.review_llm)
+
     def can_regenerate(self) -> bool:
-        """다음 다시 생성을 시작할 시간이 남았는지(마감까지 theme_min_regen_seconds 이상)."""
+        """글 단계에서 다음 다시 생성을 시작할 시간이 남았는지(마감까지
+        theme_min_regen_seconds 이상). 그림을 그리는 실행이면 그림·영상·움직임 몫
+        (theme_media_reserve_seconds)도 남겨 둔다 — 글 단계가 마감 직전까지 다시 쓰면 영상이
+        '남은 시간 부족'으로 빠짐(#971, 사용자 결정 2026-11-26)."""
+        reserve = self.settings.theme_media_reserve_seconds if self.image is not None else 0.0
+        return self.deadline - self.clock() >= self.settings.theme_min_regen_seconds + reserve
+
+    def can_redraw(self) -> bool:
+        """그림·영상 단계에서 다시 그리기를 시작할 시간이 남았는지(몫을 따로 남기지 않음)."""
         return self.deadline - self.clock() >= self.settings.theme_min_regen_seconds
 
 

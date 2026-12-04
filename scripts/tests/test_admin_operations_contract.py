@@ -47,6 +47,14 @@ class AdminOperationsContracts(unittest.TestCase):
                     response = operation['responses']['200']['content']['application/json']
                     self.assertEqual(response['schema'], {'$ref': '#/components/schemas/OwnPaymentTransactions'})
                     response['schema'] = {'$ref': '#/components/schemas/PaymentTransactions'}
+                # #1156 documents the credential list in the existing student device cookie.
+                if section == 'paths' and name == '/auth/student/devices':
+                    cookie = reviewed['post']['responses']['201']['headers']['Set-Cookie']
+                    attrs = 'HttpOnly; Secure(로컬 HTTP만 false); SameSite=Strict; Path=/api/v1/auth/student;'
+                    self.assertEqual(cookie['description'], (
+                        f'student_device=등록 기기 자격증명(각 256bit 난수) 최대 4개를 점으로 연결; {attrs} 등록별 고정 90일 만료'
+                    ))
+                    cookie['description'] = f'student_device=256bit 난수; {attrs} 고정 90일 만료'
                 # #1102 documents only the new 409 refusal of the withdrawal operation.
                 if section == 'paths' and name == '/me/consents/{consentId}/withdrawal':
                     conflict = reviewed['post']['responses']['409']
@@ -59,6 +67,16 @@ class AdminOperationsContracts(unittest.TestCase):
                 if section=='schemas' and name in ('DashboardAttempt','DashboardPublicAttempt','DashboardAttemptDetail'):
                     self.assertEqual(reviewed['properties'].pop('context')['enum'],['THEME_DAY','THEME_REVIEW','EXTRA'])
                     self.assertNotIn('context',reviewed['required'])
+                # #1196 forwards the optional scene pinned to the attempt; keep prior fields fingerprinted.
+                if section=='schemas' and name in ('DashboardAttempt','DashboardPublicAttempt','DashboardAttemptDetail'):
+                    scene = reviewed['properties']['themeScene']
+                    self.assertEqual(set(scene), {'description', 'oneOf'})
+                    self.assertEqual(scene['oneOf'], [
+                        {'$ref': '#/components/schemas/DashboardThemeScene'},
+                        {'type': 'null'},
+                    ])
+                    self.assertNotIn('themeScene',reviewed['required'])
+                    reviewed['properties'].pop('themeScene')
                 # #801 documents the optional answer times core already forwards from learning AnswerItem.
                 if section=='schemas' and name=='DashboardAnswerItem':
                     for field in ('thinkingSeconds','writingSeconds'):
@@ -298,6 +316,17 @@ class AdminOperationsContracts(unittest.TestCase):
                         reviewed['properties'].pop(added); reviewed['required'].remove(added)
                     self.assertIn({'type':'null'},reviewed['properties']['callType'].pop('oneOf'))
                     reviewed['properties']['callType']={'$ref':'#/components/schemas/CallType'}
+                # #1179 sums only recorded tokens and costs and counts calls without tokens; retain the earlier fingerprints.
+                if section=='paths' and name=='/admin/ai-usage':
+                    summed='토큰·비용은 기록된 호출만 더하고 빠진 호출은 unmeasuredTokenCalls·unpricedCalls로 센다(#1179).'
+                    self.assertIn(summed,reviewed['get']['description'])
+                    reviewed['get']['description']=reviewed['get']['description'].replace(summed,'미산정 비용이 포함되면 costUsd는 null이다.')
+                if section=='schemas' and name=='UsageSummary':
+                    self.assertEqual(reviewed['properties'].pop('unmeasuredTokenCalls')['minimum'],0)
+                    reviewed['required'].remove('unmeasuredTokenCalls')
+                    for tokens in ['inputTokens','outputTokens']:
+                        self.assertIn('#1179',reviewed['properties'][tokens]['description'])
+                        reviewed['properties'][tokens]['description']='미기록 호출이 있으면 null'
                 # #764 separates externally billed calls from unpriced ones; retain the original usage fingerprints.
                 if section=='paths' and name=='/admin/ai-usage':
                     original,added=reviewed['get']['description'].split(' 서비스 밖에서 따로 청구되는')
@@ -311,6 +340,16 @@ class AdminOperationsContracts(unittest.TestCase):
                 if section=='schemas' and name=='ReportEvidence':
                     self.assertIn('EvidencePage',reviewed['description'])
                     reviewed={'type':'object','description':'report-api 근거 JSON을 보존. 삭제 근거는 available=false. 구체적인 필드는 #54에서 확정한다.'}
+                # #1178 adds hasCompleted (ever completed, true during a retry) to the student mission list item; retain the original fingerprint.
+                if section=='schemas' and name=='DashboardMissionListItem':
+                    added=reviewed['allOf'][1]
+                    self.assertEqual(added['properties'].pop('hasCompleted')['type'],'boolean')
+                    added['required'].remove('hasCompleted')
+                    self.assertIn('가장 최근 시도',added['properties']['status'].pop('description'))
+                # #1200 adds only the optional approverNames map (approver ID -> admin display name); keep the original fingerprint.
+                if section=='schemas' and name=='ModelVersionPage':
+                    self.assertEqual(reviewed['properties'].pop('approverNames')['additionalProperties'],{'type':'string'})
+                    self.assertNotIn('approverNames',reviewed['required'])
                 canonical=json.dumps(reviewed,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode('utf-8')
                 self.assertEqual(expected,hashlib.sha256(canonical).hexdigest(),f'{section}/{name}')
     def test_admin_paths_and_retry_key(self):

@@ -98,21 +98,25 @@ class MissionRepositoryTest : PostgresRepositoryTest() {
     }
 
     @Test
-    fun `학생의 미션별 가장 최근 시도 상태`() {
+    fun `학생의 미션별 가장 최근 시도 상태와 한 번이라도 학습 완료했는지 (다시 풀기 중에도 완료로, #1178)`() {
         val student = UUID.randomUUID()
         val retried = mission("PUBLISHED", sortOrder = 1)
         val completed = mission("PUBLISHED", sortOrder = 2)
+        val fresh = mission("PUBLISHED", sortOrder = 3)
         attempt(student, retried, "COMPLETED", now.minusDays(1))
         val inProgress = attempt(student, retried, "IN_PROGRESS", now)
         val done = attempt(student, completed, "COMPLETED", now)
+        val first = attempt(student, fresh, "IN_PROGRESS", now)
         attempt(UUID.randomUUID(), completed, "IN_PROGRESS", now.plusHours(1))
+        attempt(UUID.randomUUID(), fresh, "COMPLETED", now.minusDays(1))
 
         val progress = repository.findProgress(student)
 
         assertEquals(
             mapOf(
-                retried to MissionProgress(ProgressStatus.IN_PROGRESS, inProgress),
-                completed to MissionProgress(ProgressStatus.COMPLETED, done),
+                retried to MissionProgress(ProgressStatus.IN_PROGRESS, inProgress, hasCompleted = true),
+                completed to MissionProgress(ProgressStatus.COMPLETED, done, hasCompleted = true),
+                fresh to MissionProgress(ProgressStatus.IN_PROGRESS, first, hasCompleted = false),
             ),
             progress,
         )

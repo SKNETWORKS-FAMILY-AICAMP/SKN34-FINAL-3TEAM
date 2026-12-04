@@ -3,10 +3,16 @@ import type { ReactNode } from 'react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ReportExplanations, reportExplanationItems } from './ReportExplanations.tsx'
+import { ReportAnswerEvidence, ReportQuotedAnswer } from './ReportAnswerEvidence.tsx'
+import { ReportAttemptOriginal } from './ReportMissionOriginal.tsx'
 import { DailyReportSummary } from './DailyReportSummary.tsx'
+import { ReportReflection } from './ReportReflection.tsx'
+import { dailyJudgmentLabel, dailyReportSummary } from '../../domain/dailyReportSummary.ts'
+import { narrativeParagraphs } from '../../domain/reportNarrative.ts'
+import { EmptyParentReport } from './EmptyParentReport.tsx'
 import { dailyReportGroups, type DailyActivitySelection } from '../../domain/dailyReportNavigation.ts'
 import type { Child, Metric } from '../../domain/classroom.ts'
-import { scheduledDayLine, answerTimeLine, difficultyText, type DailyProblem, type WeeklyReport, type ReportItem, type ReportPeriodType, type ThemeSummary } from '../../domain/parent.ts'
+import { scheduledDayLine, answerTimeLine, type DailyProblem, type WeeklyReport, type ReportItem, type ReportPeriodType, type ThemeSummary } from '../../domain/parent.ts'
 import { reportPeriodType } from '../../domain/parent.ts'
 import type { ReportContext, ReportHighlight, ReportTargets } from '../../domain/reportHighlight.ts'
 import { emptyReportTargets, reportTargets } from '../../domain/reportHighlight.ts'
@@ -44,18 +50,26 @@ export function ParentReports({
   const [exampleOpen, setExampleOpen] = useState(false)
   const [dismissedReveal, setDismissedReveal] = useState(0)
   const [today] = useState(() => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date()))
-  const reports = useParentQuery(['reports', child.id, 'COMPLETED', ''], signal => parentApi.reports(child.id, 'COMPLETED', signal))
+  const reports = useParentQuery(['reports', child.id, '', ''], signal => parentApi.reports(child.id, '', signal))
   const items = reports.error ? [] : (reports.data?.items ?? [])
-    .filter(item => item.childId === child.id && item.status === 'COMPLETED')
+    .filter(item => item.childId === child.id)
     .sort((a, b) => b.period.to.localeCompare(a.period.to))
   const selected = highlight?.childId === child.id && revealToken > dismissedReveal ? highlight : undefined
-  const linked = items.find(item => item.reportId === params.get('reportId'))
-  const weekly = items.filter(item => reportPeriodType(item) === 'WEEKLY' && item.period.from <= today)
-  const active = linked ?? items.find(item => item.reportId === selected?.reportId)
-    ?? weekly.find(item => item.period.to >= today) ?? weekly[0] ?? items[0]
+  const requestedId = params.get('reportId') || selected?.reportId
   const revision = Number(params.get('revision'))
-  const activeRevision = selected && selected.reportId === active?.reportId ? selected.revision
-    : linked && Number.isSafeInteger(revision) && revision > 0 ? revision : active?.revision
+  const requestedRevision = selected?.reportId === requestedId ? selected?.revision
+    : Number.isSafeInteger(revision) && revision > 0 ? revision : undefined
+  const linked = items.find(item => item.reportId === requestedId)
+  // A notification can point beyond the list's first page. Resolve that exact
+  // report instead of silently substituting a different period on a missing ID.
+  const resolveLink = !!requestedId && !linked && reports.isSuccess
+  const linkedReport = useParentQuery(['report', child.id, requestedId, requestedRevision ?? 'latest'],
+    signal => parentApi.report(requestedId!, child.id, requestedRevision, signal), resolveLink, true)
+  const weekly = items.filter(item => reportPeriodType(item) === 'WEEKLY' && item.period.from <= today)
+  const active = requestedId ? linked ?? (resolveLink && !linkedReport.error ? linkedReport.data : undefined)
+    : weekly.find(item => item.period.to >= today) ?? weekly[0] ?? items[0]
+  const activeRevision = requestedId ? requestedRevision : active?.revision
+  const choices = active && !items.some(item => item.reportId === active.reportId) ? [active, ...items] : items
 
   function chooseReport(reportId: string) {
     const next = new URLSearchParams(params)
@@ -69,12 +83,18 @@ export function ParentReports({
 
   return <>
     <div className="parent-report-entry"><h2>{child.nickname}의 학습 리포트</h2>
-      <button type="button" className="cj-secondary" aria-haspopup="dialog" onClick={() => setExampleOpen(true)}>주간 리포트 예시 보기</button>
+      <button type="button" className="cj-secondary" data-parent-tour="reports-example" aria-haspopup="dialog" onClick={() => setExampleOpen(true)}>주간 리포트 예시 보기</button>
     </div>
     {exampleOpen && <Modal title="주간 리포트 예시" onClose={() => setExampleOpen(false)} scrollIndicator>
       <Suspense fallback={<p role="status">리포트 예시를 불러오고 있어요.</p>}><ReportExamplePreview /></Suspense>
     </Modal>}
     <QueryFeedback query={reports} />
+    {resolveLink && <QueryFeedback query={linkedReport} />}
+    {resolveLink && linkedReport.error && <button type="button" className="cj-secondary" onClick={() => {
+      const next = new URLSearchParams(params)
+      next.delete('reportId'); next.delete('revision')
+      setDismissedReveal(revealToken); onReportChange?.(); setParams(next)
+    }}>리포트 목록 보기</button>}
     {active ? (
       <div className="report-explorer parent-report-inline" aria-label="리포트 내용" role="region">
         <ReportDetail
@@ -85,28 +105,20 @@ export function ParentReports({
           highlight={selected?.reportId === active.reportId ? selected : undefined}
           revealToken={revealToken}
           onAskReport={onAskReport}
-          periodPicker={<ReportPeriodPicker items={items} selected={active} onSelect={chooseReport} />}
+          periodPicker={<ReportPeriodPicker items={choices} selected={active} onSelect={chooseReport} />}
         />
       </div>
-    ) : reports.data && !reports.error && <p>아직 볼 수 있는 리포트가 없습니다.</p>}
+    ) : !requestedId && reports.data && !reports.error && <EmptyParentReport key={`empty-report-${child.id}`} today={today} />}
     <ParentMemoryBooks key={child.id} child={child} />
   </>
 }
 
-function narrativeParagraphs(text: string) {
-  const paragraphs = text.trim().split(/\n\s*\n/)
-  if (paragraphs.length > 1) return paragraphs
-  const sentences = Array.from(new Intl.Segmenter('ko', { granularity: 'sentence' }).segment(text), item => item.segment)
-  if (sentences.length <= 3) return paragraphs
-  return Array.from({ length: Math.floor(sentences.length / 2) }, (_, index) => {
-    const start = index * 2
-    const end = index === Math.floor(sentences.length / 2) - 1 ? sentences.length : start + 2
-    return sentences.slice(start, end).join('').trim()
-  })
-}
-
 function periodLabel(report: ReportItem) {
   return reportPeriodType(report) === 'DAILY' ? report.period.from : `${report.period.from} ~ ${report.period.to}`
+}
+
+const generationLabels: Record<ReportItem['status'], string> = {
+  QUEUED: '생성 대기', RUNNING: '생성 중', COMPLETED: '완료', FAILED: '생성 실패',
 }
 
 function ReportPeriodPicker({ items, selected, onSelect }: {
@@ -128,7 +140,7 @@ function ReportPeriodPicker({ items, selected, onSelect }: {
     document.addEventListener('pointerdown', dismiss)
     return () => document.removeEventListener('pointerdown', dismiss)
   }, [])
-  return <div className="report-period-heading">
+  return <div className="report-period-heading" data-parent-tour="reports-period">
     <details className="report-period-picker" ref={picker} onKeyDown={event => {
       if (event.key !== 'Escape' || !picker.current?.open) return
       event.stopPropagation()
@@ -158,7 +170,7 @@ function ReportPeriodPicker({ items, selected, onSelect }: {
                 if (picker.current) picker.current.open = false
                 trigger.current?.focus()
                 if (item.reportId !== selected.reportId) onSelect(item.reportId)
-              }}>{periodLabel(item)}</button>
+              }}>{periodLabel(item)}{item.status !== 'COMPLETED' && ` · ${generationLabels[item.status]}`}</button>
           </li>)}
         </ul> : <p>볼 수 있는 {kind === 'WEEKLY' ? '주간' : '일일'} 리포트가 없습니다.</p>}
       </div>
@@ -190,13 +202,14 @@ function ReportDetail({
     // 이용권은 entitlement로만 판단한다(#602). 조회 전·실패면 서버가 내려준 리포트 내용을 그대로 쓴다.
     entitlement = knownEntitlement(useChildEntitlement(child.id)),
     conversationOff = entitlement?.conversationEnabled === false,
-    download = useParentMutation((format: 'pdf' | 'md') => parentApi.download(id, format)),
+    download = useParentMutation((format: 'pdf' | 'md') => parentApi.download(q.data?.reportId ?? id, format)),
     [downloadFormat, setDownloadFormat] = useState<'pdf' | 'md'>('pdf'),
     [proof, setProof] = useState<string | null>(null),
     [notice, setNotice] = useState('')
   const r = q.error ? undefined : q.data,
     ready = r?.status === 'COMPLETED',
     daily = !!r && reportPeriodType(r) === 'DAILY'
+  const hasDailyEmptySummary = daily && r?.state === 'NO_RECORD' && dailyReportSummary(r).total === 0
   const panel = useRef<HTMLElement>(null), lastReveal = useRef(0)
   const targets = useMemo(() => r ? reportTargets(r, highlight) : emptyReportTargets(), [r, highlight])
   const additionalDailyMetrics = r?.metrics.map((metric, index) => ({ metric, index })).filter(({ metric }) => metric.label !== '완료한 활동') ?? []
@@ -247,15 +260,15 @@ function ReportDetail({
   }
   const proofDialog = proof && r ? (
     <Modal title="리포트 항목 내용" scrollIndicator onClose={() => setProof(null)}>
-      <EvidenceQuery reportLayout queryKey={['report-evidence', child.id, id, proof]}
-        load={(signal) => parentApi.reportEvidence(id, proof, signal)} />
+      <EvidenceQuery reportLayout queryKey={['report-evidence', child.id, r.reportId, proof]}
+        load={(signal) => parentApi.reportEvidence(r.reportId, proof, signal)} />
     </Modal>
   ) : null
   return (
     <section className="ws-card report-detail" data-period-type={daily ? 'DAILY' : 'WEEKLY'} ref={panel}>
       <header className="report-toolbar">
         {periodPicker}
-        <div className="report-toolbar-actions">
+        <div className="report-toolbar-actions" data-parent-tour="reports-actions">
           {ready && <button className="cj-secondary" onClick={() => daily ? openActivities({ indices: [] }) : setWeeklySelection({ category: null, attemptId: null })}>
             리포트 전체 보기
           </button>}
@@ -292,9 +305,15 @@ function ReportDetail({
           {r.correctionNotice && (
             <p role="note">이 리포트에 쓰인 판정 중 일부가 리포트를 만든 뒤 정정되었습니다. 리포트 내용은 만들어진 때 그대로입니다.</p>
           )}
-          {!ready ? <p>이 기간에 볼 수 있는 리포트가 없습니다.</p> : (
+          {!ready ? <div className="report-generation-state" role="status">
+            <h3>{generationLabels[r.status]}</h3>
+            <p>{r.status === 'FAILED'
+              ? '선택한 기간의 리포트 생성에 실패했습니다. 잠시 후 다시 확인해 주세요. 문제가 계속되면 문의·오류 신고를 이용해 주세요.'
+              : r.status === 'QUEUED' ? '선택한 기간의 리포트가 생성 순서를 기다리고 있습니다.'
+              : '선택한 기간의 리포트를 생성하고 있습니다. 완료되면 내용을 확인할 수 있습니다.'}</p>
+          </div> : (
             <div className="report-body">
-              <QueryStateNotice state={r.state} />
+              {!hasDailyEmptySummary && <QueryStateNotice state={r.state} />}
               {daily ? <section className="daily-report-overview" aria-label="일일 학습 요약">
                 <DailyReportSummary report={r} highlighted={targets.metrics.some(index => r.metrics[index]?.label === '완료한 활동')} onOpenActivities={openActivities} />
                 {additionalDailyMetrics.length > 0 && <details className="report-inclusion" open={additionalDailyHighlights.length > 0 || undefined}><summary>추가 학습 수치</summary>
@@ -306,7 +325,7 @@ function ReportDetail({
                   <section className="report-data-group report-narrative-panel">
                     <h3>한 주의 기록</h3>
                     <div className="report-narrative-text">
-                      <p>{narrativeParagraphs(r.narrative.text)[0]}</p>
+                      <p>{narrativeParagraphs(r.narrative.text)[0].trim()}</p>
                     </div>
                     <button className="cj-secondary" onClick={() => setWeeklySelection({ category: 'narrative', attemptId: null })}>한 주의 기록 읽기</button>
                   </section>
@@ -367,13 +386,6 @@ function PremiumPreview({ childId }: { childId: string }) {
       <Link className="cj-secondary" to={to}>무료와 프리미엄 비교 보기</Link>
     </section>
   )
-}
-
-const judgmentLabels: Record<NonNullable<DailyProblem['judgment']>, string> = {
-  CORRECT: '맞게 썼어요',
-  PARTIAL: '일부 확인',
-  RETHINK: '다시 생각해 보기',
-  HELD: '판정 보류',
 }
 
 /** 일일 리포트(P24): 테마(또는 추가 문제) → 문제 목록 → 상세 기록. */
@@ -440,13 +452,13 @@ function DailyProblemsDialog({ report, selection, highlighted, onProof, onClose,
             </li>)}</ul>
           {!report.problems?.length && <p>이날은 기록이 없습니다.</p>}
           {visibleGroups.some(g => g.key === 'unclassified') && <p className="daily-unclassified-note">이야기 테마를 확인할 수 없는 문제는 ‘테마 미분류 기록’에서 볼 수 있어요.</p>}
-        </> : problem && problemIndex !== null ? <DailyProblems completedDate={report.period.from} problems={[problem]} indices={[problemIndex]}
+        </> : problem && problemIndex !== null ? <DailyProblems report={report} completedDate={report.period.from} problems={[problem]} indices={[problemIndex]}
           highlighted={highlighted} onProof={onProof} /> : <>
           <p className="daily-navigation-help">{visibleIndices(group.indices).length}개 문제</p>
           <ul className="daily-navigation-list">{visibleIndices(group.indices).map(index => {
             const p = report.problems![index]
             return <li key={index}><button className="daily-navigation-row" data-daily-problem-link={index} onClick={() => history.navigate({ groupKey: group.key, problemIndex: index, filtered })}>
-              <strong>{p.title}</strong><span>{p.judgment ? judgmentLabels[p.judgment] : '판정 없음'}</span><ChevronRight size={16} aria-hidden="true" />
+              <strong>{p.title}</strong><span>{dailyJudgmentLabel(p.judgment)}</span><ChevronRight size={16} aria-hidden="true" />
             </button></li>
           })}</ul>
         </>}
@@ -455,20 +467,24 @@ function DailyProblemsDialog({ report, selection, highlighted, onProof, onClose,
   </Modal>
 }
 
-function DailyProblems({ completedDate, problems, onProof, highlighted, indices }: { completedDate: string; problems: DailyProblem[]; onProof: (itemId: string) => void; highlighted: number[]; indices: number[] }) {
+function DailyProblems({ report, completedDate, problems, onProof, highlighted, indices }: { report: WeeklyReport; completedDate: string; problems: DailyProblem[]; onProof: (itemId: string) => void; highlighted: number[]; indices: number[] }) {
   if (!problems.length) return <p>이날은 기록이 없습니다.</p>
   return (
     <>
       {problems.map((p, offset) => {
         const i = indices[offset]
         return (
-        <article className="report-answer-comparison report-reader-layout report-highlight-target" data-daily-problem-index={i} data-answer-highlight={highlighted.includes(i) ? 'true' : undefined} tabIndex={-1} key={`${p.missionId}-${p.attemptId ?? i}`}>
+        <ReportAnswerEvidence key={`${report.reportId}-${report.revision}-${p.attemptId ?? i}`} report={report} labels={p.elements}
+          source={{ attemptId: p.attemptId ?? '', text: p.finalAnswer ?? '', answerId: p.finalAnswerId, answerVersion: p.finalAnswerVersion,
+            legacyAnswerIds: p.quotes.filter(quote => quote.verified).map(quote => quote.answerId) }}>
+        {({ answer, thoughts, mission }) => <article className="report-answer-comparison report-reader-layout report-highlight-target" data-daily-problem-index={i} data-answer-highlight={highlighted.includes(i) ? 'true' : undefined} tabIndex={-1}>
           <div className="report-reader-document">
           {scheduledDayLine(p, completedDate) && <p>{scheduledDayLine(p, completedDate)}</p>}
           <HighlightLabel active={highlighted.includes(i)} />
+          {mission}
           <section className="report-final-answer">
             <h4>마지막 답</h4>
-            {p.finalAnswer ? <blockquote>{p.finalAnswer}</blockquote>
+            {p.finalAnswer ? <blockquote>{answer}</blockquote>
               : <p className="report-reader-empty">리포트에 마지막 답변이 포함되지 않았어요.</p>}
           </section>
           {p.followups.length > 0 && <section className="report-reader-followups"><h4>되묻기와 답변</h4>{p.followups.map((f, j) => (
@@ -485,21 +501,20 @@ function DailyProblems({ completedDate, problems, onProof, highlighted, indices 
           <aside className="report-reader-feedback" aria-label="판정과 돌아보기">
           <section className="report-reader-panel">
             <h4>판정 결과</h4>
-            <p className="report-reader-verdict" data-judgment={p.judgment ?? 'UNKNOWN'}>{p.judgment ? judgmentLabels[p.judgment] : '판정 없음'}</p>
+            <p className="report-reader-verdict" data-judgment={p.judgment ?? 'UNKNOWN'}>{dailyJudgmentLabel(p.judgment)}</p>
           </section>
           <section className="report-reader-panel">
-            <h4>확인된 생각 요소</h4>
-            {p.elements.some(e => e.satisfied) ? <ul className="report-reader-elements">{p.elements.filter(e => e.satisfied).map((e, index) => <li key={`${e.label}-${index}`}>{e.label}</li>)}</ul> : <p className="report-reader-empty">확인된 요소 없음</p>}
+            {thoughts ?? <><h4>확인된 생각 요소</h4><p className="report-reader-empty">확인된 요소 없음</p></>}
           </section>
           <section className="report-reflection-note report-reader-panel">
             <h4>돌아보기</h4>
-            {p.reflection?.written && difficultyText(p.reflection.difficulty) && <span className="report-difficulty" data-difficulty={difficultyText(p.reflection.difficulty)}>{difficultyText(p.reflection.difficulty)}</span>}
-            <p>{p.reflection?.written ? p.reflection.text || '작성함' : '쓰지 않음'}</p>
+            <ReportReflection reflection={p.reflection} />
           </section>
           {/* P28: 기록된 생각·작성 시간만 보여 준다. */}
           {!!p.answerTimes?.length && <section className="report-reader-panel"><h4>풀이 기록</h4>{p.answerTimes.map(t => <p key={t.version}>{answerTimeLine(t)}</p>)}</section>}
           </aside>
-        </article>
+        </article>}
+        </ReportAnswerEvidence>
       )})}
       <small>판정 결과는 그날 기록이며 능력 점수가 아닙니다.</small>
     </>
@@ -583,18 +598,18 @@ function WeeklyActivityRecords({ report: r, targets, onProof, narrativeEnabled, 
   const changes = r.changes.map((value,index)=>({value,index})).filter(x=>x.value.attemptId===id)
   const reflections = r.reflections.map((value,index)=>({value,index})).filter(x=>x.value.attemptId===id)
   const quotes = r.quotes.map((value,index)=>({value,index})).filter(x=>x.value.attemptId===id && x.value.verified)
-  const hasExplanation = explanations.some(item => item.attemptId === id)
-  const hasFullOriginal = explanations.some(item => item.attemptId === id && item.itemId)
+  const hasExplanation = narrativeEnabled !== false && explanations.some(item => item.attemptId === id)
+  const hasFullOriginal = hasExplanation && explanations.some(item => item.attemptId === id && item.itemId)
   const visibleQuotes = hasFullOriginal ? quotes.filter(({ index }) => targets.quotes.includes(index)) : quotes
   const explanation = <ReportExplanations report={r} attemptId={id} narrativeEnabled={narrativeEnabled} studentName={studentName} />
   return <section className="report-data-group weekly-activity-records" aria-label="활동별 기록">
     <div className="weekly-activity-layout">
       {hasExplanation && explanation}
       {activity && <div className="weekly-activity-pair">
-        {(!hasFullOriginal || visibleQuotes.length > 0) && <section><h4>[답변 인용]</h4>{!visibleQuotes.length && <p className="weekly-record-empty">이 활동의 확인된 인용이 리포트에 포함되지 않았습니다.</p>}{visibleQuotes.map(({value:v,index:i})=><blockquote className="report-highlight-target" key={`${v.answerId}-${i}`} data-answer-highlight={targets.quotes.includes(i) ? 'true' : undefined} tabIndex={-1}><HighlightLabel active={targets.quotes.includes(i)}/>{v.text}</blockquote>)}</section>}
-        <section><h4>[돌아보기]</h4>{!reflections.length && <p className="weekly-record-empty">이 활동의 돌아보기가 리포트에 포함되지 않았습니다.</p>}{reflections.map(({value:f,index:i})=><div className="report-highlight-target" key={i} data-answer-highlight={targets.reflections.includes(i) ? 'true' : undefined} tabIndex={-1}><HighlightLabel active={targets.reflections.includes(i)}/>{f.written ? <><span className="weekly-reflection-difficulty report-difficulty" data-difficulty={difficultyText(f.difficulty)}>{difficultyText(f.difficulty) || '난이도 미응답'}</span><p>{f.text || '달라진 점 미작성'}</p></> : <p>돌아보기 미작성</p>}</div>)}</section>
+        {(!hasFullOriginal || visibleQuotes.length > 0) && <section>{!hasExplanation && <ReportAttemptOriginal report={r} attemptId={id} />}<h4>[답변 인용]</h4>{!visibleQuotes.length && <p className="weekly-record-empty">이 활동의 확인된 인용이 리포트에 포함되지 않았습니다.</p>}{visibleQuotes.map(({value:v,index:i})=><div className="report-highlight-target" key={`${v.answerId}-${i}`} data-answer-highlight={targets.quotes.includes(i) ? 'true' : undefined} tabIndex={-1}><HighlightLabel active={targets.quotes.includes(i)}/><ReportQuotedAnswer report={r} attemptId={v.attemptId} answerId={v.answerId} text={v.text} excerpt /></div>)}</section>}
+        <section><h4>[돌아보기]</h4>{!reflections.length && <p className="weekly-record-empty">이 활동의 돌아보기가 리포트에 포함되지 않았습니다.</p>}{reflections.map(({value:f,index:i})=><div className="report-highlight-target" key={i} data-answer-highlight={targets.reflections.includes(i) ? 'true' : undefined} tabIndex={-1}><HighlightLabel active={targets.reflections.includes(i)}/><ReportReflection reflection={f} difficultyClassName="weekly-reflection-difficulty" /></div>)}</section>
       </div>}
-      {changes.map(({value:c,index:i})=><details className="report-answer-comparison report-highlight-target" open={targets.changes.includes(i) || undefined} data-answer-highlight={targets.changes.includes(i) ? 'true' : undefined} tabIndex={-1} key={c.attemptId}><summary>처음 답변과 보완 답변</summary><HighlightLabel active={targets.changes.includes(i)}/>{c.followup && <p>되묻기 · {c.followup}</p>}<div className="ws-grid report-change-pair"><div><h4>처음 답변</h4><blockquote>{c.first.text ?? '원문 없음'}</blockquote></div><div><h4>보완 답변</h4><blockquote>{c.revised.text ?? '원문 없음'}</blockquote></div></div><p>글자 수 {c.counts.chars.join(' → ')} · 문장 수 {c.counts.sentences.join(' → ')}</p><details><summary>변화 집계 상세</summary><p>까닭 연결어 수 {c.counts.reasonConnectives.join(' → ')}</p><small>실제로 센 글의 변화이며 사고력 향상으로 단정하지 않습니다.</small></details><button className="cj-secondary" onClick={()=>onProof(c.itemId ?? c.attemptId)}>전후 변화 내용</button></details>)}
+      {changes.map(({value:c,index:i})=><details className="report-answer-comparison report-highlight-target" open={targets.changes.includes(i) || undefined} data-answer-highlight={targets.changes.includes(i) ? 'true' : undefined} tabIndex={-1} key={c.attemptId}><summary>처음 답변과 보완 답변</summary><HighlightLabel active={targets.changes.includes(i)}/>{c.followup && <p>되묻기 · {c.followup}</p>}<div className="ws-grid report-change-pair"><div><h4>처음 답변</h4>{c.first.text ? <ReportQuotedAnswer report={r} attemptId={c.attemptId} answerId={c.first.answerId} text={c.first.text} /> : <blockquote>원문 없음</blockquote>}</div><div><h4>보완 답변</h4>{c.revised.text ? <ReportQuotedAnswer report={r} attemptId={c.attemptId} answerId={c.revised.answerId} text={c.revised.text} /> : <blockquote>원문 없음</blockquote>}</div></div><p>글자 수 {c.counts.chars.join(' → ')} · 문장 수 {c.counts.sentences.join(' → ')}</p><details><summary>변화 집계 상세</summary><p>까닭 연결어 수 {c.counts.reasonConnectives.join(' → ')}</p><small>실제로 센 글의 변화이며 사고력 향상으로 단정하지 않습니다.</small></details><button className="cj-secondary" onClick={()=>onProof(c.itemId ?? c.attemptId)}>전후 변화 내용</button></details>)}
       {!hasExplanation && explanation}
     </div>
     <details className="weekly-thinking-summary" open={targets.thinking.length ? true : undefined}><summary>생각 유형별 활동 전체 보기</summary>{r.thinkingTypes.map((t,i)=><p className="report-highlight-target" data-answer-highlight={targets.thinking.includes(i) ? 'true' : undefined} tabIndex={-1} key={t.type}><HighlightLabel active={targets.thinking.includes(i)}/>{thinkingLabels[t.type]} · {t.state==='NO_RECORD' ? '미관찰 · 확인된 기록 없음' : t.summary ?? `${t.missions.length}개 미션`}</p>)}</details>

@@ -21,7 +21,7 @@ import { QueryFeedback } from '../common/Workspace.tsx'
 import { ErrorNotice, Modal } from '../shared/ClassroomParts.tsx'
 import { MissionScene } from '../student/MissionScene.tsx'
 import { AnswerFields } from '../student/StudentWorkPage.tsx'
-import { date } from './adminFormatting.ts'
+import { date, gradeLabel, gradeRangeLabel } from './adminFormatting.ts'
 import { busyProps } from './busyButton.ts'
 export function MissionManager() {
   const navigate = useNavigate()
@@ -85,7 +85,7 @@ export function MissionManager() {
           >
             <option value="">전체</option>
             {[3, 4, 5, 6].map((g) => (
-              <option key={g}>{g}</option>
+              <option key={g} value={g}>{gradeLabel(g)}</option>
             ))}
           </select>
         </label>
@@ -111,7 +111,7 @@ export function MissionManager() {
       <QueryFeedback query={q} />
       {q.data && !q.error && (
         <>
-          <p>{q.data.counts.map((c) => `${missionLabels[c.status]} ${c.count}개`).join(' · ')}</p>
+          <p>{q.data.filteredCounts ? '현재 필터의 전체 결과' : '전체 미션 기준'} · {(q.data.filteredCounts ?? q.data.counts).map((c) => `${missionLabels[c.status]} ${c.count}개`).join(' · ')}</p>
           <div className="ws-stack ad-resource-list">
             {!q.data.items.length && <p>조건에 맞는 미션이 없습니다.</p>}
             {q.data.items.map((m) => (
@@ -119,8 +119,7 @@ export function MissionManager() {
                 <span className="ad-resource-icon"><BookOpen size={21} strokeWidth={1.6} aria-hidden="true" /></span>
                 <div><h3>{m.versions.at(-1)!.title}</h3>
                 <p>
-                  {missionLabels[m.status]} · 초{m.versions.at(-1)!.gradeMin}~
-                  {m.versions.at(-1)!.gradeMax} · {thinkingLabels[m.versions.at(-1)!.thinkingType]}
+                  {missionLabels[m.status]} · {gradeRangeLabel(m.versions.at(-1)!.gradeMin, m.versions.at(-1)!.gradeMax)} · {thinkingLabels[m.versions.at(-1)!.thinkingType]}
                 </p></div>
                 <button className="cj-secondary" onClick={() => setId(m.missionId)}>
                   미션 편집·검토

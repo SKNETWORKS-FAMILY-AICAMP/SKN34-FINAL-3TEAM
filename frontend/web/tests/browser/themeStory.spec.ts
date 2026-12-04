@@ -74,7 +74,12 @@ test('#440 시작 이야기: 그 주 처음 문제를 열면 화면 가득 재�
   await expect(title).toBeFocused()
   // 그림이 있으면 시작 이야기 긴 글 대신 한 주 안내 세 줄(#1110 fix2_story)
   await expect(page.locator('.tw-story-text')).toHaveCount(0)
-  await expect(page.getByRole('list', { name: '이번 주 하는 법' }).getByRole('listitem')).toHaveText(['월~금, 하루에 한 문제', '풀 때마다 단서 1개', '금요일에 범인 고르기'])
+  await expect(page.getByRole('list', { name: '이번 주 하는 법' }).getByRole('listitem')).toHaveText(['월~금, 하루에 한 문제', '풀 때마다 단서 1개', '금요일에 정답 고르기'])
+  // 시안 story_v2(#1110): 수수께끼 묶음에 "후보 N명 · …"과 얼굴 + 이름 줄 네 개, 그림 위 뭉치 말풍선
+  const riddle = page.getByRole('region', { name: '이번 주 수수께끼' })
+  await expect(riddle).toContainText('후보 4명 · 단서로 한 명씩 제외해 가요')
+  await expect(riddle.getByRole('list', { name: '후보' }).getByRole('listitem')).toHaveText(['다람쥐 우체부', '고양이 빵집 주인', '부엉이 선생님', '토끼 정원사'])
+  await expect(page.getByText('나랑 같이 단서를 모아 보자!', { exact: true })).toBeVisible()
   // 이야기 화면 그림은 멈춘 그림(재생은 다시 보기로)
   await expect(page.locator('.tw-story-art .tm-player')).toHaveAttribute('data-motion', 'static')
   await expect(page.locator('.tw-story-art .tm-fx')).toHaveCount(0)

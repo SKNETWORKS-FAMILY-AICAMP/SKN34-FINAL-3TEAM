@@ -113,13 +113,19 @@ class MemoryProxyIntegrationTest : PostgresRepositoryTest() {
     private val explanationBody = "{\"query\":\"고양이\",\"attemptIds\":[\"${UUID.randomUUID()}\"]}"
 
     @Test fun `search and explanation send rebuilt bodies to learning and pass responses through without storing`() {
-        val cards = "{\"state\":\"RESULTS\",\"cards\":[{\"themeId\":\"${UUID.randomUUID()}\",\"weekStart\":\"2026-11-02\",\"score\":0.81}]}"
+        val cards = """
+            {
+                "state":"RESULTS",
+                "cards":[{"themeId":"${UUID.randomUUID()}","weekStart":"2026-11-02","score":0.81}],
+                "period":{"from":"2026-11-02","to":"2026-11-09"}
+            }
+        """.trimIndent()
         stub.respond = { LearningHttpStub.Reply(body = cards) }
-        call(search, "{\"query\":\"동물 집 만들었던 문제\"}").andExpect(status().isOk())
+        call(search, "{\"query\":\"지난주 동물 집 만들었던 문제\"}").andExpect(status().isOk())
             .andExpect(header().string("Cache-Control", "no-store")).andExpect(content().string(cards))
         val sent = stub.requests.single()
         assertEquals("POST" to "/internal/students/$child/memories/search", sent.method to sent.target)
-        assertEquals(mapOf("query" to "동물 집 만들었던 문제"), json.readValue(sent.body, Map::class.java))
+        assertEquals(mapOf("query" to "지난주 동물 집 만들었던 문제"), json.readValue(sent.body, Map::class.java))
         assertEquals(child.toString(), sent.header("X-Student-Scope")); assertEquals("STUDENT", sent.header("X-User-Role"))
 
         val attempt = UUID.randomUUID()

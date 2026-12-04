@@ -56,6 +56,11 @@ test('입력 방식별 정답 객체와 모든 문항 기준표, 풀이 최종 �
   r.elements.push({ ...r.elements[0], code: 'e2', label: '풀이' })
   assert.deepEqual(missingMissionFields(m), [])
   assert.equal(validAnswerKey(v, { finalAnswer: '30m²' }), false)
+  // #1134: 값 하나만(분수·대분수 포함). 채점이 첫 수만 읽는 여러 값·판단 글은 막고, 대분수 정답 키는 '1 1/2' 꼴 하나로
+  for (const ok of ['12', '2.5', '-3', '.5', '3/4', '17/12', '1 1/2', '14 5/12'])
+    assert.equal(validAnswerKey(v, { finalAnswer: ok }), true, ok)
+  for (const bad of ['12, 18', '3,5', '1700, 실을 수 있음', '가능', '7 나머지 1', '3과 5/6', '1,000', '3/0'])
+    assert.equal(validAnswerKey(v, { finalAnswer: bad }), false, bad)
   v.inputType = 'CHOICE'; v.choices = [{ id: 'c1', label: '하나' }, { id: 'c2', label: '둘' }]
   assert.ok(missingMissionFields(m).includes('rubric.elements'))
   r.elements = r.elements.filter((e) => e.code !== 'FINAL_ANSWER'); r.answerKey = { choiceIds: ['c2'] }

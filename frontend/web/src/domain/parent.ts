@@ -80,10 +80,27 @@ export interface MessageResult {
   evidence: Evidence[]
   recordCount: number
   source: 'LLM' | 'LLM_RETRY' | 'TEMPLATE'
+  feedbackRequested?: boolean
+  rating?: ConversationRating | null
   fallback?: AnalysisFallback | null
   notice?: AnalysisNotice | null
   verification: AnalysisVerification
 }
+export type ConversationRating = 'GOOD' | 'BAD'
+
+export function isConversationRating(value: unknown): value is ConversationRating {
+  return value === 'GOOD' || value === 'BAD'
+}
+
+/** undefined는 표시하지 않는 답변, null은 아직 평가하지 않은 답변이다. */
+export function conversationRating({
+  source, feedbackRequested, rating,
+}: { source?: unknown; feedbackRequested?: unknown; rating?: unknown }): ConversationRating | null | undefined {
+  if (feedbackRequested !== true || (source !== 'LLM' && source !== 'LLM_RETRY')) return undefined
+  if (rating == null) return null
+  return isConversationRating(rating) ? rating : undefined
+}
+
 export interface ConversationMessage extends Partial<MessageResult> {
   correctionNotice?: boolean
   messageId: string
@@ -134,6 +151,9 @@ export interface DailyProblem {
   judgment: 'CORRECT' | 'PARTIAL' | 'RETHINK' | 'HELD' | null
   followups: { question: string; answer: string | null }[]
   finalAnswer: string | null
+  /** Older saved reports may omit the final answer identity. */
+  finalAnswerId?: string | null
+  finalAnswerVersion?: number | null
   elements: { label: string; satisfied: boolean }[]
   reflection: { difficulty: string | null; text: string | null; written: boolean } | null
   quotes: { answerId: string; text: string; verified: boolean }[]
@@ -234,6 +254,15 @@ export function validPeriod(p: Period) {
     new Date(p.to).toISOString().slice(0, 10) === p.to &&
     p.from <= p.to
   )
+}
+/** 달력 날짜가 속한 월요일~일요일. 기기의 시간대·서머타임에 영향받지 않는다. */
+export function weekOf(day: string): Period | null {
+  if (!validPeriod({ from: day, to: day })) return null
+  const date = new Date(day + 'T00:00:00Z')
+  date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7)
+  const from = date.toISOString().slice(0, 10)
+  date.setUTCDate(date.getUTCDate() + 6)
+  return { from, to: date.toISOString().slice(0, 10) }
 }
 export function metricText(m: Metric) {
   if (typeof m.count !== 'number' || !Number.isFinite(m.count)) return '확인되지 않음'

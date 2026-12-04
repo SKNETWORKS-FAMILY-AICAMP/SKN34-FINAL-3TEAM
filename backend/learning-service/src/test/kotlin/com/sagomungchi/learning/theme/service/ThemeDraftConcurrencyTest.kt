@@ -119,6 +119,27 @@ class ThemeDraftConcurrencyTest {
     }
 
     @Test
+    fun `생성 중 초안이 있으면 레플리카 4곳 모두 두 번째 초안을 잡지 않고, 앞 생성이 끝나면 다음 주기에 잡음(#1169)`() {
+        val first = request(13)
+        val second = request(14)
+        val input = drafts.findById(first.id)!!.input
+        given(ai.generate(anyRequest())).willAnswer {
+            Thread.sleep(500) // 다른 레플리카가 다음 초안 점유를 시도하는 동안 ai 호출 중
+            ThemeDraftFixtures.response(ThemeDraftFixtures.output(input))
+        }
+
+        val claimed = race(4) { service.generateNext(Instant.now()) }
+
+        assertEquals(1, claimed.count { it })
+        verify(ai, times(1)).generate(anyRequest())
+        assertEquals(DraftStatus.READY, drafts.findById(first.id)!!.status)
+        assertEquals(DraftStatus.GENERATING to 0, drafts.findById(second.id)!!.let { it.status to it.attempts }) // 리스 없이 대기
+
+        assertTrue(service.generateNext(Instant.now()))
+        assertEquals(1, drafts.findById(second.id)!!.attempts)
+    }
+
+    @Test
     fun `생성이 느린 ai를 기다리는 동안 내부 API는 바로 답하고 생성 작업은 DB 연결을 잡고 있지 않음`() {
         val draft = request(12)
         val input = drafts.findById(draft.id)!!.input
@@ -126,7 +147,7 @@ class ThemeDraftConcurrencyTest {
         val release = CountDownLatch(1)
         given(ai.generate(anyRequest())).willAnswer {
             calling.countDown()
-            release.await(30, TimeUnit.SECONDS) // 실제로는 최대 16분
+            release.await(30, TimeUnit.SECONDS) // 실제로는 최대 27분
             ThemeDraftFixtures.response(ThemeDraftFixtures.output(input))
         }
         val worker = Executors.newSingleThreadExecutor()

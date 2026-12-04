@@ -9,13 +9,9 @@ valid_theme: 월 RULE(물기 젖음: 창고·정자) → 화 STORY(사건 단서
 import copy
 from typing import Any
 
-import pytest
-
 from app.theme_draft import checks, prompts
 from app.theme_draft.nodes.plan import code_adjust
-from tests.theme_draft import fixtures
-from tests.theme_draft.fixtures import day_with, feature, generated_theme, valid_theme
-from tests.theme_draft.test_graph import fixes, gen_llm, review_llm, run
+from tests.theme_draft.fixtures import day_with, feature, valid_theme
 
 
 def hint(theme: dict[str, Any], day: str, feat: str, allowed: list[str], clue: str) -> dict:
@@ -172,59 +168,16 @@ def test_code_adjust_asks_only_that_clue_rewritten() -> None:
     assert "허용 값 ['모래', '흙']" in targets["TUE.clue"][0]
 
 
-def test_graph_fixes_empty_hint_without_regenerating_plan(monkeypatch: pytest.MonkeyPatch) -> None:
-    """코드가 조건을 고치고 그날 단서만 고쳐 써서 통과(줄거리 다시 생성 없음)."""
-    monkeypatch.setitem(fixtures.MATERIAL, "TUE", TUE_TESTIMONY)
-    gen = gen_llm(
-        theme=lambda n, d: generated_theme(_empty_tue(valid_theme())),
-        fix=lambda n, d: fixes(("TUE.clue", "보리 발에 묻은 건 시멘트가 아니었대.")),
-    )
-    response = run(gen, review_llm())
-    assert response.failure is None
-    assert gen.count("GeneratedTheme") == 1 and gen.count("GeneratedFixes") == 1
-    assert "HINT_FIX TUE" in gen.users("GeneratedFixes")[0]
-    assert (
-        response.theme is not None
-        and response.theme.days[1].clue == "보리 발에 묻은 건 시멘트가 아니었대."
-    )
-
-
-def test_graph_turns_unfixable_empty_hint_into_story_without_regenerating_plan(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """월요일 힌트(빠진 후보가 아직 없음)만 비고 정답 논리는 맞는 줄거리: 좁히거나 다른 특징으로 못
-    바꾸는 힌트를 코드가 사건 단서로 바꾸고 그날 단서만 고쳐 씀(#782 테마 짜임, 사용자 결정
-    2026-11-19. 전에는 CLUE_EMPTY 사유를 넣어 줄거리를 다시 만듦)."""
-    monkeypatch.setitem(fixtures.MATERIAL, "TUE", TUE_TESTIMONY)
-    broken = hint(
-        valid_theme(), "MON", "물기", ["젖음", "마름"], "보리 발자국은 젖거나 마른 자리에 있었어."
-    )
-    broken = day_with(
-        broken,
-        "TUE",
-        clue="보리 털이 비에 젖어 반짝였대.",
-        condition={"kind": "RULE", "feature": "물기", "allowed": ["젖음"]},
-    )
-    assert codes(checks.check_theme(broken, 3)) == ["CLUE_EMPTY"]
-    story = "내가 본 보리 발자국이 길모퉁이 쪽으로 이어져 있었어."  # 부탁 날 흔적(CLUE_SOURCE)
-    gen = gen_llm(
-        theme=lambda n, d: generated_theme(broken),
-        fix=lambda n, d: fixes(("MON.clue", story)),
-    )
-    response = run(gen, review_llm())
-    assert response.failure is None
-    assert gen.count("GeneratedTheme") == 1 and gen.count("GeneratedFixes") == 1
-    user = gen.users("GeneratedFixes")[0]
-    assert "path: MON.clue" in user and "HINT_FIX MON" in user and "사건 단서로 바꿈" in user
-    assert "사건 단서다" in user  # 사건 단서 고쳐 쓰기 규칙(fix_rules)
-    assert response.theme is not None
-    mon = response.theme.days[0]
-    assert (mon.clue, mon.rules_out, mon.clue_feature) == (story, [], None)
+# #971 설계 v2(2026-11-25): 그래프에서 빈 HINT를 코드가 고치던 두 시험(빈 힌트 좁히기·사건 단서로
+# 바꾸기)은 뺐다 — 이제 HINT 뼈대는 요일 글을 쓰기 전에 FRAME_HINT로 뼈대부터 다시
+# (test_design_971_free.test_hint_frame_is_redone_and_flagged_if_it_stays).
+# repair_hints 단위 시험은 둠
 
 
 def test_plan_prompt_forbids_empty_hint_and_clue_time() -> None:
+    # #971 설계 v2: HINT 안 씀(FRAME_HINT), 아무것도 알려 주지 않는 단서 금지는 그대로
     assert (
-        "CLUE_EMPTY" in prompts.PLAN_SYSTEM
+        "FRAME_HINT" in prompts.PLAN_SYSTEM
         and "아무것도 알려 주지 않는 단서" in prompts.PLAN_SYSTEM
     )
     assert "clue에는 시각을 쓰지 않는다" in prompts.PLAN_SYSTEM
@@ -235,7 +188,7 @@ def test_mission_hook_is_helper_line_by_way() -> None:
     """#782 미션 방식(사용자 결정 2026-11-20): 수사 연결 문장은 그날 돕는 사람의 부탁·증거를 같이
     보자는 말(전에는 늘 증거의 한 부분)."""
     plan = prompts.PLAN_SYSTEM
-    assert "helper가 하는 부탁·증거를 같이 보자는 말 한 줄" in plan
+    assert "missionHook" not in plan.split("하루 짜기")[1]  # #971 새 흐름: 할 일 칸 없음
     assert "찾은 증거에서 그날 단서 특징 값이 아닌 한 부분" not in plan
     assert (
         "형식은 '<찾은 증거>를 풀려면" not in plan
@@ -245,26 +198,29 @@ def test_mission_hook_is_helper_line_by_way() -> None:
     # #782 테마 짜임: 수사 연결 문장은 대화 재료라 정해진 말 꼴('같이 <활동>해 볼래?')을 두지 않음
     assert "그날 활동을 함께 말함" in rules and "같이 <활동>해 볼래?" not in rules
     assert "증거를 같이 읽고 따져 보자는 말" in rules  # 예전 저장본·수사 날
-    ask = day_with(valid_theme(), "THU", missionWay=checks.ASK)
+    ask = day_with(valid_theme(), "THU", missionWay=checks.FOLLOW)
     ask_rules = " ".join(prompts.fix_rules(ask, "THU.missionHook"))
-    assert "돕는 사람의 부탁 한 줄" in ask_rules and "무엇을 알려 줄지는 말하지" in ask_rules
+    assert "지문 글을 같이 읽어 보자는 말 한 줄" in ask_rules and "보답 약속" in ask_rules
     assert "풀려면 그날 배울 것이 필요하다" not in rules
     hook = prompts.hook_fix_user(valid_theme(), {"THU": ("문제", [])})
     assert "사실대로" in hook and "풀려면 오늘 문제의 활동이 필요하다" not in hook
 
 
 def test_mission_material_follows_way_and_story_link_checks_it() -> None:
-    """수사 날(예전 저장본 포함)은 돕는 사람이 가진 증거가 주 자료, 부탁 날은 그 사람의
-    일(사건 증거가 아니어도 됨)."""
+    """수사 날(예전 저장본 포함)은 돕는 사람이 가진 증거가 주 자료, 이어 가기 날은 그 주 사건
+    이야기 지문(#971 — 부탁 날 '돕는 사람의 일'은 사건과 무관했음)."""
     extra = prompts.mission_extra(valid_theme(), "TUE", 3, [])
     assert "오늘 미션 방식: 수사. 문제의 주 자료는 오늘 돕는 사람이 가진 증거" in extra
-    ask = prompts.mission_extra(day_with(valid_theme(), "TUE", missionWay=checks.ASK), "TUE", 3, [])
-    assert "오늘 미션 방식: 부탁. 문제는 오늘 돕는 사람(빵집 아저씨)의 일로 쓴다" in ask
-    assert "사건 증거인 척 지어내지 않는다" in ask and "오늘 찾은 증거" not in ask
+    ask = prompts.mission_extra(
+        day_with(valid_theme(), "TUE", missionWay=checks.FOLLOW), "TUE", 3, []
+    )
+    assert "오늘 미션 방식: 이어 가기. 문제의 주 자료는 '오늘 문제의 지문'(그 주 사건" in ask
+    assert "다른 사람의 일을 대신 해 주는 숙제로 만들지 않고" in ask and "오늘 찾은 증거" not in ask
     review = prompts.MISSION_REVIEW_SYSTEM
     assert "STORY_LINK: story가 주어지면 missionWay대로 본다" in review
     assert "증거가 아닌 장면의 물건·상황만 다루면 WARN" in review
-    assert "그 사람의 일이 사건 증거가 아니어도 됨" in review
+    assert "그 사람의 일이 사건 증거가 아니어도 됨" not in review
+    assert "다른 사람의 일을 대신 해 주는 숙제면 FAIL" in review
 
 
 def test_spot_line_points_to_what_to_look_at() -> None:
@@ -297,14 +253,13 @@ def test_material_is_internal_and_goes_to_mission_and_reviews() -> None:
     assert f"오늘 문제의 지문(줄거리가 정한 그날 일의 자료): {material}" in extra
     assert "그 글을 question 안에 그대로 넣고" in extra
     assert prompts.story_brief(theme, "FRI")["missionMaterial"] == material
-    assert (
-        "missionMaterial" in prompts.PLAN_SYSTEM
-        and "그때 찾는 대상·사건에 관한" in prompts.PLAN_SYSTEM
-    )
+    assert "missionMaterial" in prompts.PLAN_SYSTEM and "- question:" in prompts.PLAN_SYSTEM
     rules = " ".join(prompts.fix_rules(theme, "FRI.missionMaterial"))
     assert "['흙']" in rules and "그때 찾는 대상·사건에 관한 내용으로" in rules
-    ask = day_with(theme, "FRI", missionWay=checks.ASK)
-    assert "사건 증거인 척 지어내지 않" in " ".join(prompts.fix_rules(ask, "FRI.missionMaterial"))
+    ask = day_with(theme, "FRI", missionWay=checks.FOLLOW)
+    assert "그때 그 자리에 있던 사람이 남긴 글" in " ".join(
+        prompts.fix_rules(ask, "FRI.missionMaterial")
+    )
 
 
 def test_old_theme_without_material_still_makes_mission() -> None:
@@ -319,9 +274,9 @@ def test_old_theme_without_material_still_makes_mission() -> None:
 
 def test_hook_names_the_part_but_not_the_answer() -> None:
     """수사 연결 문장이 고르기 문제의 답 자료를 미리 말해 글 검토 ANSWER_HINT(실측 auto5b)."""
-    assert "그 안에서 학생이 고르거나 답할 것(계산 결과, 중심 생각, 고를 자료)은 말하지 않는다" in (
-        prompts.PLAN_SYSTEM
-    )
+    # #971 새 흐름: 할 일 칸이 없고 문제 초안·대화에 답을 쓰지 않음
+    assert "그날 단서 문장 그대로·결론·정답은 쓰지" in prompts.PLAN_SYSTEM
+    assert "문제의 답은 말하지 않는다" in prompts.PLAN_SYSTEM
 
 
 # ---------------------------------------------------------------- 미션이 지문을 그대로 쓰는지(코드
@@ -371,11 +326,11 @@ def test_material_rules_from_final_failures() -> None:
     """확정 코드 40건 실패 원인: 수학 지문 조건 부족·모순, 지문이 수사 뒤 회고, 문학 성취기준인데
     목격담."""
     plan = prompts.PLAN_SYSTEM
-    assert "필요한 조건(개수·모양·방향·배치·단위)을 빠짐없이" in plan
-    assert "수사를 마친 뒤의 회고·나중에 알게 된 일" in plan
-    assert "특정한 글 종류(문학 작품·시·이야기·안내문·광고·면담 기록 등)" in plan
-    # #782 미션 방식: 부탁 날 지문은 돕는 사람의 일 자료라 사건 글이 아니어도 됨
-    assert "수사 날은 helper가 가진 증거의 내용이다" in plan
+    # #971 새 흐름(하루 짜기)의 증거 글 규칙
+    assert "필요한 조건(개수·단위·배치)을 빠짐없이" in plan
+    assert "시·이야기·안내문·광고 같은 글 종류" in plan
+    # #971 새 흐름: 증거 글은 사건 속 사람이 쓰거나 말한 것(미션 방식별 지문 규칙은 뺌)
+    assert "사건 속 사람이 쓰거나 말한 것" in plan and "수사 날은 helper가" not in plan
     rules = " ".join(prompts.fix_rules(valid_theme(), "MON.missionMaterial"))
     assert "수사를 마친 뒤의 회고 금지" in rules
 
@@ -466,5 +421,5 @@ def test_rewritten_hook_with_act_name_is_dropped() -> None:
 def test_prompts_ask_thinking_part_not_activity_name() -> None:
     assert "그 이름으로 시키지 않는다" in prompts.TEXT_ONLY
     assert "끊어 읽을 곳·띄어 읽기 표시로" not in prompts.TEXT_ONLY  # 11-11 괄호를 바꿈
-    assert prompts.HOOK_ACT_RULE in prompts.PLAN_SYSTEM
+    assert "글로 할 수 없는 활동(그리기·만들기·재기·발표)은 시키지 않는다" in prompts.PLAN_SYSTEM
     assert prompts.HOOK_ACT_RULE in prompts.fix_rules(valid_theme(), "MON.missionHook")

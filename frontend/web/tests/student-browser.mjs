@@ -120,6 +120,7 @@ try {
     await p.getByLabel('내 생각과 이유').fill('새로고침 후에도 유지할 초안입니다.')
     await saved(p)
     await p.getByRole('button', { name: '생각 메모 · 나만 보기', exact: true }).click()
+    await p.getByRole('tab', { name: '글', exact: true }).click() // #1110 help: 빈 메모는 그림 탭부터 열린다
     await p.getByTestId('private-memo').fill('나만 보는 메모')
     await saved(p)
     await p.getByRole('button', { name: '공책으로', exact: true }).click()
@@ -172,6 +173,7 @@ try {
     await p.getByLabel(field, { exact: true }).fill('기존에 쓴 답')
     await saved(p)
     await p.getByRole('button', { name: '생각 메모 · 나만 보기', exact: true }).click()
+    await p.getByRole('tab', { name: '글', exact: true }).click() // #1110 help: 빈 메모는 그림 탭부터 열린다
     assert.equal(await p.getByRole('button', { name: '메모를 답에 옮기기' }).isDisabled(), true)
     await p.getByTestId('private-memo').fill('이 부분을 덧붙입니다.')
     await saved(p)
@@ -188,6 +190,7 @@ try {
     await student(p)
     await open(p, '같은 수를 다르게 세기')
     await p.getByRole('button', { name: '생각 메모 · 나만 보기', exact: true }).click()
+    await p.getByRole('tab', { name: '글', exact: true }).click() // #1110 help: 빈 메모는 그림 탭부터 열린다
     await p.getByTestId('private-memo').fill('긴 메모입니다.'.repeat(20))
     await saved(p)
     await p.getByLabel('옮길 답변 칸').selectOption('finalAnswer')
@@ -199,6 +202,7 @@ try {
     await p.getByRole('button', { name: '공책으로', exact: true }).click()
     await open(p, '같은 날 심었는데')
     await p.getByRole('button', { name: '생각 메모 · 나만 보기', exact: true }).click()
+    await p.getByRole('tab', { name: '글', exact: true }).click() // #1110 help: 빈 메모는 그림 탭부터 열린다
     await p.getByText('이 문제는 답 칸에서 직접 골라 주세요.', { exact: false }).waitFor()
     assert.equal(await p.getByRole('button', { name: '메모를 답에 옮기기' }).count(), 0)
   })
@@ -207,6 +211,7 @@ try {
     await open(p, '도서관에 만화책을 더 둘까요?')
     await p.getByLabel('내 생각과 이유').fill('그림과 글을 함께 읽으면 내용을 이해하기 쉬워요.')
     await p.getByRole('button', { name: '생각 메모 · 나만 보기', exact: true }).click()
+    await p.getByRole('tab', { name: '글', exact: true }).click() // #1110 help: 빈 메모는 그림 탭부터 열린다
     await p.getByTestId('private-memo').fill('아직 제출하지 않은 별도 생각')
     await saved(p)
     await p.getByRole('button', { name: '생각 메모 · 나만 보기', exact: true }).click()
@@ -329,7 +334,7 @@ try {
       if (scenario === 'held')
         await p.getByText('답을 잘 받았어요.', { exact: true }).waitFor()
       if (scenario === 'correct') {
-        await p.getByText(/^(정답을 확인했어요\.|정답이야!)$/).waitFor()
+        await p.getByText(/^(필요한 생각을 다 담았어요\.|정답이야!)$/).waitFor()
         // 판정 신고 대상은 답변 ID가 아니라 판정 ID (#146)
         const report = await p.getByRole('link', { name: '결과가 이상해요' }).getAttribute('href')
         assert.ok(report.includes('targetType=JUDGMENT') && report.includes('-judgment'), report)

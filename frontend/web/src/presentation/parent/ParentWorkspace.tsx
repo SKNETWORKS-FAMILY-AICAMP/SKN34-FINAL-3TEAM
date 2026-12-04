@@ -9,7 +9,7 @@ import { displayPeriods } from '../../data/classroom/useClassroom.ts'
 import type { Child, Period } from '../../domain/classroom.ts'
 import { gradeLabel } from '../../domain/grade.ts'
 import type { Scope } from '../../domain/parent.ts'
-import { validPeriod } from '../../domain/parent.ts'
+import { validPeriod, weekOf } from '../../domain/parent.ts'
 import { Workspace, QueryFeedback } from '../common/Workspace.tsx'
 import { ParentInsights } from './ParentInsights.tsx'
 import { DateFilter } from './ActivityExplorer.tsx'
@@ -19,7 +19,7 @@ import { ParentDashboard } from './ParentDashboard.tsx'
 import { ParentSettings } from './ParentSettings.tsx'
 import { ParentPayments } from './ParentPayments.tsx'
 import { parentNavigation } from './parentNavigation.tsx'
-import { ParentGuideGate } from './ParentGuide.tsx'
+import { ParentSpotlightTour } from './ParentSpotlightTour.tsx'
 import { guardianConsentLink } from './consentLinks.ts'
 
 const ServiceContent = lazy(() => import('../service/ServiceCenter.tsx').then(m => ({ default: m.ServiceContent })))
@@ -29,14 +29,21 @@ const parentPaths = new Set(['journal', 'analysis', 'chat', 'report', 'settings'
 
 export function ParentWorkspace() {
   const [params, setParams] = useSearchParams(), location = useLocation()
+  const [tourEntry, setTourEntry] = useState<HTMLDivElement | null>(null)
   const periodFilter = useRef<HTMLDetailsElement>(null)
   const { session, setSelected } = useSession()
   const consentReady = session?.nextAction !== 'CONSENT_REQUIRED'
   const children = useParentQuery(['children'], signal => parentApi.children(signal), consentReady)
   const childId = params.get('childId') ?? ''
-  const scope: Scope = { childId, from: params.get('from') ?? displayPeriods.recentPeriod.from, to: params.get('to') ?? displayPeriods.recentPeriod.to }
-  const child = consentReady ? children.data?.items.find(c => c.id === childId) : undefined
   const page = location.pathname.split('/')[2] ?? 'journal'
+  const weeklyChat = (page === 'report' && params.get('view') === 'chat' || ['analysis', 'chat'].includes(page)) && !params.get('askReportId')
+  const defaultPeriod = weeklyChat ? displayPeriods.thisWeek : displayPeriods.recentPeriod
+  const requested = { from: params.get('from') ?? defaultPeriod.from, to: params.get('to') ?? defaultPeriod.to }
+  const week = weeklyChat ? weekOf(requested.from) : null
+  const scope: Scope = { childId, ...(week ?? requested) }
+  const child = consentReady ? children.data?.items.find(c => c.id === childId) : undefined
+  const tourReady = session?.role === 'PARENT' && (session.nextAction ?? 'READY') === 'READY'
+    && children.isSuccess && !!child && !child.guardianConsentRequired
   const hasPeriod = ['journal', 'analysis', 'report'].includes(page)
   function select(c: Child, p: Period = scope) {
     const next = new URLSearchParams(params)
@@ -44,15 +51,16 @@ export function ParentWorkspace() {
     setParams(next); setSelected(c.id); localStorage.setItem('sagomungchi:last-child', c.id)
   }
   useEffect(() => {
-    if (!consentReady || !children.data || params.get('childId')) return
-    const last = localStorage.getItem('sagomungchi:last-child')
-    const c = children.data.items.find(c => c.id === last) ?? children.data.items[0]
-    if (c) {
-      const next = new URLSearchParams(params)
-      next.set('childId', c.id); next.set('from', scope.from); next.set('to', scope.to)
-      setParams(next, { replace: true })
+    if (!consentReady) return
+    const next = new URLSearchParams(params)
+    if (!params.get('childId') && children.data) {
+      const last = localStorage.getItem('sagomungchi:last-child')
+      const c = children.data.items.find(c => c.id === last) ?? children.data.items[0]
+      if (c) { next.set('childId', c.id); next.set('from', scope.from); next.set('to', scope.to) }
     }
-  }, [consentReady, children.data, params, setParams, scope.from, scope.to])
+    if (weeklyChat && validPeriod({ from: scope.from, to: scope.to })) { next.set('from', scope.from); next.set('to', scope.to) }
+    if (next.toString() !== params.toString()) setParams(next, { replace: true })
+  }, [consentReady, children.data, params, setParams, scope.from, scope.to, weeklyChat])
   // 리포트·기록에 물어보기는 사이드바 한 칸(/parent/report)이고, 화면 안 '리포트 | 기록에 물어보기' 전환은 view=chat으로 구분한다.
   if (page === 'analysis' || page === 'chat') {
     const next = new URLSearchParams(params); next.set('view', 'chat')
@@ -64,15 +72,15 @@ export function ParentWorkspace() {
     </section></Workspace>
   }
   const insightsMode = params.get('view') === 'chat' ? 'chat' : 'report'
-  return <Workspace title="학부모 공간" nav={parentNavigation} variant="parent" fullScreen={page === 'report' && insightsMode === 'chat'} actions={consentReady && <ChildPicker items={children.data?.items ?? []} selectedId={child?.id} loading={children.isPending} failed={!!children.error} disabled={page === 'billing' && params.get('checkout') === '1'} onSelect={c => select(c)} />}>
+  return <><Workspace title="학부모 공간" nav={parentNavigation} variant="parent" fullScreen={page === 'report' && insightsMode === 'chat'} actions={consentReady && <ChildPicker items={children.data?.items ?? []} selectedId={child?.id} loading={children.isPending} failed={!!children.error} disabled={page === 'billing' && params.get('checkout') === '1'} onSelect={c => select(c)} />}>
     {consentReady && <QueryFeedback query={children} />}
-    {/* 첫 사용 안내(#1037): 동의·자녀 등록(READY)을 마친 뒤 학습 현황에서만 */}
-    {page === 'journal' && !child?.guardianConsentRequired && (session?.nextAction ?? 'READY') === 'READY' && <ParentGuideGate />}
+    {/* 동의·자녀 등록과 선택한 자녀의 조회가 끝난 뒤 안내를 제공한다. */}
+    {tourReady && <div ref={setTourEntry} className="parent-tour-entry-slot" />}
     {child?.guardianConsentRequired && <section className="ws-card guardian-consent-notice" aria-label="법정대리인 재동의 안내">
       <p role="alert"><strong>{child.nickname}의 법정대리인 동의를 확인해 주세요.</strong> 현재 동의서에 동의하면 자녀의 학습과 기록 조회를 다시 이용할 수 있어요.</p>
       <Link className="cj-primary" to={guardianConsentLink(location.search)}>법정대리인 재동의하기</Link>
     </section>}
-    {hasPeriod && child && !child.guardianConsentRequired && (page !== 'report' || !validPeriod(scope)) && <details ref={periodFilter} className="parent-scope"><summary>조회 기간 · {scope.from} ~ {scope.to}</summary><PeriodFilter key={`${scope.from}:${scope.to}`} period={scope} onApply={({ from, to }) => {
+    {hasPeriod && child && !child.guardianConsentRequired && (page !== 'report' || !validPeriod(scope)) && <details ref={periodFilter} className="parent-scope"><summary data-parent-tour="dashboard-period">조회 기간 · {scope.from} ~ {scope.to}</summary><PeriodFilter key={`${scope.from}:${scope.to}`} period={scope} onApply={({ from, to }) => {
       const next = new URLSearchParams(params); next.set('from', from); next.set('to', to); setParams(next)
     }} /></details>}
     {hasPeriod && child && !child.guardianConsentRequired && !validPeriod(scope) && <p role="alert">조회 기간이 올바르지 않습니다. 시작일과 종료일을 다시 선택해 주세요.</p>}
@@ -96,7 +104,7 @@ export function ParentWorkspace() {
             }
           }} />}
       </div> : null}
-  </Workspace>
+  </Workspace>{tourReady && <ParentSpotlightTour entryTarget={tourEntry} />}</>
 }
 function ChatPeriodPicker({ period, onApply }: { period: Period; onApply: (period: Period) => void }) {
   const [open, setOpen] = useState(false)

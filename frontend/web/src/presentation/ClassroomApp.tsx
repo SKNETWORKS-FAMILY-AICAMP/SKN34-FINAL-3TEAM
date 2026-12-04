@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { EntitlementName } from './parent/EntitlementSummary.tsx'
@@ -43,6 +43,7 @@ import type { Child, DemoScenario, Period, PublicAttempt } from '../domain/class
 import { ActivityPaper, Brand, ErrorNotice, Modal } from './shared/ClassroomParts.tsx'
 import { ApiError } from '../data/apiClient.ts'
 import { MissionGuide } from './student/world/MissionGuide.tsx'
+import { useBigScreenZoom } from './student/world/bigScreen.ts'
 import { ThemeClues } from './student/world/ThemeClues.tsx'
 import { AnswerPick } from './student/world/AnswerPick.tsx'
 import { ThemeStory } from './student/world/ThemeStory.tsx'
@@ -76,6 +77,9 @@ export function ClassroomApp() {
     navigate = useNavigate(),
     location = useLocation()
   useMockInvalidation()
+  // 학생 화면은 1440×900보다 큰 창에서 틀 전체를 비율대로 키운다(#1195, 27인치 모니터)
+  const appRef = useRef<HTMLDivElement>(null)
+  useBigScreenZoom(appRef, session?.role === 'STUDENT')
   const page = (location.pathname.split('/')[2] ?? 'journal') as Page
   const work = location.pathname.startsWith('/student/attempts/')
     ? location.pathname.split('/')[3]
@@ -102,6 +106,14 @@ export function ClassroomApp() {
   // 그 주 처음 '오늘 문제 풀기'를 누르면 시작 이야기를 먼저 보고 그 문제로 이어간다(user-flow 사용자 결정 2026-11-13·14)
   const [introThen, setIntroThen] = useState<{ missionId: string; context: AttemptContext } | null>(null)
   const [instructions, setInstructions] = useState<{ id: string; context?: AttemptContext } | null>(null)
+  // 미션 안내는 주소 없이 여는 화면이라, 연 뒤 기록 항목이 바뀌면(뒤로·앞으로 가기, 다른 화면 이동) 닫는다(#1179 DEF-10).
+  // 연 순간이 아니라 열린 뒤 처음 그린 기록 항목을 기준으로 삼아, 이동과 함께 여는 경우(시작 이야기 → 문제)도 닫히지 않는다
+  const instructionsAt = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    if (!instructions) instructionsAt.current = null
+    else if (instructionsAt.current == null) instructionsAt.current = location.key
+    else if (instructionsAt.current !== location.key) setInstructions(null)
+  }, [instructions, location.key])
   const [email, setEmail] = useState(isDemo ? 'parent@example.test' : ''),
     [password, setPassword] = useState(isDemo ? 'demo-only' : '')
   const [subject, setSubject] = useState('all'),
@@ -255,7 +267,7 @@ export function ClassroomApp() {
         {isDemo && session?.role === 'STUDENT' && <MockThemeState />}
         <small>화면 동작 확인용 개발 시연</small>
       </div>}
-      <div className={session?.role === 'STUDENT' ? 'cj-app cj-app-student' : 'cj-app'}>
+      <div ref={appRef} className={session?.role === 'STUDENT' ? 'cj-app cj-app-student' : 'cj-app'}>
         {expired && session && (
           <Modal title="다시 로그인해 주세요." onClose={() => {}}>
             <p>
@@ -447,7 +459,7 @@ export function ClassroomApp() {
               <ThemeReview child={child} onJournal={() => setPage('journal')} onEnding={() => setPage('theme/ending')}
                 onHome={() => setPage('home')} onStartTheme={openTheme} />
             ) : studentPage === 'theme' ? (
-              <ThemeClues child={child} onHome={() => setPage('home')} onPick={() => setPage('theme/pick')} />
+              <ThemeClues child={child} onHome={() => setPage('home')} onPick={() => setPage('theme/pick')} onAttempt={setWork} />
             ) : studentPage === 'help' || studentPage === 'support' || studentPage === 'notices' || studentPage === 'notifications' ? (
               // 학생 도움말·문의·공지·알림도 학생 틀 안에서(#648)
               <StudentHelp page={studentPage === 'support' && location.pathname.split('/')[3] === 'results' ? 'results' : studentPage} />
@@ -506,7 +518,7 @@ export function ClassroomApp() {
                 onOpen={(e) => navigate(`/student/album/${encodeURIComponent(e.themeId)}/${encodeURIComponent(e.weekStart)}`)}
               />
             ) : studentPage === 'activities' ? (
-              <ThinkingActivitiesPage key={child.id} child={child} />
+              <ThinkingActivitiesPage key={child.id} child={child} onMissions={() => setPage('missions')} />
             ) : studentPage === 'home' ? (
               <StudentHome
                 child={child}

@@ -708,7 +708,7 @@ sequenceDiagram
   W->>C: GET /students/me/weekly-theme
   C->>CDB: KST 일요일이면 상품 기능 확인 (features.sundayTheme, 값 없으면 구독 중이면 허용)
   C->>L: GET /internal/students/{id}/weekly-theme?grade&date&sundayTheme (KST)
-  L->>L: 그 학년의 그 주 게시 테마, 없으면 최근 게시 테마 재사용. 요일 상태(누적 공개)·당일 풀이·개근·주간 완주·엔딩 계산
+  L->>L: 그 주에 다른 학년 테마로 시작한 테마 시도가 있으면 그 테마(학년 변경 #1178), 아니면 그 학년의 그 주 게시 테마, 없으면 최근 게시 테마 재사용. 요일 상태(누적 공개)·당일 풀이·개근·주간 완주·엔딩 계산
   L-->>C: 테마·요일 상태(days[].completedOnDay)·completed(개근)·finished(주간 완주)·ending·되돌아보기 목록·공개된 단서와 그날 특징 값(#647)·이야기 열람 여부·이미지/영상 URL(presigned)
   rect rgba(128,128,128,0.12)
     Note over C,CDB: 보충 적립 — 원장 사건 키 UK로 이미 있으면 건너뜀
@@ -721,7 +721,7 @@ sequenceDiagram
   W->>C: POST /missions/{missionId}/attempts {context: THEME_DAY}
   Note over C: 무료도 THEME_DAY는 하루 한도 집계 없음 (EXTRA는 무료 403 PREMIUM_REQUIRED)
   C->>L: POST /internal/missions/{id}/attempts?grade&demo&sundayTheme {context}
-  L->>L: 진행 중 시도면 그대로 반환, 아니면 미션 공개·범위 → 테마 학년(grade, 중학생 G6)·KST 오늘로 그 주 테마 확인
+  L->>L: 진행 중 시도면 그대로 반환, 아니면 KST 오늘로 그 주 학생 테마 확인(그 주에 다른 학년 테마로 시작한 테마 시도가 있으면 그 테마, 아니면 테마 학년 grade·중학생 G6의 게시본, #1178) → 미션 공개·범위는 그 테마 학년으로 확인, 시도 학년도 그 테마 학년
   alt 신규 시도인데 공개 전(LOCKED) 문제이거나 일요일(허용 값 없음)이거나 이번 주 이미 마무리한 문제
     L-->>C: 409 THEME_DAY_CLOSED (마무리한 문제 거부 #506·#484)
     C-->>W: 409
@@ -1862,12 +1862,12 @@ sequenceDiagram
     C->>L: POST /internal/admin/theme-drafts (요청 감사)
     L->>LDB: 학년·주·성취기준·입력 방식 확인, 비운 유형은 자동 규칙·비운 주제는 주제 씨앗으로 채움 → theme_draft GENERATING (ADMIN)
     L-->>AW: 202 ThemeDraft {draftId, status} (core 경유, 결과 감사)
-  else 주간 자동 (기준안 수요일 03:00 KST)
-    L->>LDB: 다음 주 G3·G4·G5·G6 theme_draft GENERATING (AUTO, 학년마다 겹치지 않는 주제 씨앗) ON CONFLICT DO NOTHING (그 학년·주 게시 테마가 있으면 건너뜀)
+  else 주간 자동 (#1169 학년별: G3 월 02:00·G4 월 04:00·G5 수 02:00·G6 수 04:00 KST)
+    L->>LDB: 실행일 다음 주 그 학년 theme_draft GENERATING (AUTO, 같은 주 다른 학년과 겹치지 않는 주제 씨앗) ON CONFLICT DO NOTHING (그 학년·주 게시 테마가 있으면 건너뜀)
   end
 
   loop ThemeDraftScheduler 주기 (기준안 10초)
-    L->>LDB: GENERATING·리스 없음/만료 초안 하나 조건부 UPDATE로 점유 (lease 기준안 18분)
+    L->>LDB: GENERATING·리스 없음/만료 초안 하나 조건부 UPDATE로 점유 (lease 기준안 18분). 리스가 유효한 다른 GENERATING 초안이 있으면 점유 안 함(#1169, 레플리카 전체 1건)
     L->>A: POST /internal/theme-drafts {gradeMin=gradeMax, weekStart, topic, missions[유형별 성취기준·요소 code·입력 방식], previousFailures}
     A->>A: 그래프 1회 (실패한 부분만 다시 생성, ai 마감 기준안 15분)
     A->>S3: 장면 7개 그림·영상 저장 (theme-drafts/{실행 ID}/{장면})

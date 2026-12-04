@@ -76,7 +76,7 @@
     },
     {
       "name": "DICT_KOREAN_API",
-      "value": "https://stdict.korean.go.kr/api/search.do"
+      "value": "https://kdict.korean.go.kr/standard/api/search.do"
     },
     {
       "name": "DICT_KOREAN_API_KEY",
@@ -148,7 +148,7 @@
     },
     {
       "name": "ASSET_S3_BUCKET",
-      "value": "sagomungchi-demo-347161580747-missions"
+      "value": "sagomungchi-demo-453569741021-missions"
     },
     {
       "name": "S3_REGION",
@@ -207,7 +207,12 @@
     "enabled": true,
     "minReplicas": 1,
     "maxReplicas": 3,
-    "cpuUtilization": 70
+    "cpuUtilization": 70,
+    "behavior": {
+      "scaleDown": {
+        "stabilizationWindowSeconds": 1200
+      }
+    }
   },
   "image": {
     "pullPolicy": "IfNotPresent"
@@ -311,12 +316,12 @@
   "replicaCount": 1,
   "resources": {
     "limits": {
-      "cpu": "500m",
-      "memory": "1Gi"
+      "cpu": "1000m",
+      "memory": "2Gi"
     },
     "requests": {
       "cpu": "100m",
-      "memory": "256Mi"
+      "memory": "1Gi"
     }
   },
   "service": {

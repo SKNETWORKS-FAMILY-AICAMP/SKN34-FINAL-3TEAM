@@ -7,7 +7,7 @@ async function login(page: Page, email = 'admin@example.test') {
   await page.getByLabel('로그인 ID', { exact: true }).fill(email)
   await page.getByRole('button', { name: '로그인', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/home/)
-  await expect(page.getByRole('heading', { name: '운영 요약', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '운영 홈', exact: true })).toBeVisible()
 }
 async function openMenu(page: Page) {
   const button = page.getByRole('button', { name: '메뉴', exact: true })
@@ -30,7 +30,7 @@ test('메뉴 검색은 승인된 메뉴만 찾고 이동 후 모바일 메뉴를
   await expect(nav.getByRole('link')).toHaveCount(1)
   await nav.getByRole('link', { name: '모델·프롬프트', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/models/)
-  await expect(page.getByRole('heading', { name: '모델·프롬프트 버전', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '모델·프롬프트', exact: true })).toBeVisible()
   const button = page.getByRole('button', { name: '메뉴', exact: true })
   if (await button.isVisible()) {
     await expect(button).toHaveAttribute('aria-expanded', 'false')
@@ -149,7 +149,7 @@ test('감사 이력 검색과 결과 필터를 초기화하면 원래 목록이 
   await search.fill('MODEL_ACTIVATE')
   await expect(table.locator('tbody tr')).toHaveCount(1)
   await modelRow.getByText('모델 버전 조치 상세', { exact: true }).click()
-  await expect(modelRow.getByText('초등 3학년 · 서술형 판정', { exact: true })).toBeVisible()
+  await expect(modelRow.getByText('초3 · 서술형 판정', { exact: true })).toBeVisible()
   await search.clear()
   await expect(table.getByText('작업 재처리', { exact: true })).toBeVisible()
   await expect(table.getByText('미션 게시', { exact: true })).toBeVisible()
@@ -264,4 +264,47 @@ test('관리자 메뉴의 정보 영역은 화면 폭 안에 유지된다 @respo
     await page.screenshot({ path: testInfo.outputPath(`${path}.png`), fullPage: true })
   }
   expect(errors).toEqual([])
+})
+
+async function sidebarLook(page: Page) {
+  await openMenu(page)
+  const sidebar = page.locator('#admin-navigation')
+  await expect(sidebar).toBeVisible()
+  const look = await sidebar.evaluate(el => {
+    const style = (selector: string, props: string[]) => {
+      const target = selector ? el.querySelector(selector)! : el
+      const computed = getComputedStyle(target)
+      return props.map(p => computed.getPropertyValue(p)).join('|')
+    }
+    return {
+      sidebar: style('', ['background-color', 'width', 'font-family']),
+      brand: el.querySelector('.ad-brand')!.textContent,
+      search: style('.ad-nav-search', ['background-color', 'border-color']),
+      group: style('.ad-nav-group', ['color', 'font-size']),
+      current: style('nav a[aria-current="page"]', ['background-color', 'color', 'font-size']),
+      profile: style('.ad-sidebar-profile', ['border-top-color']),
+    }
+  })
+  const header = await page.locator('.ad-topbar').boundingBox()
+  return { look, header: { x: header!.x, height: header!.height }, logo: await page.locator('#admin-navigation .ad-brand .app-brand').count() }
+}
+
+test('주간 테마 목록과 상세에서 관리자 메뉴 위치를 유지하고 상단 경로로 홈에 돌아간다 @responsive', async ({ page }) => {
+  await login(page)
+  const home = await sidebarLook(page)
+  expect(home.logo).toBe(1)
+  expect(home.look.brand).not.toContain('admin')
+  await page.locator('#admin-navigation').getByRole('link', { name: '주간 테마 검수', exact: true }).click()
+  await expect(page).toHaveURL(/\/admin\/theme-drafts/)
+  expect(await sidebarLook(page)).toEqual(home)
+  const closeMenu = page.getByRole('button', { name: '메뉴 닫기', exact: true })
+  if (await closeMenu.isVisible()) await closeMenu.click()
+  await page.getByLabel('검수 상태 선택').selectOption('review')
+  await page.getByRole('link', { name: /상세 열기$/ }).first().click()
+  await expect(page.locator('.rv-detail h1')).toBeVisible()
+  expect(await sidebarLook(page)).toEqual(home)
+  if (await closeMenu.isVisible()) await closeMenu.click()
+  await page.getByRole('link', { name: '워크스페이스', exact: true }).click()
+  await expect(page).toHaveURL(/\/admin\/home$/)
+  await expect(page.getByRole('heading', { name: '운영 홈', exact: true })).toBeVisible()
 })

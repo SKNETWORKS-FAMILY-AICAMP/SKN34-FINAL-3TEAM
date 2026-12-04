@@ -107,7 +107,7 @@ class DailyReportScheduleTest : PostgresRepositoryTest() {
         assertEquals(ReportPeriodType.DAILY, events.stream(ReportJobFinished::class.java).toList().single().periodType)
         val stored = jdbc.queryForMap("SELECT type,title,link FROM notification WHERE user_id=?", user)
         assertEquals("DAILY_REPORT_FAILED", stored["type"]); assertEquals("일일 리포트 생성에 실패했습니다.", stored["title"])
-        assertEquals("/parent/report?childId=$student", stored["link"])
+        assertEquals("/parent/report?childId=$student&reportId=$report", stored["link"])
     }
 
     /** #846: only a daily completion that report marked noRecord changes the title; type and link stay. */

@@ -285,7 +285,7 @@ export function StudentJournalEntry({ record, child, onBack, onWork, onScene }: 
           <div className="st-jd-retry">
             <h2>다시 풀어 보기</h2>
             {retry.kind === 'SATURDAY' ? (
-              <p>토요일에 다시 풀 수 있어요. 이번 답은 공책에 그대로 남아요.</p>
+              <p>이번 주 문제는 토요일에 다시 풀 수 있어요. 이번 답은 공책에 그대로 남아요.</p>
             ) : (
               <>
                 <p>다시 풀고 마무리하면 이번 답이 '저번엔'으로 함께 보여요. 이번 답은 공책에 그대로 남아요.</p>

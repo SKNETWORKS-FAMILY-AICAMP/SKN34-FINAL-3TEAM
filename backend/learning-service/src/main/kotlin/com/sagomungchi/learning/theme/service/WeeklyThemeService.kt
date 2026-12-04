@@ -28,6 +28,7 @@ import com.sagomungchi.learning.theme.domain.ThemeSummaryState
 import com.sagomungchi.learning.theme.domain.ThemeWeek
 import com.sagomungchi.learning.theme.domain.WeeklyThemeSummary
 import com.sagomungchi.learning.theme.domain.WeeklyThemeView
+import com.sagomungchi.learning.theme.domain.WeeklyThemeStatus
 import com.sagomungchi.learning.theme.repository.ThemeAttemptRow
 import com.sagomungchi.learning.theme.repository.ThemeDayRow
 import com.sagomungchi.learning.theme.repository.ThemeHeader
@@ -44,7 +45,8 @@ import java.util.UUID
 
 /**
  * 학생 주간 테마 (P23, FN-RET-07·08, class-diagram 4.4). 요일 상태는 날짜로 계산하고 저장하지 않는다(state-diagram 3.2.1).
- * 이번 주 테마는 학년의 그 주 게시본, 없으면 그 주 이전 최근 게시본을 다시 쓴다. 학생에게는 게시본만 보인다
+ * 이번 주 테마는 학년의 그 주 게시본, 없으면 그 주 이전 최근 게시본을 다시 쓴다. 학년이 바뀐 주에 다른 학년 테마를 이미 시작했으면 그 주는 그 테마(weekTheme, #1178).
+ * 학생에게는 게시본만 보인다
  */
 @Service
 class WeeklyThemeService(
@@ -60,11 +62,11 @@ class WeeklyThemeService(
     @Transactional(readOnly = true)
     fun current(studentId: UUID, grade: ThemeGrade, date: LocalDate, sundayTheme: Boolean = false): WeeklyThemeView {
         val week = ThemeWeek.startOf(date)
-        val theme = repository.findLatestPublished(grade, week) ?: notFound()
+        val attempts = repository.findStudentAttempts(studentId, week)
+        val theme = weekTheme(grade, week, attempts) ?: notFound()
         val version = repository.findVersion(published(theme))
         val story = version.story
         val days = repository.findDays(version.id)
-        val attempts = repository.findStudentAttempts(studentId, week)
         val pick = repository.findAnswerPick(studentId, week)
         val ending = ending(pick, attempts)
         val ended = ending == ThemeEndingState.ENDED
@@ -131,15 +133,16 @@ class WeeklyThemeService(
     @Transactional
     fun recordStoryView(studentId: UUID, grade: ThemeGrade, date: LocalDate, kind: ThemeStoryKind, sundayTheme: Boolean = false): StoryViewResult {
         val week = ThemeWeek.startOf(date)
+        val attempts = repository.findStudentAttempts(studentId, week)
         val allowed = ThemeWeek.usable(date, sundayTheme) && when (kind) {
             ThemeStoryKind.INTRO -> true
-            ThemeStoryKind.OUTRO -> ending(studentId, week, repository.findStudentAttempts(studentId, week)) == ThemeEndingState.ENDED
+            ThemeStoryKind.OUTRO -> ending(studentId, week, attempts) == ThemeEndingState.ENDED
         }
         if (!allowed) {
             throw BusinessException(HttpStatus.CONFLICT, "THEME_STORY_NOT_ALLOWED", "이야기를 볼 수 없음",
                 "시작 이야기는 월~토, 종료 이야기는 결말이 열린 뒤에 볼 수 있어요.")
         }
-        val theme = repository.findLatestPublished(grade, week) ?: notFound()
+        val theme = weekTheme(grade, week, attempts) ?: notFound()
         val first = repository.recordStoryView(studentId, week, kind.name, theme.id, Instant.now(clock).truncatedTo(ChronoUnit.MICROS))
         return StoryViewResult(kind, first)
     }
@@ -153,7 +156,8 @@ class WeeklyThemeService(
     @Transactional
     fun pickAnswer(studentId: UUID, grade: ThemeGrade, date: LocalDate, pick: String, sundayTheme: Boolean = false): AnswerPickResult {
         val week = ThemeWeek.startOf(date)
-        val theme = repository.findLatestPublished(grade, week) ?: notFound()
+        val attempts = repository.findStudentAttempts(studentId, week)
+        val theme = weekTheme(grade, week, attempts) ?: notFound()
         val version = repository.findVersion(published(theme))
         val story = version.story
         val candidates = story.candidates.orEmpty()
@@ -165,7 +169,6 @@ class WeeklyThemeService(
         if (!ThemeWeek.usable(date, sundayTheme)) pickNotAllowed("일요일에는 정답을 고를 수 없어요.")
         val friday = repository.findDays(version.id).firstOrNull { it.dayOfWeek == ThemeDay.FRI.number }
             ?: pickNotAllowed("이 테마에는 금요일 문제가 없어요.")
-        val attempts = repository.findStudentAttempts(studentId, week)
         if (!finished(attempts, friday.missionId)) pickNotAllowed("금요일 문제를 마무리한 뒤에 정답을 고를 수 있어요.")
         val correct = pick == answer
         val now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS)
@@ -219,14 +222,15 @@ class WeeklyThemeService(
      * THEME_DAY: 이번 주 테마 문제이고 그 요일이 공개(OPEN, 그 요일 00:00부터 토요일까지·프리미엄 일요일)됐고 그 주에 그 문제 THEME_DAY 시도를
      * 아직 마무리하지 않았을 때만(#506), 아니면 409 THEME_DAY_CLOSED.
      * THEME_REVIEW: 토요일(프리미엄 일요일)에 이번 주 테마 문제이고 이번 주 그 문제 THEME_DAY 시도를 마무리했을 때만, 아니면 409 THEME_REVIEW_NOT_ALLOWED.
-     * 일요일 허용 값 `sundayTheme`은 core가 상품으로 정해 넘김(core #485). 테마 학년은 시도 학년으로 정함(core가 학생 학년으로 테마 학년을 정하는 규칙과 같음, 7~9는 G6)
+     * 일요일 허용 값 `sundayTheme`은 core가 상품으로 정해 넘김(core #485). 테마 학년은 시도 학년으로 정함(core가 학생 학년으로 테마 학년을 정하는 규칙과 같음, 7~9는 G6). 다만 그 주에 다른 학년 테마를 이미 시작했으면 그 테마이고, 돌려주는 `ThemeAttempt.grade`는 그 테마 학년(#1178)
      */
     @Transactional(readOnly = true)
     fun checkStart(studentId: UUID, missionId: UUID, grade: Int, context: AttemptContext, sundayTheme: Boolean = false): ThemeAttempt {
         require(context != AttemptContext.EXTRA) { "테마 컨텍스트만 검사" }
         val today = LocalDate.now(clock)
         val week = ThemeWeek.startOf(today)
-        val theme = repository.findLatestPublished(ThemeGrade.of(grade), week)
+        val attempts = repository.findStudentAttempts(studentId, week)
+        val theme = weekTheme(ThemeGrade.of(grade), week, attempts)
         val days = theme?.let { repository.findDays(published(it)) }.orEmpty()
         val day = days.firstOrNull { it.missionId == missionId }
         val snapshot = day?.missionVersionId?.let {
@@ -237,19 +241,19 @@ class WeeklyThemeService(
                 throw BusinessException(HttpStatus.CONFLICT, "THEME_DAY_CLOSED", "열리지 않은 테마 문제",
                     "공개된 테마 문제는 그 주 토요일까지 새로 시작할 수 있어요.")
             }
-            if (finished(repository.findStudentAttempts(studentId, week), missionId)) {
+            if (finished(attempts, missionId)) {
                 throw BusinessException(HttpStatus.CONFLICT, "THEME_DAY_CLOSED", "이미 마무리한 테마 문제",
                     "마무리한 문제는 토요일에 다시 풀 수 있어요.")
             }
-            return ThemeAttempt(theme.id, week, published(theme), snapshot)
+            return ThemeAttempt(theme.id, week, published(theme), theme.grade.grade, snapshot)
         }
         if (theme == null || day == null || !ThemeWeek.reviewOpen(today, sundayTheme) ||
-            !finished(repository.findStudentAttempts(studentId, week), missionId)
+            !finished(attempts, missionId)
         ) {
             throw BusinessException(HttpStatus.CONFLICT, "THEME_REVIEW_NOT_ALLOWED", "다시 풀 수 없는 테마 문제",
                 "토요일에 이번 주 마무리한 테마 문제만 다시 풀 수 있어요.")
         }
-        return ThemeAttempt(theme.id, week, published(theme), snapshot)
+        return ThemeAttempt(theme.id, week, published(theme), theme.grade.grade, snapshot)
     }
 
     /** 되돌아보기 열람 기록 (주 1회 멱등). 토요일·프리미엄 일요일만, 아니면 409 THEME_REVIEW_NOT_ALLOWED, 게시 테마가 없으면 404 */
@@ -259,10 +263,11 @@ class WeeklyThemeService(
             throw BusinessException(HttpStatus.CONFLICT, "THEME_REVIEW_NOT_ALLOWED", "되돌아보기 기간이 아님", "되돌아보기는 토요일에 열려요.")
         }
         val week = ThemeWeek.startOf(date)
-        val theme = repository.findLatestPublished(grade, week) ?: notFound()
+        val attempts = repository.findStudentAttempts(studentId, week)
+        val theme = weekTheme(grade, week, attempts) ?: notFound()
         val first = repository.recordReviewView(studentId, week, theme.id, Instant.now(clock).truncatedTo(ChronoUnit.MICROS))
         val days = repository.findDays(published(theme))
-        return ReviewViewResult(first, completedWeek(days, repository.findStudentAttempts(studentId, week), week))
+        return ReviewViewResult(first, completedWeek(days, attempts, week))
     }
 
     /**
@@ -325,6 +330,20 @@ class WeeklyThemeService(
     /** 학생 삭제(P09): 되돌아보기·이야기 열람(#438)·정답 고르기(#484) 기록. 시도 삭제·삭제 표식과 같은 트랜잭션 안에서만 */
     @Transactional(propagation = Propagation.MANDATORY)
     fun deleteByStudent(studentId: UUID): Int = repository.deleteByStudent(studentId)
+
+    /**
+     * 학생의 그 주 테마 (#1178, FN-ACC-09): 학년의 그 주 게시본(없으면 최근 게시본). 다만 그 주에 다른 학년 테마로 테마 시도를 시작했으면
+     * (학년 변경) 그 테마를 그 주 끝까지 쓴다. 시작한 테마는 마지막 요일 문제 시도, 없으면 마지막 테마 시도(주간 요약 summary와 같은 기준).
+     * 그 테마가 게시 중이 아니면 학년의 테마로 돌아간다. 같은 학년의 재사용·늦은 게시는 지금처럼 학년 게시본을 따른다
+     */
+    private fun weekTheme(grade: ThemeGrade, week: LocalDate, attempts: List<ThemeAttemptRow>): ThemeHeader? {
+        val current = repository.findLatestPublished(grade, week)
+        val startedId = (attempts.lastOrNull { it.context == AttemptContext.THEME_DAY } ?: attempts.lastOrNull())?.themeId
+        if (startedId == null || startedId == current?.id) return current
+        val started = repository.findHeader(startedId)
+            ?.takeIf { it.grade != grade && it.status == WeeklyThemeStatus.PUBLISHED && it.publishedVersionId != null }
+        return started ?: current
+    }
 
     private fun published(theme: ThemeHeader): UUID = checkNotNull(theme.publishedVersionId) { "게시본 없는 게시 테마" }
 

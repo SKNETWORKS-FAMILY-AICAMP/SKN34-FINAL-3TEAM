@@ -163,7 +163,7 @@ test('관리자 작업 대기열은 작업명을 먼저 보여주고 큐 이름�
   await expect(page).toHaveURL(/\/admin\/queues/)
   await expect(page.getByRole('link', { name: '작업 대기열', exact: true })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('link', { name: '작업 재처리', exact: true })).not.toHaveAttribute('aria-current', 'page')
-  await expect(page.getByRole('heading', { name: '작업 대기열 현황' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '작업 대기열' })).toBeVisible()
   await expect(page.getByRole('heading', { name: '주간 리포트 생성 · 1차 재시도' })).toBeVisible()
   const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: '주간 리포트 생성 · 실패 보관' }) })
   await expect(card.getByText('실패 원인 확인', { exact: true })).toHaveCount(0)
@@ -178,7 +178,7 @@ test('운영 전용 관리자는 결제 메뉴가 없고 모델 운영 화면을
   await expect(page.getByRole('link', { name: '결제·환불', exact: true })).toHaveCount(0)
   // SPA 내에서 권한 없는 경로로 이동해 동일 세션의 접근 제어를 검증한다.
   await page.getByRole('link', { name: '모델·프롬프트', exact: true }).click()
-  await expect(page.getByRole('heading', { name: '모델·프롬프트 버전', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '모델·프롬프트', exact: true })).toBeVisible()
   await page.getByText('직접 새 버전 등록', { exact: true }).click()
   await expect(page.getByLabel('모델 이름')).toBeVisible()
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
@@ -242,6 +242,29 @@ test('학부모 기록에 물어보기 예시 질문은 고른 질문을 현재 
   expect({ childId: body.childId, from: body.from, to: body.to }).toEqual({ childId, from: scope.get('from'), to: scope.get('to') })
   await expect(page.getByText('이번 주 학습 횟수는?', { exact: true }).last()).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('parent-example-questions.png'), fullPage: true })
+})
+
+test('분석 답변 평가 목업은 지정한 답변의 평가만 저장한다 (#1162)', async ({ page }) => {
+  await login(page)
+  await page.goto('/parent/report?view=chat')
+  const prompt = page.getByText('이 답변이 마음에 드시나요?', { exact: true })
+  const input = page.getByRole('textbox', { name: '기록에 대한 질문' })
+  const send = page.getByRole('button', { name: '질문 보내기' })
+  await expect(input).toBeVisible()
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('sagomungchi:workspace-scenario', { detail: 'analysis-rating' })))
+  await input.fill('가상 기록에서 무슨 활동을 했나요?')
+  await send.click()
+  await expect(prompt).toBeVisible()
+
+  const response = page.waitForResponse(r => r.url().endsWith('/rating') && r.request().method() === 'PUT')
+  await page.getByRole('button', { name: '도움이 됐어요' }).click()
+  expect((await response).status()).toBe(204)
+  await expect(page.getByRole('button', { name: '도움이 됐어요' })).toHaveAttribute('aria-pressed', 'true')
+
+  await input.fill('다른 기록도 알려 주세요')
+  await send.click()
+  await expect(page.locator('article').filter({ hasText: '다른 기록도 알려 주세요' }).getByRole('link', { name: '이 결과 오류 신고' })).toBeVisible()
+  await expect(page.getByRole('group', { name: '답변 평가' })).toHaveCount(1)
 })
 
 test('학부모 도움말·공지·문의 접수는 core 계약 모양을 쓴다', async ({ page }) => {

@@ -61,6 +61,27 @@ test('동시에 같은 QR로 등록하면 한 기기만 성공하고 재사용�
   assert.equal((await actor().call('/register', 'POST', { pairingCode: code, label: '시험 태블릿' })).data.code, 'PAIRING_CODE_INVALID')
 })
 
+test('공유 QR 시연에서 보호자를 추가하고 한 보호자의 등록만 교체·해제한다', async () => {
+  const { ready, parent, tablet, actor } = setup()
+  const original = await tablet.call('/register', 'POST', { pairingCode: await ready(), label: '공용 기기' })
+  const other = actor()
+  const sibling = { ...child, id: 'another-child', nickname: '새봄' }
+  const owner = await other.call('/owners', 'POST', { children: [sibling] })
+  other.setToken(owner.data.ownerToken)
+  await other.call('/pins/another-child', 'PUT', { pin: '5729' })
+  const addition = await other.call('/pairings', 'POST', { childIds: [sibling.id] })
+  assert.equal((await tablet.call('/register', 'POST', { pairingCode: addition.data.pairingCode, label: '공용 기기' })).status, 201)
+  assert.deepEqual((await tablet.call('/profiles')).data.items.map((profile: { childId: string }) => profile.childId), [sibling.id, child.id])
+  assert.equal((await tablet.call('/login', 'POST', { childId: child.id, pin: '4831' })).status, 200)
+  assert.equal((await tablet.call('/login', 'POST', { childId: sibling.id, pin: '5729' })).status, 200)
+  const next = await parent.call('/pairings', 'POST', { childIds: [child.id] })
+  const replaced = await tablet.call('/register', 'POST', { pairingCode: next.data.pairingCode, label: '공용 기기' })
+  assert.equal(replaced.status, 201)
+  assert.equal((await parent.call('/devices/' + original.data.deviceId, 'DELETE')).status, 404)
+  assert.equal((await parent.call('/devices/' + replaced.data.deviceId, 'DELETE')).status, 204)
+  assert.deepEqual((await tablet.call('/profiles')).data.items.map((profile: { childId: string }) => profile.childId), [sibling.id])
+})
+
 test('QR 10분 만료와 기기 90일 만료', async () => {
   const { ready, parent, tablet, advance } = setup()
   const old = await ready()

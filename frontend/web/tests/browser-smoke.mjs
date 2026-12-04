@@ -55,6 +55,7 @@ try {
   await page.getByRole('button', { name: '홈', exact: true }).waitFor()
   await start('도서관에 만화책을 더 둘까요?')
   await page.getByRole('button', { name: '생각 메모 · 나만 보기', exact: true }).click()
+  await page.getByRole('tab', { name: '글', exact: true }).click() // #1110 help: 빈 메모는 그림 탭부터 열린다
   await page.getByTestId('private-memo').fill('학부모에게 공유하지 않을 비밀 메모')
   await page.getByText('저장했어요(모의)', { exact: true }).waitFor()
   await page.getByRole('button', { name: '생각 메모 · 나만 보기', exact: true }).click()

@@ -1,4 +1,4 @@
-import { apiFetch, ApiError } from '../apiClient.ts'
+import { apiFetch, apiRequest, ApiError } from '../apiClient.ts'
 import { recordDto } from '../recordDto.ts'
 import { streamSse } from '../sse.ts'
 import { reduceAnalysis } from '../../domain/parent.ts'
@@ -14,6 +14,7 @@ import type {
   ThinkingResponse,
   RecordPage,
   Conversation,
+  ConversationRating,
   StreamState,
   Evidence,
   ReportItem,
@@ -82,6 +83,14 @@ export const parentApi = {
     apiFetch<Page<Conversation>>(`/conversations?childId=${item(childId)}`, { signal }),
   conversation: (id: string, signal?: AbortSignal) =>
     apiFetch<Conversation>(`/conversations/${item(id)}`, { signal }),
+  async rateMessage(id: string, messageId: string, rating: ConversationRating) {
+    const response = await apiRequest(
+      `/conversations/${item(id)}/messages/${item(messageId)}/rating`,
+      json({ rating }, 'PUT'),
+    )
+    if (response.status !== 204)
+      throw new ApiError({ status: 502, code: 'CONTRACT_NOT_READY', title: '답변 평가 응답을 확인하지 못했습니다.' })
+  },
   create: (scope: Scope) => apiFetch<Conversation>('/conversations', json(scope)),
   /** 일일 리포트 고정 대화(API 명세 2.4, P25): 자녀·대상일·리포트 판은 서버가 리포트로 정한다. */
   createForReport: (childId: string, reportId: string) =>

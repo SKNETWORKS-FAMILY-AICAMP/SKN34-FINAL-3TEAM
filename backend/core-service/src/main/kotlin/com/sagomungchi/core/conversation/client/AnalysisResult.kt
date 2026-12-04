@@ -37,6 +37,11 @@ class AnalysisResult internal constructor(private val node: ObjectNode, val scop
     val fallback: JsonNode? get() = node.get("fallback")?.takeUnless { it.isNull }
     val notice: JsonNode? get() = node.get("notice")?.takeUnless { it.isNull }
     val recordCount: Int get() = node.path("recordCount").asInt()
+    /** ai `versions.prompt`·`versions.model`(#1161 버전별 만족도). 생성 때 읽어 두며, 공개 응답에는 넣지 않는다. */
+    val promptVersion: String? = version("prompt")
+    val modelVersion: String? = version("model")
+    private fun version(field: String): String? =
+        node.path("versions").path(field).takeIf { it.isTextual && it.asText().isNotBlank() && it.asText().length <= 100 }?.asText()
     /** TEMPLATE 대체 사유(`fallback.reason`), 없으면 null. */
     val failureCode: String? get() = node.path("fallback").path("reason").asText().takeIf { it.isNotBlank() }
 
@@ -50,6 +55,8 @@ class AnalysisResult internal constructor(private val node: ObjectNode, val scop
         node.set<JsonNode>("scope", scope)
         node.retain("messageId", "answer", "scope", "metrics", "evidence", "verification", "recordCount", "source", "fallback", "notice")
     }
+    /** 완료 저장 때 정한 평가 질문 여부(#1161). 공개 `result`에는 아직 평가가 없으므로 `rating`은 null이다. */
+    fun requestFeedback(requested: Boolean) { node.put("feedbackRequested", requested); node.putNull("rating") }
     companion object {
         val SOURCES = setOf("LLM", "LLM_RETRY", "TEMPLATE")
         val NOTICES = setOf("NO_RECORD", "NO_CHANGES", "NO_REFLECTIONS", "UNSUPPORTED", "MATH_CHECK")

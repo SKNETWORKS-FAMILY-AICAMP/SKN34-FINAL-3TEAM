@@ -88,7 +88,8 @@ class ModelVersionHttpTest : PostgresRepositoryTest() {
         }.andExpect { status { isOk() }; jsonPath("$.evalResult.revision") { value(3) } }
         mvc.get("/api/v1/admin/model-versions") {
             header("Authorization", "Bearer $access"); param("kind", "MODEL"); param("size", "1")
-        }.andExpect { status { isOk() }; jsonPath("$.items.length()") { value(1) }; jsonPath("$.size") { value(1) } }
+        }.andExpect { status { isOk() }; jsonPath("$.items.length()") { value(1) }; jsonPath("$.size") { value(1) }
+            jsonPath("$.approverNames['$actor']") { exists() } }
         mvc.get("/internal/model-versions/active") { header("X-Internal-Token", "repository-test-token") }.andExpect {
             status { isOk() }; jsonPath("$.items[0].id") { value(first) }; jsonPath("$.items[0].scopes[0]") { value(SCOPE_A) }
             jsonPath("$.items[0].evalResult") { doesNotExist() }; jsonPath("$.items[0].approvedBy") { doesNotExist() }
@@ -109,6 +110,7 @@ class ModelVersionHttpTest : PostgresRepositoryTest() {
             jsonPath("$.items[0].calls") { value(1) }; jsonPath("$.items[0].failures") { value(1) }
             jsonPath("$.items[0].latencyMs") { value(300.0) }; jsonPath("$.items[0].inputTokens") { value(10) }
             jsonPath("$.items[0].outputTokens") { value(20) }; jsonPath("$.items[0].unpricedCalls") { value(1) }; jsonPath("$.items[0].externallyBilledCalls") { value(0) }
+            jsonPath("$.items[0].unmeasuredTokenCalls") { value(0) }
             jsonPath("$.items[0].costUsd") { value(org.hamcrest.Matchers.nullValue()) }
         }
     }

@@ -10,10 +10,10 @@ import { auditTargetLabels, callTypeLabels, hasPermission, usageGroupByLabels, j
 import type { Period } from '../../domain/classroom.ts'
 import { QueryFeedback } from '../common/Workspace.tsx'
 import { Badge, Empty, Inspector, TableScroll } from './AdminUi.tsx'
-import { auditActionLabel, date, modelScopeLabel, number, queueHeading } from './adminFormatting.ts'
+import { actorLabel, auditActionLabel, date, modelScopeLabel, number, queueHeading, shortId } from './adminFormatting.ts'
 import { ErrorNotice } from '../shared/ClassroomParts.tsx'
 import { busyProps } from './busyButton.ts'
-import { failureRate, latency, usageColumns, usageKeyLabel } from './usageFormatting.ts'
+import { failureRate, latency, usageColumns, usageKeyLabel, usageTokens } from './usageFormatting.ts'
 export function AdminOperations({
   page,
   period,
@@ -129,7 +129,7 @@ function Jobs() {
     <div className="ad-data-toolbar"><div><h2>작업 목록</h2></div><button {...busyProps(q.isFetching)} onClick={() => void q.refetch()}><RotateCcw size={15} aria-hidden="true" />새로고침</button></div>
     <div className="ad-list-filters"><label>작업 유형<select aria-label="작업 유형" value={type} onChange={e => filter('type', e.target.value)}><option value="">전체</option>{Object.entries(jobTypeLabels).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label><label>작업 상태<select aria-label="작업 상태" value={status} onChange={e => filter('status',e.target.value)}><option value="">전체</option>{Object.entries(jobLabels).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label></div>
     <QueryFeedback query={q} />
-    {q.data && !q.error && <><TableScroll label="작업 목록 표"><table className="ad-table"><thead><tr><th>작업</th><th>상태</th><th>재처리</th><th>실패 사유</th><th>확인</th></tr></thead><tbody>{q.data.items.map(j => <tr key={j.jobId}><td><strong>{jobTypeLabels[j.type]}</strong><small className="ad-record-id" title={j.jobId}>{j.jobId}</small></td><td><Badge active={j.status === 'COMPLETED'} tone={j.status === 'FAILED' ? 'danger' : undefined}>{jobLabels[j.status]}</Badge></td><td>{j.retryCount}회</td><td className="ad-cell-note">{j.failureReason ?? '—'}</td><td><button onClick={() => setId(j.jobId)}>작업 상세</button></td></tr>)}</tbody></table></TableScroll>{!q.data.items.length && <Empty>조건에 맞는 작업이 없습니다.</Empty>}</>}
+    {q.data && !q.error && <><TableScroll label="작업 목록 표"><table className="ad-table"><thead><tr><th>작업</th><th>상태</th><th>재처리</th><th>실패 사유</th><th>확인</th></tr></thead><tbody>{q.data.items.map(j => <tr key={j.jobId}><td><strong>{jobTypeLabels[j.type]}</strong><small className="ad-record-id" title={j.jobId}>작업 {shortId(j.jobId)}</small></td><td><Badge active={j.status === 'COMPLETED'} tone={j.status === 'FAILED' ? 'danger' : undefined}>{jobLabels[j.status]}</Badge></td><td>{j.retryCount}회</td><td className="ad-cell-note">{j.failureReason ?? '—'}</td><td><button onClick={() => setId(j.jobId)}>작업 상세</button></td></tr>)}</tbody></table></TableScroll>{!q.data.items.length && <Empty>조건에 맞는 작업이 없습니다.</Empty>}</>}
     {q.data && !q.error && q.data.totalElements > q.data.size && <nav aria-label="작업 목록 페이지" className="ad-list-footer">
       <button disabled={page === 0} onClick={() => filter('page', String(page - 1))}>이전</button>
       <span>{page + 1} / {Math.ceil(q.data.totalElements / q.data.size)}</span>
@@ -236,14 +236,15 @@ function AuditLog({ period }: { period: Period }) {
     ...a,
     actionLabel: auditActionLabel(a.action),
     targetLabel: a.targetType === 'JOB' ? '작업' : labelOf(auditTargetLabels, a.targetType),
+    actorText: actorLabel(a),
   })).filter(a => (!result || a.result === result) &&
-    [a.actionLabel, a.action, a.targetLabel, a.targetType, a.targetId, a.actorUserId].join(' ').toLowerCase().includes(term))
+    [a.actionLabel, a.action, a.targetLabel, a.targetType, a.targetId, a.actorText, a.actorUserId].join(' ').toLowerCase().includes(term))
   return <section className="ad-data-surface ad-audit-ledger">
     <div className="ad-data-toolbar"><div><h2>활동 기록</h2></div></div>
     <div className="ad-list-filters"><label className="ad-inline-search"><Search size={16} aria-hidden="true" /><input aria-label="조회된 감사 이력 검색" placeholder="작업·대상·처리자 검색" value={search} onChange={e => setSearch(e.target.value)} /></label><label>대상 유형<select aria-label="감사 대상 유형" value={target} onChange={e => { setTarget(e.target.value); setPage(0) }}><option value="">전체</option>{Object.entries(auditTargetLabels).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label></div>
     <div className="ad-result-tabs" aria-label="감사 결과 필터">{[['','전체 결과'],['SUCCESS','성공'],['FAILURE','실패']].map(([v,l]) => <button key={v} aria-pressed={result === v} onClick={() => setResult(v)}>{l}</button>)}<span>조회된 이력 내 검색</span></div>
     <QueryFeedback query={q} />
-    {q.data && !q.error && <><TableScroll label="감사 이력 표"><table className="ad-table"><thead><tr><th>시각</th><th>작업</th><th>대상</th><th>처리자 ID</th><th>결과</th></tr></thead><tbody>{rows.map(a => <tr key={a.id}>
+    {q.data && !q.error && <><TableScroll label="감사 이력 표"><table className="ad-table"><thead><tr><th>시각</th><th>작업</th><th>대상</th><th>처리자</th><th>결과</th></tr></thead><tbody>{rows.map(a => <tr key={a.id}>
       <td className="ad-time-cell"><time dateTime={a.createdAt}>{date(a.createdAt)}</time></td>
       <td>
         <strong className="ad-audit-action" title={a.action}>{a.actionLabel}</strong>
@@ -254,7 +255,7 @@ function AuditLog({ period }: { period: Period }) {
             <div><dt>대상 번호</dt><dd>{a.targetId ?? '기록 없음'}</dd></div>
           </dl></details>}
       </td>
-      <td>{a.targetLabel}<small className="ad-record-id" title={a.targetId ?? undefined}>{a.targetId ?? '—'}</small></td><td><span className="ad-record-id" title={a.actorUserId}>{a.actorUserId}</span></td><td><Badge tone={a.result === 'SUCCESS' ? 'success' : 'danger'}>{a.result === 'SUCCESS' ? '성공' : '실패'}</Badge></td>
+      <td>{a.targetLabel}{a.targetId && <small className="ad-record-id" title={a.targetId}>{shortId(a.targetId)}</small>}</td><td>{a.actorText}<small className="ad-record-id" title={a.actorUserId}>{shortId(a.actorUserId)}</small></td><td><Badge tone={a.result === 'SUCCESS' ? 'success' : 'danger'}>{a.result === 'SUCCESS' ? '성공' : '실패'}</Badge></td>
     </tr>)}</tbody></table></TableScroll>{!rows.length && <Empty>{search || result ? '검색 조건에 맞는 이력이 없습니다.' : '조회 기간의 조치 이력이 없습니다.'}</Empty>}<div className="ad-list-footer"><span>현재 페이지 {rows.length}건 표시</span>{q.data.totalElements > q.data.size && <>
       <button disabled={page===0} onClick={()=>setPage(page-1)}>이전</button><span>{page+1} / {Math.ceil(q.data.totalElements/q.data.size)}</span>
       <button disabled={(page+1)*q.data.size>=q.data.totalElements} onClick={()=>setPage(page+1)}>다음</button></>}{(search || result) && <button onClick={() => {setSearch(''); setResult('')}}>검색 초기화</button>}</div></>}
@@ -283,10 +284,10 @@ function Usage({ period }: { period: Period }) {
   // 응답이 오기 전에는 고른 묶음 기준이 아니라 받은 응답의 기준으로 표를 그린다
   const shown = q.data?.groupBy ?? groupBy
   return <section className="ad-data-surface">
-    <div className="ad-data-toolbar"><div><h2>{shown === 'DAY' ? '일별' : `${usageGroupByLabels[shown]}별`} 사용량</h2><p>확인하지 못한 비용은 미측정으로 표시합니다.</p><p className="ad-usage-source">실시간 지연·경보는 Grafana, 이 화면은 DB 기록 기간 집계입니다.</p></div>
+    <div className="ad-data-toolbar"><div><h2>{shown === 'DAY' ? '일별' : `${usageGroupByLabels[shown]}별`} 사용량</h2><p>토큰·비용은 기록된 호출만 더하고, 확인하지 못한 호출은 미측정·미산정 건수로 따로 표시합니다.</p><p className="ad-usage-source">실시간 지연·경보는 Grafana, 이 화면은 DB 기록 기간 집계입니다.</p></div>
       <div className="ad-usage-filters"><label>묶음 기준<select aria-label="묶음 기준" value={groupBy} onChange={e => setGroupBy(e.target.value as UsageGroupBy)}>{Object.entries(usageGroupByLabels).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label>
       <label>호출 종류<select aria-label="호출 종류" value={type} onChange={e => setType(e.target.value)}><option value="">전체</option>{Object.entries(callTypeLabels).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label></div></div>
     <QueryFeedback query={q} />
-    {q.data && !q.error && <><TableScroll label="AI 사용량 표"><table className="ad-table ad-usage-table"><thead><tr>{usageColumns(shown).map((c, i) => <th key={c} className={i ? 'num' : undefined}>{c}</th>)}</tr></thead><tbody>{q.data.items.map(u => <tr key={u.key ?? '__none'}><td><strong>{usageKeyLabel(shown, u.key)}</strong></td><td className="num">{number(u.calls)} / <span className={u.failures ? 'ad-text-danger' : ''}>{number(u.failures)}</span></td><td className="num"><span className={u.failures ? 'ad-text-danger' : ''}>{failureRate(u)}</span></td><td className="num">{u.calls ? latency(u.latencyMs) : '미측정'}</td><td className="num">{u.calls ? latency(u.p50LatencyMs) : '미측정'}</td><td className="num">{u.calls ? latency(u.p95LatencyMs) : '미측정'}</td><td className="num">{u.inputTokens == null ? '미측정' : number(u.inputTokens)} / {u.outputTokens == null ? '미측정' : number(u.outputTokens)}</td><td className="num"><strong>{u.costUsd ?? '미측정'}</strong><small>비용 미산정 {number(u.unpricedCalls)}건{u.externallyBilledCalls > 0 && ` · 별도 청구 ${number(u.externallyBilledCalls)}건`}</small></td></tr>)}</tbody></table></TableScroll>{!q.data.items.length && <Empty>이 기간에 기록된 AI 호출이 없습니다.</Empty>}<div className="ad-list-footer"><span>실제 조회 기간 {q.data.period.from} ~ {q.data.period.to}</span></div></>}
+    {q.data && !q.error && <><TableScroll label="AI 사용량 표"><table className="ad-table ad-usage-table"><thead><tr>{usageColumns(shown).map((c, i) => <th key={c} className={i ? 'num' : undefined}>{c}</th>)}</tr></thead><tbody>{q.data.items.map(u => <tr key={u.key ?? '__none'}><td><strong>{usageKeyLabel(shown, u.key)}</strong></td><td className="num">{number(u.calls)} / <span className={u.failures ? 'ad-text-danger' : ''}>{number(u.failures)}</span></td><td className="num"><span className={u.failures ? 'ad-text-danger' : ''}>{failureRate(u)}</span></td><td className="num">{u.calls ? latency(u.latencyMs) : '미측정'}</td><td className="num">{u.calls ? latency(u.p50LatencyMs) : '미측정'}</td><td className="num">{u.calls ? latency(u.p95LatencyMs) : '미측정'}</td><td className="num">{usageTokens(u).value}{usageTokens(u).note && <small>{usageTokens(u).note}</small>}</td><td className="num"><strong>{u.costUsd ?? '미측정'}</strong><small>비용 미산정 {number(u.unpricedCalls)}건{u.externallyBilledCalls > 0 && ` · 별도 청구 ${number(u.externallyBilledCalls)}건`}</small></td></tr>)}</tbody></table></TableScroll>{!q.data.items.length && <Empty>이 기간에 기록된 AI 호출이 없습니다.</Empty>}<div className="ad-list-footer"><span>실제 조회 기간 {q.data.period.from} ~ {q.data.period.to}</span></div></>}
   </section>
 }

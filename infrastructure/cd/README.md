@@ -64,7 +64,7 @@ aws iam put-role-policy --profile $profile --role-name sagomungchi-demo-github-c
 |---|---|
 | Settings → Environments → `prod` | Required reviewers: `20220348-kim`, `kty2001`(GitHub는 이 목록 중 **1명**이 승인하면 job을 시작한다. 필요 승인 수 설정은 없다) / Deployment branches: `main`만 / Allow administrators to bypass: 끔 |
 | Environment `prod` 변수 | `CD_BASE_URL` = 시연 웹 https origin(경로 없음). 2026-11-24부터 `https://www.sagomungchi.co.kr`(core `AUTH_WEB_ORIGIN`과 같아야 경로 확인의 로그인이 통과한다) |
-| Repository 변수 | `CD_AWS_ROLE_ARN` = `arn:aws:iam::347161580747:role/sagomungchi-demo-github-cd-publish`, `CD_AWS_REGION` = `ap-northeast-2`, `CD_ECR_REGISTRY` = `347161580747.dkr.ecr.ap-northeast-2.amazonaws.com` |
+| Repository 변수 | `CD_AWS_ROLE_ARN` = `arn:aws:iam::453569741021:role/sagomungchi-demo-github-cd-publish`, `CD_AWS_REGION` = `ap-northeast-2`, `CD_ECR_REGISTRY` = `453569741021.dkr.ecr.ap-northeast-2.amazonaws.com` |
 | Settings → Actions → General | Fork pull request workflows: 외부 기여자 승인 필요 |
 | OIDC subject (API) | `gh api -X PUT repos/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-3TEAM/actions/oidc/customization/sub -F use_default=false -f "include_claim_keys[]=repo" -f "include_claim_keys[]=context" -f "include_claim_keys[]=job_workflow_ref"` |
 
@@ -324,7 +324,7 @@ digest PR 방식의 되돌리기는 위 "digest PR 되돌리기"(revert)다. 아
   "environment": "prod", "operation": "rollback",
   "sourceCommit": "<되돌릴 릴리스의 main SHA>", "sourceBranch": "main",
   "services": ["learning-service"],
-  "images": {"learning-service": "347161580747.dkr.ecr.ap-northeast-2.amazonaws.com/sagomungchi/learning-service@sha256:<이전 digest>"},
+  "images": {"learning-service": "453569741021.dkr.ecr.ap-northeast-2.amazonaws.com/sagomungchi/learning-service@sha256:<이전 digest>"},
   "currentRelease": "<지금 버전>", "targetRelease": "<되돌릴 버전>",
   "previousApproval": {"release": "<되돌릴 버전>", "record": "<그 버전 배포 run URL>"},
   "reason": "...", "databaseAction": "none",
@@ -373,7 +373,7 @@ aws iam put-role-policy --profile $profile --role-name sagomungchi-demo-github-c
 Remove-Item -LiteralPath $policy
 ```
 
-3. GitHub 저장소 변수(Settings → Secrets and variables → Actions → Variables, Repository): `CD_WEB_ROLE_ARN` = `arn:aws:iam::<B 계정>:role/sagomungchi-demo-github-cd-web`, `WEB_BUCKET` = `sagomungchi-demo-<B 계정>-web`(이름만), `WEB_DISTRIBUTION_ID` = B 배포 ID. `CD_AWS_REGION`(Repository)과 `CD_BASE_URL`(Environment `prod`)은 cd-release 것을 같이 쓴다. 선택: `CD_WEB_SMOKE_ON_PUSH` = `true`면 push 실행도 경로 확인을 한다(기본 끔).
+3. GitHub 저장소 변수(Settings → Secrets and variables → Actions → Variables, Repository): `CD_WEB_ROLE_ARN` = `arn:aws:iam::<B 계정>:role/sagomungchi-demo-github-cd-web`, `WEB_BUCKET` = `sagomungchi-demo-<B 계정>-web`(이름만), `WEB_DISTRIBUTION_ID` = B 배포 ID. `CD_AWS_REGION`(Repository)과 `CD_BASE_URL`(Environment `prod`)은 cd-release 것을 같이 쓴다. 선택: `CD_WEB_SMOKE_ON_PUSH` = `true`면 push 실행도 경로 확인을 한다(기본 끔). 결제 화면을 쓰려면 Environment `prod` 변수에 토스 공개 클라이언트 키 `TOSSPAYMENTS_CLIENT_KEY`(`test_gck_…`, 결제위젯)와 필요하면 `TOSS_TEST_BILLING_CLIENT_KEY`(`test_ck_…`, 카드 등록)를 넣는다. 빌드 단계가 두 값을 웹 빌드에 넘기고 `test_` 키가 아니면 멈춘다. 비어 있으면 결제 단추가 "결제 준비 중"으로 비활성이다. 서버 키는 Secrets Manager `sagomungchi/demo/app/payment`에 따로 둔다.
 
 - 권한: 웹 버킷 `s3:ListBucket`, `s3:PutObject`(버킷 전체 객체), `s3:GetObject`·`s3:GetObjectVersion`(`index.html`만, 버전 기록과 되돌리기), CloudFront `CreateInvalidation`·`GetInvalidation`(그 배포만). 삭제 권한은 없다. 버킷이 SSE-S3라 KMS 권한은 필요 없다.
 - trust: deploy job이 `environment: prod`를 쓰므로 OIDC `sub`의 context가 `ref:refs/heads/main`이 아니라 `environment:prod`다. 그래서 cd-release 역할 trust를 그대로 쓰지 않고 `…:environment:prod:job_workflow_ref:…/cd-web.yml@refs/heads/main`을 맞춘다. Environment `prod`의 Deployment branches가 `main`만이라 main 제한도 유지된다. 저장소 OIDC subject 설정은 바꾸지 않는다.
@@ -420,6 +420,6 @@ gh workflow run cd-web.yml --ref main -f rollbackIndexVersion=<이전 index.html
 - 적용 단계는 작업자 PC가 켜져 있어야 한다. 노드 여유가 작으므로 dry-run의 Pod 변경을 보고 승인한다(#185 노드그룹 분리 기록).
 - 웹(S3/CloudFront) 배포는 cd-release가 아니라 `cd-web.yml`이 한다(위 [웹 배포](#웹-배포-cd-web-s3cloudfront)). RDS 초기화(`rds-bootstrap`), 운영 데이터 seed(성취기준 표 등 일회성 Job)는 workflow 범위 밖이다.
 - 빈 클러스터 첫 배포(2026-11-18)는 AWS에서 아직 실행하지 않았다. 확인은 시험(가짜 aws·kubectl·helm)과 일회용 kind 빈 클러스터의 migration·앱 server dry-run까지다.
-- 계정 `347161580747`·클러스터 `sagomungchi-demo-eks`가 `redeploy-app.ps1`·values·IAM 정책에 고정돼 있다. B 계정(시연용)에서 쓰려면 이 값들을 함께 바꿔야 한다.
+- 계정 `453569741021`·클러스터 `sagomungchi-demo-eks`가 `redeploy-app.ps1`·values·IAM 정책에 고정돼 있다. B 계정(시연용)에서 쓰려면 이 값들을 함께 바꿔야 한다.
 - digest PR 방식(2026-11-20, 11/24 사람이 PR 열기로 변경)은 GitHub·AWS에서 끝까지 실행하지 않았다. 11/24 첫 실행은 `gh pr create`에서 조직 정책으로 멈췄다. 확인은 시험(`scripts/tests/test_cd_digest_pr.py`, `test_cd_deployment.py`)까지다. 링크로 연 PR의 제목·본문 채움, `pull_request` ci-gitops, 승인 규칙, Argo CD 동기화는 11/25 A에서 처음 확인한다(위 절차).
 - PR 열기는 사람 손이다. 링크를 열지 않으면 브랜치만 남고 배포되지 않는다. 오래된 digest 브랜치는 PR을 닫을 때 함께 지운다.

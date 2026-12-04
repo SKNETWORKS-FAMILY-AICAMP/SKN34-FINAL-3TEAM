@@ -962,6 +962,7 @@ dependencies = [
     { name = "playwright" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic-settings" },
+    { name = "pypdf" },
     { name = "sqlalchemy" },
     { name = "uvicorn", extra = ["standard"] },
 ]
@@ -970,7 +971,6 @@ dependencies = [
 dev = [
     { name = "jsonschema" },
     { name = "moto", extra = ["s3"] },
-    { name = "pypdf" },
     { name = "pytest" },
     { name = "ruff" },
     { name = "testcontainers" },
@@ -989,6 +989,7 @@ requires-dist = [
     { name = "playwright", specifier = ">=1.64.1" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.6" },
     { name = "pydantic-settings", specifier = ">=2.16.1" },
+    { name = "pypdf", specifier = ">=6.21.2" },
     { name = "sqlalchemy", specifier = ">=2.1.6" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.54.0" },
 ]
@@ -997,7 +998,6 @@ requires-dist = [
 dev = [
     { name = "jsonschema", specifier = "==4.26.0" },
     { name = "moto", extras = ["s3"], specifier = ">=5.2.4" },
-    { name = "pypdf", specifier = ">=6.21.2" },
     { name = "pytest", specifier = ">=9.1.1" },
     { name = "ruff", specifier = ">=0.17.2" },
     { name = "testcontainers", specifier = ">=4.15.0" },

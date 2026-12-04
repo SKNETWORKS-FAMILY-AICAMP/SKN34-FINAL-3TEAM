@@ -5,6 +5,7 @@ import { useParentQuery } from '../../data/parent/queries.ts'
 import type { ReportExplanation, WeeklyReport } from '../../domain/parent.ts'
 import { reportPeriodType } from '../../domain/parent.ts'
 import { explanationBlocks, explanationSections, personalizeExplanation } from '../../domain/reportExplanation.ts'
+import { ReportAnswerEvidence } from './ReportAnswerEvidence.tsx'
 
 const sectionIcons = { '상세 분석': TextSearch, '보완할 지점': PencilLine, '개선 방안': Lightbulb }
 
@@ -39,7 +40,7 @@ function ExplanationSectionIcon({ title }: { title: string }) {
   return Icon ? <Icon size={19} aria-hidden="true" /> : null
 }
 
-function OriginalAnswer({ report, item }: { report: WeeklyReport; item: ReportExplanation }) {
+function ExplanationCard({ report, item, studentName, showMission }: { report: WeeklyReport; item: ReportExplanation; studentName: string; showMission: boolean }) {
   const query = useParentQuery(
     ['report-original', report.childId, report.reportId, report.revision, item.itemId, item.answerId, item.answerVersion],
     (signal) => parentApi.reportEvidence(report.reportId, item.itemId!, signal),
@@ -48,12 +49,22 @@ function OriginalAnswer({ report, item }: { report: WeeklyReport; item: ReportEx
   const original = !query.error && query.data?.items.find(source => source.available === true &&
     source.attemptId === item.attemptId && source.answerId === item.answerId && source.answerVersion === item.answerVersion &&
     typeof source.quote === 'string' && source.quote.trim())
-  return <div className="report-explanation-evidence">
+  return <ReportAnswerEvidence report={report} source={{ attemptId: item.attemptId, answerId: item.answerId,
+    answerVersion: item.answerVersion, text: original ? original.quote! : '' }}>
+    {({ answer, thoughts, mission }) => <article className="report-explanation-card report-reader-layout">
+    <div className="report-reader-document">{showMission && mission}<div className="report-explanation-evidence">
     <h4>학생 글 전체</h4>
-    {original ? <blockquote>{original.quote}</blockquote>
+    {original ? <blockquote>{answer}</blockquote>
       : item.itemId && query.isPending ? <p role="status">원문 전체를 불러오고 있습니다.</p>
       : <p role="status">이 설명에 연결된 원문 전체를 확인할 수 없습니다.</p>}
-  </div>
+    </div></div>
+    <aside className="report-reader-feedback" aria-label="대표 답변 설명 내용">
+      {thoughts}
+      <h4 className="report-explanation-title">대표 답변 설명</h4>
+      <ReportExplanationBody text={item.text} studentName={studentName} showSectionIcons />
+    </aside>
+    </article>}
+  </ReportAnswerEvidence>
 }
 
 export function reportExplanationItems(report: WeeklyReport): ReportExplanation[] {
@@ -87,13 +98,7 @@ export function ReportExplanations({ report, attemptId, narrativeEnabled, studen
   else if (!matching.length) notice = '이 활동의 답변에 연결된 대표 답변 설명이 없습니다.'
 
   return <section className="report-explanations" aria-label="대표 답변 설명">
-    {notice ? <p role="note">{notice}</p> : matching.map(item =>
-      <article className="report-explanation-card report-reader-layout" key={item.itemId ?? item.answerId}>
-        <div className="report-reader-document"><OriginalAnswer report={report} item={item} /></div>
-        <aside className="report-reader-feedback" aria-label="대표 답변 설명 내용">
-        <h4 className="report-explanation-title">대표 답변 설명</h4>
-        <ReportExplanationBody text={item.text} studentName={studentName} showSectionIcons />
-        </aside>
-      </article>)}
+    {notice ? <p role="note">{notice}</p> : matching.map((item, index) =>
+      <ExplanationCard key={item.itemId ?? item.answerId} report={report} item={item} studentName={studentName} showMission={index === 0} />)}
   </section>
 }

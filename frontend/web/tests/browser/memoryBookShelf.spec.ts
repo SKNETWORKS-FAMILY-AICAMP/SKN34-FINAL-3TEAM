@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 // #1000 학부모 추억 그림책 책장(MSW 목업, core #999 계약 lockedCount·canCreate). 가상 자녀만.
 
@@ -7,6 +7,12 @@ async function login(page: Page) {
   await page.goto('/login')
   await page.getByRole('button', { name: '시연 계정으로 로그인', exact: true }).click()
   await expect(page).toHaveURL(/parent\/journal/)
+}
+/** 예시 그림책(#1131): 데모 PDF를 새 탭으로, 앞 창에 손대지 못하게 */
+async function expectSampleLink(link: Locator) {
+  await expect(link).toHaveAttribute('href', '/demo/memory-book-sample.pdf#page=1')
+  await expect(link).toHaveAttribute('target', '_blank')
+  await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
 }
 const noOverflow = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
@@ -86,7 +92,7 @@ test('유료 자녀: 발급 → 받기 옆 "같이 읽었어요" → 누르면 �
   await noOverflow(page)
 })
 
-test('무료 자녀: 최근 4주 표지만, 발급 대신 잠금, 숨긴 회차 수 안내 → 비교표로 @responsive', async ({ page }) => {
+test('무료 자녀: 최근 4주 표지만, 발급 대신 잠금, 숨긴 회차 수 안내 → 이용권 선택으로 @responsive', async ({ page }) => {
   await login(page)
   await page.evaluate(() => sessionStorage.setItem('sagomungchi:msw-memory-book-locked', '2'))
   await page.goto('/parent/report?childId=demo-doyun')
@@ -98,9 +104,27 @@ test('무료 자녀: 최근 4주 표지만, 발급 대신 잠금, 숨긴 회차 
   await expect(shelf.getByText('잠긴 책 2권', { exact: true })).toBeVisible()
   const note = books.getByRole('note')
   await expect(note).toContainText('지난 그림책 2권은 프리미엄에서 볼 수 있어요.')
+  await expectSampleLink(note.getByRole('link', { name: '예시 그림책 보기 (PDF, 지어낸 예시)' }))
   await noOverflow(page)
   await note.getByRole('link', { name: '프리미엄 혜택보기' }).click()
   await expect(page).toHaveURL(/\/parent\/billing\?childId=demo-doyun#plan-compare$/)
+  // 이용권 선택 화면에서도 예시 그림책을 바로 확인할 수 있다(#1131).
+  const compare = page.locator('#plan-compare')
+  await expect(compare.getByRole('heading', { name: '이용권 변경', exact: true })).toBeVisible()
+  await expect(compare.locator('.premium-offer')).toHaveCount(2)
+  await expect(compare).toContainText('추억 그림책은 이렇게 생겼어요')
+  await expectSampleLink(compare.getByRole('link', { name: '예시 그림책 보기(PDF) (지어낸 예시)' }))
+})
+
+test('유료 자녀: 책장이 비어 있으면 안내 문장 뒤에 예시 그림책 링크(#1131)', async ({ page }) => {
+  await stubRounds(page, { status: 200, body: { items: [], page: 0, size: 50, totalElements: 0, lockedCount: 0, canCreate: true } })
+  await login(page)
+  await page.goto('/parent/report?childId=demo-seoyun')
+  const books = page.getByRole('region', { name: '추억 그림책', exact: true })
+  const empty = books.getByText(/아직 받은 기념 액자가 없습니다/)
+  await expect(empty).toBeVisible()
+  await expectSampleLink(empty.getByRole('link', { name: '예시 그림책 보기 (PDF, 지어낸 예시)' }))
+  await expect(books.getByRole('note')).toHaveCount(0)
 })
 
 test('무료 자녀: 숨긴 회차가 없으면 잠긴 책 칸 없이 프리미엄 안내만', async ({ page }) => {

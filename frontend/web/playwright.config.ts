@@ -1,7 +1,9 @@
 import { defineConfig, devices } from '@playwright/test'
+import { parentTourSeenState } from './tests/support/parentTour.ts'
 
 export default defineConfig({
   testDir: './tests/browser',
+  outputDir: 'test-results/browser',
   fullyParallel: true,
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
@@ -10,6 +12,7 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: 'http://127.0.0.1:5271',
+    storageState: parentTourSeenState('http://127.0.0.1:5271'),
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     launchOptions: { executablePath: process.env.CHROME_PATH || undefined },
@@ -23,7 +26,7 @@ export default defineConfig({
     command: 'npm run dev -- --host 127.0.0.1 --port 5271 --strictPort',
     url: 'http://127.0.0.1:5271/login',
     reuseExistingServer: false,
-    env: { VITE_API_MOCK: 'true', VITE_SHARED_DEVICE_MOCK: 'false' },
+    env: { VITE_API_MOCK: 'true', VITE_SHARED_DEVICE_MOCK: 'false', VITE_PAGE_MOCK: 'false' },
     timeout: 60_000,
   },
 })

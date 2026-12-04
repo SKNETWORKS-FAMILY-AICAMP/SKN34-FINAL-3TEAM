@@ -11,7 +11,7 @@ import { useAdminMutation, useAdminQuery } from '../../data/admin/queries.ts'
 import { QueryFeedback } from '../common/Workspace.tsx'
 import { ErrorNotice } from '../shared/ClassroomParts.tsx'
 import { Badge, DraftWorkflow, Empty, Panel, RequestPanel, TableScroll } from './AdminUi.tsx'
-import { date } from './adminFormatting.ts'
+import { date, gradeRangeLabel } from './adminFormatting.ts'
 import { StandardPicker } from './StandardPicker.tsx'
 import { busyProps } from './busyButton.ts'
 
@@ -46,7 +46,7 @@ export function MissionDraftManager() {
               <tbody>
                 {rows.map((d) => (
                   <tr key={d.draftId} className={d.draftId === selected ? 'is-selected' : ''}>
-                    <td>{date(d.createdAt)}<small>{thinkingLabels[d.input.thinkingType]} · 초{d.input.gradeMin}~{d.input.gradeMax}</small></td>
+                    <td>{date(d.createdAt)}<small>{thinkingLabels[d.input.thinkingType]} · {gradeRangeLabel(d.input.gradeMin, d.input.gradeMax)}</small></td>
                     <td>{d.input.standardCodes.join(', ')}</td>
                     <td><Badge active={d.status === 'READY'} tone={d.status === 'FAILED' || d.status === 'CHECK_FAILED' ? 'danger' : undefined}>{draftStatusLabels[d.status] ?? d.status}</Badge></td>
                     <td className="num">{d.attempts}/{d.maxAttempts}</td>
@@ -143,7 +143,7 @@ function DraftDetail({ id }: { id: string }) {
             <dt>상태</dt><dd>{draftStatusLabels[d.status] ?? d.status}{d.status === 'GENERATING' && ' · 자동으로 다시 확인합니다'}</dd>
             <dt>시도 횟수</dt><dd>{d.attempts}/{d.maxAttempts}회 (AI 호출 실패 포함)</dd>
             <dt>성취기준</dt><dd>{d.input.standardCodes.map((c) => `${c}${d.input.achievementLevels?.[c] ? ` (성취수준 ${d.input.achievementLevels[c]})` : ''}`).join(', ')}</dd>
-            <dt>미션 조건</dt><dd>{thinkingLabels[d.input.thinkingType]} · {inputLabels[d.input.inputType]} · 초{d.input.gradeMin}~{d.input.gradeMax}</dd>
+            <dt>미션 조건</dt><dd>{thinkingLabels[d.input.thinkingType]} · {inputLabels[d.input.inputType]} · {gradeRangeLabel(d.input.gradeMin, d.input.gradeMax)}</dd>
             {d.failureCode && <><dt>실패 코드</dt><dd>{draftReasonLabels[d.failureCode] ?? d.failureCode} ({d.failureCode})</dd></>}
             <dt>생성 버전</dt><dd>프롬프트 {d.versions.prompt ?? '—'} · 모델 {d.versions.model ?? '—'}</dd>
             <dt>요청 시각</dt><dd>{date(d.createdAt)}</dd><dt>마지막 갱신</dt><dd>{date(d.updatedAt)}</dd>

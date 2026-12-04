@@ -15,6 +15,18 @@ class LearningOpenApiTests(unittest.TestCase):
         cls.spec = yaml.safe_load((ROOT / "contracts/openapi/core-service.yaml").read_text(encoding="utf-8"))
         cls.source = (ROOT / "backend/core-service/src/main/kotlin/com/sagomungchi/core/learning/controller/LearningController.kt").read_text(encoding="utf-8")
 
+    def test_memory_search_proxy_matches_learning_and_requires_nullable_period(self):
+        learning = yaml.safe_load((ROOT / "contracts/openapi/learning-service.yaml").read_text(encoding="utf-8"))
+        schema = learning["components"]["schemas"]["MemorySearchResult"]
+        self.assertEqual(self.spec["components"]["schemas"]["MemorySearchResult"], schema)
+        self.assertIn("period", schema["required"])
+        period = schema["properties"]["period"]
+        self.assertEqual(set(period["type"]), {"object", "null"})
+        self.assertEqual(set(period["required"]), {"from", "to"})
+        for boundary in ("from", "to"):
+            self.assertEqual(period["properties"][boundary]["type"], "string")
+            self.assertEqual(period["properties"][boundary]["format"], "date")
+
     def test_eleven_operations_match_controller_and_keep_feedback_out(self):
         actual = {(method.lower(), path.removeprefix("/api/v1")) for method, path in
                   re.findall(r'@(Get|Post|Put)Mapping\("([^\"]+)"\)', self.source)}

@@ -18,7 +18,7 @@ try{
   assert.equal(await p.getByRole('link',{name:'Google 계정 복구'}).getAttribute('href'),'https://accounts.google.com/signin/recovery')
   console.log('PASS Google·학생 기기 로그인 복구 안내')
   await p.goto(base+'/review');await p.getByRole('button',{name:'관리자 시연 시작'}).click()
-  await p.getByRole('heading',{name:'모델·프롬프트 버전',exact:true}).waitFor()
+  await p.getByRole('heading',{name:'모델·프롬프트',exact:true}).waitFor()
   for(const width of [1440,1024,768,390]){
     await p.setViewportSize({width,height:900})
     for(const page of ['models','usage','support']){

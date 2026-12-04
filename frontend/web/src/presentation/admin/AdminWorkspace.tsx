@@ -31,7 +31,8 @@ import './period-picker.css'
 import './theme-draft-list.css'
 
 const permissionLabel: Record<Permission, string> = { CONTENT: '콘텐츠', SERVICE_OPS: '서비스 운영', PAYMENT_VIEW: '결제 조회', PAYMENT_REFUND: '환불 승인' }
-const titles: Record<string, string> = { home: '운영 요약', jobs: '작업 목록', queues: '작업 대기열 현황', errors: '신고 검토', support: '문의 답변과 공지 관리', models: '모델·프롬프트 버전', expressions: '표현 검토', usage: 'AI 호출량·비용', audit: '운영 조치·열람 이력', missions: '미션 목록', 'mission-drafts': '미션 초안 요청·검사', themes: '게시 관리', 'theme-drafts': '주간 테마 검수', looks: '꾸미기 아이템', payments: '거래와 환불 요청' }
+/** 메뉴 이름과 화면 제목은 같은 이름을 쓴다 (#1200 A18). */
+const titles: Record<string, string> = { home: '운영 홈', jobs: '작업 재처리', queues: '작업 대기열', errors: '오류 신고', support: '문의·공지', models: '모델·프롬프트', expressions: '표현 검토', usage: 'AI 사용량', audit: '감사 이력', missions: '미션 관리', 'mission-drafts': '미션 초안', themes: '게시 관리', 'theme-drafts': '주간 테마 검수', looks: '꾸미기 아이템', payments: '결제·환불' }
 const icons: Record<string, LucideIcon> = { home: LayoutDashboard, audit: History, jobs: RotateCcw, queues: Workflow, errors: TriangleAlert, support: MessagesSquare, models: Layers, expressions: Eye, usage: Activity, missions: BookOpen, 'mission-drafts': FilePenLine, themes: CalendarDays, 'theme-drafts': Film, looks: Palette, payments: CreditCard }
 export function AdminWorkspace() {
   useBusyClickGuard()
@@ -46,17 +47,13 @@ export function AdminWorkspace() {
   const reviewDesk = page === 'theme-drafts'
   const period = { from: params.get('from') ?? defaultPeriod.from, to: params.get('to') ?? defaultPeriod.to }
   const nav = [
-    { group: '워크스페이스', path: 'home', label: '운영 홈', visible: true },
-    { group: '워크스페이스', path: 'audit', label: '감사 이력', visible: true },
-    { group: '콘텐츠 관리', path: 'theme-drafts', label: '주간 테마 검수', visible: can('CONTENT') },
-    { group: '콘텐츠 관리', path: 'themes', label: '게시 관리', visible: can('CONTENT') },
-    { group: '콘텐츠 관리', path: 'missions', label: '미션 관리', visible: can('CONTENT') },
-    { group: '콘텐츠 관리', path: 'mission-drafts', label: '미션 초안', visible: can('CONTENT') },
-    { group: '콘텐츠 관리', path: 'looks', label: '꾸미기 아이템', visible: can('CONTENT') },
-    ...[['support', '문의·공지'], ['errors', '오류 신고'], ['jobs', '작업 재처리'], ['queues', '작업 대기열'], ['models', '모델·프롬프트'], ['usage', 'AI 사용량']].map(([path, label]) => ({ group: '서비스 운영', path, label, visible: can('SERVICE_OPS') })),
-    { group: '결제 관리', path: 'payments', label: '결제·환불', visible: can('PAYMENT_VIEW') || can('PAYMENT_REFUND') },
-    { group: '설계안', path: 'expressions', label: '표현 검토', visible: can('SERVICE_OPS') },
-  ].filter((n) => n.visible)
+    { group: '워크스페이스', path: 'home', visible: true },
+    { group: '워크스페이스', path: 'audit', visible: true },
+    ...['theme-drafts', 'themes', 'missions', 'mission-drafts', 'looks'].map(path => ({ group: '콘텐츠 관리', path, visible: can('CONTENT') })),
+    ...['support', 'errors', 'jobs', 'queues', 'models', 'usage'].map(path => ({ group: '서비스 운영', path, visible: can('SERVICE_OPS') })),
+    { group: '결제 관리', path: 'payments', visible: can('PAYMENT_VIEW') || can('PAYMENT_REFUND') },
+    { group: '설계안', path: 'expressions', visible: can('SERVICE_OPS') },
+  ].filter((n) => n.visible).map(n => ({ ...n, label: titles[n.path] }))
   const allowed = nav.some((n) => n.path === page) || page === 'queues' && can('SERVICE_OPS')
   const title = page === 'missions' && params.get('missionId') ? '미션 작성·검토' : titles[page] ?? '화면을 찾을 수 없습니다'
   const current = nav.find(n => n.path === page)
@@ -76,7 +73,7 @@ export function AdminWorkspace() {
     <header className="ad-topbar">
       <div className="ad-location">
         <button ref={menuButton} className="ad-menu-toggle" aria-label={menuOpen ? '메뉴 닫기' : '메뉴'} aria-expanded={menuOpen} aria-controls="admin-navigation" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X size={20} /> : <Menu size={20} />}</button>
-        {reviewDesk ? <><Layers size={15} aria-hidden="true" /><span>관리자 운영실</span><span aria-hidden="true">/</span></> : <><span>워크스페이스</span><ChevronRight size={14} aria-hidden="true" /></>}
+        <Link to="/admin/home" onClick={() => setMenuOpen(false)}>워크스페이스</Link><ChevronRight size={14} aria-hidden="true" />
         <strong>{current?.label ?? title}</strong>
       </div>
       <div className="ad-account">{isDemo && <details className="ad-demo-tools"><summary>목업</summary><div className="ad-demo"><span>개발 목업 · 가상 운영 데이터</span><label>상태 시연 <select aria-label="상태 시연" value={scenario} onChange={(e) => {
@@ -88,8 +85,7 @@ export function AdminWorkspace() {
     {menuOpen && <button className="ad-nav-backdrop" aria-label="메뉴 바깥 닫기" onClick={() => { setMenuOpen(false); menuButton.current?.focus() }} />}
     <aside className={`ad-sidebar${menuOpen ? ' is-open' : ''}`} id="admin-navigation">
       <Link to="/admin/home" className="ad-brand" aria-label="사고뭉치 관리자 홈" onClick={() => setMenuOpen(false)}>
-        {reviewDesk ? <><img src="/admin-review-mark.svg" width="38" height="38" alt="" /><span className="ad-review-wordmark"><strong>사고뭉치</strong><small>관리자 운영실</small></span></> :
-          <><Brand linked={false} /><span className="ad-brand-context">admin</span></>}
+        <Brand linked={false} />
       </Link>
       <div className="ad-nav-scroll">
         <label className="ad-nav-search"><Search size={16} aria-hidden="true" /><input aria-label="관리자 메뉴 찾기" placeholder="메뉴 검색" value={menuSearch} onChange={e => setMenuSearch(e.target.value)} />{menuSearch && <button aria-label="메뉴 검색 지우기" onClick={() => setMenuSearch('')}><X size={14} /></button>}</label>

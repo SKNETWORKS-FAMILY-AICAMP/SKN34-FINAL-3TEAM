@@ -5,7 +5,7 @@ import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
 
 /**
- * 테마 학년 (P23, #438 학년별 테마). 초3~초6 `G3`~`G6`. core가 학생 학년으로 정해 넘기고, 시도 시작은 learning이 시도 학년으로 정함.
+ * 테마 학년 (P23, #438 학년별 테마). 초3~초6 `G3`~`G6`. core가 학생 학년으로 정해 넘기고, 시도 시작은 learning이 시도 학년으로 정함. 학년이 바뀐 주에 바꾸기 전 학년 테마를 이미 시작했으면 그 주는 그 테마(#1178).
  * 중학생(저장 학년 7~9)은 중학교 과정 확장 전까지 초6 테마(`G6`, P26)
  */
 enum class ThemeGrade(val grade: Int) {

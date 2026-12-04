@@ -11,8 +11,8 @@
 #class-journal .ws-parent .family-members { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:20px; max-width:1240px; align-items:stretch; }
 #class-journal .ws-parent .family-member { min-width:0; display:flex; align-items:center; flex-direction:column; padding:18px 22px 20px; background:white; border:1px solid #dce6e0; border-radius:14px; }
 #class-journal .ws-parent .family-member[data-selected=true] { border-color:#7baf90; }
-#class-journal .ws-parent .family-member>header { display:flex; width:100%; align-items:center; justify-content:space-between; gap:8px; }
-#class-journal .ws-parent .family-member h3 { margin:0; font-size:18px; overflow-wrap:anywhere; }
+#class-journal .ws-parent .family-member>header { display:flex; width:100%; align-items:flex-start; justify-content:space-between; gap:8px; }
+#class-journal .ws-parent .family-member h3 { flex:1; min-width:0; margin:0; padding-top:8px; font-size:18px; line-height:1.35; height:calc(2.7em + 8px); box-sizing:border-box; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; overflow:hidden; overflow-wrap:anywhere; }
 #class-journal .ws-parent .family-settings-button { display:grid; place-items:center; flex:none; width:40px; height:40px; padding:0; border:0; background:transparent; color:#5d7167; border-radius:50%; }
 #class-journal .ws-parent .family-settings-button:hover { background:#edf4ef; color:#246a45; }
 #class-journal .ws-parent .family-portrait { display:grid; place-items:center; width:168px; height:168px; margin:20px 0 22px; border-radius:50%; background:var(--family-color,#e0eee5); }

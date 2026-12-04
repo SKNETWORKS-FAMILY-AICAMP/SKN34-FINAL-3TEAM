@@ -38,7 +38,17 @@ test('device settings share family portraits and preserve PIN and pairing target
   await page.screenshot({ path: info.outputPath('devices-pin.png') })
   await page.keyboard.press('Escape')
   await expect(page.locator('.device-child-list').getByText('PIN 설정 완료')).toBeVisible()
-  await page.getByRole('button', { name: '기기 연결', exact: true }).click()
+  const connect = page.getByRole('button', { name: '기기 연결', exact: true })
+  const contentFits = await connect.evaluate(button => {
+    const range = document.createRange()
+    range.selectNodeContents(button)
+    const content = range.getBoundingClientRect()
+    const bounds = button.getBoundingClientRect()
+    return content.left > bounds.left && content.right < bounds.right
+      && content.top > bounds.top && content.bottom < bounds.bottom
+  })
+  expect(contentFits).toBe(true)
+  await connect.click()
   dialog = page.getByRole('dialog', { name: '새 학습 기기 연결' })
   await dialog.getByRole('checkbox', { name: /도윤/ }).uncheck()
   const pairingRequest = page.waitForRequest(r => r.url().endsWith('/student-devices/pairings') && r.method() === 'POST')
@@ -49,6 +59,24 @@ test('device settings share family portraits and preserve PIN and pairing target
   await dialog.getByRole('link', { name: '등록 화면 열기' }).scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('devices-pairing-code.png') })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
+})
+
+test('서비스 소개는 새 탭에 열리고 학부모의 현재 화면을 유지한다 @responsive', async ({ page }) => {
+  await login(page)
+  await page.goto('/parent/devices?childId=demo-seoyun')
+  await expect(page.getByRole('heading', { name: '기기 및 PIN', exact: true })).toBeVisible()
+  const parentUrl = page.url()
+  const menu = page.getByRole('button', { name: '학부모 메뉴 열기' })
+  if (await menu.isVisible()) await menu.click()
+  const introduction = page.getByRole('link', { name: '서비스 소개', exact: true })
+  await expect(introduction).toHaveAttribute('rel', /\bnoopener\b/)
+  const opened = page.waitForEvent('popup')
+  await introduction.click()
+  const landing = await opened
+  await expect(landing).toHaveURL(new URL('/', parentUrl).href)
+  expect(await landing.evaluate(() => window.opener)).toBeNull()
+  await landing.close()
+  await expect(page).toHaveURL(parentUrl)
 })
 
 test('device management shows server records and requires explicit revoke confirmation @responsive', async ({ page }, info) => {
@@ -75,4 +103,38 @@ test('device management shows server records and requires explicit revoke confir
   await confirmation.getByRole('button', { name: '해제', exact: true }).click()
   await expect(page.getByText('아직 연결된 기기가 없습니다.')).toBeVisible()
   expect(deletions).toHaveLength(1)
+})
+
+test('이미 등록된 기기에서 추가 등록을 취소하거나 다른 보호자의 QR로 등록한다 (#1156) @responsive', async ({ page }) => {
+  await page.addInitScript(() => {
+    const key = 'sagomungchi:msw-device:v1'
+    if (sessionStorage.getItem(key)) return
+    const child = { id: 'demo-second-guardian', nickname: '새봄', grade: 3, birthYear: 2017 }
+    sessionStorage.setItem(key, JSON.stringify({
+      pins: {}, currentDeviceId: 'original-device',
+      devices: [{ deviceId: 'original-device', label: '공용 기기', owner: 'parent@example.test', childIds: ['demo-seoyun'],
+        createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString(), lastUsedAt: null, revokedAt: null }],
+      pairings: { FIX1156B: { owner: 'second@example.test', children: [child], expiresAt: Date.now() + 60_000 } },
+    }))
+  })
+  await page.goto('/student/login')
+  const registration = page.getByRole('textbox', { name: '등록 코드' })
+  await expect(page.getByRole('heading', { name: '서윤, 안녕하세요!' })).toBeVisible()
+  await page.getByRole('button', { name: '다른 보호자 기기 추가 등록' }).click()
+  await expect(registration).toBeVisible()
+  await page.getByRole('button', { name: '취소', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '서윤, 안녕하세요!' })).toBeVisible()
+
+  await page.goto('/student/login?code=FIX1156B')
+  await expect(registration).toHaveValue('FIX1156B')
+  await page.evaluate(async () => {
+    const path = '/src/mocks/fixtures/accounts.ts'
+    const { mockAccountChildren } = await import(path)
+    mockAccountChildren.set('second@example.test', [{ id: 'demo-second-guardian', nickname: '새봄', grade: 3, birthYear: 2017 }])
+  })
+  await page.getByRole('textbox', { name: '기기 이름' }).fill('공용 기기')
+  await page.getByRole('button', { name: '이 기기 등록하기' }).click()
+  await expect(page.getByRole('button', { name: /서윤/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /새봄/ })).toBeVisible()
+  await expect(page).not.toHaveURL(/code=/)
 })

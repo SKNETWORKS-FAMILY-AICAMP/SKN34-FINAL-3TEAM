@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ThinkingTag } from './ThinkingTag.tsx'
 import { useNavigate } from 'react-router'
 import { Flag, House } from 'lucide-react'
@@ -25,7 +25,8 @@ import './retention.css'
  * 친구 생각 (커뮤니티, P20, API 명세 2.9).
  * 마무리한 미션에서만 같은 미션 친구들의 답을 볼 수 있고, 정해진 반응 네 가지만 남긴다.
  * 순서는 무작위이고 반응 수·순위·인기순은 보여 주지 않는다(받은 반응 수는 내 글에서만).
- * #648 시안 Community: 왼쪽 미션 목록, 오른쪽 친구들 글(그 칸 안에서만 스크롤). "내가 나눈 생각"은 오른쪽 칸을 바꿔 보여 준다.
+ * #648 시안 Community: 왼쪽 미션 목록, 오른쪽 친구들 글. "내가 나눈 생각"은 오른쪽 칸을 바꿔 보여 준다.
+ * 오른쪽 글은 한 쪽에 3개씩, 아래 이전·다음으로 넘긴다(#1195, 사용자 의견 2026-12-03 "밑으로 쭉 늘어나면 계속 스크롤 → 최대 3개하고 페이지로").
  * 친구 방 놀러 가기(#709, FN-RET-14): 글 카드의 "놀러 가기"를 누르면 이 화면 자리에 친구 방을 보여 준다(주소는 그대로, 기준안).
  * 친구 생각 화면은 지우지 않고 숨겨 두어 돌아오면 고른 미션·같은 seed 순서·스크롤 위치가 그대로다.
  */
@@ -38,9 +39,18 @@ export function StudentCommunity({ child, onSettings, initialMission = null }: {
   const home = useStudentHome(child)
   const settings = useCommunitySettings(child.id)
   const mine = useMyPosts(child.id)
-  const finished = (home.data?.missions ?? []).filter((m) => m.status === 'COMPLETED')
+  // 마무리한 적 있는 미션(다시 풀기 중이어도). 서버 열람 조건과 같은 기준(#1178)
+  const finished = (home.data?.missions ?? []).filter((m) => m.hasCompleted)
   const [missionId, setMissionId] = useState<string | null>(initialMission)
   const [showMine, setShowMine] = useState(false)
+  const [page, setPage] = useState(0)
+  const rightRef = useRef<HTMLElement>(null)
+  // 쪽을 넘길 때 목록 위가 화면 위로 올라가 있으면(휴대폰에서 아래 "다음"을 누름) 목록 처음으로 올린다
+  const turnPage = (next: number) => {
+    setPage(next)
+    const right = rightRef.current
+    if (right && right.getBoundingClientRect().top < 0) right.scrollIntoView({ block: 'start' })
+  }
   const selected = (missionId && finished.some((m) => m.id === missionId) ? missionId : null) ?? finished[0]?.id ?? null
   // 같은 화면에서는 같은 순서로 보이게 seed를 한 번 정한다.
   const [seed] = useState(() => crypto.randomUUID().slice(0, 8))
@@ -66,7 +76,7 @@ export function StudentCommunity({ child, onSettings, initialMission = null }: {
               {finished.map((m) => (
                 <li key={m.id}>
                   <button type="button" aria-pressed={!showMine && m.id === selected}
-                    onClick={() => { setMissionId(m.id); setShowMine(false) }}>
+                    onClick={() => { setMissionId(m.id); setShowMine(false); setPage(0) }}>
                     <b>{m.title}</b>
                     <ThinkingTag as="small" type={m.thinkingType}>{studentThinkingLabels[m.thinkingType]} · {m.subject}</ThinkingTag>
                   </button>
@@ -75,7 +85,7 @@ export function StudentCommunity({ child, onSettings, initialMission = null }: {
             </ul>
           </div>
         )}
-        <button type="button" className="st-pill-link" aria-pressed={showMine} onClick={() => setShowMine((v) => !v)}>
+        <button type="button" className="st-pill-link" aria-pressed={showMine} onClick={() => { setShowMine((v) => !v); setPage(0) }}>
           {showMine ? '친구들 생각 보기' : '내가 나눈 생각 보기'} <span aria-hidden="true">→</span>
         </button>
         {/* 둘러보기(#1038) 표시: 내 답 공개가 꺼져 있으면(공개 미동의 포함) 대체 대사 */}
@@ -94,7 +104,7 @@ export function StudentCommunity({ child, onSettings, initialMission = null }: {
         </p>
       </section>
       {/* 둘러보기(#1038) 표시: 친구 생각이 있으면 목록을 강조, 마무리한 미션이나 친구 생각이 없으면 대체 대사 */}
-      <section className="st-community-right" aria-label={showMine ? '내가 나눈 생각' : '친구들 생각'}
+      <section ref={rightRef} className="st-community-right" aria-label={showMine ? '내가 나눈 생각' : '친구들 생각'}
         data-tour={showMine ? undefined : posts.isSuccess && posts.data.length > 0 ? 'community-posts'
           : home.isSuccess && (!selected || posts.isSuccess) ? 'community-empty' : undefined}>
         {showMine ? (
@@ -104,7 +114,7 @@ export function StudentCommunity({ child, onSettings, initialMission = null }: {
               <ErrorNotice error={mine.error} retry={() => void mine.refetch()} />
               {mine.isSuccess && mine.data.length === 0 && <p className="st-meta">아직 나눈 생각이 없어요.</p>}
               <ul className="st-posts">
-                {mine.data?.map((p) => (
+                {onPage(mine.data, page).map((p) => (
                   <li key={p.postId} className="st-post">
                     <p className="st-kicker">
                       {p.missionTitle} · {POST_STATUS_LABELS[p.status]}
@@ -119,6 +129,7 @@ export function StudentCommunity({ child, onSettings, initialMission = null }: {
                   </li>
                 ))}
               </ul>
+              <Pager page={page} count={mine.data?.length ?? 0} onPage={turnPage} />
             </div>
           </>
         ) : (
@@ -134,17 +145,44 @@ export function StudentCommunity({ child, onSettings, initialMission = null }: {
               <ErrorNotice error={posts.error} retry={() => void posts.refetch()} />
               {posts.isSuccess && posts.data.length === 0 && <p role="status">이 미션에는 아직 친구들 생각이 없어요.</p>}
               <ul className="st-posts">
-                {posts.data?.map((p) => (
+                {onPage(posts.data, page).map((p) => (
                   <PostCard key={p.postId} child={child} post={p}
                     onVisit={() => setVisiting({ postId: p.postId, nickname: p.author.nickname })} />
                 ))}
               </ul>
+              <Pager page={page} count={posts.data?.length ?? 0} onPage={turnPage} />
             </div>
           </>
         )}
       </section>
     </main>
     </>
+  )
+}
+
+/** 오른쪽 글 한 쪽에 보이는 수 */
+const POSTS_PER_PAGE = 3
+const pageCount = (count: number) => Math.max(1, Math.ceil(count / POSTS_PER_PAGE))
+/** 그 쪽에 보일 글. 글이 줄어 쪽이 사라졌으면 마지막 쪽 */
+const onPage = <T,>(items: T[] | undefined, page: number): T[] => {
+  const at = Math.min(page, pageCount(items?.length ?? 0) - 1)
+  return (items ?? []).slice(at * POSTS_PER_PAGE, (at + 1) * POSTS_PER_PAGE)
+}
+
+function Pager({ page, count, onPage: go }: { page: number; count: number; onPage: (page: number) => void }) {
+  const pages = pageCount(count)
+  if (pages <= 1) return null
+  const at = Math.min(page, pages - 1)
+  return (
+    <nav className="st-pager" aria-label="쪽 넘기기">
+      <button type="button" className="st-button" disabled={at === 0} onClick={() => go(at - 1)}>
+        <span aria-hidden="true">‹</span> 이전
+      </button>
+      <span aria-live="polite">{at + 1} / {pages}쪽</span>
+      <button type="button" className="st-button" disabled={at === pages - 1} onClick={() => go(at + 1)}>
+        다음 <span aria-hidden="true">›</span>
+      </button>
+    </nav>
   )
 }
 

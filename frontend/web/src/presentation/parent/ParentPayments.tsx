@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { PaymentManagement } from './PaymentManagement.tsx'
+import { PaymentManagement, RenewalChangeDialog } from './PaymentManagement.tsx'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSession } from '../auth/sessionContext.ts'
@@ -8,13 +8,14 @@ import { checkoutConfirmation, paymentComplete, paymentStateLabel, duplicateSubs
 import type { PaymentProduct, PendingCheckout } from '../../domain/payment.ts'
 import { paymentApi, paymentClientKey, paymentTestMode, mockPaymentMode } from '../../data/payment/api.ts'
 import { readCheckout } from '../../data/payment/checkoutStorage.ts'
-import { requestCheckoutOrder, useCheckoutState, usePaymentConfirmation, usePaymentResult } from '../../data/payment/queries.ts'
+import { knownEntitlement, requestCheckoutOrder, useCheckoutState, useChildEntitlement, usePaymentConfirmation, usePaymentResult } from '../../data/payment/queries.ts'
 import { loadToss } from '../../data/payment/toss.ts'
 import type { TossWidget } from '../../data/payment/toss.ts'
 import { useParentQuery } from '../../data/parent/queries.ts'
 import { QueryFeedback } from '../common/Workspace.tsx'
-import { PremiumOffer, PremiumPlanPreview } from './PremiumOffer.tsx'
-import { PlanComparison } from '../common/PlanComparison.tsx'
+import { FreePlanOffer, PremiumOffer } from './PremiumOffer.tsx'
+import { CurrentPlanOverview } from './CurrentPlanOverview.tsx'
+import { MEMORY_BOOK_SAMPLE_PDF } from '../../domain/memoryBook.ts'
 import { ErrorNotice } from '../shared/ClassroomParts.tsx'
 import './payment.css'
 
@@ -22,16 +23,29 @@ const won = (n: number) => n.toLocaleString('ko-KR') + '원'
 export function ParentPayments({ child }: { child?: Child }) {
   const [params] = useSearchParams(), cache = useQueryClient()
   const { hash } = useLocation()
+  const navigate = useNavigate()
   const checkoutMode = params.get('checkout') === '1'
+  const consentReady = useSession().session?.nextAction !== 'CONSENT_REQUIRED' && !child?.guardianConsentRequired
   const products = useParentQuery(['products'], signal => paymentApi.products(signal))
   const subscriptions = useParentQuery(['subscriptions'], signal => paymentApi.subscriptions(signal), !paymentTestMode)
-  const duplicate = child && duplicateSubscription(subscriptions.data?.items ?? [], child.id)
-  const currentSubscription = child ? subscriptions.data?.items.find(s => duplicateSubscription([s], child.id)) : undefined
+  const entitlementQuery = useChildEntitlement(child?.id ?? '', !paymentTestMode && consentReady)
+  const entitlement = consentReady ? knownEntitlement(entitlementQuery) : undefined
+  const currentSubscription = entitlement?.subscriptionId
+    ? subscriptions.data?.items.find(s => s.childId === child?.id && s.subscriptionId === entitlement.subscriptionId)
+    : undefined
+  const duplicate = !!entitlement?.subscriptionId || (!!child && duplicateSubscription(subscriptions.data?.items ?? [], child.id))
+  const purchaseUnavailable = !paymentTestMode && (!entitlement || subscriptions.isPending || !!subscriptions.error)
   const [selection, setSelection] = useState(params.get('productId') ?? '')
-  const [catalogOpen, setCatalogOpen] = useState(false)
+  const [cancelChild, setCancelChild] = useState<string | null>(null)
+  const catalogOpen = hash === '#plan-compare'
+  const cancelRenewal = !!child && cancelChild === child.id
   const catalogHeading = useRef<HTMLHeadingElement>(null)
   const changePlanButton = useRef<HTMLButtonElement>(null)
   const availableProducts = products.data?.items.filter(p => p.active && p.price > 0 && p.billingCycle === 'MONTHLY') ?? []
+  const freeProduct = products.data?.items.find(p => p.active && p.price === 0)
+  const paid = !!entitlement?.subscriptionId
+  const showCatalog = (catalogOpen || paymentTestMode) && (!child || paymentTestMode || !!entitlement)
+  const catalogReady = !checkoutMode && showCatalog && !!products.data
   const offeredProduct = availableProducts.find(p => p.code === 'PREMIUM') ?? availableProducts[0]
   const product = checkoutMode ? availableProducts.find(p => p.id === selection) : offeredProduct
   const paymentAvailable = mockPaymentMode || /^test_gck_/.test(paymentClientKey)
@@ -48,6 +62,17 @@ export function ParentPayments({ child }: { child?: Child }) {
   const checkoutProductId = useRef('')
   const [opening, setOpening] = useState(false)
   useEffect(() => {
+    if (catalogReady) {
+      catalogHeading.current?.focus({ preventScroll: true })
+      catalogHeading.current?.scrollIntoView({ block: 'start' })
+    }
+  }, [catalogReady])
+  useEffect(() => {
+    if (!checkoutMode && !showCatalog && hash === '#current-subscriptions') {
+      document.getElementById('current-subscriptions')?.scrollIntoView({ block: 'start' })
+    }
+  }, [checkoutMode, showCatalog, hash, entitlement?.subscriptionId])
+  useEffect(() => {
     const refresh = () => { void cache.invalidateQueries({ queryKey: ['parent'] }) }
     window.addEventListener('focus', refresh)
     window.addEventListener('sagomungchi:payment-fixture-updated', refresh)
@@ -55,22 +80,26 @@ export function ParentPayments({ child }: { child?: Child }) {
   }, [cache])
   // 같은 멱등 키의 주문 생성은 data 계층에서 진행 중 요청을 공유한다. effect가 다시 실행돼도(StrictMode·재조회) 409 경합 없이 같은 결과를 받는다.
   useEffect(() => {
-    if (!checkoutMode || order || !product || products.error || !child || duplicate || !paymentAvailable || !paymentTestMode && (subscriptions.isPending || subscriptions.error)) return
+    if (!checkoutMode || order || !product || products.error || !child || duplicate || !paymentAvailable || purchaseUnavailable) return
     let active = true
     void requestCheckoutOrder(child.id, product.id, createKey.current).then(pending => {
       if (active) setOrder(pending)
     }).catch(e => { if (active) setError(e) }).finally(() => { if (active) setBusy(false) })
     return () => { active = false }
-  }, [checkoutMode, order, product, child, duplicate, paymentAvailable, subscriptions.isPending, subscriptions.error, products.error])
+  }, [checkoutMode, order, product, child, duplicate, paymentAvailable, purchaseUnavailable, products.error])
   function openCatalog() {
-    setCatalogOpen(true)
+    navigate({ search: params.toString(), hash: '#plan-compare' })
     requestAnimationFrame(() => {
       catalogHeading.current?.focus({ preventScroll: true })
       catalogHeading.current?.scrollIntoView({ block: 'start' })
     })
   }
+  function closeCatalog() {
+    navigate({ search: params.toString(), hash: '' })
+    requestAnimationFrame(() => changePlanButton.current?.focus())
+  }
   async function prepare(chosen = availableProducts.find(p => p.id === checkoutProductId.current) ?? product) {
-    if (!chosen || products.error || !child || duplicate || busy || !paymentAvailable) return
+    if (!chosen || products.error || !child || duplicate || busy || !paymentAvailable || purchaseUnavailable) return
     setBusy(true); setError(null)
     try {
       if (checkoutMode) {
@@ -91,35 +120,46 @@ export function ParentPayments({ child }: { child?: Child }) {
     } catch (e) { setError(e) } finally { setBusy(false) }
   }
   return <section className={checkoutMode ? "payment-page" : "payment-page premium-billing"}>
-    <header><div><h1>{checkoutMode ? paymentAvailable ? '결제수단 선택' : '결제 준비 중' : '이용권·결제'}</h1><p>{child ? child.nickname + '의 이용권과 결제 내역을 확인하세요.' : '신규 구매는 연결된 자녀를 선택해 주세요. 기존 구독과 본인 거래는 아래에서 확인할 수 있습니다.'}</p></div>
+    <header data-parent-tour="billing-heading"><div><h1>{checkoutMode ? paymentAvailable ? '결제수단 선택' : '결제 준비 중' : '이용권·결제'}</h1><p>{child ? child.nickname + '의 이용권과 결제 내역을 확인하세요.' : '신규 구매는 연결된 자녀를 선택해 주세요. 기존 구독과 본인 거래는 아래에서 확인할 수 있습니다.'}</p></div>
+      {checkoutMode && <Link className="payment-back-link" to={'/parent/billing' + (child ? '?childId=' + encodeURIComponent(child.id) : '')}>이용권으로 돌아가기</Link>}
       {!checkoutMode && <div className="premium-header-actions ws-actions">
-        <Link to={{ search: params.toString(), hash: '#plan-compare' }}>무료·프리미엄 비교</Link>
-        <button ref={changePlanButton} className="premium-change-plan" aria-controls="plan-change-preview" aria-expanded={catalogOpen} onClick={openCatalog}>이용권 변경</button>
+        <button ref={changePlanButton} className="premium-change-plan" data-parent-tour="billing-change-plan" aria-controls="plan-compare" aria-expanded={showCatalog} onClick={openCatalog}>이용권 변경</button>
       </div>}
     </header>
-    {!checkoutMode && <PremiumComparison key={hash} initiallyOpen />}
     {paymentTestMode && <p className="payment-test-note">결제 연동 테스트 · 실제 청구 없이 토스 인증과 승인을 확인합니다. 테스트 주문은 서버 메모리에만 보관되며 학습 이용권에는 적용되지 않습니다.</p>}
-    {mockPaymentMode && <p className="payment-test-note">모의 결제 시연 · 외부 PG를 호출하지 않고 가상 승인·구독·환불을 확인합니다.</p>}
-    {duplicate && <p role="status">이 자녀는 이미 이용 중인 구독이 있습니다. 현재 구독에서 결제수단과 자동 갱신을 관리할 수 있습니다.</p>}
+    {duplicate && entitlement && !entitlement.subscriptionId && <p role="status">이전 구독의 종료 처리가 끝나면 새 이용권을 구매할 수 있습니다.</p>}
     <QueryFeedback query={products} />{!paymentTestMode && <QueryFeedback query={subscriptions} />}<ErrorNotice technical={false} error={error} />
+    {checkoutMode && !paymentTestMode && child && consentReady && <QueryFeedback query={entitlementQuery} />}
     {tabNotice && <p role="status" className="parent-payment-notice">{tabNotice}</p>}
-    {opening && !duplicate && <button disabled={busy} onClick={() => void prepare()}>결제 탭 다시 열기</button>}
-    {!checkoutMode && availableProducts.length > 0 && <section id="available-plans" className="premium-catalog" aria-labelledby="available-plans-title" data-multiple={availableProducts.length > 1 || undefined}>
-      <div className="premium-catalog-heading"><h2 id="available-plans-title">이용 가능한 이용권</h2></div>
-      <div className="premium-catalog-list">{availableProducts.map((p: PaymentProduct) => <PremiumOffer key={p.id} product={p} childName={child?.nickname} subscribed={!!duplicate}
-        current={currentSubscription?.product?.id === p.id || currentSubscription?.product?.code === p.code}
-        disabled={!child || products.isPending || !!products.error || busy || opening || !paymentTestMode && (subscriptions.isPending || !!subscriptions.error) || !paymentAvailable}
-        busy={busy} opening={opening} paymentAvailable={paymentAvailable} onCheckout={() => void prepare(p)} />)}</div>
+    {opening && !duplicate && <button disabled={busy || purchaseUnavailable} onClick={() => void prepare()}>결제 탭 다시 열기</button>}
+    {!checkoutMode && !showCatalog && entitlement && <CurrentPlanOverview value={entitlement} childName={child?.nickname} />}
+    {!checkoutMode && showCatalog && <section id="plan-compare" className="premium-catalog" aria-labelledby="available-plans-title">
+      <div className="premium-catalog-heading"><h2 id="available-plans-title" ref={catalogHeading} tabIndex={-1}>이용권 변경</h2><p>무료와 프리미엄의 혜택을 비교하고 이용권을 선택하세요.</p>
+        <button type="button" onClick={closeCatalog}>현재 이용권으로 돌아가기</button>
+      </div>
+      <div className="premium-catalog-list">
+        {freeProduct && <FreePlanOffer product={freeProduct} premiumProduct={offeredProduct} current={entitlement?.status === 'FREE'} canSwitch={!!currentSubscription && !!entitlement?.autoRenew && !subscriptions.error}
+          periodEnd={entitlement?.periodEnd} scheduledFree={paid && entitlement?.autoRenew === false} onSwitch={() => setCancelChild(child?.id ?? null)} />}
+        {availableProducts.map((p: PaymentProduct) => <PremiumOffer key={p.id} product={p} freeProduct={freeProduct} childName={child?.nickname} subscribed={!!duplicate}
+        current={!!entitlement?.subscriptionId && (entitlement.product.id === p.id || entitlement.product.code === p.code)}
+        manageable={!!currentSubscription && !subscriptions.error}
+        disabled={!child || products.isPending || !!products.error || busy || opening || purchaseUnavailable || !paymentAvailable}
+        busy={busy} opening={opening} paymentAvailable={paymentAvailable} onCheckout={() => void prepare(p)}
+        onManage={() => navigate({ search: params.toString(), hash: '#current-subscriptions' })} />)}</div>
+      {freeProduct && availableProducts.length > 0 && <p className="premium-catalog-sample">추억 그림책은 이렇게 생겼어요 <a href={MEMORY_BOOK_SAMPLE_PDF} target="_blank" rel="noopener noreferrer" aria-label="예시 그림책 보기(PDF) (지어낸 예시)">예시 그림책 보기(PDF)</a></p>}
     </section>}
-    {!checkoutMode && catalogOpen && <PremiumPlanPreview headingRef={catalogHeading} onClose={() => { setCatalogOpen(false); changePlanButton.current?.focus() }} />}
-    {!checkoutMode && <PaymentManagement key={`current-${child?.id ?? 'all'}`} child={child} section="subscriptions" />}
+    {!checkoutMode && !showCatalog && entitlement?.status !== 'FREE' && <PaymentManagement key={`current-${child?.id ?? 'all'}`} child={child} section="subscriptions" entitlementQuery={entitlementQuery} />}
+    {cancelRenewal && currentSubscription && entitlement && <RenewalChangeDialog subscription={{ ...currentSubscription,
+      status: entitlement.status, autoRenew: entitlement.autoRenew ?? currentSubscription.autoRenew,
+      periodEnd: entitlement.periodEnd ?? currentSubscription.periodEnd, graceUntil: entitlement.graceUntil,
+    }} enabled={false} onClose={() => setCancelChild(null)} />}
 
     {!duplicate && !order && products.data && !availableProducts.length && <section className="payment-panel"><h2>이용권 안내</h2><p>현재 구매 가능한 이용권이 없습니다. 기존 이용권과 거래 내역은 아래에서 확인할 수 있습니다.</p><Link to="/parent/support">이용권 문의하기</Link></section>}
     {checkoutMode && (!duplicate || !!order) && (!!order || availableProducts.length > 0) && <div className="payment-columns">
       <section className="payment-panel"><h2>{order ? '결제수단' : '이용권 선택'}</h2>
         {!order ? <><div className="payment-products">{availableProducts.map(p => <label key={p.id} className="payment-option"><input type="radio" name="product" value={p.id} checked={selection === p.id} onChange={() => { setSelection(p.id); checkoutTab.current = null; setOpening(false); setTabNotice(''); createKey.current = crypto.randomUUID() }} /><span>{p.name}<small>자녀 {p.childLimit}명 · {p.billingCycle === 'MONTHLY' ? '1개월 이용권 · 자동 갱신은 별도 동의' : p.billingCycle}</small><small>{typeof p.limits.dailyFeedback === 'number' ? `하루 피드백 ${p.limits.dailyFeedback}회 · ` : ''}{typeof p.limits.dailyConversations === 'number' ? `기록에 물어보기 ${p.limits.dailyConversations}회 · ` : ''}{typeof p.limits.reportNarrative === 'boolean' ? p.limits.reportNarrative ? '전체 리포트' : '수치 리포트' : ''}{memoryBookLabel(p)}</small></span><strong>{won(p.price)}</strong></label>)}</div>
           {products.data && !products.data.items.some(p => p.active && p.price > 0 && p.billingCycle === 'MONTHLY') && <p>현재 구매 가능한 이용권이 없습니다.</p>}
-          <button className="payment-primary" disabled={!child || !product || duplicate || busy || opening || !paymentTestMode && (subscriptions.isPending || !!subscriptions.error) || !paymentAvailable} onClick={() => void prepare()}>{!paymentAvailable ? '결제 준비 중' : busy ? '주문을 준비하고 있습니다…' : opening ? '새 탭에서 결제 진행 중' : checkoutMode ? '주문 다시 준비' : '결제수단 선택'}</button>
+          <button className="payment-primary" disabled={!child || !product || duplicate || busy || opening || purchaseUnavailable || !paymentAvailable} onClick={() => void prepare()}>{!paymentAvailable ? '결제 준비 중' : busy ? '주문을 준비하고 있습니다…' : opening ? '새 탭에서 결제 진행 중' : checkoutMode ? '주문 다시 준비' : '결제수단 선택'}</button>
           {!paymentAvailable && <p role="note">지금 결제를 이용할 수 없어요. <Link to="/parent/support">결제 문의하기</Link></p>}
           {!child && <p>결제할 자녀를 먼저 선택해 주세요.</p>}{!product && <p>구매할 이용권을 선택하면 결제를 진행할 수 있습니다.</p>}</>
           : <><QueryFeedback query={checkoutState} />
@@ -130,18 +170,9 @@ export function ParentPayments({ child }: { child?: Child }) {
       </section>
       <aside className="payment-panel payment-summary"><h2>주문 확인</h2><dl><div><dt>이용할 자녀</dt><dd>{child?.nickname ?? '자녀 선택 필요'}</dd></div><div><dt>이용권</dt><dd>{order?.orderName ?? product?.name ?? '선택해 주세요'}</dd></div><div><dt>결제 금액</dt><dd className="payment-amount">{order ? won(order.amount) : product ? won(product.price) : '—'}</dd></div></dl><p>이번 결제는 1개월 이용권 구매입니다. 자동결제 등록은 포함하지 않습니다.</p><p>결제창에서 인증을 마친 뒤 서버 승인이 완료되면 결과를 안내해 드립니다.</p>{order && <details><summary>주문 자세히 보기</summary><small className="payment-order-id">주문번호 {order.orderId}</small></details>}</aside>
     </div>}
-    {!checkoutMode && <PaymentManagement key={`history-${child?.id ?? 'all'}`} child={child} section="history" />}
+    {!checkoutMode && !showCatalog && <PaymentManagement key={`history-${child?.id ?? 'all'}`} child={child} section="history" />}
   </section>
 }
-
-function PremiumComparison({ initiallyOpen }: { initiallyOpen: boolean }) {
-  const [open, setOpen] = useState(initiallyOpen)
-  return <details className="premium-comparison" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>무료와 프리미엄 이용 범위 비교</summary>
-    {open && <PlanComparison id="plan-compare" />}
-  </details>
-}
-
 
 function CheckoutWidget({ order, paymentAvailable, checking }: { order: PendingCheckout; paymentAvailable: boolean; checking: boolean }) {
   const navigate = useNavigate()

@@ -294,7 +294,9 @@
 #class-journal .ws-parent .community-consent-document{border:1px solid #dfe6da;border-radius:8px;background:#fff;padding:14px 16px;font-size:13px;line-height:1.8}
 #class-journal .ws-parent .community-consent-document summary{cursor:pointer;font-weight:600}
 #class-journal .ws-parent .community-consent-document summary span{margin-left:8px;font-weight:400;font-size:12px;color:#5a6b5a}
-#class-journal .ws-parent .parent-consent-settings .parent-document-body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.9;padding-top:16px;max-width:72ch}
+#class-journal .ws-parent .parent-consent-settings .parent-document-body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.9;padding-top:16px}
+/* 스크롤 상자는 바깥 상자 폭을 다 쓰고, 읽기 폭 제한은 안쪽 글에만 건다(#1214). */
+#class-journal .ws-parent .parent-consent-settings .parent-document-text{max-width:72ch}
 #class-journal .ws-parent .community-consent-actions{display:flex;justify-content:flex-end;margin-top:20px}
 #class-journal .ws-parent .community-consent-actions button{margin:0;min-height:44px}
 @media(max-width:700px){
@@ -318,6 +320,11 @@
 #class-journal .ws-parent .consent-document-reader dd{margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 #class-journal .ws-parent .consent-document-reader>h3{font-size:18px;margin:0 0 16px}
 #class-journal .ws-parent .consent-document-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.95;max-height:none;overflow:visible;padding:0}
+#class-journal .ws-parent .consent-agreement-dialog{max-width:72ch;margin:0 auto}
+#class-journal .ws-parent .consent-agreement-dialog>p{margin:0 0 16px;line-height:1.7}
+#class-journal .ws-parent .consent-agreement-dialog .ws-consent-content{max-height:none;overflow:visible;white-space:pre-wrap;font-size:16px;line-height:1.8}
+#class-journal .ws-parent .consent-agreement-dialog .ws-consent-check{min-height:44px;font-size:16px;line-height:1.6}
+#class-journal .ws-parent .consent-agreement-dialog .cj-modal-actions{margin-top:24px}
 @media(max-width:640px){#class-journal .ws-parent .consent-document-reader{padding:0 0 16px}#class-journal .ws-parent .consent-document-reader>dl{padding:16px}#class-journal .ws-parent .consent-document-reader>dl>div{grid-template-columns:1fr;gap:4px}}
 #class-journal .ws-parent .report-count-list{margin:0;display:grid}
 #class-journal .ws-parent .report-count-list>div{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:16px 0;border-bottom:1px solid #e5ebe1}

@@ -43,7 +43,8 @@ class ThemeTopicSeedsTest {
         lastWeek: List<String> = emptyList(),
         roles: List<String> = emptyList(),
         date: LocalDate = autumn,
-    ) = seeds.choose(date, recent, sameWeek, Random(seed), lastWeekTopics = lastWeek, roleTopics = roles)
+        placeNames: List<String> = emptyList(),
+    ) = seeds.choose(date, recent, sameWeek, Random(seed), lastWeekTopics = lastWeek, roleTopics = roles, placeNameTopics = placeNames)
 
     @Test
     fun `형식 검사 - 맞는 목록은 그대로, 역할 2개 미만·정해진 갈래 어김·모르는 성격 태그·역할 이름 겹침은 예외, 다시 쓰지 않는 기간은 사건 개수`() {
@@ -170,6 +171,18 @@ class ThemeTopicSeedsTest {
 
         val allUsed = listOf("체험 농장", "마을 떡집", "동네 빵집", "어린이 요리 교실", "마을 떡집").map { topicOf(StoryType.SECRET_INGREDIENT, it) }
         repeat(10) { assertEquals("체험 농장", parsed(choose(recent = allUsed, seed = it, lastWeek = only)).place) }
+    }
+
+    @Test
+    fun `같은 장소 이름이 최근 8주 안에 다른 종류로 쓰였으면 피하고, 남는 곳이 없으면 그대로(#971)`() {
+        val only = onlyType(StoryType.SECRET_INGREDIENT)
+        val prankAtRiceCake = listOf(topicOf(StoryType.PRANK, "마을 떡집"))
+        val chosen = (0 until 40).map { parsed(choose(seed = it, lastWeek = only, placeNames = prankAtRiceCake)).place }.toSet()
+        assertEquals(setOf("동네 빵집", "어린이 요리 교실", "체험 농장"), chosen)
+        val allNames = listOf("마을 떡집", "동네 빵집", "어린이 요리 교실", "체험 농장").map { topicOf(StoryType.SECRET_INGREDIENT, it) }
+        val fallback = (0 until 20).map { parsed(choose(seed = it, lastWeek = only, placeNames = allNames)).place }.toSet()
+        assertEquals(4, fallback.size) // 모두 막히면 이름으로 거르지 않음(테마는 늘 만듦)
+        assertEquals(8L, ThemeTopicSeeds.PLACE_NAME_WEEKS)
     }
 
     @Test

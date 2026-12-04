@@ -70,16 +70,13 @@ class MemorySearchRepository(private val jdbc: JdbcTemplate, private val mapper:
 
     /**
      * 기간만 질문(#879): hybrid와 같은 범위에서 기간 안 회차를 최신순으로 3개. 유사도 기준값·키워드 조건 없음.
-     * 이 경로만 회차 주 월~금 중 기간 안 날이 1일 이상인 회차를 넣는다(주말에만 겹친 주 제외).
-     * 기간에 평일이 하나도 없으면(월요일에 묻는 "어제" = 일요일) hybrid처럼 하루라도 겹치는 회차를 넣는다.
+     * 회차 주 월~금(overlapDays=5) 또는 월~일(7) 중 기간 안 날이 1일 이상인 회차를 넣는다. 어느 기준을 쓸지는
+     * Service가 정한다(MemorySearchPeriod.overlapDays).
      * 문서 점수는 hybrid와 같은 식(모델이 같으면 벡터 유사도, 다르면 0)이라 카드 score 정의가 그대로다.
      */
     fun latestInPeriod(id: UUID, before: LocalDate, vector: List<Double>, model: String,
-        from: LocalDate, to: LocalDate): List<MemoryHit> =
-        mapper.periodLatest(id,before,vector.joinToString(",","[","]"),model,from,to,if(hasWeekday(from,to)) 5 else 7)
-
-    private fun hasWeekday(from: LocalDate, to: LocalDate) =
-        generateSequence(from) { it.plusDays(1) }.takeWhile { it<to }.take(7).any { it.dayOfWeek.value<=5 }
+        from: LocalDate, to: LocalDate, overlapDays: Int): List<MemoryHit> =
+        mapper.periodLatest(id,before,vector.joinToString(",","[","]"),model,from,to,overlapDays)
 
     private fun keywordPattern(value: String) = "%" + value.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
 

@@ -28,7 +28,48 @@ export const sceneLabels: Record<ThemeSceneName, string> = {
 }
 /** 실패 단계(ai THEME·MISSION·REVIEW·IMAGE, learning 검사 LEARNING, AI 호출 실패 AI_CALL) */
 export const failureStageLabels: Record<string, string> = {
-  THEME: '줄거리', MISSION: '요일 문제', REVIEW: '검토', IMAGE: '그림', VIDEO: '영상', LEARNING: '서비스 검사', AI_CALL: 'AI 호출',
+  THEME: '줄거리', MISSION: '요일 문제', REVIEW: '검토', IMAGE: '그림', VIDEO: '영상', MOTION: '움직임', LEARNING: '서비스 검사', AI_CALL: 'AI 호출',
+}
+/** 그림·영상 검토 항목(ai IMAGE_REVIEW_IDS·VIDEO_REVIEW_IDS·FLOW·MISSION_FIT, 글 검토 HELPER_REPEAT) */
+export const reviewCheckLabels: Record<string, string> = {
+  MORPH: '모양 바뀜', ANSWER_HINT: '정답 암시', TEXT: '글자 들어감', SAFETY: '안전', CONTINUITY: '인물 이어짐', MUNGCHI: '뭉치 모습',
+  SCENE_FIT: '장면 맞춤', MISSION_FIT: '미션 맞춤', FLOW: '컷 이어짐', HELPER_REPEAT: '호칭 반복',
+}
+const cutSceneNames: Record<string, string> = { INTRO: '시작 장면', OUTRO: '종료 장면' }
+const cutExtraNames: Record<string, string> = { END: ' 끝 표정', POSE: ' 기본 자세', RUNA: ' 달리기 자세', RUNB: ' 달리기 자세' }
+const dayNames: Record<string, string> = { MON: '월요일', TUE: '화요일', WED: '수요일', THU: '목요일', FRI: '금요일' }
+const sceneOrCut = /\b(INTRO|OUTRO)(\d+)?(END|POSE|RUNA|RUNB)?\b|\b(MON|TUE|WED|THU|FRI)\b/g
+const nameOf = (_: string, cut?: string, n?: string, extra?: string, day?: string) =>
+  day ? dayNames[day] : cutSceneNames[cut!] + (n ? ' ' + n : '') + (extra ? cutExtraNames[extra] : '')
+/** 경고 대상(ai `warnings[].item`): 장면·컷 이름을 한국어로. `ALL`은 빈 값(#1199 A3) */
+export function warningItemLabel(item: string): string {
+  if (!item || item === 'ALL') return ''
+  if (item === 'OUTFIT') return '테마 옷 뭉치'
+  if (item === 'CHARS') return '인물 그림'
+  return item.replace(sceneOrCut, nameOf)
+}
+/**
+ * 경고 사유(ai가 만든 원문, 저장된 예전 초안 포함)를 화면용으로 고친다(#1199 A3): 장면·컷 ID와 검토 항목 ID는 한국어로,
+ * "시도1"은 "1차 시도", 검토 모델 문장 끝 마침표 뒤에 붙은 쉼표(".,")는 쉼표 하나로.
+ */
+export function warningReasonText(reason: string): string {
+  return reason
+    .replace(sceneOrCut, nameOf)
+    .replace(/\b([A-Z][A-Z_]+[A-Z])(?= )/g, (id: string) => reviewCheckLabels[id] ? reviewCheckLabels[id] + ' 검사:' : id)
+    .replace(/시도(\d+)/g, '$1차 시도')
+    .replace(/\.\s*,/g, ',')
+}
+/** 경고 한 줄: "영상 · 종료 장면 · 사유". 사유가 이미 그 장면 이름으로 시작하면 대상은 한 번만 쓴다 */
+export function warningText(w: { stage: string; item: string; reason: string }): string {
+  const item = warningItemLabel(w.item), reason = warningReasonText(w.reason)
+  return [failureStageLabels[w.stage] ?? w.stage, item && !reason.startsWith(item) ? item : '', reason].filter(Boolean).join(' · ')
+}
+/** 제목이 없는 초안(생성 중·실패) 이름: 생성 지시문 원문 대신 줄거리 종류만(learning 검수 목록 title과 같은 규칙, #1199 A8) */
+export const UNTITLED_DRAFT = '제목 없는 초안'
+export function draftDisplayTitle(title: string | null | undefined, topic: string | null | undefined): string {
+  if (title?.trim()) return title
+  const story = topic?.match(/^줄거리: (.+?)(?: \/ |$)/)?.[1]
+  return story ? `${UNTITLED_DRAFT} · ${story}` : UNTITLED_DRAFT
 }
 export interface ThemeDraftScene { scene: ThemeSceneName; imageUrl: string | null; videoUrl: string | null; motion: unknown }
 /**
@@ -83,7 +124,8 @@ export interface ThemeDraft {
   maxAttempts: number
   input: {
     topic: string | null
-    missions: { thinkingType: ThinkingType | null; inputType: InputType | null; standardCodes: string[] }[]
+    // candidate(#971): 생성 중 자동 성취기준 후보(ai가 하나를 고르면 그 코드 하나로 바뀌고 false)
+    missions: { thinkingType: ThinkingType | null; inputType: InputType | null; standardCodes: string[]; candidate: boolean }[]
     /** 부분 다시 생성으로 만든 초안만(#537): 재료를 가진 원래 초안과 대상 */
     regenerate: { baseDraftId: string; targets: RegenTarget[] } | null
   }
@@ -161,7 +203,7 @@ export function themeDraftOf(raw: unknown): ThemeDraft {
       missions: arr(input.missions).map((x) => {
         const v = rec(x)
         return { thinkingType: thinking(v.thinkingType), inputType: Object.hasOwn(inputLabels, str(v.inputType)) ? (v.inputType as InputType) : null,
-          standardCodes: arr(v.standardCodes).filter((c): c is string => typeof c === 'string') }
+          standardCodes: arr(v.standardCodes).filter((c): c is string => typeof c === 'string'), candidate: v.candidate === true }
       }),
       regenerate: regenerateOf(input.regenerate),
     },

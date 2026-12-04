@@ -21,10 +21,10 @@ export function ParentSettings({ child, childItems, onCreated }: { child?: Child
     const next = new URLSearchParams(params); next.set('section', id); setParams(next)
   }
   return <section className="parent-settings">
-    <header className="parent-page-head"><h1>계정·자녀 설정</h1></header>
+    <header className="parent-page-head" data-parent-tour="settings-heading"><h1>계정·자녀 설정</h1></header>
     {tab !== 'profile' && <div className="parent-setting-context"><span className="settings-avatar" aria-hidden="true"><UserRound size={26} strokeWidth={1.6}/></span><strong>{child ? `${child.nickname}의 설정` : '보호자 계정 설정'}</strong><button className="cj-secondary" onClick={() => selectTab('profile')}>가족 선택</button></div>}
     <div className="settings-workspace"><nav className="parent-tabs" role="tablist" aria-label="설정 항목">
-      {settingsTabs.map(([id, label], index) => <button key={id} role="tab" id={`settings-${id}`} tabIndex={tab === id ? 0 : -1} aria-selected={tab === id} aria-controls={`settings-panel-${id}`} onClick={() => selectTab(id)} onKeyDown={event => {
+      {settingsTabs.map(([id, label], index) => <button key={id} role="tab" id={`settings-${id}`} data-parent-tour={`settings-${id}`} tabIndex={tab === id ? 0 : -1} aria-selected={tab === id} aria-controls={`settings-panel-${id}`} onClick={() => selectTab(id)} onKeyDown={event => {
         const next = event.key === 'ArrowRight' ? (index + 1) % settingsTabs.length : event.key === 'ArrowLeft' ? (index + settingsTabs.length - 1) % settingsTabs.length : event.key === 'Home' ? 0 : event.key === 'End' ? settingsTabs.length - 1 : null
         if (next === null) return
         event.preventDefault()

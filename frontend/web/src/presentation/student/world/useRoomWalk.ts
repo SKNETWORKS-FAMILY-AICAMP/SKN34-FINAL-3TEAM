@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
+import { studentZoom } from './bigScreen.ts'
 import type { FriendView } from './friendArt.ts'
 import { MATS, onFloor, projectToHolder, ROOM, ROOM_VIEW, RUG } from './roomArt.ts'
 
@@ -21,7 +22,7 @@ export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b
 /**
  * 방 안 걷기·크기 맞추기(#709에서 내 방 StudentRoom에서 떼어 냄, 동작은 그대로). 내 방과 친구 방(놀러 가기)이 같이 쓴다.
  * - start: 뭉치 처음 자리(내 방은 방 가운데, 친구 방은 문 앞)
- * - paused: 방 꾸미기 중처럼 걷기를 멈출 때(바닥 누르기·방향키 무시, 방 칸을 조금 더 줄임)
+ * - paused: 방 꾸미기 중처럼 걷기를 멈출 때(바닥 누르기·방향키 무시)
  * - blocked: 바닥·가구 말고 더 막을 곳(친구 방의 친구 뭉치 자리)
  * - fitSpan·focus: 방 좌표 두 점(칸 하나의 양 끝) 사이가 화면에서 44px 이상 되게 방을 키우고 focus(방 좌표)를 화면 가운데로(#705 방 소품 놓기)
  *
@@ -86,7 +87,7 @@ export function useRoomWalk({ start = { x: RUG.x, z: RUG.z }, paused = false, bl
     if (!onFloor(x, z) || blocked?.(x, z)) return false
     const m = metrics.current
     const foot = projectToHolder(x, 0, z, { ...viewRef.current, ws: m.ws, stageScale: m.stageScale, holderW: m.holderW })
-    const k = m.ws * m.stageScale
+    const k = foot.scale
     const half = 54 * k
     const tall = 140 * k
     // 화면에 다 보이는 곳: 밀어 볼 수 있으면 밀어서 보이는 끝까지(밀기 전 좌표)
@@ -98,12 +99,13 @@ export function useRoomWalk({ start = { x: RUG.x, z: RUG.z }, paused = false, bl
     const holder = holderRef.current?.getBoundingClientRect()
     if (!holder) return true
     const ui = holderRef.current?.parentElement?.querySelectorAll<HTMLElement>('[data-room-ui]') ?? []
+    const zoom = studentZoom() // 화면 좌표 → 방 칸 길이(#1195 큰 화면 배율)
     for (const el of ui) {
       const r = el.getBoundingClientRect()
       if (!r.width) continue
       const pad = 10
-      if (box.r > r.left - holder.left - pad && box.l < r.right - holder.left + pad &&
-          box.b > r.top - holder.top - pad && box.t < r.bottom - holder.top + pad) return false
+      if (box.r > (r.left - holder.left) / zoom - pad && box.l < (r.right - holder.left) / zoom + pad &&
+          box.b > (r.top - holder.top) / zoom - pad && box.t < (r.bottom - holder.top) / zoom + pad) return false
     }
     return true
   }
@@ -285,7 +287,7 @@ export function useRoomWalk({ start = { x: RUG.x, z: RUG.z }, paused = false, bl
       const el = ev.target as HTMLElement | null
       if (!moved && ev.type === 'pointerup' && ev.pointerType === 'touch' && el?.classList.contains('st-room-floor') && !paused) {
         touchWalked.current = Date.now()
-        walkTo({ x: ev.offsetX - ROOM.W / 2, z: ev.offsetY - ROOM.D / 2 })
+        walkTo({ x: ev.offsetX / studentZoom() - ROOM.W / 2, z: ev.offsetY / studentZoom() - ROOM.D / 2 })
       }
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
@@ -298,16 +300,17 @@ export function useRoomWalk({ start = { x: RUG.x, z: RUG.z }, paused = false, bl
   /** 바닥 누르기: 바닥 면 안 좌표 → 방 좌표 */
   const onFloorClick = (e: ReactMouseEvent<HTMLDivElement>) => {
     if (justDragged.current || paused || Date.now() - touchWalked.current < 700) return
-    const { offsetX, offsetY } = e.nativeEvent
-    walkTo({ x: offsetX - ROOM.W / 2, z: offsetY - ROOM.D / 2 })
+    // offsetX·Y는 큰 화면 배율이 곱해져 나온다(Chrome 표준 zoom, #1195) → 바닥 면 길이로 되돌림
+    const z = studentZoom(), { offsetX, offsetY } = e.nativeEvent
+    walkTo({ x: offsetX / z - ROOM.W / 2, z: offsetY / z - ROOM.D / 2 })
   }
   const turn = (d: number) => setView((v) => ({ ...v, ry: clamp(v.ry + d, -50, -12) }))
   const faceCamera = (x: number, y: number, z: number) => `translate3d(${x}px,${y}px,${z}px) rotateY(${-view.ry}deg) rotateX(${-view.rx}deg)`
 
-  // ---- 크기: 창 높이에 맞춰 방을 줄인다(시안: 제목 아래 남은 높이, 꾸미기 서랍이 열리면 그만큼 더) ----
+  // 무대 배율은 제목 아래 높이로 정한다. 서랍은 무대 아래쪽 바닥을 차지해도 카메라 배율을 바꾸지 않는다.
   const roomRef = useRef<HTMLElement>(null)
   const drawerRef = useRef<HTMLElement>(null)
-  const [fit, setFit] = useState({ w: 1200, h: Infinity })
+  const [fit, setFit] = useState({ w: 1200, h: Infinity, drawerH: 0 })
   useLayoutEffect(() => {
     const el = roomRef.current
     if (!el) return
@@ -315,10 +318,11 @@ export function useRoomWalk({ start = { x: RUG.x, z: RUG.z }, paused = false, bl
       const stage = el.closest('.st-stage')
       let h = Infinity
       if (stage && window.matchMedia('(min-width: 901px) and (min-height: 520px)').matches) {
-        const top = el.getBoundingClientRect().top - stage.getBoundingClientRect().top + stage.scrollTop
-        h = stage.clientHeight - top - 24 - (drawerRef.current ? drawerRef.current.offsetHeight + 14 : 0)
+        const top = (el.getBoundingClientRect().top - stage.getBoundingClientRect().top) / studentZoom() + stage.scrollTop
+        h = stage.clientHeight - top - 24
       }
-      setFit((before) => (before.w === el.clientWidth && before.h === h ? before : { w: el.clientWidth, h }))
+      const drawerH = drawerRef.current ? drawerRef.current.offsetHeight + 14 : 0
+      setFit((before) => (before.w === el.clientWidth && before.h === h && before.drawerH === drawerH ? before : { w: el.clientWidth, h, drawerH }))
     }
     measure()
     const ro = new ResizeObserver(measure)
@@ -331,11 +335,13 @@ export function useRoomWalk({ start = { x: RUG.x, z: RUG.z }, paused = false, bl
   // 방 칸은 칸 폭 전체 × 제목 아래 남은 높이. 방 안 시점이라 벽·바닥이 창 밖까지 이어져 높이에 맞춰 줄여도 양옆이 비지 않는다.
   // 좁은 화면은 문서 전체를 내려 보는 방식 그대로, 무대 폭을 1060으로 보고 크게(오른쪽 끝 문까지 보이는 한도, 2026-11-16)
   const oneScreen = Number.isFinite(fit.h)
-  const holderH = oneScreen ? Math.max(paused ? 210 : 240, Math.min(fit.h, 780 * (fit.w / 1400))) : 780 * Math.min(1.2, fit.w / (fit.w < 700 ? 1060 : 1400))
-  const scale = Math.max(0.2, Math.min(1.2, oneScreen ? Math.min(fit.w / 1400, holderH / 780) : fit.w / (fit.w < 700 ? 1060 : 1400)))
+  const sceneH = oneScreen ? Math.max(240, Math.min(fit.h, 780 * (fit.w / 1400))) : 780 * Math.min(1.2, fit.w / (fit.w < 700 ? 1060 : 1400))
+  const scale = Math.max(0.2, Math.min(1.2, oneScreen ? Math.min(fit.w / 1400, sceneH / 780) : fit.w / (fit.w < 700 ? 1060 : 1400)))
   // 방이 무대를 넉넉히 채우게(0.72에서 키움, 사용자 의견 2026-11-15 "너무 작아 보여")
   // 빈 벽 여백을 줄이게 더 당김(사용자 의견 2026-11-16 "여백이 너무 넓어")
   const worldScale = fit.w < 700 ? 0.92 : 1.0
+  const foot = projectToHolder(pos.x, 0, pos.z, { ...view, ws: worldScale, stageScale: scale, holderW: fit.w })
+  const holderH = oneScreen && fit.drawerH ? Math.min(sceneH, Math.max(foot.y + 10, fit.h - fit.drawerH)) : sceneH
 
   // ---- 밀어 보기·확대(#705) ----
   let zoom = 1
@@ -354,7 +360,7 @@ export function useRoomWalk({ start = { x: RUG.x, z: RUG.z }, paused = false, bl
   /** 지금 밀린 만큼: 확대 중이면 focus를 가운데로, 아니면 밀어 둔 값(한도 안으로) */
   const at = focus ? (() => { const p = project(focus.x, focus.y, focus.z); return clampPan({ x: fit.w / 2 - p.x, y: holderH / 2 - p.y }) })() : clampPan({ x: pan.x, y: 0 })
   /** 방 좌표 → 방 칸 안 화면 좌표(밀린 만큼 포함) */
-  const toHolder = (x: number, y: number, z: number) => { const p = project(x, y, z); return { x: p.x + at.x, y: p.y + at.y } }
+  const toHolder = (x: number, y: number, z: number) => { const p = project(x, y, z); return { ...p, x: p.x + at.x, y: p.y + at.y } }
   const stageTransform = `translate(${at.x.toFixed(1)}px,${at.y.toFixed(1)}px) scale(${shown.toFixed(3)})`
   /** 화살표 단추 등: 왼쪽(-1)·오른쪽(1) 끝까지 밀기 */
   const panTo = (side: -1 | 1) => setPan({ x: -side * limX, y: 0 })

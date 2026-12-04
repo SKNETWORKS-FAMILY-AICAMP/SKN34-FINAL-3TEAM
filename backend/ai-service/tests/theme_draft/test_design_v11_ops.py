@@ -35,6 +35,7 @@ def test_hanging_graph_is_cut_after_deadline_plus_grace() -> None:
 
 
 def test_grace_keeps_total_inside_learning_wait() -> None:
-    """learning은 테마 ai 호출을 16분(960초) 기다림(app.theme-draft.ai-read-timeout)."""
+    """learning은 테마 ai 호출을 27분(1620초) 기다림(app.theme-draft.ai-read-timeout, #971
+    2026-11-26 — 전에는 16분·960초)."""
     settings = get_settings()
-    assert settings.theme_draft_deadline + settings.theme_draft_hang_grace < 960
+    assert settings.theme_draft_deadline + settings.theme_draft_hang_grace < 1620

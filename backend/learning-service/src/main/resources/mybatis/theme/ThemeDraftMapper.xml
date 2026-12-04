@@ -89,6 +89,11 @@
             ORDER BY array_position(ARRAY['INTRO','MON','TUE','WED','THU','FRI','OUTRO'],split_part(target.value, ':', 2)) LIMIT 1
         ) pending ON true
     </sql>
+    <!-- 제목 없는 초안(생성 중·실패) 이름: 생성 지시문(topic) 원문 대신 줄거리 종류만(#1199 A8, 웹 draftDisplayTitle과 같은 규칙) -->
+    <sql id="untitledDraft">
+        CASE WHEN d.input ->> 'topic' LIKE '줄거리: %' THEN '제목 없는 초안 · ' || split_part(substr(d.input ->> 'topic', 6), ' / ', 1)
+            ELSE '제목 없는 초안' END
+    </sql>
     <sql id="reviewStage">
         CASE WHEN d.status='DISCARDED' THEN 'discarded' WHEN t.status='PUBLISHED' THEN 'published'
             WHEN EXISTS (SELECT 1 FROM weekly_theme p WHERE p.grade=d.grade AND p.week_start=coalesce(t.week_start,owner.planned_week) AND p.status='PUBLISHED') THEN 'closed'
@@ -107,7 +112,7 @@
         <if test="f.comparisonPending">AND (<include refid="reviewStage"/>)='pair'</if>
     </sql>
     <select id="reviewRows" resultType="com.sagomungchi.learning.theme.domain.ThemeDraftReviewRow">
-        SELECT d.id AS draft_id, coalesce(nullif(tv.title,''), nullif(d.output #>> '{theme,title}',''), nullif(d.input ->> 'topic',''),'테마 초안') AS title,
+        SELECT d.id AS draft_id, coalesce(nullif(tv.title,''), nullif(d.output #>> '{theme,title}',''), <include refid="untitledDraft"/>) AS title,
                CASE WHEN tv.id IS NOT NULL THEN tv.intro_image_uri ELSE intro.output #>> '{images,INTRO}' END AS thumbnail_url,
                d.grade, d.source, d.status, <include refid="reviewStage"/> AS stage, d.week_start, <include refid="reviewWeek"/> AS applied_week,
                CASE WHEN d.status IN ('DISCARDED','ADOPTED') THEN d.planned_week ELSE owner.planned_week END AS planned_week,
@@ -167,11 +172,27 @@
         ORDER BY created_at
     </select>
 
+    <!-- #971 반복 막기: 그 학년 지난 주마다 초안 하나(채택한 것 먼저, 없으면 최근 것). 버린·실패 초안 뺌 -->
+    <select id="findRecentOutputs" resultMap="draft" flushCache="true" useCache="false">
+        SELECT DISTINCT ON (week_start) <include refid="columns"/> FROM theme_draft
+        WHERE grade = #{grade} AND week_start &gt;= #{from} AND week_start &lt; #{until}
+          AND status IN ('READY', 'ADOPTED') AND output IS NOT NULL
+        ORDER BY week_start DESC, (status = 'ADOPTED') DESC, created_at DESC
+    </select>
+
     <select id="findWeekInputs" resultType="com.sagomungchi.learning.theme.domain.ThemeDraftInput" flushCache="true" useCache="false">
         SELECT input FROM theme_draft WHERE week_start = #{weekStart} ORDER BY created_at
     </select>
 
-    <!-- 점유: 조건을 다시 확인하는 UPDATE 하나라 레플리카가 동시에 실행해도 한 곳만 잡음 -->
+    <!-- 생성 점유를 레플리카 전체에서 차례로(#1169): 트랜잭션 끝까지 잡아 다음 점유 문장이 앞 점유의 리스를 보게 함 -->
+    <select id="lockGeneration" resultType="int" flushCache="true" useCache="false">
+        SELECT 1 FROM pg_advisory_xact_lock(1169, 0)
+    </select>
+
+    <!--
+        점유: 조건을 다시 확인하는 UPDATE 하나라 레플리카가 동시에 실행해도 한 곳만 잡음.
+        리스가 유효한 생성 중 초안이 있으면 점유하지 않음(#1169, 레플리카 전체에서 생성 1건). 새 요청은 리스 없이 대기
+    -->
     <select id="claimNext" resultMap="draft" flushCache="true" useCache="false">
         UPDATE theme_draft SET lease_until = #{leaseUntil}, updated_at = #{now}
         WHERE id = (
@@ -182,6 +203,10 @@
             FOR UPDATE SKIP LOCKED
         )
         AND status = 'GENERATING' AND (lease_until IS NULL OR lease_until &lt; #{now})
+        AND NOT EXISTS (
+            SELECT 1 FROM theme_draft active
+            WHERE active.status = 'GENERATING' AND active.lease_until &gt;= #{now}
+        )
         RETURNING <include refid="columns"/>
     </select>
 
@@ -189,6 +214,7 @@
     <update id="saveAttempt">
         UPDATE theme_draft
         SET status = #{d.status}, attempts = #{d.attempts},
+            input = #{d.input,typeHandler=com.sagomungchi.learning.theme.repository.ThemeDraftInputTypeHandler,jdbcType=OTHER},
             check_results = #{d.checkResults,typeHandler=com.sagomungchi.learning.theme.repository.ThemeFailuresTypeHandler,jdbcType=OTHER},
             output = #{d.output,typeHandler=com.sagomungchi.learning.theme.repository.ThemeDraftOutputTypeHandler,jdbcType=OTHER},
             failure_code = #{d.failureCode,jdbcType=VARCHAR},

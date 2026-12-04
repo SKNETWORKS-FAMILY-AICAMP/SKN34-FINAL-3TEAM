@@ -139,7 +139,7 @@ app namespace 기본 거부(#657): `core-service.json`의 `namespaceDefaultDeny=
 
 - Secret 실제 값, Google/LLM 키, DB 비밀번호, JWT·내부 토큰은 Git에 넣지 않는다. ESO가 Secrets Manager에서 읽는다.
 - 공개가 아닌 origin 검증 헤더는 [별도 redacted 파일](../../../aws/README.md)에 표시만 하고 값은 보존하지 않는다.
-- 이 설정은 계정 `347161580747`, 서울 리전 및 현재 데모 DB/S3를 가리킨다. 다른 환경에 그대로 적용하지 않는다.
+- 이 설정은 계정 `453569741021`, 서울 리전 및 현재 데모 DB/S3를 가리킨다. 다른 환경에 그대로 적용하지 않는다.
 - PVC 삭제·Helm uninstall·RDS 삭제·노드 축소는 이 정리 작업에서 실행하지 않았다. 현재 RabbitMQ/Redis 단일 replica는 노드 축소 시 서비스 중단 가능성이 있다.
 - KEDA, 앱 PDB는 미구성이다. Argo CD prod(설치 값·root app #855, 플랫폼 Application #856, 앱 ApplicationSet #857)는 저장소에만 있고 아직 적용하지 않았다(11/25 A에서 처음 설치). core·learning·ai는 HPA(1~3, CPU 70%)와 `application` 노드그룹 preferred affinity를 쓰고, 노드는 Karpenter가 늘린다(2026-11-05 #211·#372). **이 values가 main에 들어가기 전에 main 기준으로 세 앱을 재배포하면 HPA가 지워진다.** 최소 관측 스택은 수동 Helm으로 배포했으며 Discord 경보는 전용 Secret 연결 후 활성화했다. 실제 검증 범위는 #185 보고서를 따른다. 전체 운영 관측 완료를 뜻하지 않는다.
 
@@ -151,7 +151,7 @@ app namespace 기본 거부(#657): `core-service.json`의 `namespaceDefaultDeny=
 
 | 입력 | 현재 환경 | 재현 전 확인 |
 |---|---|---|
-| 계정·리전·클러스터 | 347161580747 / ap-northeast-2 / sagomungchi-demo-eks | STS 계정, 전용 kubeconfig endpoint, 작업자 EKS 접근 권한 |
+| 계정·리전·클러스터 | 453569741021 / ap-northeast-2 / sagomungchi-demo-eks | STS 계정, 전용 kubeconfig endpoint, 작업자 EKS 접근 권한 |
 | VPC·RDS·S3 | [AWS 인벤토리](../../../aws/README.md) | 기존 자원 재사용인지 별도 환경인지 먼저 구분. 이름·주소를 복사해 운영 데이터에 연결하지 않음 |
 | 소스·이미지 | 앱 JSON의 ECR digest | 각 digest의 존재와 소스 SHA·빌드 입력 연결. core·웹 미커밋 수정 때문에 현재 소스 재빌드 동일성은 미확보 |
 | 데이터 | 기존 RDS/PVC/S3 또는 검증된 복원본 | 기존 데이터 재사용 시 초기화·seed를 다시 실행하지 않음. 빈 DB에는 migration과 초기 운영 데이터 준비 필요 |

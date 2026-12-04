@@ -21,7 +21,11 @@ from tests.theme_draft.helpers import request_body
 from tests.theme_draft.test_media_graph import gen_llm, review_llm, run, scene_is
 
 SCENES = ("INTRO", "MON", "TUE", "WED", "THU", "FRI", "OUTRO")
-CUT_ASSETS = {f"{s}{i}" for s in ("INTRO", "OUTRO") for i in range(1, 5)}
+CUT_ASSETS = {f"{s}{i}" for s in ("INTRO", "OUTRO") for i in range(1, 7)}  # #779 6컷 틀
+# 표정 그림 두 장 컷의 끝 그림(#779 A안, 설계 v2: 뭉치 클로즈업은 시작 5·종료 1뿐)
+END_ASSETS = {"INTRO5END", "OUTRO1END"}
+# 컷별 영상(2026-11-30): 영상 모델로 찍은 컷만(표정 그림 두 장 컷 시작 5·종료 1은 없음)
+CLIP_ASSETS = {f"{c}CLIP" for c in CUT_ASSETS} - {"INTRO5CLIP", "OUTRO1CLIP"}
 RUN_ID = "0123456789abcdef0123456789abcdef"
 
 
@@ -68,11 +72,20 @@ def test_full_run_keeps_regen_materials() -> None:
     regen = response.regen
     assert regen is not None and regen["version"] == 1
     assert regen["targets"] == list(TARGET_ORDER)  # 재료가 다 있으면 14개 모두
-    assert set(regen["assets"]) == {"OUTFIT", "PERSON", *CUT_ASSETS}
-    assert regen["assets"]["PERSON"] == regen["assets"]["INTRO1"]  # 인물 기준 = 시작 1컷
+    assert set(regen["assets"]) == {
+        "OUTFIT",
+        "CHARS",
+        "PERSON",
+        *CUT_ASSETS,
+        *END_ASSETS,
+        *CLIP_ASSETS,
+    }
+    assert regen["assets"]["PERSON"] == regen["assets"]["CHARS"]  # 인물 기준 = 인물만 그린 그림
     assert all(key in storage.objects for key in regen["assets"].values())
     # 응답 theme에 없는 내부 칸(콘티·수사 연결 문장)이 regen.theme에 있음
-    assert len(regen["theme"]["introCuts"]) == 4 and regen["theme"]["days"][0]["missionHook"]
+    # #971 한 묶음: 자유 요일은 할 일 칸 대신 문제 초안·이어짐이 내부 칸으로 남음
+    mon = regen["theme"]["days"][0]
+    assert len(regen["theme"]["introCuts"]) == 6 and mon["question"] and mon["clueLink"]
     assert set(regen["videoDurations"]) == {"INTRO", "OUTRO"}
 
 
@@ -93,7 +106,7 @@ def test_failed_cut_image_drops_only_that_video_target() -> None:
     assert "IMAGE:INTRO" in response.regen["targets"]  # 컷 그림은 다시 그릴 수 있음
 
 
-def test_text_failure_has_no_regen() -> None:
+def test_text_failure_has_no_regen(final_review: None) -> None:
     gen = gen_llm()
     review = review_llm()
     review.handlers[GeneratedStoryReview] = lambda n, d: story_review({"SAFETY": "FAIL"})
@@ -110,8 +123,10 @@ def test_video_only_refilms_that_video_from_kept_cut_images() -> None:
     out, gen, review, image, video = partial(response, storage, ["VIDEO:INTRO"])
     assert out.failure is None
     assert image.calls == []  # 그림은 다시 그리지 않음
-    assert len(video.calls) == 4  # 시작 영상 컷 4개만
-    kept = {storage.objects[response.regen["assets"][f"INTRO{i}"]][0] for i in range(1, 5)}
+    assert len(video.calls) == 5  # 시작 영상 Veo 컷 5개만(시작 5는 표정 그림 두 장)
+    # 시작 5는 원래 첫 그림 + 원래 끝 표정 그림(재료)으로 다시 이어 붙임(#779 A안)
+    assert not any("FACE" in w.reason or "INTRO5" in w.item for w in out.warnings)
+    kept = {storage.objects[response.regen["assets"][f"INTRO{i}"]][0] for i in (1, 2, 3, 4, 6)}
     assert {c[1] for c in video.calls} == kept  # 원래 컷 첫 그림에서 다시 찍음
     assert out.videos["INTRO"] != response.videos["INTRO"]
     assert out.videos["OUTRO"] == response.videos["OUTRO"]
@@ -124,10 +139,31 @@ def test_video_only_refilms_that_video_from_kept_cut_images() -> None:
     assert "INTRO" in out.motions and others(out.motions, "INTRO") == others(
         response.motions, "INTRO"
     )
-    assert gen.count("GeneratedTheme") == gen.count("GeneratedDraft") == 0
+    assert gen.count("GeneratedWeek") == gen.count("GeneratedDraft") == 0
     assert gen.count("GeneratedDialogue") == 0 and gen.count("GeneratedMotion") == 1
     assert review.count("GeneratedStoryReview") == 0
     assert out.regen["targets"] == response.regen["targets"]  # 이어서 또 부분 다시 생성 가능
+
+
+def test_video_only_refilms_just_the_still_cut_and_keeps_good_clips() -> None:
+    """사용자 결정 2026-11-30: 그림(움직이는 그림)으로 바뀐 컷만 다시 찍고, 잘 나온 컷은 처음에
+    올려 둔 컷 영상을 그대로 이어 붙임. 골라 다시 찍는 컷은 후보 2개."""
+    from app.theme_draft.nodes.video import REGEN_CANDIDATES, STILL_NOTE
+
+    def verdicts(user: dict) -> dict[str, str]:
+        return {"MUNGCHI": "FAIL"} if user["scene"] == INTRO_CUTS[1]["scene"] else {}
+
+    response, storage = full(review_llm(video=verdicts))
+    assert any(STILL_NOTE in w.reason for w in response.warnings)
+    assert "INTRO2CLIP" not in response.regen["assets"]  # 그림으로 바뀐 컷은 영상 없음
+    out, _, _, _, video = partial(response, storage, ["VIDEO:INTRO"])
+    assert out.failure is None
+    second = storage.objects[response.regen["assets"]["INTRO2"]][0]
+    assert [c[1] for c in video.calls] == [second] * REGEN_CANDIDATES  # 시작 2만 다시
+    assert out.videos["INTRO"] != response.videos["INTRO"]
+    assert not any(STILL_NOTE in w.reason for w in out.warnings)
+    assert "INTRO2CLIP" in out.regen["assets"]  # 이번에 찍힌 컷도 재료로 남음
+    assert out.regen["assets"]["INTRO1CLIP"] == response.regen["assets"]["INTRO1CLIP"]
 
 
 def test_day_image_redraws_only_that_image_with_kept_references() -> None:
@@ -147,9 +183,10 @@ def test_intro_image_redraws_cuts_and_refilms_intro() -> None:
     response, storage = full()
     out, _, _, image, video = partial(response, storage, ["IMAGE:INTRO"])
     assert out.failure is None
-    assert len(image.calls) == 4  # 시작 컷 첫 그림 4장
-    assert image.calls[0][1] == 0  # 시작 1컷은 처음처럼 참조 없이
-    assert len(video.calls) == 4
+    assert len(image.calls) == 7  # 시작 컷 첫 그림 6장 + 시작 5컷 끝 표정 그림(#779 A안)
+    assert image.calls[0][1] == 1  # 시작 1컷도 인물만 그린 기준 그림(#779, 처음 생성과 같게)
+    assert len(video.calls) == 5  # 시작 Veo 5컷(시작 5는 표정 그림 두 장, #779 A안)
+    assert out.regen["assets"]["INTRO5END"] != response.regen["assets"]["INTRO5END"]
     assert out.images["INTRO"] != response.images["INTRO"]
     assert out.videos["INTRO"] != response.videos["INTRO"]
     assert out.videos["OUTRO"] == response.videos["OUTRO"]
@@ -157,10 +194,13 @@ def test_intro_image_redraws_cuts_and_refilms_intro() -> None:
     assert out.regen["assets"]["INTRO1"] != response.regen["assets"]["INTRO1"]
 
 
-def test_failed_intro_cut_keeps_original_intro() -> None:
+@pytest.mark.parametrize("item", ["SAFETY", "FRAME"])
+def test_failed_intro_cut_keeps_original_intro(item: str) -> None:
+    """구도(FRAME)에서만 떨어져도 부분 다시 생성은 원래 그림을 둠(처음 생성만 떨어진 그림을 씀,
+    #779 사용자 결정 2026-11-20 — 여기는 돌아갈 원래 그림이 있음)."""
     response, storage = full()
     review = review_llm(
-        image=lambda u: {"SAFETY": "FAIL"} if scene_is(u, INTRO_CUTS[1]["scene"]) else {}
+        image=lambda u: {item: "FAIL"} if scene_is(u, INTRO_CUTS[1]["scene"]) else {}
     )
     out, _, _, _, video = partial(response, storage, ["IMAGE:INTRO"], review=review)
     assert out.failure is None
@@ -177,9 +217,13 @@ def test_mission_redoes_that_day_text_review_image_and_motion() -> None:
     response, storage = full()
     out, gen, review, image, video = partial(response, storage, ["MISSION:WED"])
     assert out.failure is None
-    assert gen.count("GeneratedTheme") == 0  # 줄거리는 다시 만들지 않음
+    assert gen.count("GeneratedWeek") == 0  # 줄거리는 다시 만들지 않음
     assert gen.count("GeneratedDraft") == gen.count("GeneratedDraft", "WED") >= 1
     assert gen.count("GeneratedDialogue") == gen.count("GeneratedDialogue", "WED") == 1
+    # #971 새 흐름(자유 요일): 같은 증거로 문제 초안부터 새로 짜려 함(대역은 고친 것 없음)
+    fix_users = gen.users("GeneratedFixes")
+    assert len(fix_users) == 1 and "path: WED.question" in fix_users[0]
+    assert "REGEN_NEW_QUESTION" in fix_users[0]
     assert review.count("GeneratedStoryReview") == 1
     assert len(image.calls) == 1 and video.calls == []
     assert out.images["WED"] != response.images["WED"]
@@ -196,7 +240,7 @@ def test_review_asking_for_story_rewrite_fails_instead_of_full_run() -> None:
     out, gen, _, image, _ = partial(response, storage, ["MISSION:WED"], review=review)
     assert out.failure is not None and out.failure.stage == "REVIEW"
     assert OUTSIDE_REASON in out.failure.reasons
-    assert gen.count("GeneratedTheme") == 0 and image.calls == []
+    assert gen.count("GeneratedWeek") == 0 and image.calls == []
 
 
 def test_review_asking_for_other_day_fails() -> None:
@@ -243,7 +287,9 @@ def test_request_rejects_target_without_material() -> None:
 def test_plan_of_targets() -> None:
     plan = plan_of(["VIDEO:OUTRO", "IMAGE:INTRO", "MISSION:FRI", "IMAGE:FRI"])
     assert plan.mission_days == ["FRI"]
-    assert plan.images == ["FRI", "INTRO1", "INTRO2", "INTRO3", "INTRO4"]
+    assert plan.images == ["FRI", *(f"INTRO{i}" for i in range(1, 7))]  # 새 테마 6컷
+    legacy = plan_of(["IMAGE:INTRO"], {"INTRO": 4, "OUTRO": 4})  # 예전 4컷 초안
+    assert legacy.images == ["INTRO1", "INTRO2", "INTRO3", "INTRO4"]
     assert plan.videos == ["INTRO", "OUTRO"]
     assert plan.motions == ["INTRO", "FRI", "OUTRO"]
 
@@ -267,8 +313,9 @@ def test_asset_keys_and_memory_get() -> None:
     assert scene_key(RUN_ID, "INTRO3", "png").endswith("/INTRO3.png")
     with pytest.raises(ValueError):
         scene_key(RUN_ID, "INTRO3", "mp4")  # 재료는 그림만
+    assert scene_key(RUN_ID, "INTRO6", "png").endswith("/INTRO6.png")  # #779 6컷 틀
     with pytest.raises(ValueError):
-        scene_key(RUN_ID, "INTRO5", "png")
+        scene_key(RUN_ID, "INTRO7", "png")
     storage = MemoryThemeStorage()
     asyncio.run(storage.put("theme-drafts/x/OUTFIT.png", b"png", "image/png"))
     assert asyncio.run(storage.get("theme-drafts/x/OUTFIT.png")) == b"png"
@@ -317,3 +364,26 @@ def test_partial_with_fake_media_skips_review_and_keeps_one_warning_each() -> No
     # 영상만 다시 만들면 그림 대역 경고는 원래 것 그대로 한 줄
     video_only = fake_run(out, storage, ["VIDEO:INTRO"], review_llm())
     assert sorted(fake_warnings(video_only)) == [("IMAGE", "ALL"), ("VIDEO", "ALL")]
+
+
+def test_legacy_four_cut_draft_refilms_with_old_cut_lengths() -> None:
+    """#779 전에 저장된 4컷 초안(4·6·8·6초)도 영상만 다시 만들기가 예전 틀 그대로 돔."""
+    response, storage = full()
+    base = base_of(response)
+    theme = base["regen"]["theme"]
+    for key in ("introCuts", "outroCuts"):
+        theme[key] = theme[key][:4]
+    for name in ("INTRO5", "INTRO6", "OUTRO5", "OUTRO6"):
+        base["regen"]["assets"].pop(name)
+    image, video = FakeImageClient(), FakeVideoClient()
+    out = run(
+        gen_llm(),
+        review_llm(),
+        image=image,
+        video=video,
+        storage=storage,
+        regenerate={"targets": ["VIDEO:INTRO"], "base": base},
+    )
+    assert out.failure is None and image.calls == []
+    assert [c[3] for c in video.calls] == [4, 6, 8, 6]  # 예전 컷 길이
+    assert out.videos["INTRO"] != response.videos["INTRO"]

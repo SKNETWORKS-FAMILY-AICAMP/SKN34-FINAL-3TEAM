@@ -38,7 +38,7 @@ test('withdrawal cancellation sends nothing; failure stays open and one retry sa
   await expect(dialog).not.toContainText('RETRY_SYNTHETIC')
   await dialog.getByRole('button', { name: '동의 철회하기', exact: true }).click()
   await expect(dialog).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: '서윤 법정대리인 재동의' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '법정대리인 동의 재동의', exact: true })).toBeVisible()
   await page.evaluate(() => dispatchEvent(new Event('audit-withdrawal')))
   await expect(page.locator('html')).toHaveAttribute('data-withdrawal-calls', '2')
   const menu = page.getByRole('button', { name: '학부모 메뉴 열기', exact: true })
@@ -103,8 +103,6 @@ for (const lockedCount of [0, 2]) test(`empty report and memory shelf distinguis
   }, lockedCount)
   await login(page)
   await page.goto('/parent/journal?childId=demo-doyun')
-  const guide = page.getByRole('dialog', { name: '학부모 첫 사용 안내' })
-  if (await guide.isVisible()) await guide.getByRole('button', { name: '건너뛰기' }).click()
   const card = page.getByRole('region', { name: '최근 주간 리포트' })
   await expect(card).toContainText('다음 월요일부터')
   await card.getByRole('button', { name: '주간 리포트 예시 보기' }).click()
@@ -123,7 +121,8 @@ for (const lockedCount of [0, 2]) test(`empty report and memory shelf distinguis
   await page.screenshot({ path: info.outputPath(`26-10-empty-${lockedCount}.png`) })
   await shelf.getByRole('link', { name: '프리미엄 혜택보기', exact: true }).click()
   await expect(page).toHaveURL(/childId=demo-doyun#plan-compare$/)
-  await expect(page.locator('.premium-comparison')).toHaveAttribute('open', '')
+  await expect(page.locator('#plan-compare').getByRole('heading', { name: '이용권 변경', exact: true })).toBeVisible()
+  await expect(page.locator('#plan-compare .premium-offer')).toHaveCount(2)
 })
 
 test('refund pending never offers the free-plan upsell', async ({ page }) => {

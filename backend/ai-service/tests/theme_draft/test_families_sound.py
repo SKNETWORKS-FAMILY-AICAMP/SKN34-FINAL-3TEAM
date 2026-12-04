@@ -21,7 +21,7 @@ ANIMALS = ["부엉이", "고양이", "생쥐", "너구리"]
 
 
 def sound_theme() -> dict[str, Any]:
-    """소리 탐정 줄거리(동물 범주, 정답 너구리, check_theme 통과). 월 RULE 옮겨 다니는 소리 →
+    """소리 탐정 줄거리(동물 범주, 정답 너구리, check_theme 통과). 월 RULE 여기저기서 난 소리 →
     부엉이, 수 RULE 우는·뒤적이는 소리 → 생쥐, 금 RULE 쓰레기통 둘레 → 고양이, 화·목은 사건
     단서(#782 테마 짜임: 마지막 후보는 금요일에, 앞 요일 단서를 되풀이하지 않음). 목격·기록만."""
     theme = copy.deepcopy(valid_theme())
@@ -41,11 +41,11 @@ def sound_theme() -> dict[str, Any]:
         "days": [
             day(
                 "MON",
-                "이웃이 옮겨 다니는 소리를 들었대.",
+                "이웃이 여기저기서 난 소리를 들었대.",
                 "목격",
                 "RULE",
                 "소리 움직임",
-                ["옮겨 다니는 소리"],
+                ["여기저기서 난 소리"],
                 "SIGHTING",
             ),
             day(
@@ -88,6 +88,7 @@ def sound_theme() -> dict[str, Any]:
     }
     for d in theme["days"]:
         d["evidence"]["when"] = "소리가 나던 밤"
+    theme["outroCuts"][0]["caption"] = f"뭉치: 알았다! {theme['answer']}!"  # #779 종료 1컷은 정답
     return theme
 
 
@@ -117,8 +118,8 @@ def test_sound_seed_and_table() -> None:
 @pytest.mark.parametrize(
     "value,clue",
     [
-        ("옮겨 다니는 소리", "녹음에 옮겨 다니는 소리가 담겼어."),
-        ("한곳에서 나는 소리", "이웃이 한곳에서 나는 소리를 들었대."),
+        ("여기저기서 난 소리", "녹음에 여기저기서 난 소리가 담겼어."),
+        ("한 곳에서만 난 소리", "이웃이 한 곳에서만 난 소리를 들었대."),
         ("바람 부는 밤", "일지에 바람 부는 밤마다 소리가 났다고 적혔어."),
         ("높은 나무 위", "소리가 높은 나무 위에서 났대."),
     ],
@@ -150,7 +151,7 @@ def test_same_kind_and_answer_look_and_owner_word() -> None:
 def test_strict_facts_hide_values_that_split_candidates() -> None:
     theme = sound_theme()
     secret = checks.secret_values(theme)
-    assert "우는 소리" in secret and "옮겨 다니는 소리" in secret and "매일 밤" not in secret
+    assert "우는 소리" in secret and "여기저기서 난 소리" in secret and "매일 밤" not in secret
     assert checks.answer_facts(theme) == ["쓰레기통 둘레", "뒤적이는 소리"]  # 정답만의 값(그대로)
     leak = {**theme, "intro": "밤마다 우는 소리가 들렸어요. 소리 박사 뭉치가 출동해요."}
     bad = checks.check_theme(leak, 3)
@@ -219,14 +220,14 @@ def test_sound_prompts_and_pictures() -> None:
     assert "Do not draw any of these animals or objects: 부엉이, 고양이, 생쥐, 너구리." in intro
     assert "clock" not in intro and "밤마다 들린 소리" not in intro
     outro = prompts.cut_image_prompt(theme, "OUTRO", 3, theme["outroCuts"][2], [])
-    assert "The answer, 너구리, looks like this (Korean): 눈가가 까맣고" in outro
+    assert "an ordinary 너구리 with its usual shape" in outro and "눈가가" not in outro
     video = prompts.video_prompt(theme, "OUTRO", 3, theme["outroCuts"][2], [])
     assert "Nobody touches, lifts or holds the animal" in video
     video_intro = prompts.video_prompt(theme, "INTRO", 1, theme["introCuts"][0], [])
     assert "Do not show any of these animals or objects" in video_intro
     assert prompts.mission_target(theme) is None and prompts.mission_shows_target(theme)
     keys = prompts._story_keys(theme)
-    assert keys["answerLook"].startswith("눈가가")
+    assert keys["answerLook"] == "흔히 보는 너구리"  # 동물 정답은 흔한 모습(사용자 결정 2026-11-30)
     assert "SOUND" in prompts.REVIEW_SYSTEM and "귀신" in prompts.SAFETY_STORY
     assert any("'소리' 낱말" in r for r in prompts.fix_rules(theme, "MON.clue"))
     assert any("정답 너구리의 겉모습" in r for r in prompts.fix_rules(theme, "answerLook"))

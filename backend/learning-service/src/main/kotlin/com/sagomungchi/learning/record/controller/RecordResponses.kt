@@ -22,6 +22,7 @@ import com.sagomungchi.learning.judgment.domain.NextAction
 import com.sagomungchi.learning.judgment.domain.TimelineAnswer
 import com.sagomungchi.learning.mission.domain.MissionListItem
 import com.sagomungchi.learning.mission.domain.MissionView
+import com.sagomungchi.learning.theme.domain.ThemeScene
 import com.sagomungchi.learning.mission.domain.ThinkingType
 import com.sagomungchi.learning.record.domain.Metric
 import com.sagomungchi.learning.record.domain.Period
@@ -102,6 +103,7 @@ data class RecordAttemptResponse(
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY)
     val explanationRequirements: Map<UUID, String>? = null,
     val theme: com.sagomungchi.learning.record.service.RecordTheme? = null,
+    val themeScene: ThemeScene? = null,
 ) {
     companion object {
         /** 시도 상세(AttemptResponse)와 같은 값을 AttemptDetail에서 직접 만듦: 다른 기능 controller DTO를 거치지 않음 (#251) */
@@ -126,6 +128,7 @@ data class RecordAttemptResponse(
                 scheduledDay = record.scheduledDay,
                 explanationRequirements = record.explanationRequirements,
                 theme = record.theme,
+                themeScene = detail.themeScene,
             )
         }
     }
@@ -234,7 +237,7 @@ internal fun MissionResponse.Companion.from(mission: MissionView) = MissionRespo
 )
 
 internal fun MissionListItemResponse.Companion.from(item: MissionListItem) =
-    MissionListItemResponse.of(MissionResponse.from(item.mission), item.progress.status.name, item.progress.attemptId, item.position, item.total)
+    MissionListItemResponse.of(MissionResponse.from(item.mission), item.progress.status.name, item.progress.attemptId, item.progress.hasCompleted, item.position, item.total)
 
 internal fun AnswerItem.Companion.from(answer: TimelineAnswer, feedback: FeedbackResult) = AnswerItem(
     answerId = answer.answerId,

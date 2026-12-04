@@ -102,6 +102,28 @@ class AiClientTest {
     }
 
     @Test
+    fun `5xx·전송 오류 사유 한 줄에 ai 상태·코드·외부 모델·제공자 상태, Problem이 아니면 ai 상태만(#1169)`() {
+        server.stubFor(
+            post(urlEqualTo("/internal/judgments")).willReturn(aResponse().withStatus(503).withHeader("Content-Type", "application/problem+json")
+                .withBody("""{"code":"AI_UNAVAILABLE","retryable":true,"upstream":{"model":"gpt-6.1-terra","status":500,"code":"LLM_SERVER_ERROR"}}""")),
+        )
+        assertEquals("ai 503 AI_UNAVAILABLE 모델 gpt-6.1-terra 상태 500 LLM_SERVER_ERROR", failure { client.judge(request) }.detail)
+
+        server.stubFor(post(urlEqualTo("/internal/judgments")).willReturn(aResponse().withStatus(502)
+            .withBody("""{"code":"AI_BAD_RESPONSE","upstream":{"model":"gpt-6-luna","code":"LLM_INVALID_OUTPUT"}}""")))
+        assertEquals("ai 502 AI_BAD_RESPONSE 모델 gpt-6-luna LLM_INVALID_OUTPUT", failure { client.judge(request) }.detail)
+
+        server.stubFor(post(urlEqualTo("/internal/judgments")).willReturn(aResponse().withStatus(503).withBody("<html>no healthy upstream</html>")))
+        assertEquals("ai 503", failure { client.judge(request) }.detail)
+
+        server.stubFor(post(urlEqualTo("/internal/judgments")).willReturn(aResponse().withStatus(400)))
+        assertEquals(null, failure { client.judge(request) }.detail)
+
+        val unreachable = clientWith("http://localhost:${server.port()}").also { server.stop() }
+        assertEquals(true, failure { unreachable.judge(request) }.detail?.startsWith("ai 전송 오류 "))
+    }
+
+    @Test
     fun `4xx와 계약 밖 응답은 AI_BAD_RESPONSE, 다시 시도해도 안 되므로 retryable false`() {
         server.stubFor(post(urlEqualTo("/internal/judgments")).willReturn(aResponse().withStatus(400)))
         assertEquals("AI_BAD_RESPONSE" to false, failure { client.judge(request) }.let { it.failureCode to it.retryable })
