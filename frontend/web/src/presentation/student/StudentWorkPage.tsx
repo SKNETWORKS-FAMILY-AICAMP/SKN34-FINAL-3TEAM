@@ -1040,7 +1040,7 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
                   이 미션 다시 풀기
                 </button>
               )}
-              {retry.kind === 'SATURDAY' && <p className="sw-retry-note">토요일에 다시 풀 수 있어요.</p>}
+              {retry.kind === 'SATURDAY' && <p className="sw-retry-note">이번 주 문제는 토요일에 다시 풀 수 있어요.</p>}
               <StartError error={actions.start.error} />
             </section>
           )}

@@ -86,7 +86,7 @@ test('내 공책 기록 상세는 답 버전 카드와 학생 말로 보이고 �
   await expect(first.getByRole('list', { name: '풀이 단계' }).getByRole('listitem')).toHaveText(['사과를 세요', '3 + 2 = 5'])
   await expect(first).toContainText('최종 답 5')
   await expect(first.locator('.st-jd-asked')).toContainText('다시 살펴보기상자가 2개면 3을 몇 번 더해야 할까?')
-  await expect(answers.getByRole('article', { name: '덧붙인 답 1', exact: true }).locator('.st-jd-verdict')).toHaveText('정답을 확인했어요')
+  await expect(answers.getByRole('article', { name: '덧붙인 답 1', exact: true }).locator('.st-jd-verdict')).toHaveText('필요한 생각을 다 담았어요')
   await expect(page.getByRole('region', { name: '돌아보기와 다시 풀기' })).toContainText('이번 활동 보통이에요')
   const text = await page.locator('.st-jd-page').innerText()
   for (const code of ['DONE', 'CORRECT', 'RETHINK', 'HELD', '판정', '피드백 처리', 'T15:', '+09:00', '까닭']) expect(text, code).not.toContain(code)

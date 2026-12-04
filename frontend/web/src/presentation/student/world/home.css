@@ -25,6 +25,12 @@
   font-size: 15px;
   color: var(--st-sub);
 }
+#class-journal .st-world .sh-reused-note {
+  margin: -4px 0 0;
+  font-family: var(--st-ui);
+  font-size: 14px;
+  color: var(--st-sub);
+}
 #class-journal .st-world .sh-title {
   margin: -6px 0 0;
   font-family: var(--st-display);
