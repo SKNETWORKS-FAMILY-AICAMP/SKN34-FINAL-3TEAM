@@ -219,6 +219,8 @@ export function StudentHome({
               <p className="sh-hello">
                 이번 주 사건{theme.reused && ' · 지난 테마를 다시 만나요'}
               </p>
+              {/* 지난 테마를 다시 쓰는 주: 단서는 그 주에 새로 모은다는 한 줄(#1202) */}
+              {theme.reused && <p className="sh-reused-note">단서는 이번 주에 처음부터 새로 모아요.</p>}
               <h1 className="sh-title">{theme.title}</h1>
               {theme.bigQuestion && <p className="sh-question">{theme.bigQuestion}</p>}
               {introCard && (

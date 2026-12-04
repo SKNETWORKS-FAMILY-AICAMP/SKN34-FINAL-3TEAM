@@ -416,12 +416,12 @@ test('끝낸 테마 문제의 다시 풀기는 평일엔 토요일 안내, 토�
   // 평일(화): 문제 화면도 공책 기록도 단추 없이 안내
   await go(page, attemptPath)
   const done = page.getByRole('region', { name: '돌아보기 완료' })
-  await expect(done.getByText('토요일에 다시 풀 수 있어요.', { exact: true })).toBeVisible()
+  await expect(done.getByText('이번 주 문제는 토요일에 다시 풀 수 있어요.', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '이 미션 다시 풀기' })).toHaveCount(0)
   await go(page, '/student/journal')
   await page.getByRole('button', { name: /같은 날 심었는데/ }).first().click()
   const retry = page.getByRole('region', { name: '돌아보기와 다시 풀기' })
-  await expect(retry).toContainText('토요일에 다시 풀 수 있어요.')
+  await expect(retry).toContainText('이번 주 문제는 토요일에 다시 풀 수 있어요.')
   await expect(retry.getByRole('button', { name: '다시 풀기', exact: true })).toHaveCount(0)
 
   // 토요일: 다시 풀기 → 그 요일 오늘 장면 → 첫 대사부터 문제 시작하기(다시 풀기) → THEME_REVIEW 시작

@@ -25,6 +25,7 @@
   color: var(--sk-ink);
 }
 #class-journal .st-world .tw-kicker { font-size: var(--st-fs-md, 20px); }
+#class-journal .st-world .tw-reused-note { margin: 0; font-size: var(--st-fs-sm, 15px); color: var(--st-sub, #5b6670); }
 #class-journal .st-world .tw-lead { margin: 4px 0 0; font-size: var(--st-fs-base, 18px); }
 #class-journal .st-world .tw-badge {
   display: inline-block;
