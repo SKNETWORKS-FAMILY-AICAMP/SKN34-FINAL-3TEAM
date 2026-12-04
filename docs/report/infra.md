@@ -143,12 +143,12 @@ kind values가 `compose.yaml`보다 적어 Google 로그인·토스 결제·LLM 
 
 ## 4. AWS 데모 구성 (#185)
 
-계정 347161580747 / ap-northeast-2. 수집한 values는 배포 상태를 보존한 것이며 새 계정을 처음부터 만드는 완성된 IaC는 아니다. 비밀 값·Secret data·CloudFront origin header 원문은 기록하지 않는다.
+운영 계정 B 453569741021 / ap-northeast-2(2026-12-01 A 347161580747에서 전환, #1144, 9.38). `infrastructure/eks/cluster.json`과 prod values의 계정 번호는 B다. 수집한 values는 배포 상태를 보존한 것이며 새 계정을 처음부터 만드는 완성된 IaC는 아니다. 비밀 값·Secret data·CloudFront origin header 원문은 기록하지 않는다.
 
 | 항목 | 결정 |
 |---|---|
 | IaC | eksctl(`infrastructure/eks/cluster.json`) + AWS CLI 스크립트(`demo_stack.py` plan·apply·pause·resume). IAM 원문은 `infrastructure/aws/iam/` |
-| 진입 | 기본 cloudfront.net 도메인, CloudFront→ALB HTTP(ALB SG는 CloudFront prefix list만 허용, origin 헤더 규칙) |
+| 진입 | `https://www.sagomungchi.co.kr`(가비아 `www` CNAME → CloudFront, us-east-1 ACM, 9.22). CloudFront→ALB HTTP(ALB SG는 CloudFront prefix list만 허용, origin 헤더 규칙) |
 | 노드그룹 | 모두 On-Demand t3.medium: `application` 2대(최대 3), `platform-observability` 2대(`workload=platform:NoSchedule`). 상태 저장 서비스(replica 1, AZ 고정 EBS)에 Spot이 맞지 않아 설계의 Spot을 변경(PM 승인). scoring 메모리 예약 2Gi → 1Gi |
 | Pod 권한 | 설계의 IRSA 대신 EKS Pod Identity |
 | RDS | db.t4g.small Single-AZ. 서비스별 계정은 [db-dev-guide 8절](db-dev-guide.md#8-서비스별-db-계정-230) |
@@ -164,7 +164,7 @@ kind values가 `compose.yaml`보다 적어 Google 로그인·토스 결제·LLM 
 |---|---|---|
 | RDS | 비공개·암호화·자동 백업 7일, Single-AZ, 삭제 보호 off. PITR 복원 1회 성공(#629, 9.12): 요청→available 약 19분(RTO 4시간 안), 요청 시각과 최신 복원 가능 시점 간격 5분 23초 | RPO 5분은 로그 업로드 주기(5분) 경계라 넘을 수 있음(9.12.4). 근거 연결·결제 행이 없어 실데이터 정합성 미확인, 앱 전환 시간 미측정 |
 | 플랫폼 | RabbitMQ·Redis·관측 단일 replica, AZ 고정 PVC(RabbitMQ·Prometheus·Grafana 2a, Redis 2b) | EBS/PVC 삭제·AZ 장애 복구 미검증 |
-| 진입 | CloudFront→ALB HTTP origin | custom domain·ALB TLS 미구성 |
+| 진입 | `www.sagomungchi.co.kr` → CloudFront(대체 도메인·ACM 인증서, 9.22) → ALB HTTP origin | CloudFront→ALB 구간 TLS 미구성, 루트(apex) 주소 연결은 가비아 포워딩 |
 | Secret | ESO·Secrets Manager 원격 key 참조 | 키 회전·장애 복구 미검증 |
 | NetworkPolicy | 서비스별 정책 있음, 일부 외부 연결은 넓은 CIDR. 저장소 값은 app 기본 거부를 켬(#657, 9.8), 배포 중이던 환경은 `namespaceDefaultDeny=false` | 설계 호출 표 전체 미검증, 기본 거부는 재가동 때 적용·확인 |
 | S3·IAM 재생성 | 인벤토리·정책 원문 보존. 테마 자산 ai·learning 역할 2개는 저장소에만 정의(#652, 9.8) | 새 계정 실제 생성 미실행 |
@@ -229,13 +229,13 @@ Karpenter는 트래픽을 보지 않고 Pending Pod가 생길 때만 노드를 �
 
 | 항목 | 결정 | 근거 |
 |---|---|---|
-| 설치 | Karpenter 1.15.1 Helm(OCI), 수동 Helm. values `environments/prod/karpenter.json` | 1.35는 1.9 이상 지원. prod는 Argo CD 미구성 |
+| 설치 | Karpenter 1.15.1 Helm(OCI), 수동 Helm. values `environments/prod/karpenter.json` | 1.35는 1.9 이상 지원. 설치 당시(11/05) prod는 Argo CD 미구성이었고, 9.18 전환 뒤에는 Argo CD 플랫폼 Application(`prod-karpenter`·`prod-karpenter-nodepool`)이 관리 |
 | 노드 | t3.medium·t3.large On-Demand, 2a·2b. Spot·중단 알림 큐 미사용 | 앱이 replica 1·PDB 없음이라 Spot 회수가 곧 중단 |
 | 상한 | NodePool `limits` CPU 4·메모리 16Gi(최대 약 2대, 최악 약 $156/월) | 평소 0대 |
 | 정리 | `WhenEmptyOrUnderutilized`, `consolidateAfter 5m`, 한 번에 1노드, `expireAfter 720h` | 부하 종료 후 비용이 남지 않게 |
 | 기존 노드그룹 | 둘 다 유지. 컨트롤러는 `application` 노드에 replica 1 | 컨트롤러가 자기가 만든 노드에 있으면 안 됨 |
 | AZ·EBS | NodePool에 `workload=platform` taint 없음 → 상태 저장 Pod는 Karpenter 노드에 가지 않음 | PV의 AZ 제약 유지 |
-| HPA | core·learning·ai, 최소 1·최대 3·CPU 70%. scoring·report-api는 고정 | 평소 비용 불변. scoring은 모델 로딩·메모리 1Gi |
+| HPA | core·learning·ai, 최소 1·최대 3·CPU 70%. prod ai만 `behavior.scaleDown.stabilizationWindowSeconds: 1200`(축소 안정화 20분, #1170). scoring·report-api는 고정 | 평소 비용 불변. scoring은 모델 로딩·메모리 1Gi. ai는 테마 영상 초안 요청(약 12분) 중 축소로 끊기지 않게 |
 | 축소 끊김 | 최소 1 유지 + `application` 노드그룹 preferred nodeAffinity + ReplicaSet 기본 삭제 순서(최근 Pod부터) | 아래 |
 
 - replica 1에서 노드를 정리하면 eviction이 Pod를 먼저 지워 새 Pod가 Ready가 될 때까지 끊긴다. 기본 Pod를 관리형 노드에 두고 늘어난 Pod만 Karpenter 노드에 올려, 축소 때 최근 Pod부터 지워지게 했다. 부하 중 재배포로 Pod 나이 순서가 바뀌면 한 번 끊길 수 있다. 최소 2 + PDB 안은 상시 노드 1대(약 $38/월)가 뜰 수 있어 보류
@@ -272,9 +272,9 @@ Karpenter는 트래픽을 보지 않고 Pending Pod가 생길 때만 노드를 �
 
 - OIDC trust: AWS IAM은 GitHub 토큰의 `job_workflow_ref`를 조건 키로 비교하지 못함. 저장소 OIDC subject에 `job_workflow_ref`를 포함시키고 trust를 `sub` 하나(`StringLike`)로 main의 `cd-release.yml`만 허용
 - deploy job `env`에서 `${{ runner.temp }}`를 쓰면 workflow 파일 오류가 됨 → 첫 step에서 `GITHUB_ENV`로 설정
-- 웹(S3/CloudFront) 배포는 범위 밖. migration은 2026-11-17부터 workflow 안에서 실행(이전에는 배포 전 prod README 절차로 수동 적용). Job 로그는 공개 Actions 로그에 옮기지 않고 작업자 PC에서 확인
+- 웹(S3/CloudFront) 배포는 cd-release 범위 밖이고 별도 workflow `cd-web.yml`이 맡는다(9.41). migration은 2026-11-17부터 workflow 안에서 실행(이전에는 배포 전 prod README 절차로 수동 적용). Job 로그는 공개 Actions 로그에 옮기지 않고 작업자 PC에서 확인
 - migration 게시에는 publish 역할의 ECR 대상에 `core-migrate`·`learning-migrate`가 필요하다. 저장소 정책 파일만 고쳤고 AWS 반영은 재가동 때(그 전에는 publish가 실패해 배포로 넘어가지 않음). AWS 실행 검증은 아직 없음
-- main·develop 브랜치 보호 규칙 없음(2026-11-04). main 직접 push로 workflow를 바꾸면 승인 전 publish job이 ECR 게시 역할을 쓸 수 있음. main 보호는 팀 결정 사항
+- main·develop 브랜치 보호 규칙 없음(2026-11-04 당시). main 직접 push로 workflow를 바꾸면 승인 전 publish job이 ECR 게시 역할을 쓸 수 있었음. 2026-11-26 main에 보호 규칙(ruleset, 승인 1명·force push 차단)을 적용했다(9.34). develop 보호는 없음
 
 ### 7.3 DB 호환성 검토 시 포함할 제약
 
@@ -414,6 +414,8 @@ Karpenter는 트래픽을 보지 않고 Pending Pod가 생길 때만 노드를 �
 - 메모리 대부분은 Python이 아니라 ffmpeg 하위 프로세스다. ffmpeg 최대 RSS는 2코어 391MiB, 16코어 709MiB였다. Python 쪽 컷 바이트는 수 MB라 영향이 작다.
 - 실제 서버는 측정 컨테이너보다 대기 메모리가 약 30MiB 많다(kind ai 약 175MiB).
 - 운영(2 vCPU)도 이어 붙이기가 512Mi를 넘는다. 영상을 켜면 운영도 같은 실패가 난다.
+
+> 2026-12-02 이후 운영 값(#1170): prod ai는 CPU 요청 100m·한도 **1000m**, 메모리 요청 **1Gi**·한도 **2Gi**, HPA 축소 안정화 1200초다(`environments/prod/ai-service.json`). 12/1 B 운영에서 테마 영상 초안 생성(약 12분 요청)이 HPA 축소·OOMKilled·liveness 초과로 끊긴 것에 대응했고, 12/2 실측에서 초안 1건이 최고 1009Mi를 썼다([learning](learning.md)). 아래 표와 영향 확인은 11/12 결정 당시 기록이다(kind는 그대로).
 
 결정
 
@@ -1502,7 +1504,7 @@ g6e, 모델 4판(최종 설정), 요청마다 system 앞에 무작위 표식을 
 | 1 | 빈 클러스터에서 cd-release 실패: 앱 dry-run이 기존 release를 요구, migration 전에 멈춤 | 코드 | 계획 `currentRelease: "none"`이면 plan-record에 `firstInstall: true` → `redeploy-app.ps1 -AllowInstall`. release가 없을 때만 미리보기는 `helm install --dry-run=server`, 적용은 `helm upgrade --install`. 기존 `deployed` release는 지금처럼 `helm upgrade`. `none`이 아닌데 release가 없으면 "first install needs -AllowInstall"로 멈춤. 결과 JSON·이력에 `install`/`upgrade`와 전후 revision(첫 설치는 `null`, 요약은 "첫 설치→r1"). rollback 계획에는 `none`을 쓸 수 없음 ([CD README](../../infrastructure/cd/README.md#빈-클러스터-첫-배포-2026-11-18-760)) |
 | 2 | learning V14 `CREATE EXTENSION vector`가 migrate 계정으로 실패 | 절차 | cd-release 앞뒤로 `demo_stack.py rds-bootstrap --execute`. RDS master secret을 쓰므로 workflow에 넣지 않음 |
 | 3 | scoring·report-api·report-worker ServiceAccount가 없어 Pod 생성 실패 | 코드 | 세 values의 `serviceAccount.create`를 true로(ai·learning과 같은 방식). Pod Identity 연결은 SA보다 먼저 있어도 됨. `app` 네임스페이스 Pod Identity SA는 같은 이름 release values가 만든다는 것을 시험으로 고정 |
-| 4 | 웹(S3)이 11/4 빌드로 남음. cd-release는 웹을 배포하지 않음 | 절차(자동화는 B 범위) | 9.16.2. cd-release에 넣으려면 publish 역할에 S3·CloudFront 권한을 더해야 하고 버킷·배포 ID가 계정마다 다름 |
+| 4 | 웹(S3)이 11/4 빌드로 남음. cd-release는 웹을 배포하지 않음 | 절차(자동화는 B 범위, 이후 `cd-web.yml`로 구현, 9.41) | 9.16.2. cd-release에 넣으려면 publish 역할에 S3·CloudFront 권한을 더해야 하고 버킷·배포 ID가 계정마다 다름 |
 | 5 | core V39 약관·개인정보 1.1 재동의 전 학부모는 자녀 학생 로그인 `CHILD_NOT_LINKED`, fixture refresh 쿠키 7일 만료 | 절차 | [CD README D](../../infrastructure/cd/README.md#d-배포-후-경로-확인-fixture-작업자-pc에만) |
 | 6 | 작업자 PC에 eksctl 없음 | 절차 | 도구 버전: AWS CLI v2, **eksctl v0.231.0**(공식 릴리스, 체크섬 확인), kubectl 1.35, Helm 4.3.1(ci-gitops와 같음), PowerShell 7, Python 3.12, Node.js·npm, gh |
 | 7 | 주간 테마 0건이라 학생이 풀 문제 없음 | 절차 | CD README D. 시연 주차마다 관리자 화면에서 테마 게시(11/17 A에서 초안 READY까지 14분) |
@@ -1563,7 +1565,7 @@ g6e, 모델 4판(최종 설정), 요청마다 system 앞에 무작위 표식을 
 
 - AWS에서 첫 배포 경로를 실행하지 않았다. 실제 확인은 11/25 A 재가동(9.16.2의 6단계)과 B 구축 때 한다.
 - 첫 설치 중 한 release가 `failed`가 되면 다시 실행해도 자동으로 고치지 않는다. 원인을 고친 뒤 승인을 받아 `helm uninstall <release> -n app`으로 지우고 같은 계획을 다시 실행한다. 이미 설치된 release는 `upgrade`로 이어진다.
-- 웹 배포 자동화는 B 범위로 남겼다.
+- 웹 배포 자동화는 B 범위로 남겼다. 이후 `cd-web.yml`로 구현했다(#1129·#1151, 9.41).
 ## 9.17 리포트 Gemma SageMaker 경로 잠금과 적재 때 해시 검사 (#777, 2026-11-18)
 
 SageMaker는 0대에서 켜질 때마다 S3에서 모델을 다시 받는데, 받은 파일의 sha256을 확인하지 않는다(#368·#493 원칙과 다름). #746에서는 배포 전 대조(`verify`)만 했다. 이 절은 남은 두 가지, 즉 승인 경로 잠금과 적재 때 검사를 구현하고 A 계정에서 미리 확인한 결과다. 운영 엔드포인트 `sagomungchi-demo-explanation`은 건드리지 않고 별도 시험 엔드포인트를 썼다. 실제 승인 경로 잠금과 gguf 정리, 운영 이미지 교체는 B 계정에서 한다(9.17.7). A에서 다시 확인하는 절차는 9.17.6이다.
@@ -1891,7 +1893,7 @@ PR #966(추억 그림책 PDF 발급)이 develop에 들어갔지만 prod report-w
 
 | 항목 | 값·상태 | 근거 |
 |---|---|---|
-| 그림 허용 출처 | `report-worker.json`에 `MEMORY_BOOK_ASSET_ORIGINS=https://sagomungchi-demo-347161580747-missions.s3.ap-northeast-2.amazonaws.com` | learning은 `ASSET_S3_BUCKET`(missions)·`S3_REGION`으로 AWS SDK v2 `S3Presigner`를 만들고 `endpointOverride`가 없다(`S3_PUBLIC_ENDPOINT_URL` 없음). 그래서 서명 URL은 virtual-hosted 방식 regional 주소 `https://<버킷>.s3.<리전>.amazonaws.com/theme-drafts/…`다. 버킷 이름에 점이 없어 경로 방식으로 바뀌지 않는다. `asset_fetcher.py`는 `scheme://host[:port]`를 소문자로 비교하므로 경로·쿼리 없이 출처만 넣는다. `scripts/tests/test_runtime_config.py`가 두 파일 값이 맞는지 본다 |
+| 그림 허용 출처 | `report-worker.json`에 `MEMORY_BOOK_ASSET_ORIGINS=https://sagomungchi-demo-453569741021-missions.s3.ap-northeast-2.amazonaws.com`(B 버킷. 작성 당시 A 값은 `sagomungchi-demo-347161580747-missions`, #1144에서 교체) | learning은 `ASSET_S3_BUCKET`(missions)·`S3_REGION`으로 AWS SDK v2 `S3Presigner`를 만들고 `endpointOverride`가 없다(`S3_PUBLIC_ENDPOINT_URL` 없음). 그래서 서명 URL은 virtual-hosted 방식 regional 주소 `https://<버킷>.s3.<리전>.amazonaws.com/theme-drafts/…`다. 버킷 이름에 점이 없어 경로 방식으로 바뀌지 않는다. `asset_fetcher.py`는 `scheme://host[:port]`를 소문자로 비교하므로 경로·쿼리 없이 출처만 넣는다. `scripts/tests/test_runtime_config.py`가 두 파일 값이 맞는지 본다 |
 | 클러스터 안 주소 치환 | prod에는 넣지 않음(`MEMORY_BOOK_ASSET_INTERNAL_ORIGINS` 없음) | kind의 MinIO용이다. prod는 S3에 바로 연결한다 |
 | 크기 상한 | 기본값 그대로: 그림 1장 5MiB(`MEMORY_BOOK_IMAGE_MAX_BYTES`), 1권 40MiB(`MEMORY_BOOK_TOTAL_MAX_BYTES`), 그림 1장 10초(`MEMORY_BOOK_ASSET_TIMEOUT_SECONDS`) | ai 테마 그림은 장면마다 PNG 1장이고 1권은 최대 7장(표지·월~금·엔딩)이다. 실제 크기는 9.20.2 6단계의 D6 측정으로 확인한다. 장당 2MB를 넘으면 상한이 아니라 축소(Pillow)를 더하는 것이 D6 기준이다 |
 | egress | 바꾸지 않음 | report-worker NetworkPolicy에 이미 443 → S3 대역 9개(서울 S3 prefix list 대역, report-api·scoring과 같음)가 있다. private 라우팅 테이블 2개는 S3 Gateway endpoint(`sagomungchi-demo-vpce-s3`, 기본 정책)로 가므로 NAT를 거치지 않는다(5절, #212). regional 주소라 서울 대역 안이고, global 주소(`s3.amazonaws.com`)는 쓰지 않는다. 서명 URL은 learning 역할의 `s3:GetObject`(`theme-drafts/*`)로 서명돼 report-worker에는 S3 권한이 필요 없다. DNS(53)는 chart 기본 허용 |
@@ -2563,7 +2565,7 @@ prod 반영 뒤 1주 값을 여기에 남기고 경보가 필요한지만 적는
 | 값 | `environments/local/tox-retrain.yaml` | `environments/prod/tox-retrain.json` + `images/tox-retrain.json` |
 | Argo CD | `local-tox-retrain` | `prod-tox-retrain`(`argocd/prod/apps/tox-retrain.yaml`, wave 10, 자동 동기화). chart가 app-service가 아니라 ApplicationSet 목록에 넣지 않았다 |
 | 이미지 | `sagomungchi/tox-retrain:local`, `Never` | `<A ECR>/sagomungchi/tox-retrain@sha256:…`, `IfNotPresent` |
-| 저장소 | MinIO 주소·루트 키(`storage: minio`) | S3 기본 주소, `S3_BUCKET_OWNER`=A 계정, Pod Identity(`storage: aws`, ServiceAccount `tox-retrain`, 역할 `sagomungchi-demo-tox-retrain-s3-role`) |
+| 저장소 | MinIO 주소·루트 키(`storage: minio`) | S3 기본 주소, `S3_BUCKET_OWNER`=A 계정(B 전환 뒤 `tox-retrain.json`의 `bucket`·`bucketOwner`는 B `sagomungchi-demo-453569741021-models`·`453569741021`), Pod Identity(`storage: aws`, ServiceAccount `tox-retrain`, 역할 `sagomungchi-demo-tox-retrain-s3-role`) |
 | 내부 토큰 | `app-service-credentials`의 `INTERNAL_TOKEN_OPS` | `internal-service-credentials`(ESO, `sagomungchi/demo/app/internal`)의 `INTERNAL_TOKEN_OPS`. core·learning도 같은 키를 env로 받는다 |
 | egress | core 8080·learning 8081·MinIO 9000·DNS | core 8080·learning 8081·S3 443(scoring과 같은 S3 prefix list 대역 9개)·Pod Identity agent `169.254.170.23/32:80`·DNS |
 | ingress | core·learning `ingressFromApps`에 `tox-retrain` | 같음(prod core·learning) |
@@ -2675,7 +2677,7 @@ kubectl -n app get job $job
 
 ## 9.38 운영 확인 항목별 결과 (#886, 2026-11-30)
 
-B 이전이 12/2 이후로 밀려(#809) 2026-11-26부터 확인 계정을 **A**로 바꿨다. 1차 릴리스(#1072, main `e98da448`, digest `main-e98da448793a`) 배포 뒤에 확인했다. B에서 다시 볼 항목은 #809 체크리스트에 있다. 판정은 [testing-ci 9.3](testing-ci.md#93-근거표)에 옮겼다.
+B 이전이 12/2 이후로 밀려(#809) 2026-11-26부터 확인 계정을 **A**로 바꿨다(작성 당시 계획). 실제로는 2026-12-01 01:40~03:20에 B(453569741021)로 전환해 B가 운영 중이고(#1143·#1144·#1145, `www` CNAME → B CloudFront), A는 같은 날 앱을 0대로 내렸고, 12/1~12/2에 A 계정 자원을 모두 삭제했다(계정 기본 VPC만 남음). 12/1 09:27 B에서 `verify_cd_deployment.py` 6단계가 통과했다. 아래 표는 A에서 확인한 결과다. 1차 릴리스(#1072, main `e98da448`, digest `main-e98da448793a`) 배포 뒤에 확인했다. B에서 다시 볼 항목은 #809 체크리스트에 있다. 판정은 [testing-ci 9.3](testing-ci.md#93-근거표)에 옮겼다.
 
 | 항목 | 상태 | 실행 시각(KST) | 결과 | 근거 |
 |---|---|---|---|---|
@@ -2845,6 +2847,22 @@ prod 반영 뒤 1주 값을 여기에 남기고 경보가 필요한지만 적는
 | 분석 대화 만족 비율(프롬프트 버전별) | 기록 예정 | 판단 예정 |
 | 응답률(평가 수 / 평가 질문 수) | 기록 예정 | 판단 예정 |
 | 표본 비율(평가 질문 수 / LLM 답변 수, 설정 0.2) | 기록 예정 | 판단 예정 |
+
+## 9.41 웹 배포 자동화 cd-web (#1129·#1151, 2026-11-30)
+
+9.16.1 4번에서 B 범위로 남긴 웹 배포를 `.github/workflows/cd-web.yml`로 자동화했다. Argo CD는 S3를 다루지 않으므로 웹은 이 workflow가 맡고, 백엔드 cd-release·digest PR과는 따로 돈다. 절차·1회 설정은 [CD README 웹 배포](../../infrastructure/cd/README.md#웹-배포-cd-web-s3cloudfront).
+
+| 항목 | 내용 |
+|---|---|
+| 트리거 | main push(`frontend/web/**` 또는 `environments/prod/images/**`)와 수동 실행(`sha`, 되돌리기용 `rollbackIndexVersion`, 경로 확인 `smoke`). main에서만 실행 |
+| 빌드 SHA | images 변경 push(digest PR 병합)면 커밋 제목의 `main-<SHA 12자리>`로 빌드해 화면과 API를 같은 SHA로 맞춘다. 웹 변경 push·수동 실행은 main HEAD(또는 입력 SHA) |
+| 승인 | deploy job이 Environment `prod`(김동섭·김태윤 중 1명 승인), OIDC 웹 전용 역할 `sagomungchi-demo-github-cd-web` |
+| 업로드 | `assets/`(긴 캐시) → 그 밖 정적 파일 → `index.html`(no-cache) 마지막. 이전 해시 assets는 지우지 않음 |
+| 무효화·확인 | CloudFront `/*` 무효화 완료 대기 → 운영 주소의 `index.html`·assets sha256이 빌드와 같은지 확인 → 선택으로 `verify_cd_deployment.py` |
+| 되돌리기 | 기록된 이전 `index.html` S3 버전 ID를 다시 올리고 무효화(빌드 없음) |
+| 결제 키 | #1151: Environment `prod` 변수의 토스 공개 테스트 클라이언트 키(`test_` 키만)를 웹 빌드에 넘김 |
+
+버킷·배포 ID·역할 ARN은 저장소 변수로 받아 계정 전환 때 파일을 바꾸지 않는다.
 
 ## 10. 근거 링크
 

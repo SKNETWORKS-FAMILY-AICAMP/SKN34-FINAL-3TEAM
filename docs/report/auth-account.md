@@ -63,6 +63,7 @@
 - 마이그레이션 V13(V10·V11은 결번): V12가 먼저 적용된 DB에서 Flyway가 V10을 거부해 미병합 파일만 번호 변경(outOfOrder·repair 사용 안 함)
 - 자녀 기기에 학부모 Google 세션이 남지 않도록 기기 등록은 코드·QR이 기본
 - 미정: PIN 잠금·새 기기 등록 시 학부모 알림
+- 한 브라우저 여러 보호자(#1165, 2026-12-02): `student_device` 쿠키 하나에 등록 자격증명을 점으로 구분해 최대 4개 담는다. 등록 때 쿠키의 다른 보호자 자격증명 중 유효한 것은 보존하고, 같은 보호자의 기존 등록은 해제해 교체한 뒤 새 자격증명을 끝에 붙인다(4개를 넘으면 오래된 것부터 빠짐). PIN 로그인·프로필 목록은 쿠키의 유효한 등록 중 그 자녀가 등록된 기기를 고른다. 기존 단일 자격증명 쿠키도 그대로 읽는다([api-spec 3.11](../design/api-spec.md))
 
 ## 5. 학생 종료와 보호자 로그인 전환 (#196)
 
@@ -341,7 +342,7 @@ Google 계정이 없는 사용자는 가입할 수 없었고 부하 시험 계�
 | 수동 만료 시연 | 학생 화면 '토큰 만료' → 401 `TOKEN_EXPIRED` → 학생 로그인. 새로고침 없이 PIN을 다시 넣으면 학습 화면으로 복귀 |
 | 가상 학생 새로고침 오류 | '가상 학생으로 PIN 로그인 준비' → PIN 로그인 → 새로고침 시 '이 기기에 등록된 친구가 없어요'로 PIN 재로그인이 막힘. `pin-demo@example.test`의 자녀 목록이 `mockAccountChildren` 메모리에만 있어 복원되지 않음(`mocks/handlers/studentDevice.ts`·`mocks/fixtures/accounts.ts`) |
 | 다른 탭의 로그인 | 같은 출처에서 학부모 로그인은 기존 학생 탭을 유지, 관리자 로그인은 학생 탭을 학생 로그인으로 보냄(공통 `watchAuthChange`). 실서버 변경 전 정책 확인 필요 |
-| 다른 탭의 로그아웃 | 학부모·관리자 로그아웃 알림을 받으면 다른 학생·관리자 탭도 `/login`으로. 관리자 인증이 풀렸을 때 관리자 로그인으로 안내할지 후속 검토 |
+| 다른 탭의 로그아웃 | 학부모·관리자 로그아웃 알림을 받으면 다른 학생·관리자 탭도 `/login`으로. 관리자 인증이 풀렸을 때 관리자 로그인으로 안내할지 후속 검토. → 구현(#1206·#1208): 관리자 주소에 있는 탭은 같은 탭 로그아웃·다른 탭 로그아웃 전파·세션 만료 모두 `/admin/login`으로 이동 |
 | 목업 새 탭 복원 | 관리자 로그인 뒤 기존 탭 새로고침은 유지, 새 탭에서는 복원 안 됨(목업 로그인 상태는 탭별 `sessionStorage`) |
 
 실서버 계약은 학생 access 기본 15분·refresh 미발급, 학부모·관리자 access 기본 15분·최초 로그인부터 최대 7일 세션이다. 학생 자동 갱신 도입은 위 목업 오류 수정과 별개의 정책 변경이다.
@@ -435,7 +436,7 @@ Google 계정이 없는 사용자는 가입할 수 없었고 부하 시험 계�
 |---|---|---|
 | core API | `GET·PUT /students/me/sharing-preferences`(학생), `GET /children/{childId}/sharing-preferences`(학부모), 오류 코드 `STUDENT_RECORDS_PRIVATE`(403), 리포트 상세 `parentSharingEnabled` | 학부모 답변 목록·상세·근거·분석 대화·리포트 받기·그림책 발급·목록·받기·같이 읽음은 연결·법정대리인 동의만 확인 |
 | core 내부 | 내부 학생 프로필 응답의 `parentSharingEnabled` | `GET /internal/students/{studentId}/profile` → `{studentId, nickname, grade}` |
-| core DB | `student.parent_sharing_enabled`(V21) 컬럼 | 다음 번호 migration(지금 develop 마지막 V59)으로 GUARDIAN 1.2 행 추가 + 컬럼 삭제. 근거는 infra 보고서에 적음 |
+| core DB | `student.parent_sharing_enabled`(V21) 컬럼 | 두 migration으로 나눠 적용: V60 `guardian_consent_record_sharing`(GUARDIAN 1.2 행 추가, #1061), V61 `drop_student_parent_sharing`(컬럼 삭제, #1078, V60 릴리스가 prod에 반영된 뒤). 근거는 [infra 9.33](infra.md#933-법정대리인-동의서-12-시드-1061-v60-2026-11-26)·[9.37](infra.md#937-studentparent_sharing_enabled-삭제-1078-v61-2026-11-29) |
 | report | 프로필의 공개 칸으로 원문·근거를 빼던 처리, 그림책 실패 코드 `STUDENT_RECORDS_PRIVATE` | 원문은 항상 리포트·그림책에 포함(무료·프리미엄 차이는 그대로) |
 | web | 학생 설정의 "내 답 공개 설정" 카드·화면, 학부모 화면의 비공개 안내(학습 현황 위 "답변 원문 비공개 · 학습 수치는 확인 가능", 그림책 책장 "아이가 답 보여 주기를 켜야" 안내 포함) | 학생 둘러보기 1번 대사에 고지 한 문장. 동의 문서 본문(`ConsentFields`의 `<p>`)에 `white-space: pre-line`을 줘 항목마다 줄을 나눔(지금은 줄바꿈이 사라져 한 덩어리로 보임, 8절 한계) |
 

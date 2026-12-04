@@ -353,17 +353,21 @@ sequenceDiagram
     C->>R: 페어링 코드 해시 저장 (parentId, childIds, 10분, 1회용)
     C-->>P: 200 {pairingCode, expiresAt} → QR 표시
   end
-  K->>C: POST /auth/student/devices {pairingCode, label}
+  K->>C: POST /auth/student/devices {pairingCode, label} (기존 Cookie student_device 있으면 함께)
   C->>R: IP 시도 제한, 원자적 코드 조회·삭제
   alt 없음·만료·재사용
     C-->>K: 400 PAIRING_CODE_INVALID
   else
     rect rgba(128,128,128,0.12)
+      opt 쿠키에 같은 보호자의 유효한 등록이 있음 (#1165)
+        C->>DB: 그 student_device 해제 (교체)
+      end
       C->>DB: student_device 저장 (token_hash, expires_at)
       C->>DB: student_device_child 저장
       C->>DB: audit_log 기록
     end
-    C-->>K: 201 {deviceId, children[]} + Set-Cookie student_device (httpOnly)
+    Note over C: 쿠키 값 = 다른 보호자의 유효한 자격증명 보존 + 새 자격증명을 끝에 추가, 최근 4개까지(점 구분)
+    C-->>K: 201 {deviceId, children[]} + Set-Cookie student_device=<자격증명 목록> (httpOnly)
   end
 ```
 
@@ -380,7 +384,7 @@ sequenceDiagram
   C-->>K: 200 {items:[{childId, nickname, pinSet, pinLocked}]}
   Note over K: 자녀 프로필 선택 → PIN 입력
   K->>C: POST /auth/student/login {childId, pin} (Cookie student_device)
-  C->>DB: student_device token_hash 조회·미해제·미만료·자녀 등록 확인
+  C->>DB: 쿠키의 자격증명(최대 4개) token_hash 조회 → 미해제·미만료이고 그 자녀가 등록된 기기 선택
   alt 기기 무효·자녀 미등록
     C-->>K: 401 STUDENT_DEVICE_INVALID
   else 미연결·삭제·필수 동의 철회
@@ -936,8 +940,8 @@ sequenceDiagram
     L->>LDB: READY 문서 중 본인·보유 액자 회차·진행 주 제외·기간 필터 + 벡터(유사도 0.35 이상)·키워드(content_text ILIKE) 순위
     L->>L: RRF(k=60) 합치기 → 회차 단위 상위 3
   end
-  L-->>C: {state: RESULTS|NO_RESULTS|NO_RECORDS, cards[≤3]}
-  C-->>W: 200 (learning 응답 그대로)
+  L-->>C: {state: RESULTS|NO_RESULTS|NO_RECORDS, cards[≤3], period: {from, to}|null}
+  C-->>W: 200 (learning 응답 그대로, period는 실제 적용한 기간 #1173)
 
   opt 학생이 "설명 보기"
     W->>C: POST /students/me/memories/explanations {query, attemptIds}
