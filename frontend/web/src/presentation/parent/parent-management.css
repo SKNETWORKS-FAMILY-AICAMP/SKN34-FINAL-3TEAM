@@ -294,7 +294,9 @@
 #class-journal .ws-parent .community-consent-document{border:1px solid #dfe6da;border-radius:8px;background:#fff;padding:14px 16px;font-size:13px;line-height:1.8}
 #class-journal .ws-parent .community-consent-document summary{cursor:pointer;font-weight:600}
 #class-journal .ws-parent .community-consent-document summary span{margin-left:8px;font-weight:400;font-size:12px;color:#5a6b5a}
-#class-journal .ws-parent .parent-consent-settings .parent-document-body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.9;padding-top:16px;max-width:72ch}
+#class-journal .ws-parent .parent-consent-settings .parent-document-body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.9;padding-top:16px}
+/* 스크롤 상자는 바깥 상자 폭을 다 쓰고, 읽기 폭 제한은 안쪽 글에만 건다(#1214). */
+#class-journal .ws-parent .parent-consent-settings .parent-document-text{max-width:72ch}
 #class-journal .ws-parent .community-consent-actions{display:flex;justify-content:flex-end;margin-top:20px}
 #class-journal .ws-parent .community-consent-actions button{margin:0;min-height:44px}
 @media(max-width:700px){
