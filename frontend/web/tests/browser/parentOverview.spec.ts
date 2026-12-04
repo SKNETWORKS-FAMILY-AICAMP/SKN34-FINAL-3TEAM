@@ -78,8 +78,12 @@ test('긴 활동 제목과 유형별 10건을 표시하고 목록으로 이동 @
   await expect(rows.nth(i).locator('.pd-recent-missions>button')).toHaveCount(5)
   expect(await rows.nth(i).evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true)
  }
+ const definitionTop = () => page.locator('.pd-metric-definition summary').first().evaluate(el => Math.round(el.getBoundingClientRect().top + scrollY))
+ const closedTop = await definitionTop()
  await page.locator('.pd-metric-definition summary').first().click()
  await expect(page.locator('.pd-metric-definition[open] p')).toBeVisible()
+ // 펼치면 설명이 제목 아래로 열리고 「집계 기준」 제목은 제자리에 있다(#1213).
+ expect(await definitionTop()).toBe(closedTop)
  await page.locator('.pd-metric-definition summary').first().click()
  await page.evaluate(()=>document.fonts.ready)
  await page.screenshot({path:info.outputPath('overview-dense.png'),fullPage:true})

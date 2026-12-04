@@ -246,7 +246,8 @@
 #class-journal .ws-parent .pd-overview .pd-value[data-ratio]{flex-direction:column;align-items:flex-start;justify-content:flex-start;flex-wrap:nowrap}
 #class-journal .ws-parent .pd-overview .pd-value strong{font-size:40px;font-weight:600;line-height:1.15;letter-spacing:-.025em;overflow-wrap:anywhere;color:#245d3d}
 #class-journal .ws-parent .pd-overview .pd-value span{font-size:12px;line-height:1.6;color:#617267}
-#class-journal .pd-metric-definition{margin-top:auto;color:#526b5b;font-size:12px}
+/* 바닥 고정(margin-top:auto)을 쓰면 펼친 설명이 위쪽 빈칸을 줄여 제목이 올라간다. 제목·수치 칸 높이가 고정이라 줄은 맞고, 펼치면 카드가 아래로 늘어난다. */
+#class-journal .pd-metric-definition{color:#526b5b;font-size:12px}
 #class-journal .pd-metric-definition summary{display:flex;align-items:center;justify-content:space-between;list-style:none;cursor:pointer;min-height:36px;padding-top:8px;gap:8px}
 #class-journal .pd-metric-definition summary:hover{color:#245d3d}
 #class-journal .pd-metric-definition summary::-webkit-details-marker{display:none}
