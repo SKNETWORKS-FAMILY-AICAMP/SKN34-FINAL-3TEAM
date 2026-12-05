@@ -60,7 +60,7 @@ export function MissionManager() {
   return (
     <>
       <p className="ad-context-note">수정하면 새 버전이 생깁니다. 기존 학습은 시작 당시 미션·기준표를 유지합니다.</p>
-      <div className="ws-toolbar">
+      <div className="ws-toolbar ad-mission-toolbar">
         <label>
           운영 상태
           <select
