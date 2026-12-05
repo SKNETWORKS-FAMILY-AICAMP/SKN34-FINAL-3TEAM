@@ -138,6 +138,28 @@ test('#440 이야기의 끝: 정답을 맞히면 끝 장면 → 이야기와 열
   await noHorizontalScroll(page)
 })
 
+test('#1247 이야기의 끝: 화면 폭·높이가 달라도 뭉치가 단추·이야기 글·정답 칸을 가리지 않는다', async ({ page }) => {
+  await student(page, 4)
+  await mockTheme(page, 'state', 'ended')
+  await navigate(page, '/student/theme/ending')
+  const skip = page.getByRole('main', { name: '끝 영상' }).getByRole('button', { name: '건너뛰기 →' })
+  if (await skip.isVisible({ timeout: 5_000 }).catch(() => false)) await skip.click()
+  await expect(page.locator('.tw-ending-title')).toBeVisible()
+  const buddy = page.locator('.tw-story-buddy')
+  const others = page.locator('.tw-story-actions .tw-go, .tw-story-text, .tw-answer-card, .tw-rewards')
+  // 두 칸(1920·1280), 오른쪽 칸이 내려가는 폭(1024·950), 두 칸인데 왼쪽이 좁은 세로형(1167×1600), 휴대폰(375)
+  for (const [width, height] of [[1920, 1080], [1280, 800], [1167, 1600], [1024, 768], [950, 800], [375, 812]]) {
+    await page.setViewportSize({ width, height })
+    await expect(buddy).toBeVisible()
+    const a = (await buddy.boundingBox())!
+    for (const other of await others.all()) {
+      const b = (await other.boundingBox())!
+      const overlap = a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+      expect(overlap, `${width}×${height}에서 뭉치가 "${(await other.innerText()).slice(0, 12)}"를 가림`).toBe(false)
+    }
+  }
+})
+
 test('#440 움직임 줄이기면 화면 가득 재생 없이 바로 이야기(정지 그림), 문제 장면 효과도 멈춤 @responsive', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await student(page, 0)
