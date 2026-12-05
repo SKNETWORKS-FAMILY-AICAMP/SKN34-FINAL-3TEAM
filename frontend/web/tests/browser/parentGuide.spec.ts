@@ -16,7 +16,7 @@ test('별도 기능 플래그 없이 새 안내가 표시되고 종료 뒤에도
   await login(page)
   await expect(welcome(page)).toBeVisible()
   await expect(page.getByRole('dialog', { name: '학부모 첫 사용 안내', exact: true })).toHaveCount(0)
-  await page.keyboard.press('Escape')
+  await welcome(page).getByRole('button', { name: '안내 종료', exact: true }).click()
   await expect(welcome(page)).toHaveCount(0)
   expect(await page.evaluate(key => localStorage.getItem(key), parentTourWelcomeKey)).toBe('true')
   await page.reload()
@@ -31,10 +31,10 @@ test('별도 기능 플래그 없이 새 안내가 표시되고 종료 뒤에도
 test('도움말 다시 보기는 새 안내를 열고 안내 중 저장 요청을 보내지 않는다', async ({ page }) => {
   await login(page)
   await expect(welcome(page)).toBeVisible()
-  await page.keyboard.press('Escape')
+  await welcome(page).getByRole('button', { name: '안내 종료', exact: true }).click()
   await page.goto('/parent/help?childId=demo-seoyun')
   await expect(welcome(page)).toBeVisible()
-  await page.keyboard.press('Escape')
+  await welcome(page).getByRole('button', { name: '안내 종료', exact: true }).click()
   const writes: string[] = []
   page.on('request', request => {
     const path = new URL(request.url()).pathname
