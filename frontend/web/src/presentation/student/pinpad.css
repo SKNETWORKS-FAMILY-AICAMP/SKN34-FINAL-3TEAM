@@ -339,8 +339,6 @@
   background: transparent;
 }
 #class-journal .device-login .pin-dots span.on { background: var(--sk-ink, #0f3b36); }
-/* 5·6번째 자리는 넣어도 되고 안 넣어도 됨: 점선(모양으로 구분) */
-#class-journal .device-login .pin-dots span.optional { border-style: dashed; border-color: #6b7f7b; }
 #class-journal .device-login .pin-help {
   margin: 0;
   color: var(--sk-sub, #3f5a66);
