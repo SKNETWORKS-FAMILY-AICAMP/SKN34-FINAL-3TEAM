@@ -125,6 +125,7 @@ body:has(.admin-shell){margin:0;background:#fff}
 #class-journal .ad-page-content>.ws-toolbar{padding:12px 16px;background:#fff;border:1px solid var(--cj-line);border-radius:10px}
 #class-journal :is(.ad-toolbar,.admin-shell .ws-toolbar) label{gap:7px;font-size:12px;color:#617269;font-weight:550}
 #class-journal :is(.ad-toolbar,.admin-shell .ws-toolbar)>button.cj-primary{margin-left:auto}
+#class-journal .admin-shell .ad-mission-toolbar>button.cj-primary{margin-left:0}
 #class-journal .admin-shell .ws-form{gap:18px}
 #class-journal .admin-shell .ws-form label{gap:7px;font-size:12px;font-weight:550;color:#5e7063}
 #class-journal .admin-shell .ws-form>button{justify-self:start;min-width:132px}
@@ -227,8 +228,6 @@ body:has(.admin-shell){margin:0;background:#fff}
  #class-journal .ad-mission-publication .ws-card{padding:16px}
  #class-journal .ad-mission-publication .ws-number{font-size:22px}
  #class-journal .ad-table{min-width:570px}
- #class-journal .ad-table th{padding:10px 12px}
- #class-journal .ad-table td{padding:12px}
  #class-journal .ad-theme-drafts .ad-table{min-width:650px;table-layout:auto}
  #class-journal .ad-theme-drafts .ad-table :is(th,td):is(:nth-child(5),:nth-child(6)){display:table-cell}
  #class-journal .ad-resource-icon{width:32px;height:38px}
@@ -326,13 +325,13 @@ body:has(.admin-shell),#class-journal:has(>.admin-shell){background:#f3f5f7}
   #class-journal .ad-sidebar-profile summary { padding-block: 12px; }
 }
 #class-journal .ad-brand{min-height:84px;margin-bottom:8px;padding:14px 4px}
-#class-journal .ad-brand>.app-brand{--brand-width:140px;filter:brightness(0) invert(1)}
+#class-journal .admin-shell .ad-brand{align-items:center;gap:11px;color:#fff;text-decoration:none}#class-journal .ad-brand-icon{flex:none;width:44px;height:58px;object-fit:contain;filter:brightness(0) invert(1)}#class-journal .ad-brand-text{display:grid;gap:3px;line-height:1.1;white-space:nowrap}#class-journal .ad-brand-text strong{font-size:28px;font-weight:800;letter-spacing:-.04em;color:#fff}#class-journal .ad-brand-text small{font-size:12px;font-weight:500;letter-spacing:-.01em;color:#fff}
 #class-journal .admin-shell .ad-nav-search{min-height:38px;background:#25453b;color:#a5bfaf;border-color:#38594f;margin-bottom:12px}
 #class-journal .admin-shell .ad-nav-search input{color:#f2f6f4}
 #class-journal .ad-nav-search input::placeholder{color:#afc7b8}
 #class-journal .admin-shell .ad-nav-search button{background:transparent;color:#c7d9cf}
-#class-journal .admin-shell .ad-nav-group{color:#91b1a1;margin:21px 13px 7px}
-#class-journal .ad-sidebar nav a{min-height:39px;padding:8px 12px;color:#c4d4cb;font-size:13px;border:0}
+#class-journal .admin-shell .ad-nav-group{font-size:12px;color:#a9c4b6;margin:21px 13px 7px}
+#class-journal .ad-sidebar nav a{min-height:39px;padding:8px 12px;color:#c4d4cb;font-size:14px;border:0}
 #class-journal .ad-sidebar nav a svg{color:#92afa0}
 #class-journal .ad-sidebar nav a:hover{background:#2b4b40;color:#fff}
 #class-journal .ad-sidebar nav a[aria-current=page]{background:#e4f2e8;color:#183f2c;box-shadow:0 3px 8px #10201922}
@@ -493,7 +492,8 @@ body:has(.admin-shell),#class-journal:has(>.admin-shell){background:#f3f5f7}
 #class-journal .ad-inspector-lead>strong>small{font-size:17px;margin-left:6px}
 #class-journal .ad-inspector-lead p{color:#65735a;margin:0;max-width:100%}
 @media(max-width:1350px){#class-journal .ad-page-heading{align-items:flex-start}#class-journal .ad-queue-grid{grid-template-columns:1fr}}
-@media(max-width:1100px){#class-journal .admin-shell{grid-template-columns:218px minmax(0,1fr)}#class-journal .ad-sidebar{padding:0 12px}#class-journal .ad-brand>.app-brand{--brand-width:128px}#class-journal .admin-shell .ad-resource-list{grid-template-columns:1fr}}
+@media(max-width:1100px){#class-journal .admin-shell{grid-template-columns:218px minmax(0,1fr)}#class-journal .ad-sidebar{padding:0 12px}#class-journal .admin-shell .ad-resource-list{grid-template-columns:1fr}}
+@media(min-width:1600px){#class-journal .admin-shell{grid-template-columns:256px minmax(0,1fr)}}
 @media(max-width:850px){
  #class-journal .ad-sidebar{padding:0 15px}#class-journal .ad-sidebar nav a{min-height:44px;font-size:14px}
 }

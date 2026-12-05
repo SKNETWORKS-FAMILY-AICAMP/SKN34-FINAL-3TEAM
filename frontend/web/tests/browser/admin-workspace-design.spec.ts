@@ -198,6 +198,26 @@ test('2560px에서 학습 카드와 작업·문의 행은 내용에 맞는 높�
   expect((await inquiry.boundingBox())!.height, '문의 요약 행').toBeLessThan(100)
 })
 
+test('2560px에서 주간 테마 상세는 장면·요일별 미션 탭을 오가도 본문 폭이 같다', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'laptop', '대형 데스크톱 창 레이아웃')
+  await page.setViewportSize({ width: 2560, height: 1440 })
+  await page.goto('/admin/login')
+  await page.getByLabel('로그인 ID', { exact: true }).fill('content@example.test')
+  await page.getByLabel('비밀번호', { exact: true }).fill('demo-only')
+  await page.getByRole('button', { name: '로그인', exact: true }).click()
+  await expect(page).toHaveURL(/\/admin\/home/)
+  await page.goto('/admin/theme-drafts?grade=G4&source=AUTO&stage=review')
+  await page.getByRole('link', { name: / 상세 열기$/ }).first().click()
+  await expect(page.getByRole('heading', { name: '주간 스토리보드' })).toBeVisible()
+  const detail = page.locator('.rv-detail')
+  const scenes = (await detail.boundingBox())!
+  await page.getByRole('button', { name: /^요일별 미션/ }).click()
+  await expect(page.getByRole('heading', { name: '요일별 미션', exact: true })).toBeVisible()
+  const missions = (await detail.boundingBox())!
+  expect(Math.round(missions.x), '본문 시작 위치').toBe(Math.round(scenes.x))
+  expect(Math.round(missions.width), '본문 폭').toBe(Math.round(scenes.width))
+})
+
 test('알림은 한국 시각과 읽음 상태를 구분하고 화면 안에 표시한다 @responsive', async ({ page }) => {
   await login(page)
   const bell = page.getByRole('button', { name: '알림 열기', exact: true })
@@ -324,7 +344,7 @@ async function sidebarLook(page: Page) {
     }
   })
   const header = await page.locator('.ad-topbar').boundingBox()
-  return { look, collapsible, header: { x: header!.x, height: header!.height }, logo: await page.locator('#admin-navigation .ad-brand .app-brand').count() }
+  return { look, collapsible, header: { x: header!.x, height: header!.height }, logo: await page.locator('#admin-navigation .ad-brand .ad-brand-icon').count() }
 }
 
 test('주간 테마 목록·상세와 표현 검토는 운영 홈과 같은 사이드바를 쓴다 @responsive', async ({ page }, testInfo) => {
@@ -333,7 +353,7 @@ test('주간 테마 목록·상세와 표현 검토는 운영 홈과 같은 사�
   const home = await sidebarLook(page)
   if (testInfo.project.name === 'tablet') expect(home.collapsible).toBe(true)
   expect(home.logo).toBe(1)
-  expect(home.look.brand).not.toContain('admin')
+  expect(home.look.brand).toBe('사고뭉치생각을 잇는 배움')
   await page.locator('#admin-navigation').getByRole('link', { name: '주간 테마 검수', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/theme-drafts/)
   expect(await sidebarLook(page)).toEqual(home)

@@ -5,13 +5,13 @@
   --rv-line: #dce3ed;
   display: block;
   width: 100%;
+  max-width: 1420px;
   min-width: 0;
   margin: 0 auto;
   color: var(--rv-ink);
   font-family: "Pretendard", "Inter", "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   line-height: 1.5;
 }
-.tw-desk.rv-detail:has(.rv-workbench) { max-width: 1420px; }
 .rv-detail .rv-crumb, .rv-detail .rv-meta, .rv-detail .rv-meta span,
 .rv-detail .rv-title-line, .rv-detail .rv-tabbar, .rv-detail .rv-tabs,
 .rv-detail .rv-board > header, .rv-detail .rv-decision, .rv-detail .rv-decision > div,
