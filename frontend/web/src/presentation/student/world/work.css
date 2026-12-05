@@ -42,7 +42,6 @@
   justify-content: flex-end;
   font-size: var(--st-fs-xs, 14px);
 }
-#class-journal .st-world .sw-ask .sw-report,
 #class-journal .st-world .sw-card .sw-report { justify-content: flex-start; }
 #class-journal .st-world .sw-report a { color: var(--sk-sub); font-weight: var(--st-ui-weight); }
 
@@ -2017,6 +2016,9 @@
 #class-journal .st-world .sw-finish .sw-card .sw-version .cj-quote { font-size: 18px; font-weight: 400; line-height: 1.5; }
 #class-journal .st-world .sw-finish-report { display: flex; justify-content: flex-end; margin-top: -8px; }
 #class-journal .st-world .sw-finish-report .sw-report a { color: var(--st-sub); font-size: 15px; text-decoration: underline; }
+/* 되묻기에 답하는 중 결과 신고(#1256): 말풍선 밖 바로 아래 오른쪽, 칸 사이 틈을 당겨 말풍선에 붙임. 누르는 높이 44px */
+#class-journal .st-world .sw-talk > .sw-report { margin-top: -14px; }
+#class-journal .st-world .sw-talk > .sw-report a { display: inline-flex; align-items: center; min-height: 44px; color: var(--st-sub); font-size: 15px; text-decoration: underline; }
 /* 되묻기 없는 정답(#1110 fix_fbok): 테두리 상자 대신 연하늘 바탕 묶음, 기쁜 뭉치 크게, "정답이야!" 큰 제목 + 칭찬 한 줄 */
 #class-journal .st-world .sw-body-feedback .sw-feedback[data-ok]:not([data-waiting]) {
   grid-template-columns: 150px minmax(0, 1fr);

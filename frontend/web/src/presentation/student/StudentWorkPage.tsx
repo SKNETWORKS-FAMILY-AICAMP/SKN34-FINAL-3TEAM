@@ -737,7 +737,6 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
                   <div>
                     <span className="sw-chip">{followupLabel(f.followup.type)}</span>
                     <p className="sw-ask-text">{f.followup.question}</p>
-                    {report}
                   </div>
                 </div>
               )}
@@ -766,6 +765,8 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
               )}
             </div>
           </div>
+          {/* 결과 신고는 뭉치 말풍선 밖 바로 아래 오른쪽(#1256: 말풍선 안이면 뭉치가 하는 말처럼 보였다) */}
+          {more && f?.followup && report}
           <section className="sw-panel sw-mine" data-type={a.mission.inputType} aria-labelledby="sw-panel-title">
             <div className="sw-panel-head">
               {/* 서술형은 답 칸 이름("내 생각과 이유")이 말풍선 제목이라 이 제목은 화면 읽기용으로만 */}
