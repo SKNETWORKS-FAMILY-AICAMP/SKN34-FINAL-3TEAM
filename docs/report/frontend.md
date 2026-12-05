@@ -1952,3 +1952,22 @@ PR #966 검증 때 `tests/queryHooks.test.ts`의 '#950 자녀 삭제 접수 응�
 - 브라우저: `studentHome.spec` 새 시험 "지난 테마를 다시 만나는 주…"(주간 테마 캐시를 `reused: true`로 바꿔 안내 한 줄 확인)와 "오늘 문제(목요일)…", "단서 모음: 틀린 채 엔딩…"(단서 모음 문구는 그대로), `todayScene.spec` "끝낸 테마 문제의 다시 풀기…", `studentScreens.spec` "내 공책 기록 상세…"(laptop·compact) 통과
 - 문구를 기다리는 다른 시험(`student-browser.mjs`, `tests/e2e/support/student.ts`, `transfer-local/transfer-ui.spec.ts`)도 새 문구로 바꿈(이번에 실행하지 않음: 실제 서버 스택 필요)
 
+
+## 72. M2 글 정리 안내 노출 기준 (#1223, 2026-12-04)
+
+#1225(b판 버전에서도 글 정리 켜기)를 다시 반영하면 서술·논술 짧은 답에 M2 안내가 붙는다. 그대로 켜면 정답에도 「더 써 주세요」가 같이 뜨고, 안내가 여러 줄로 쌓여 되묻기 질문 위에 끼었다. 노출 기준을 정하고 다시 켠다.
+
+- learning `M2Notices.read`: 안내는 한 줄만. 순서는 짧은 글(정리 뒤 남은 글 없음 → 베낌 때문에 짧아짐 → 원래 짧음) → 문제 문장 베낌 → 반복. 베낌과 짧음이 같이 오면 「문제 문장은 빼고 내 말로 더 써 볼까요?」 하나
+- 문구(아이 말투, 해요체·마침표)
+
+| 코드 | 학생에게 보이는 말 |
+|---|---|
+| EMPTY_AFTER_CLEANING | 문제 문장 말고 내 생각을 써 볼까요? |
+| ESSAY_TOO_SHORT | 문제 문장은 빼고 내 말로 더 써 볼까요? |
+| ESSAY_ORIGINALLY_SHORT | 까닭을 한 가지 더 써 보면 내 생각이 더 잘 보여요. |
+| SHORT_ANSWER | 생각을 한 문장만 더 써 보면 좋아요. |
+| COPIED_REMOVED | 문제에 있던 문장은 빼고 읽었어요. |
+| REPEATED_REMOVED | 같은 문장은 한 번만 읽었어요. |
+
+- web `StudentWorkPage`: 정답(CORRECT)이면 안내를 숨김. 되묻기 질문 아래 「뭉치 팁」 노란 칩 한 줄(질문이 없으면 피드백 글 아래). 마무리 화면 「내 답」 카드에는 안 보임
+- 시험: learning `M2NoticesTest`(한 줄·우선순위·베낌+짧음), web 브라우저 `#1223 M2 안내는 되묻기 질문 아래 한 줄, 정답이면 보이지 않는다`

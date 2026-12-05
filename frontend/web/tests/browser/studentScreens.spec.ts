@@ -34,6 +34,10 @@ test('학생 도움말·문의는 학생 틀 안 2단으로 보이고 처리 결
   await expect(page.getByRole('heading', { name: '내 신고·문의 처리 결과' })).toBeVisible()
   await expect(menu).toBeVisible()
   await expect(menu.locator('[aria-current]')).toHaveCount(0)
+  // #1243: 처리 결과 목록의 돌아가기는 홈이 아니라 문의 화면(이용 도움말)으로
+  await page.getByRole('link', { name: '돌아가기', exact: true }).click()
+  await expect(page).toHaveURL(/\/student\/help$/)
+  await expect(page.getByRole('heading', { name: '문의·오류 신고', exact: true })).toBeVisible()
   // 설정 화면에서는 '설정'이 그대로 고른 칸
   await menu.getByRole('button', { name: '설정', exact: true }).click()
   await expect(page).toHaveURL(/\/student\/settings/)
@@ -249,4 +253,57 @@ test('내 공책은 테마 문제와 더 풀어 본 문제 탭으로 나뉘고 �
   await expect(theme).toHaveAttribute('aria-selected', 'true')
   await expect(theme).toBeFocused()
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
+})
+
+test('#1243 생각 열기는 몇 번째인지 보여 주고 마지막을 열 때 바로 알려 준다 @responsive', async ({ page }) => {
+  await student(page)
+  const attemptId = await page.evaluate(async () => {
+    const path = '/src/mocks/fixtures/student.ts'
+    const { fixtureStore, persistFixtureState } = await import(path)
+    const data = fixtureStore.snapshot(), child = data.session.child
+    const sample = data.attempts.find((a: { mission: { inputType: string } }) => a.mission.inputType === 'NARRATIVE')
+    if (!sample) throw new Error('Missing synthetic narrative mission')
+    const attempt = await fixtureStore.start({ ...sample.mission, grade: child.grade }, child)
+    persistFixtureState()
+    return attempt.attemptId as string
+  })
+  await navigate(page, `/student/attempts/${attemptId}`)
+  const open = page.getByRole('button', { name: '생각 열기', exact: true })
+  const status = page.locator('.sw-hint-text')
+  // 시연 미션의 생각 열기 질문은 하나: 처음 열 때 1/1과 마지막 안내, 또 눌러도 그대로
+  await open.click()
+  await expect(status.locator('.sw-chip')).toHaveText('생각 열기 1/1')
+  await expect(status.locator('.sw-hint-limit')).toHaveText('마지막 생각 열기야. 이제 내 생각을 써 볼까?')
+  await open.click()
+  await expect(status.locator('.sw-hint-limit')).toBeVisible()
+})
+
+// #1223: M2 글 정리 안내는 되묻기 질문 아래 「뭉치 팁」 한 줄, 정답이면 숨김
+test('#1223 M2 안내는 되묻기 질문 아래 한 줄, 정답이면 보이지 않는다 @responsive', async ({ page }) => {
+  await student(page)
+  const open = async (id: string, result: string, followup: string | null) => {
+    await page.evaluate(async ({ id, result, followup }) => {
+      const path = '/src/mocks/fixtures/student.ts'
+      const { fixtureStore, persistFixtureState, startedContexts } = await import(path)
+      const data = fixtureStore.snapshot(), child = data.session.child
+      const sample = data.attempts.find((a: { mission: { inputType: string } }) => a.mission.inputType === 'NARRATIVE')
+      if (!sample) throw new Error('Missing synthetic narrative mission')
+      const mission = { ...sample.mission, id: `${sample.mission.id}-${id}`, grade: child.grade }
+      const content = { inputType: 'NARRATIVE', text: '로봇을 만들고 싶어요.', finalAnswer: '', steps: [], essay: { claim: '', reasons: ['', ''], rebuttal: '' }, choiceIds: [], assignments: [], dictatedByGuardian: false }
+      const feedback = { status: 'DONE', nextActions: followup ? ['ANSWER_FOLLOWUP', 'FINISH'] : ['FINISH'],
+        judgment: { judgmentId: `${id}-j`, result, trial: true, elements: [], m2Notices: ['생각을 한 문장만 더 써 보면 좋아요.'] },
+        followup: followup ? { followupId: `${id}-q`, type: 'TELL_MORE', question: followup, source: 'BANK' } : null }
+      fixtureStore.restoreSnapshot({ ...data, attempts: [...data.attempts, { attemptId: id, studentId: child.id, mission, status: 'IN_PROGRESS', helped: false,
+        answers: [{ answerId: `${id}-a1`, version: 1, submittedAt: '2026-12-04T15:00:00+09:00', inputType: 'NARRATIVE', text: content.text, content, feedback }] }] })
+      persistFixtureState()
+      startedContexts.set(id, 'EXTRA')
+    }, { id, result, followup })
+    await navigate(page, `/student/attempts/${id}`)
+  }
+  await open('m2-1223-partial', 'PARTIAL', '로봇은 어떻게 쓸 수 있을까?')
+  const tip = page.locator('.sw-ask .sw-m2-tip')
+  await expect(tip).toHaveText('뭉치 팁생각을 한 문장만 더 써 보면 좋아요.')
+  await expect(page.locator('.sw-m2-tip')).toHaveCount(1)
+  await open('m2-1223-correct', 'CORRECT', null)
+  await expect(page.getByText('생각을 한 문장만 더 써 보면 좋아요.')).toHaveCount(0)
 })

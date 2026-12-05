@@ -22,6 +22,15 @@ def unavailable():
     return ApiError(503, "SCORING_UNAVAILABLE", "채점 처리 실패")
 
 
+def release_line(version: str) -> str:
+    """`3.0-1112b`처럼 경계만 바꿔 새로 등록한 버전도 같은 기준 버전으로 본다(#1223).
+
+    core `model_version`은 (kind, name, version)이 유일해 같은 `3.0`을 다시 등록할 수 없어
+    #613에서 `-` 뒤에 경계 이름을 붙였다. 가중치·토크나이저는 같으므로 전처리 기준도 같다.
+    """
+    return version.split("-", 1)[0]
+
+
 def infer(
     loaded, request: M2Request, *, content3_rule_enabled: bool = False
 ) -> M2Active | M2Skipped:
@@ -35,7 +44,8 @@ def infer(
         "version": loaded.metadata.version,
         "revision": loaded.metadata.revision,
     }
-    guarded = (loaded.metadata.name, loaded.metadata.version) in {
+    release = release_line(loaded.metadata.version)
+    guarded = (loaded.metadata.name, release) in {
         ("m2-klue-narrative", "3.0"),
         ("m2-klue-essay", "3.1"),
     }
@@ -105,7 +115,7 @@ def infer(
         and narrative
         and request.grade in (5, 6)
         and loaded.metadata.name == "m2-klue-narrative"
-        and loaded.metadata.version == "3.0"
+        and release == "3.0"
     ):
         raw_scores["content_3"], scores["content_3"] = content3_score(
             raw_scores["content_3"], text, request.keywords

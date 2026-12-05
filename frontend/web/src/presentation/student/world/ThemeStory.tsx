@@ -175,7 +175,11 @@ export function ThemeStory({ child, kind, onHome, onAlbum, onCommunity }: {
               <StoryArt m={m} label={label} still={canPlay} onImageError={() => fail(m.image)} onVideoError={() => fail(m.video)} />
             </div>
           )}
-          <p className="tw-story-text">{m.text}</p>
+          {/* 뭉치 장식은 이야기 글 옆 흐름 안에 둔다: 자리가 남으면 글 오른쪽, 모자라면 글 아래 오른쪽으로 내려가 단추·글을 가리지 않는다(#1247) */}
+          <div className="tw-story-foot">
+            <p className="tw-story-text">{m.text}</p>
+            <span className="tw-story-buddy" aria-hidden="true"><Companion kind={companion} worn={worn} size={110} decorative /></span>
+          </div>
         </section>
         <aside className="tw-story-side" aria-label="정답과 받은 것">
           {theme.answer && (
@@ -210,7 +214,6 @@ export function ThemeStory({ child, kind, onHome, onAlbum, onCommunity }: {
           <ErrorNotice error={record.error} />
         </aside>
       </div>
-      <span className="tw-story-buddy" aria-hidden="true"><Companion kind={companion} worn={worn} size={110} decorative /></span>
     </main>
   )
 }

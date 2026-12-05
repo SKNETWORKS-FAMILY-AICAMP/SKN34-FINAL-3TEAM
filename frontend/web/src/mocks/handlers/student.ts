@@ -544,7 +544,7 @@ export const studentHandlers = [
   http.post('/api/v1/attempts/:attemptId/hints', ({ request, params }) =>
     respond(async () => {
       guard(request)
-      return { question: await store.hint(id(params.attemptId)) }
+      return await store.hint(id(params.attemptId))
     }),
   ),
   http.post('/api/v1/attempts/:attemptId/answers', ({ request, params }) =>

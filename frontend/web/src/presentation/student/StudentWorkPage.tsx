@@ -19,7 +19,7 @@ import {
   validateAnswer,
   studentThinkingLabels,
 } from '../../domain/classroom.ts'
-import type { AnswerContent, Attempt, Draft, Reflection } from '../../domain/classroom.ts'
+import type { AnswerContent, Attempt, Draft, HintOpened, Reflection } from '../../domain/classroom.ts'
 import { ErrorNotice, MemoCanvas, Modal } from '../shared/ClassroomParts.tsx'
 import type { MemoStroke } from '../shared/ClassroomParts.tsx'
 import { StartError } from './startBlock.tsx'
@@ -92,7 +92,8 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
     [error, setError] = useState<unknown>(null)
   // 오른쪽 쪽지(#1110 help): 낱말 도우미·생각 메모는 같은 자리에 한 번에 하나만
   const [sheet, setSheet] = useState<'word' | 'memo' | null>(null),
-    [hint, setHint] = useState(''),
+    // 생각 열기(#1243): 연 질문과 서버가 준 순서(seq)·질문 수(total). 순서는 서버 기준이라 새로고침해도 맞다
+    [hint, setHint] = useState<HintOpened | null>(null),
     [more, setMore] = useState(false)
   const memo = sheet === 'memo', words = sheet === 'word'
   // 생각 메모 탭(글 메모가 있으면 글, 없으면 그림)과 그림 선 목록(쪽지를 닫거나 탭을 바꿔도 이 화면 안에서는 남게, 저장은 안 함)
@@ -355,7 +356,9 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
     writing = !a.finishedAt && (a.answers.length === 0 || more) && canAddAnswer(a),
     guide = writing && draft ? writingGuide(draft.answer, more, a.mission.choices?.length ?? 0) : null,
     // 테마 문제의 그날 대화 마지막 줄(뭉치가 오늘 문제로 잇는 말, 마지막 줄은 늘 뭉치 — #782·#807). 대화가 없거나 EXTRA면 없음
-    hook = a.themeScene?.dialogue.at(-1) ?? null
+    hook = a.themeScene?.dialogue.at(-1) ?? null,
+    // M2 글 정리 안내(#1223): learning이 고른 한 줄만, 정답이면 「더 써 보자」가 말이 안 맞아 숨김. 되묻기 질문 아래 「뭉치 팁」
+    m2Tip = f?.judgment && f.judgment.result !== 'CORRECT' ? (f.judgment.m2Notices?.[0] ?? null) : null
   useEffect(() => {
     if (!focusAnswerId || writing || !result.current) return
     result.current.focus()
@@ -740,7 +743,9 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
               )}
               {hint && (
                 <p className="sw-hint-text" role="status">
-                  <span className="sw-chip">생각 열기</span> {hint}
+                  <span className="sw-chip">생각 열기 {hint.seq}/{hint.total}</span> {hint.question}
+                  {/* 마지막 질문을 여는 순간 바로 알린다. 다 연 뒤 또 누르면 서버가 마지막 질문을 다시 주므로 이 안내도 그대로 보인다 */}
+                  {hint.seq >= hint.total && <small className="sw-hint-limit">마지막 생각 열기야. 이제 내 생각을 써 볼까?</small>}
                 </p>
               )}
               {/* 시작 문장 줄: 지금 쓰는 글에 맞춘 안내 한 줄 + 시작 문장 칩(누르면 칸에 넣기) */}
@@ -854,9 +859,6 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
                     seek={a.answers.length > 1 ? (a.answers.at(-2)?.feedback.judgment?.elements ?? []).map((e) => e.label) : []}
                   />
                 )}
-                {f.judgment?.m2Notices?.map((notice) => (
-                  <p key={notice}>{notice}</p>
-                ))}
                 {/* 뭉치 묶음 글은 칭찬 한 줄(위 제목, 작게) → 질문(크게) → 칩만(#1110 v2). 되묻기 종류 꼬리표("더 말해 보기")는 아래 이어 쓰기 제목으로 옮김.
                     보류 안내("질문을 다시 읽고…")는 되묻기가 없을 때만 질문 자리에 */}
                 {f.judgment?.result === 'HELD' && !f.followup && (
@@ -870,9 +872,11 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
                       <p className="sw-ask-text">{f.followup.question}</p>
                       {/* FN-JDG-06 출처 표시는 학생 화면에서는 숨김(프론트 판단, 팀 확인 전). 근거 메모: frontend.md:340.
                           데이터(followup.source)와 학부모·관리자 화면은 그대로(#1110) */}
+                      {m2Tip && <p className="sw-m2-tip"><b>뭉치 팁</b><span>{m2Tip}</span></p>}
                     </div>
                   </div>
                 )}
+                {!f.followup && m2Tip && <p className="sw-m2-tip"><b>뭉치 팁</b><span>{m2Tip}</span></p>}
                 {!waiting && lastAnswer?.feedback.judgment && (
                   <FeedbackEvidence feedback={lastAnswer.feedback} text={lastAnswer.text} inputType={a.mission.inputType} lit={lit} onLit={onLit} />
                 )}
@@ -1007,9 +1011,6 @@ function StudentEditor({ a, onBack, onCompleted }: { a: Attempt; onBack: () => v
               )}
             </>}>
               {answerVersions(true)}
-              {f?.judgment?.m2Notices?.map((notice) => (
-                <p key={notice}>{notice}</p>
-              ))}
             </ClampCard>
             <ClampCard className="sw-card sw-card-reveal" label={a.revealKind === 'ANSWER' ? '정답' : '이렇게 쓸 수도 있어요'}
               expanded={expandedBy === 'reveal'} onMore={() => setExpandedBy('reveal')} onLess={() => { setExpandedBy(null); window.scrollTo({ top: 0 }) }}

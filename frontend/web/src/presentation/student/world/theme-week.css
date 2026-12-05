@@ -203,8 +203,7 @@
   /* 그림에는 높이 제한을 걸지 않는다: 걸면 16:9 영상 칸보다 그림이 작아져 아래가 까맣게 남았다(사용자 의견 2026-11-16).
      시작 이야기는 한 화면 맞춤에서 빼고(st-fit 없음) 그림이 왼쪽 칸 폭을 꽉 채운다("너무 작아") */
   #class-journal .st-world .tw-story-text { font-size: var(--st-fs-md, 19px); line-height: 1.65; }
-  /* 뭉치 장식은 왼쪽 칸 이야기 글 오른쪽 빈자리에(오른쪽 단추를 가리지 않게) */
-  #class-journal .st-world .tw-story-buddy { position: absolute; left: 56%; bottom: 8px; margin: 0; width: 96px; pointer-events: none; }
+  #class-journal .st-world .tw-story-buddy { width: 96px; }
   #class-journal .st-world .tw-story-side { gap: 12px; }
   #class-journal .st-world .tw-answer-card,
   #class-journal .st-world .tw-rewards { padding: 14px 18px; gap: 8px; }
@@ -447,7 +446,11 @@
 #class-journal .st-world .tw-frame-row b { font-size: var(--st-fs-base, 17px); }
 #class-journal .st-world .tw-story-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 #class-journal .st-world .tw-story-actions .tw-go { flex: 1 1 160px; min-height: 58px; font-size: var(--st-fs-base, 17px); }
-#class-journal .st-world .tw-story-buddy { align-self: flex-end; width: 110px; margin-top: -30px; animation: tw-bob 3s ease-in-out infinite; }
+/* 뭉치 장식: 화면(.tw-story) 기준 고정 위치에 두면 오른쪽 칸이 아래로 내려가는 폭(약 901~1100px)·세로형 화면에서
+   「홈으로」·「친구 생각 보기」 단추를 덮었다(#1247). 이야기 글과 한 줄 흐름에 두어 자리가 남으면 글 오른쪽, 모자라면 글 아래 오른쪽 */
+#class-journal .st-world .tw-story-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+#class-journal .st-world .tw-story-foot > .tw-story-text { flex: 1 1 auto; }
+#class-journal .st-world .tw-story-buddy { flex: none; margin-left: auto; width: 110px; pointer-events: none; animation: tw-bob 3s ease-in-out infinite; }
 @keyframes tw-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
 
 /* ── 주말 되돌아보기 ── */
