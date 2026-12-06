@@ -71,7 +71,7 @@ SK Networks Family AI Camp 34기 · 최종 프로젝트 · 3팀
 
 학생이 직접 쓴 첫 답과 보완 답을 나란히 남깁니다. 학부모는 아이가 어떤 이유를 새로 덧붙였는지 원문으로 확인하고, 그날의 대화를 이어갈 수 있습니다.
 
-[기능 명세](docs/design/functional-spec.md) · [기획 결정·모델 평가 해석](docs/report/planning.md)
+[기능 명세](docs/design/functional-spec.md) · [기획 결정](docs/report/planning.md)
 
 ### 1.3 학생과 학부모의 한 주
 
@@ -155,7 +155,7 @@ flowchart LR
 
 프리미엄 보호자는 자녀가 기념 액자를 받은 지난 회차의 첫 답과 보완 답을 그림책으로도 함께 읽을 수 있습니다. [예시의 화요일 장면](docs/assets/readme/memory-book-tuesday.jpg) · [그림책 전체 예시 (PDF)](frontend/web/public/demo/memory-book-sample.pdf)
 
-[분석 대화 구현·응답 예시](docs/report/ai.md) · [학습 기록·비교](docs/report/learning.md)
+[분석 대화 구현·응답 예시](docs/report/ai.md#2-분석-대화-에이전트-langgraph) · [학습 기록·비교](docs/report/learning.md#6-학습-기록-조회-27)
 
 <a id="tech-stack"></a>
 ## 3. 기술 스택과 선정 이유
@@ -284,7 +284,7 @@ flowchart TB
 
 [![사고뭉치 전체 ERD](docs/assets/readme/erd-overview.png)](docs/assets/readme/erd-overview.png)
 
-서비스마다 DB를 따로 두며, 그림은 core_db·learning_db·report_db를 기능 묶음별로 나눠 키와 주요 컬럼을 보여 줍니다. [ERD 명세](docs/design/erd.md)의 Mermaid 정의로 2026년 12월 7일에 다시 그렸고, 테이블 수는 마이그레이션 파일과 같습니다(core 65 · learning 42 · report 8). 같은 묶음 안의 관계는 선으로, 다른 묶음의 관련 테이블은 ↔ 표시로 적었습니다. 서비스 사이의 ID는 외래 키 없이 논리 참조로만 연결합니다. 이미지를 클릭하면 원본 크기로 볼 수 있고, 전체 컬럼과 제약 조건은 ERD 명세, 변경 이력은 [DB 변경 이력](docs/report/db-dev-guide.md)에서 확인할 수 있습니다.
+서비스마다 DB를 따로 두며, 그림은 core_db·learning_db·report_db를 기능 묶음별로 나눠 키와 주요 컬럼을 보여 줍니다. [ERD 명세](docs/design/erd.md)의 Mermaid 정의로 2026년 12월 7일에 다시 그렸고, 테이블 수는 마이그레이션 파일과 같습니다(core 65 · learning 42 · report 8). 같은 묶음 안의 관계는 선으로, 다른 묶음의 관련 테이블은 ↔ 표시로 적었습니다. 서비스 사이의 ID는 외래 키 없이 논리 참조로만 연결합니다. 이미지를 클릭하면 원본 크기로 볼 수 있고, 전체 컬럼과 제약 조건은 ERD 명세, 변경 이력은 [DB 결정·개발 가이드](docs/report/db-dev-guide.md)에서 확인할 수 있습니다.
 
 <a id="design-docs"></a>
 ### 4.4 설계 문서 안내
@@ -403,7 +403,7 @@ flowchart LR
 | 영상 | Google Veo `veo-3.1-fast-generate-001`, 720p·무음. 매일 영상은 문제 앞 기다림이 되어 시작·종료에만 둡니다. |
 | 시간·실패 | 초안 하나의 마감은 25분입니다. 실패한 단계만 사유를 넣어 다시 만들고(단계마다 최대 2회, 운영의 영상 컷은 위 안전한 버전 1회), 끝내 실패하면 실패한 단계와 사유를 관리자 화면에 남깁니다. |
 
-**측정.** 글 단계 마지막 측정(3주 × 4학년 12테마)에서 12개 모두 생성됐고 가장 오래 걸린 테마는 557초였습니다. 정답이 틀리거나 풀 수 없는 치명 결함은 0개였고, 결과 원문을 읽어 치명 결함 0개를 확인했고, 담당자가 걸린 곳을 검토한 뒤 이 코드로 고정했습니다. 이어 글·그림·영상을 모두 만든 세 테마 실측에서 두 테마가 실패해, 글 쪽 원인 두 가지(요일 검토의 단서 판정, 장면 글 속 뭉치의 손)를 고쳤습니다(`78b0ba4c`). 다시 잰 다섯 테마는 글 단계 5개가 모두 통과했습니다. [테마 생성 그래프·검사](docs/report/ai.md#17-주간-테마-초안-생성-437) · [작가 구조와 측정](docs/report/ai.md#30-미션을-사건-이야기로-부탁-날--이어-가기-날-971-2026-11-24) · [초안 작업·검수·게시](docs/report/learning.md#43-주간-테마-장면-검수주차-편성게시-확정-882-2026-11-23-문서-정리-909)
+**측정.** 글 단계 마지막 측정(3주 × 4학년 12테마)에서 12개 모두 생성됐고 가장 오래 걸린 테마는 557초였습니다. 결과 원문을 읽어 정답이 틀리거나 풀 수 없는 치명 결함이 0개임을 확인했고, 담당자가 걸린 곳을 검토한 뒤 이 코드로 고정했습니다. 이어 글·그림·영상을 모두 만든 세 테마 실측에서 두 테마가 실패해, 글 쪽 원인 두 가지(요일 검토의 단서 판정, 장면 글 속 뭉치의 손)를 고쳤습니다(`78b0ba4c`). 다시 잰 다섯 테마는 글 단계 5개가 모두 통과했습니다. [테마 생성 그래프·검사](docs/report/ai.md#17-주간-테마-초안-생성-437) · [작가 구조와 측정](docs/report/ai.md#30-미션을-사건-이야기로-부탁-날--이어-가기-날-971-2026-11-24) · [초안 작업·검수·게시](docs/report/learning.md#43-주간-테마-장면-검수주차-편성게시-확정-882-2026-11-23-문서-정리-909)
 
 ### 5.5 관리자 콘텐츠·모델·지원 운영
 
@@ -472,7 +472,7 @@ M2가 예측한 점수와 전문가 평균 점수가 얼마나 함께 움직이�
 | 학습한 주제의 새로운 글 | 0.685: VL 4,000편 | 0.700: VL 5,883편 |
 | 사람끼리 상관, 참고 | 1대1 0.694 | 처음 보는 주제 1대1 0.560, 학습한 주제 1대1 0.718 |
 
-표의 모델 수치는 전문가 평균 점수와 비교한 값이고, 사람 간 수치는 평가자 두 명의 점수를 직접 비교한 값입니다. 서비스용 논술 모델은 3.1을 사용합니다. 수치는 M2 담당자가 전달한 평가 결과이며(계산 원자료는 저장소 밖), 같은 표가 [M2 학습·평가 안내](ml/m2/README.md)에 있습니다. [모델 선정 근거와 평가 이력](docs/report/planning.md)
+표의 모델 수치는 전문가 평균 점수와 비교한 값이고, 사람 간 수치는 평가자 두 명의 점수를 직접 비교한 값입니다. 서비스용 논술 모델은 3.1을 사용합니다. 수치는 M2 담당자가 전달한 평가 결과이며(계산 원자료는 저장소 밖), 같은 표가 [M2 학습·평가 안내](ml/m2/README.md)에 있습니다. [평가 이력(11월 2일 중간 결과)](docs/report/planning.md#23-m2-중간-결과-112-기준)
 
 자체 미션의 **LLM 판정 일치도**는 별도로 평가했습니다. 미션 5개의 예시 답안 100건에 대한 두 평가자 간 가중 카파(QWK)는 0.809였습니다(11월 4일 표시). 11월 13일 실행한 `judge@2`가 판정을 내린 88건에서 사람–AI QWK는 0.792였고, 나머지 12건은 AI가 판정을 보류했습니다. [평가 자료](evaluation/datasets/judgment/README.md) · [판정 결과](evaluation/results/judgment/judgment-p11@1__judge@2__gpt-6-luna.json)
 
@@ -602,8 +602,8 @@ npm run dev
 | `RABBITMQ_*`, `INTERNAL_TOKEN_*`, `AUTH_JWT_SECRET` | 메시징(관리자 1개 + 서비스별 계정 5개)·호출 주체별 내부 토큰·JWT 서명. 실제 값은 Git에 저장하지 않음 |
 | `GOOGLE_CLIENT_ID`·`GOOGLE_CLIENT_SECRET`, `AUTH_WEB_ORIGIN` | Google 로그인·재인증 콜백과 웹 주소 |
 | `LLM_PROVIDER`, 선택한 제공자의 키·모델 | LLM 호출. 기본 모델값은 `.env.example`과 실행 환경 확인 |
-| `OPENAI_API_KEY` | 주간 테마 글·그림 생성. 없으면 테마 초안 요청만 503 |
-| `ASSET_S3_BUCKET` | 테마 그림 저장·주소 발급. 비우면 그림 없이 글 초안만 만들고 경고 표시. 로컬 MinIO는 `sagomungchi-local-assets`. 영상은 `THEME_VIDEO_ENABLED`와 Google 자격 증명이 따로 필요 |
+| `OPENAI_API_KEY` | 판정·되묻기 등 AI 호출과 주간 테마 글·그림 생성. 기본 `LLM_PROVIDER=openai`에서는 없으면 AI 호출과 테마 초안을 쓸 수 없음 |
+| `ASSET_S3_BUCKET` | 테마 그림 저장·주소 발급. 비우면 그림 없이 글 초안만 만들고 경고 표시. 로컬 MinIO는 `sagomungchi-local-assets`. 영상(`THEME_VIDEO_ENABLED`·Google 자격 증명)은 로컬 Compose에 전달되지 않고 kind·운영 설정에서만 켬 |
 | `REPORT_LLM_ENDPOINT`·`REPORT_LLM_COMPONENT`, `DICT_KOREAN_API`·`DICT_KOREAN_API_KEY` | 선택 기능: 리포트 서술·설명(SageMaker Gemma), 낱말 도우미 사전. 비워 두면 그 기능만 쓸 수 없음 |
 | `MEMORY_EMBEDDING_ENABLED=false` | 추억 검색 문서 임베딩 주기 작업. 켤 때는 `OPENAI_API_KEY`와 함께 켬(키 없이 켜면 문서가 실패 상태로 남음) |
 | `M2_CROSS_CHECK_ENABLED=false` | M2를 호출하지 않음. 켠 경우에도 scoring 장애는 교차 확인 생략 사유를 기록하고 LLM 판정을 이어감 |
@@ -646,7 +646,7 @@ feature 브랜치 → develop 통합·CI → main 배포 기준
 
 AWS 데모의 정규 배포는 **digest PR 승인·병합 뒤 Argo CD 동기화**를 사용합니다. 비상 배포는 승인을 거쳐 `helm-emergency`로 실행하며(12월 7일 발표까지만 유지), 이전 버전으로 되돌릴 때는 해당 digest PR을 revert하고, 그 사이 마이그레이션·API가 바뀌었으면 고친 커밋으로 새 digest PR을 냅니다. [운영 클러스터 구성](docs/design/architecture.md#42-운영-클러스터-eks) · [배포 절차](infrastructure/cd/README.md)
 
-[로컬 kind](infrastructure/kind/README.md) · [AWS 구축·운영](docs/report/infra.md#4-aws-데모-구성-185) · [배포 승인·복귀](docs/report/infra.md#7-cd-배포-승인이력롤백-186) · [릴리스 워크플로](.github/workflows/cd-release.yml) · [웹 배포 워크플로](.github/workflows/cd-web.yml)
+[로컬 kind](infrastructure/kind/README.md) · [AWS 구축·운영](docs/report/infra.md#4-aws-데모-구성-185) · [배포 승인·복귀](docs/report/infra.md#9184-cd-release-digest-pr-전환-858-2026-11-20) · [릴리스 워크플로](.github/workflows/cd-release.yml) · [웹 배포 워크플로](.github/workflows/cd-web.yml)
 
 <a id="results"></a>
 ## 9. 문제 해결과 검증
@@ -766,7 +766,7 @@ gantt
 | API·이벤트·상태 | [API 명세](docs/design/api-spec.md) · [OpenAPI](contracts/openapi) · [이벤트](contracts/events) · [시퀀스](docs/design/sequence-diagram.md) · [상태](docs/design/state-diagram.md) |
 | AI·모델 | [AI 구현·검증](docs/report/ai.md) · [scoring](docs/report/scoring.md) · [M2 학습](ml/m2/README.md) · [리포트 설명 모델](ml/sllm/README.md) · [판정 평가 자료](evaluation/datasets/judgment/README.md) · [평가 도구·자료](evaluation) |
 | 실행·운영·검증 | [로컬 실행](#getting-started) · [DB 개발](docs/report/db-dev-guide.md) · [테스트·CI](docs/report/testing-ci.md) · [AWS](docs/report/infra.md#4-aws-데모-구성-185) |
-| 기획·제출 이력 | [기획 결정과 변경 근거](docs/report/planning.md) · [서비스 기획 방향(2026-11-06)](docs/report/planning.md#3-서비스-기획-방향-리텐션일일-리포트-2026-11-06-p20p25) · [제안서](docs/proposals) · [저장소에 보관된 제출 산출물](docs/outputs) |
+| 기획·제출 이력 | [기획 결정과 변경 근거](docs/report/planning.md) · [서비스 기획 방향(2026-11-06)](docs/report/planning.md#3-서비스-기획-방향-리텐션일일-리포트-2026-11-06-p20p25) · [기능 제안·결정 문서](docs/proposals) · [저장소에 보관된 제출 산출물](docs/outputs) |
 | 최종 발표·제출 자료 | [발표 자료 v0.3.0 (12월 3일)][slides] · [기획서 v3.0.0](https://drive.google.com/file/d/1T_TAtpbO1Xif7eXzwqBDjqPfvfGKuSkA/view?usp=drivesdk) · [서비스 테스트 v1.1.0][service-test] · [자체 sLLM 개발·평가 v1.0.0](https://drive.google.com/file/d/1GTOKiqBOJr9Xj4Gw5Tl0kHzij8xyiSl1/view?usp=drivesdk) |
 
 제출 산출물에는 이전 제출 시점의 문서도 포함됩니다. 현재 구현 계약은 기능·API·ERD와 주제별 구현 보고서를 함께 확인합니다. 개발은 `feature/* → develop → main` 흐름으로 진행합니다.
