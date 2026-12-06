@@ -2568,11 +2568,18 @@ core migration `V59__memory_book_read_together.sql`(#1035가 V58을 먼저 써�
 
 prod 반영 뒤 1주 값을 여기에 남기고 경보가 필요한지만 적는다(임계값은 정하지 않음).
 
-| 지표 | 1주 값 | 경보 필요 여부 |
+수행 구분: B 실서버, 확인 2026-12-07 02시 무렵 KST, 읽기 전용.
+
+- prod Prometheus 보존이 3일이라 Prometheus 값은 12/3 16:59 KST부터 확인 시점까지(`increase(...[3d])`)다. 1주 값은 learning DB `judgment`로 보충했다
+- 주간 값은 [ai 28.2](ai.md#282-주간-판정-결과-분포-비교-조회)의 SQL과 같은 조건(`process_status='DONE'`, `method='LLM'`)으로 뽑았다
+
+| 지표 | 실측 값 | 경보 필요 여부 |
 |---|---|---|
-| 판정 보류율(프롬프트 버전별) | 기록 예정 | 판단 예정 |
-| 분석 대체 응답률 | 기록 예정 | 판단 예정 |
-| 가드 차단율(`followup_leak`·`judgment_quote`) | 기록 예정 | 판단 예정 |
+| 판정 보류율(프롬프트 버전별) | Prometheus `increase(ai_judgment_results_total[3d])` 합계 138건 중 HELD 21건(15.2%). 그중 14건은 `TOO_SHORT`·`prompt_version=none`으로 LLM을 부르기 전에 보류된 것이다. `judge@2`만 보면 124건 중 HELD 7건(5.6%, `INSUFFICIENT_EVIDENCE`), 나머지는 CORRECT 56·PARTIAL 20·RETHINK 41. DB 주별 `judge@2` 보류율: 11/16 주 2/55(3.6%), 11/23 주 14/111(12.6%), 11/30 주 13/8455(0.2%). 11/30 주는 #808 더미 데이터 대량 생성분이 섞인 값이고, 그 주 `none`(TOO_SHORT)은 21건 | 불필요. 보류는 사람 확인 흐름으로 처리되고, 주간 SQL로 추이를 볼 수 있다 |
+| 분석 대체 응답률 | `/internal/analysis/stream` 200 응답 10건 중 대체 응답 0건(0%) | 불필요 |
+| 가드 차단율(`followup_leak`·`judgment_quote`) | `followup_leak`: `/internal/followups` 200 응답 119건 중 8건(6.7%). `judgment_quote`: 판정 138건 중 0건 | 지금은 불필요. 누출은 재생성으로 처리되므로 주간으로 추이만 본다 |
+
+결론: 경보 불필요(실측 기준). 임계값은 정하지 않는다.
 
 ## 9.33 법정대리인 동의서 1.2 시드 (#1061 V60, 2026-11-26)
 
