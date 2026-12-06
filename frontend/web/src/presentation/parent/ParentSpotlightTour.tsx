@@ -230,17 +230,24 @@ function ParentTabTour({ entryTarget, loginId, sectionId, seenSections }: {
   useEffect(() => {
     if (!running) return
     function useOutside(event: Event) {
-      if (!(event.target instanceof Node) || card.current?.contains(event.target) || trigger.current?.contains(event.target)) return
+      if (!(event.target instanceof Node) || card.current?.contains(event.target)) return
+      // Background interactions cannot pause or dismiss the welcome.
+      if (welcome) { event.preventDefault(); event.stopImmediatePropagation(); return }
+      if (trigger.current?.contains(event.target)) return
       // Any outside click pauses, including the shade and non-interactive target text.
       // Keep native control actions intact, including keyboard-driven value changes.
       if (event.type === 'change' && !target.current?.contains(event.target)) return
       setRunning(false); setPaused(true); setListOpen(false)
     }
+    function containWelcomeFocus(event: FocusEvent) {
+      if (welcome && event.target instanceof Node && !card.current?.contains(event.target)) heading.current?.focus({ preventScroll: true })
+    }
     function keydown(event: KeyboardEvent) {
       if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); finish(); return }
+      if (welcome && event.key === 'Enter' && !event.isComposing) { event.preventDefault(); event.stopImmediatePropagation(); showStep(0); return }
       if (event.key !== 'Tab') return
       const controls = [...(card.current?.querySelectorAll<HTMLElement>(focusable) ?? [])].filter(visible)
-      const targetControls = !listOpen && target.current ? (target.current.matches(focusable)
+      const targetControls = !welcome && !listOpen && target.current ? (target.current.matches(focusable)
         ? [target.current] : [...target.current.querySelectorAll<HTMLElement>(focusable)].filter(el => el.tabIndex >= 0)).filter(visible) : []
       const elements = [...targetControls, ...controls]
       if (!elements.length) return
@@ -251,8 +258,16 @@ function ParentTabTour({ entryTarget, loginId, sectionId, seenSections }: {
     document.addEventListener('click', useOutside, true)
     document.addEventListener('change', useOutside, true)
     document.addEventListener('keydown', keydown, true)
-    return () => { document.removeEventListener('click', useOutside, true); document.removeEventListener('change', useOutside, true); document.removeEventListener('keydown', keydown, true) }
-  }, [running, listOpen, finish])
+    if (welcome) document.addEventListener('pointerdown', useOutside, true)
+    document.addEventListener('focusin', containWelcomeFocus, true)
+    return () => {
+      document.removeEventListener('click', useOutside, true)
+      document.removeEventListener('change', useOutside, true)
+      document.removeEventListener('keydown', keydown, true)
+      document.removeEventListener('pointerdown', useOutside, true)
+      document.removeEventListener('focusin', containWelcomeFocus, true)
+    }
+  }, [running, listOpen, welcome, finish, showStep])
 
   const { width, height } = layout
   const rect = welcome ? null : layout.rect

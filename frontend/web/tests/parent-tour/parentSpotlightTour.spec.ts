@@ -21,7 +21,8 @@ async function login(page: Page, seen = true) {
 }
 
 async function visitSection(page: Page, id: ParentTourSectionId) {
-  if (await tour(page).count() || await paused(page).count()) await page.keyboard.press('Escape')
+  if (await tour(page).count()) await tour(page).getByRole('button', { name: '안내 종료', exact: true }).click()
+  else if (await paused(page).count()) await paused(page).getByRole('button', { name: '안내 종료', exact: true }).click()
   const destination = new URL(spotlightSections.find(section => section.id === id)!.route!, page.url())
   const current = new URL(page.url())
   for (const key of ['childId', 'from', 'to']) {
@@ -96,18 +97,67 @@ async function expectUsableSpotlight(page: Page, width: number, height: number, 
 test('처음 방문한 탭만 자동 안내하고 다시 방문하거나 새로고침하면 열지 않는다', async ({ page }) => {
   await login(page, false)
   await expect(welcome(page).getByRole('heading')).toHaveText('학습 현황 안내를 시작하겠습니다.')
-  await page.keyboard.press('Escape')
+  await welcome(page).getByRole('button', { name: '안내 종료', exact: true }).click()
   expect(await page.evaluate(key => localStorage.getItem(key), parentTourSeenKey('parent@example.test', 'journal'))).toBe('true')
   expect(await page.evaluate(key => localStorage.getItem(key), parentTourSeenKey('parent@example.test', 'report'))).toBeNull()
   await page.locator('.ws-side').getByRole('link', { name: '리포트·기록에 물어보기', exact: true }).click()
   await expect(welcome(page).getByRole('heading')).toHaveText('리포트 안내를 시작하겠습니다.')
-  await page.keyboard.press('Escape')
+  await welcome(page).getByRole('button', { name: '안내 종료', exact: true }).click()
   await page.locator('.ws-side').getByRole('link', { name: '학습 현황', exact: true }).click()
   await expect(page.getByRole('heading', { name: '서윤의 학습 현황', exact: true })).toBeVisible()
   await expect(tour(page)).toHaveCount(0)
   await page.reload()
   await expect(page.getByRole('button', { name: '안내받기', exact: true })).toBeVisible()
   await expect(tour(page)).toHaveCount(0)
+})
+
+test.describe('시작창 조작 제한', () => {
+  test.use({ hasTouch: true })
+
+  for (const seen of [false, true]) {
+    test(`${seen ? '안내받기 재생' : '최초 방문'}은 배경 클릭·터치를 막고 Enter로 시작·Escape로 종료한다`, async ({ page }) => {
+      await login(page, seen)
+      if (seen) await page.getByRole('button', { name: '안내받기', exact: true }).click()
+      const before = page.url()
+      const startButton = welcome(page).getByRole('button', { name: '안내 시작', exact: true })
+      const finishButton = welcome(page).getByRole('button', { name: '안내 종료', exact: true })
+      await expect(welcome(page)).toBeVisible()
+      await expect(welcome(page).getByRole('button')).toHaveCount(2)
+
+      const backgroundLink = page.locator('.ws-side').getByRole('link', { name: '리포트·기록에 물어보기', exact: true, includeHidden: true })
+      const bounds = await backgroundLink.boundingBox()
+      expect(bounds).not.toBeNull()
+      await page.mouse.click(bounds!.x + bounds!.width / 2, bounds!.y + bounds!.height / 2)
+      await page.touchscreen.tap(2, 2)
+      await expect(welcome(page)).toBeVisible()
+      await expect(paused(page)).toHaveCount(0)
+      await expect(page).toHaveURL(before)
+
+      await startButton.focus()
+      await page.keyboard.press('Tab')
+      await expect(finishButton).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(startButton).toBeFocused()
+      await page.keyboard.press('Shift+Tab')
+      await expect(finishButton).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(tour(page)).toHaveCount(0)
+      await expect(paused(page)).toHaveCount(0)
+      if (seen) await expect(page.getByRole('button', { name: '안내받기', exact: true })).toBeFocused()
+
+      await page.getByRole('button', { name: '안내받기', exact: true }).click()
+      await expect(welcome(page)).toBeVisible()
+      await finishButton.focus()
+      await page.keyboard.press('Enter')
+      await expectStep(page, sectionSteps('journal')[0])
+      await page.mouse.click(2, 2)
+      await expect(paused(page)).toBeVisible()
+      await paused(page).getByRole('button', { name: '안내 계속', exact: true }).click()
+      await page.keyboard.press('Escape')
+      await expect(tour(page)).toHaveCount(0)
+      await expect(paused(page)).toHaveCount(0)
+    })
+  }
 })
 
 for (const id of ['journal', 'report', 'settings', 'devices', 'billing'] as const) {
