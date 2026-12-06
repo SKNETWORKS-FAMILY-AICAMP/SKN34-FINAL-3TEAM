@@ -30,7 +30,7 @@ async function parentServer(context: BrowserContext, mode: 'normal' | 'consent' 
     const json = (body: unknown, status = 200) => route.fulfill({ status, json: body })
     const nextAction = mode === 'consent' ? 'CONSENT_REQUIRED' : 'READY'
     if (path === '/auth/refresh') return json({ accessToken: 'synthetic-parent', expiresIn: 900, role: 'PARENT', nextAction, startPath: '/parent/onboarding' })
-    if (path === '/me') return json({ userId: 'parent', role: 'PARENT', authMethod: 'GOOGLE', name: '합성 보호자', email: 'parent@example.test', permissions: [], nextAction, startPath: '/parent/onboarding' })
+    if (path === '/me') return json({ userId: 'parent', role: 'PARENT', authMethod: 'GOOGLE', loginId: 'parent@example.test', name: '합성 보호자', email: 'parent@example.test', permissions: [], nextAction, startPath: '/parent/onboarding' })
     if (path === '/children') return mode === 'consent' ? json({ code: 'CONSENT_REQUIRED' }, 403) : json({ items: [child] })
     if (path.endsWith('/entitlement')) return json({ childId: child.id, product: free, status: 'FREE', autoRenew: false, refundPending: false, conversationEnabled: false, narrativeEnabled: false })
     if (path === '/products') return mode === 'error' ? json({ status: 503, code: 'PRODUCTS_UNAVAILABLE', title: '이용권을 불러오지 못했습니다.', detail: '상품 조회 연결 실패', traceId: 'trace-synthetic' }, 503) : json({ items: mode === 'empty' ? [] : [free, product] })

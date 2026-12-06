@@ -27,7 +27,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   const child = { id: 'student-549', nickname: '합성 학생', grade: 5, birthYear: 2015 }
   const mission = { id: 'mission-549', title: '우리 동네 시설', subject: '국어', grade: 5, gradeMax: 6, thinkingType: 'ARGUE', inputType: 'NARRATIVE', question: '동네에 필요한 시설은 무엇인가요?', hint: '', choices: [], categories: [], inputTemplate: [], sceneUri: '', staticSceneUri: '' }
-  const feedback = { status: 'DONE', judgment: { judgmentId: 'j-549', result: 'CORRECT', trial: true, elements: [], heldReason: null, m2Notices: ['정리 후 남은 답변이 없어요'], modelScores: { m2: { scores: { hol: 999 } } } }, followup: null, nextActions: ['FINISH'] }
+  const feedback = { status: 'DONE', judgment: { judgmentId: 'j-549', result: 'PARTIAL', trial: true, elements: [], heldReason: null, m2Notices: ['문제 문장 말고 내 생각을 써 볼까요?'], modelScores: { m2: { scores: { hol: 999 } } } }, followup: null, nextActions: ['FINISH'] }
   const attempt = { attemptId: 'attempt-549', studentId: child.id, mission, status: 'IN_PROGRESS', helped: false, answers: [{ answerId: 'answer-549', version: 1, submittedAt: new Date().toISOString(), inputType: 'NARRATIVE', text: '몰라요', feedback }] }
   let role = 'STUDENT'
   await page.route('**/api/v1/**', async (route) => {
@@ -50,7 +50,8 @@ try {
   await page.getByRole('button', { name: '이어서 작성하기' }).click()
   for (const width of [1440, 1024, 768]) {
     await page.setViewportSize({ width, height: 900 })
-    await page.getByText('정리 후 남은 답변이 없어요', { exact: true }).waitFor()
+    // #1223: 정답이 아닐 때만 「뭉치 팁」 한 줄로 보임
+    await page.getByText('문제 문장 말고 내 생각을 써 볼까요?', { exact: true }).waitFor()
     assert.equal((await page.locator('body').innerText()).includes('999'), false)
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false)
   }

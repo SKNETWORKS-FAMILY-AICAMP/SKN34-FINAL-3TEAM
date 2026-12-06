@@ -85,7 +85,6 @@
 #class-journal .report-explorer .report-section{border-top:1px solid #e0e6ec;margin-top:20px;padding-top:4px}
 #class-journal .report-explorer .report-section>h3{font-size:19px;font-weight:650;color:#273d32;margin:20px 0 16px}
 #class-journal .report-narrative-text{font-size:15px;line-height:1.95;white-space:pre-wrap;overflow-wrap:anywhere;max-width:75ch;margin:20px 0 12px}
-#class-journal .report-source{font-size:12px;color:#626e68}
 /* Conversation: history rail, quiet transcript, dedicated composer. */
 #class-journal .ws-parent .parent-insights .pc-layout{grid-template-columns:220px minmax(0,1fr);gap:0;border:1px solid #dbe3dc;border-radius:16px;overflow:hidden;background:#fff;align-items:stretch}
 #class-journal .ws-parent .parent-insights .pc-layout>aside{max-height:740px;margin:0;border:0;border-right:1px solid #e2e8e1;border-radius:0;padding:20px 14px;background:#f1f4ee;display:flex;flex-direction:column;gap:12px;overflow:auto}
@@ -228,7 +227,6 @@
 }
 #class-journal .ws-parent .report-narrative-text p { margin: 0; }
 #class-journal .ws-parent .report-narrative-text p + p { margin-top: 12px; }
-#class-journal .ws-parent .report-narrative-panel .report-source { color: #41624d; }
 /* 무료 주간 리포트의 프리미엄 칸 미리보기(#998): 제목·한 줄 설명만, 누르면 이용권·결제 #plan-compare */
 #class-journal .ws-parent .report-premium-preview ul { display: grid; gap: 10px; margin: 0 0 16px; padding: 0; list-style: none; }
 #class-journal .ws-parent .report-premium-preview li a {

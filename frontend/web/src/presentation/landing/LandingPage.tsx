@@ -312,7 +312,6 @@ export function LandingPage() {
     <main id="landing-main">
       <div className="lp-hero-wrap"><section className="lp-hero lp-width" aria-labelledby="landing-title">
         <div className="lp-hero-copy">
-          <p className="lp-eyebrow">초등 3~6학년을 위한 사고력 학습</p>
           <h1 id="landing-title">내 생각을 쓰고,<br /><span>한 번 더 생각해요.</span></h1>
           <p className="lp-lead">이야기 속 문제를 풀고, 이어지는 질문에 답해요.<br />아이가 남긴 답은 공책과 학부모 리포트에서 볼 수 있어요.</p>
           <div className="lp-start-links">

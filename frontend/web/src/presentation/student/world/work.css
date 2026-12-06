@@ -42,7 +42,6 @@
   justify-content: flex-end;
   font-size: var(--st-fs-xs, 14px);
 }
-#class-journal .st-world .sw-ask .sw-report,
 #class-journal .st-world .sw-card .sw-report { justify-content: flex-start; }
 #class-journal .st-world .sw-report a { color: var(--sk-sub); font-weight: var(--st-ui-weight); }
 
@@ -1828,6 +1827,11 @@
 #class-journal .st-world .sw-talk-links button[aria-expanded='true'] { color: var(--st-ink); }
 #class-journal .st-world .sw-talk-links svg { width: 18px; height: 18px; }
 #class-journal .st-world .sw-hint-text { margin: 0; color: var(--st-ink); font-size: 17px; line-height: 1.5; }
+/* #1223 M2 글 정리 안내 한 줄(되묻기 질문 아래). 질문보다 작게, 생각 열기와 같은 노란 칩 */
+#class-journal .st-world .sw-m2-tip { display: flex; gap: 8px; align-items: center; width: fit-content; max-width: 100%; margin: 12px 0 0; padding: 8px 14px; border-radius: 12px; background: #fff4d6; color: #5b4a1f; font-size: 16px; line-height: 1.5; }
+#class-journal .st-world .sw-m2-tip b { flex: none; padding: 2px 9px; border-radius: 999px; background: #ffd66b; color: #4a3a10; font-size: 13px; font-weight: 700; }
+/* #1243 생각 열기를 다 연 뒤 또 누르면 한도 안내 한 줄(질문 아래, 시작 문장 줄과 같은 색) */
+#class-journal .st-world .sw-hint-text .sw-hint-limit { display: block; margin-top: 6px; color: var(--st-sub); font-size: 15px; }
 #class-journal .st-world .sw-talk-starters { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 10px; }
 #class-journal .st-world .sw-talk-line { margin: 0; color: var(--st-sub); font-size: 15px; }
 #class-journal .st-world .sw-talk-starters .sw-starters { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -2012,6 +2016,9 @@
 #class-journal .st-world .sw-finish .sw-card .sw-version .cj-quote { font-size: 18px; font-weight: 400; line-height: 1.5; }
 #class-journal .st-world .sw-finish-report { display: flex; justify-content: flex-end; margin-top: -8px; }
 #class-journal .st-world .sw-finish-report .sw-report a { color: var(--st-sub); font-size: 15px; text-decoration: underline; }
+/* 되묻기에 답하는 중 결과 신고(#1256): 말풍선 밖 바로 아래 오른쪽, 칸 사이 틈을 당겨 말풍선에 붙임. 누르는 높이 44px */
+#class-journal .st-world .sw-talk > .sw-report { margin-top: -14px; }
+#class-journal .st-world .sw-talk > .sw-report a { display: inline-flex; align-items: center; min-height: 44px; color: var(--st-sub); font-size: 15px; text-decoration: underline; }
 /* 되묻기 없는 정답(#1110 fix_fbok): 테두리 상자 대신 연하늘 바탕 묶음, 기쁜 뭉치 크게, "정답이야!" 큰 제목 + 칭찬 한 줄 */
 #class-journal .st-world .sw-body-feedback .sw-feedback[data-ok]:not([data-waiting]) {
   grid-template-columns: 150px minmax(0, 1fr);

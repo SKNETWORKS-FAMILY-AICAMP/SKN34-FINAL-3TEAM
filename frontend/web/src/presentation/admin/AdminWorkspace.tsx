@@ -9,7 +9,7 @@ import type { Permission } from '../../domain/admin/operations.ts'
 import { isDemo, useAuthentication } from '../../data/classroom/useClassroom.ts'
 import { calendarPeriods } from '../../domain/classroom.ts'
 import { validPeriod } from '../../domain/parent.ts'
-import { Brand, ErrorNotice } from '../shared/ClassroomParts.tsx'
+import { ErrorNotice } from '../shared/ClassroomParts.tsx'
 import { AdminOperations } from './AdminOperations.tsx'
 import { MissionManager } from './MissionManager.tsx'
 import { MissionDraftManager } from './MissionDraftManager.tsx'
@@ -85,7 +85,8 @@ export function AdminWorkspace() {
     {menuOpen && <button className="ad-nav-backdrop" aria-label="메뉴 바깥 닫기" onClick={() => { setMenuOpen(false); menuButton.current?.focus() }} />}
     <aside className={`ad-sidebar${menuOpen ? ' is-open' : ''}`} id="admin-navigation">
       <Link to="/admin/home" className="ad-brand" aria-label="사고뭉치 관리자 홈" onClick={() => setMenuOpen(false)}>
-        <Brand linked={false} />
+        <img className="ad-brand-icon" src="/favicon-idea.svg" alt="" aria-hidden="true" />
+        <span className="ad-brand-text"><strong>사고뭉치</strong><small>생각을 잇는 배움</small></span>
       </Link>
       <div className="ad-nav-scroll">
         <label className="ad-nav-search"><Search size={16} aria-hidden="true" /><input aria-label="관리자 메뉴 찾기" placeholder="메뉴 검색" value={menuSearch} onChange={e => setMenuSearch(e.target.value)} />{menuSearch && <button aria-label="메뉴 검색 지우기" onClick={() => setMenuSearch('')}><X size={14} /></button>}</label>

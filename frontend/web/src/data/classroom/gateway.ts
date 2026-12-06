@@ -7,6 +7,7 @@ import type {
   DemoScenario,
   Draft,
   Feedback,
+  HintOpened,
   Mission,
   Period,
   PublicAttempt,
@@ -32,7 +33,8 @@ export interface ClassroomGateway {
   start: (mission: Mission, child: Child, context?: import('../../domain/retention.ts').AttemptContext) => Promise<Attempt>
   attempt: (id: string) => Promise<Attempt>
   saveDraft: (id: string, draft: Draft) => Promise<Draft>
-  hint: (id: string) => Promise<string>
+  /** 생각 열기(#1243): 연 질문과 그 순서(seq, 1부터)·미션 질문 수(total). 다 열었으면 서버가 마지막 질문을 다시 준다 */
+  hint: (id: string) => Promise<HintOpened>
   /** timing: 생각·작성 시간(P28). 생략하면 두 칸을 보내지 않는다 */
   submit: (id: string, answer: AnswerContent, key: string, followupId?: string, timing?: AnswerTiming) => Promise<Attempt>
   feedback: (

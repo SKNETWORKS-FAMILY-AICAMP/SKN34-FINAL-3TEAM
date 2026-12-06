@@ -36,7 +36,7 @@ export function RenewalChangeDialog({ subscription: s, enabled, onClose }: {
       <p className="billing-action-intro">{enabled ? '다음 이용 기간부터 자동 갱신을 다시 시작할까요?' : '다음 결제부터 자동 갱신을 중단할까요?'}</p>
       <dl className="billing-action-facts">
         <div><dt>이용권</dt><dd>{s.product?.name ?? '현재 이용권'}</dd></div>
-        <div><dt>{enabled ? '다음 결제 예정일' : '남은 이용 기간'}</dt><dd>{date(s.periodEnd)} 09:00 KST{!enabled && '까지'}</dd></div>
+        <div><dt>{enabled ? '다음 결제 예정일' : '남은 이용 기간'}</dt><dd>{date(s.periodEnd)}{!enabled && '까지'}</dd></div>
         {enabled && <div><dt>매월 결제 금액</dt><dd>{s.product ? won(s.product.price) : '확인 필요'}</dd></div>}
       </dl>
       {enabled ? <p>등록한 결제수단으로 표시된 금액이 매월 자동 결제됩니다.</p>
@@ -73,8 +73,8 @@ function SubscriptionCard({ value: s, consentReady, planName }: { value: Payment
   })
   return <article className="payment-panel subscription-current"><h3>{planName ?? s.product?.name ?? '이용권'} · {subscriptionLabels[s.status] ?? '상태 확인 필요'}</h3>
     <p className="subscription-renewal-summary">{s.autoRenew ? '등록한 결제수단으로 매월 자동 갱신됩니다.' : active ? '자동 갱신이 꺼져 있어요. 결제한 기간까지 이용할 수 있습니다.' : '이 이용권의 이용 기간이 종료되었습니다.'}</p>
-    <dl className="subscription-facts"><div><dt>이용 기간</dt><dd>{date(s.periodStart)} ~ {date(s.periodEnd)} 09:00 KST</dd></div><div><dt>자동 갱신</dt><dd>{s.autoRenew ? '사용 중' : '사용 안 함'}</dd></div><div><dt>다음 결제</dt><dd>{s.autoRenew ? date(s.nextBillingDate) : '예정 없음'}{s.autoRenew && s.nextBillingDate ? ' 09:00 KST' : ''}</dd></div><div><dt>갱신 금액</dt><dd>{s.product ? won(s.product.price) : '확인 필요'}</dd></div><div><dt>결제수단</dt><dd>{s.billingRegistered ? '등록됨' : '미등록'}</dd></div></dl>
-    {s.status === 'RENEWAL_FAILED' && <p role="status">갱신 결제에 실패했습니다. 재청구 {s.renewalRetryCount}회 / 최대 3회. 유예 종료 {date(s.graceUntil)}. 다음 재시도 {date(s.nextBillingDate)}{s.autoRenew ? ' 09:00 KST' : ' · 자동 갱신 중단'}. 유예 중 이용은 유지되며, 모두 실패하면 해지됩니다.</p>}
+    <dl className="subscription-facts"><div><dt>이용 기간</dt><dd>{date(s.periodStart)} ~ {date(s.periodEnd)}</dd></div><div><dt>자동 갱신</dt><dd>{s.autoRenew ? '사용 중' : '사용 안 함'}</dd></div><div><dt>다음 결제</dt><dd>{s.autoRenew ? date(s.nextBillingDate) : '예정 없음'}</dd></div><div><dt>갱신 금액</dt><dd>{s.product ? won(s.product.price) : '확인 필요'}</dd></div><div><dt>결제수단</dt><dd>{s.billingRegistered ? '등록됨' : '미등록'}</dd></div></dl>
+    {s.status === 'RENEWAL_FAILED' && <p role="status">갱신 결제에 실패했습니다. 재청구 {s.renewalRetryCount}회 / 최대 3회. 유예 종료 {date(s.graceUntil)}. 다음 재시도 {date(s.nextBillingDate)}{s.autoRenew ? '' : ' · 자동 갱신 중단'}. 유예 중 이용은 유지되며, 모두 실패하면 해지됩니다.</p>}
     {active && consentReady && <QueryFeedback query={entitlement} />}
     {active && !consentReady && <p>필수 동의 후 이용권 상세 확인과 결제수단 변경을 할 수 있어요. <Link to="/parent/settings?section=sharing">동의 확인하기</Link></p>}
     {active && <details className="subscription-controls"><summary>결제수단·자동 갱신 관리</summary>
@@ -97,7 +97,7 @@ function CurrentEntitlement({ value }: { value: ChildEntitlement }) {
   return <article className="payment-panel subscription-current subscription-entitlement">
     <h3>{value.status === 'FREE' ? '무료 이용권' : `${value.product.name} · ${subscriptionLabels[value.status] ?? '상태 확인 필요'}`}</h3>
     {value.status === 'FREE' && <p>별도 결제 없이 이용 중이에요.</p>}
-    {value.periodEnd && <p>이용 기간 종료 {date(value.periodEnd)} 09:00 KST</p>}
+    {value.periodEnd && <p>이용 기간 {date(value.periodEnd)}까지</p>}
     {value.graceUntil && <p>유예 종료 {date(value.graceUntil)}</p>}
     {value.refundPending && <p>환불 검토 중에는 일부 프리미엄 기능의 이용이 제한됩니다.</p>}
   </article>
