@@ -9,8 +9,20 @@
 
 **[서비스 체험하기](https://www.sagomungchi.co.kr/) · [최종 발표 자료 (PDF)][slides] · [추억 그림책 예시 (PDF)](frontend/web/public/demo/memory-book-sample.pdf)**
 
-SK Networks Family AI Camp 34기 · 최종 프로젝트 · 3팀<br/>
-김태윤 · 김동섭 · 김재현 · 최인영 · 최성욱 · 황수빈
+SK Networks Family AI Camp 34기 · 최종 프로젝트 · 3팀
+
+<table>
+<tr>
+<td align="center" valign="top" width="33%"><a href="https://github.com/kty2001"><img src="docs/assets/readme/team/kty2001.png" width="100" alt="김태윤"></a><br/><b>김태윤</b><br/><sub>PM · Ops</sub><br/><sub><a href="https://github.com/kty2001">@kty2001</a></sub></td>
+<td align="center" valign="top" width="33%"><a href="https://github.com/20220348-kim"><img src="docs/assets/readme/team/20220348-kim.png" width="100" alt="김동섭"></a><br/><b>김동섭</b><br/><sub>APM · Infra</sub><br/><sub><a href="https://github.com/20220348-kim">@20220348-kim</a></sub></td>
+<td align="center" valign="top" width="33%"><a href="https://github.com/kim-4480"><img src="docs/assets/readme/team/kim-4480.png" width="100" alt="김재현"></a><br/><b>김재현</b><br/><sub>Frontend · LLM</sub><br/><sub><a href="https://github.com/kim-4480">@kim-4480</a></sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="33%"><a href="https://github.com/inyoung9629"><img src="docs/assets/readme/team/inyoung9629.png" width="100" alt="최인영"></a><br/><b>최인영</b><br/><sub>Backend · DB</sub><br/><sub><a href="https://github.com/inyoung9629">@inyoung9629</a></sub></td>
+<td align="center" valign="top" width="33%"><a href="https://github.com/Overlay1010"><img src="docs/assets/readme/team/Overlay1010.png" width="100" alt="최성욱"></a><br/><b>최성욱</b><br/><sub>LLM · Backend</sub><br/><sub><a href="https://github.com/Overlay1010">@Overlay1010</a></sub></td>
+<td align="center" valign="top" width="33%"><a href="https://github.com/subinss838"><img src="docs/assets/readme/team/subinss838.png" width="100" alt="황수빈"></a><br/><b>황수빈</b><br/><sub>ML/DL</sub><br/><sub><a href="https://github.com/subinss838">@subinss838</a></sub></td>
+</tr>
+</table>
 
 [서비스 화면](#experience) · [기술 스택](#tech-stack) · [시스템 구조](#architecture) · [AI 평가 결과](#models) · [빠른 실행](#getting-started) · [설계 문서](#design-docs)
 
