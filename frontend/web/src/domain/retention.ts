@@ -1,4 +1,4 @@
-import type { ThinkingType } from './classroom.ts'
+import type { PublicAttempt, ThinkingType } from './classroom.ts'
 import { THINKING_ORDER, COMPANIONS, THEMES } from './studentLook.ts'
 import type { CompanionId, ThemeId } from './studentLook.ts'
 import { readThemeMotion } from './themeMotion.ts'
@@ -510,6 +510,17 @@ export function candidateFacts(theme: WeeklyTheme, candidate: string): { feature
   return all
 }
 /** 그 후보를 처음 뺀 요일(학생이 본 단서 기준). */
+const doneAt = (r: PublicAttempt) => r.completedAt ?? r.finishedAt ?? r.answers.at(-1)?.submittedAt ?? ''
+/**
+ * 단서 칸 "푼 문제 보기"(#1195)가 여는 시도: 그 미션을 마무리한 테마 시도(더 풀어 본 문제 빼고) 중 weekFrom(이번 주 월요일) 뒤에 가장 먼저 마친 것.
+ * 이번 주 것이 없으면 가장 최근 것(목업은 미리 마친 요일 기록이 지난주 날짜). 실제 서버는 단서가 그 주 학습 완료에서만 열려 늘 이번 주 것이 있다
+ */
+export function clueAttempt(records: PublicAttempt[] | undefined, missionId: string, weekFrom: string) {
+  const done = (records ?? [])
+    .filter((r) => r.mission.id === missionId && r.status === 'COMPLETED' && r.context !== 'EXTRA')
+    .sort((a, b) => doneAt(a).localeCompare(doneAt(b)))
+  return done.find((r) => doneAt(r).slice(0, 10) >= weekFrom) ?? done.at(-1)
+}
 export const ruledOutOn = (theme: WeeklyTheme, candidate: string) => theme.days.find((d) => d.rulesOut?.includes(candidate))?.day ?? null
 /** 지금까지 받은 단서 수. */
 export const clueCount = (theme: WeeklyTheme) => theme.days.filter((d) => d.clue).length

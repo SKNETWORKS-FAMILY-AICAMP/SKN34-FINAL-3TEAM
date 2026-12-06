@@ -108,7 +108,7 @@ export function ParentMemoryBooks({ child }: { child: Child }) {
   const items = shelf?.items ?? []
   return (
     <section className="ws-card parent-memory-books" aria-labelledby="parent-memory-books-h">
-      <h2 id="parent-memory-books-h"><BookOpen size={20} aria-hidden="true" /> 추억 그림책</h2>
+      <h2 id="parent-memory-books-h" data-parent-tour="reports-books"><BookOpen size={20} aria-hidden="true" /> 추억 그림책</h2>
       <p>{!locked
         ? '아이가 한 주 테마를 모두 마쳐 받은 기념 액자마다, 그 주의 그림과 아이의 답을 엮은 그림책(PDF)을 발급할 수 있습니다.'
         : '아이가 한 주 테마를 모두 마쳐 받은 기념 액자가 책장에 꽂혀요. 무료 이용권에서는 최근 4주 표지를 볼 수 있어요.'}</p>

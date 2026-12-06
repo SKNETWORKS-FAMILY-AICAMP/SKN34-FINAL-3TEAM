@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
-import { useMyPoints, useWeeklyTheme } from '../../../data/retention/queries.ts'
+import { useMyPointLedger, useWeeklyTheme } from '../../../data/retention/queries.ts'
 import type { Child } from '../../../domain/classroom.ts'
-import { onTimeCount, POINT_EVENT_LABELS, POINT_RULES, type PointEvent, type Points } from '../../../domain/retention.ts'
+import { onTimeCount, POINT_EVENT_LABELS, POINT_RULES, type PointEvent } from '../../../domain/retention.ts'
 import { ErrorNotice } from '../../shared/ClassroomParts.tsx'
 import './retention.css'
 
@@ -35,23 +35,15 @@ const MORE = 10
  * 왼쪽 잔액·쌓는 법, 오른쪽 내역(그 칸 안에서만 스크롤). 꾸미기 해금은 꾸미기 화면으로 간다.
  */
 export function StudentPoints({ child, onSettings, onCustomize }: { child: Child; onSettings: () => void; onCustomize: () => void }) {
-  const [page, setPage] = useState(0)
+  // 펼친 줄 수만 화면 상태로 둔다. 받은 쪽·다음 쪽 조회·쪽 경계 겹침 처리는 데이터 훅(useMyPointLedger)이 맡는다
   const [shown, setShown] = useState(FIRST)
-  const points = useMyPoints(child.id, page)
-  // 받은 쪽을 쌓아 두고(쪽 번호 순서) 최근 것부터 shown 줄만 보인다
-  const [pages, setPages] = useState<Record<number, PointEvent[]>>({})
-  // 다음 쪽을 받는 동안(points.data 없음)에도 앞서 받은 잔액·전체 수를 그대로 보인다. 새 응답이 오면 렌더 중에 바로 쌓는다
-  const fresh = points.error ? undefined : points.data
-  const [lastData, setLastData] = useState<Points>()
-  if (fresh && fresh !== lastData) {
-    setLastData(fresh)
-    setPages((prev) => ({ ...prev, [fresh.page]: fresh.items }))
-  }
-  const all = Object.keys(pages).map(Number).sort((a, b) => a - b).flatMap((k) => pages[k])
+  const points = useMyPointLedger(child.id)
   const title = useRef<HTMLHeadingElement>(null)
   // 설정의 "내 포인트 보기"·옛 주소로 들어오면 제목에 초점(#583 동작 유지)
   useEffect(() => { title.current?.focus() }, [])
-  const data = points.error ? undefined : fresh ?? lastData
+  // 다음 쪽을 받는 동안에도 앞서 받은 잔액·내역을 그대로 보인다(쪽 묶음 캐시). 조회가 실패하면 감추고 오류만
+  const data = points.error ? undefined : points.data
+  const all = data?.items ?? []
   // 이번 주 진행(#미니룸이슈 49): 새 API 없이 주간 테마 응답(GET 이번 주 테마, days[].completedOnDay·completed)에 값이 있을 때만.
   // 못 읽었거나 이번 주 테마가 없으면 아무것도 안 그린다. 개근 포인트는 POINT_RULES THEME_COMPLETED 값
   const weekly = useWeeklyTheme(child.id)
@@ -119,12 +111,12 @@ export function StudentPoints({ child, onSettings, onCustomize }: { child: Child
             ))}
           </div>
         ))}
-        {/* 서버에 더 있는지는 받아 둔 줄 수로 본다: 쪽 번호로 보면 마지막 쪽을 받는 동안(page가 먼저 오름) 단추가 잠깐 사라졌다 다시 생겼음 */}
-        {data && (shown < all.length || all.length < data.totalElements) && (
+        {/* 서버에 더 있는지는 데이터 훅의 다음 쪽 여부(hasNextPage)로 본다 */}
+        {data && (shown < all.length || points.hasNextPage) && (
           <button type="button" className="st-ledger-more" disabled={points.isFetching}
             onClick={() => {
               // 받아 둔 줄이 모자라면 다음 쪽을 받는다(쪽 크기는 서버 응답 size)
-              if (shown + MORE > all.length && all.length < data.totalElements) setPage((n) => n + 1)
+              if (shown + MORE > all.length && points.hasNextPage) void points.fetchNextPage()
               setShown((n) => n + MORE)
             }}>
             지난 내역 더 보기

@@ -28,7 +28,6 @@
 .lp-header nav { display: flex; gap: 28px; color: var(--lp-sub); font-size: 14px; }
 .lp-header nav a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
 .lp-header nav a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.lp-admin-entry { border-left: 1px solid #dce6e8; padding-left: 25px; }
 .lp-hero-wrap { background: #deeffa; }
 .lp-hero { display: grid; grid-template-columns: 1.12fr 1fr; align-items: center; gap: 45px; padding-block: 48px 52px; }
 .lp-art { position: relative; min-height: 390px; }
@@ -48,8 +47,7 @@
 .lp-cloud-one { top: 40px; left: 0; transform: scale(0.75); }
 .lp-cloud-two { bottom: 9px; right: 0; transform: scale(1.15); }
 .lp-hero-copy { text-align: left; }
-.lp-eyebrow { color: var(--lp-sub); font-size: 14px; }
-.lp-hero h1 { margin-top: 20px; font-size: clamp(38px, 4.2vw, 60px); line-height: 1.23; letter-spacing: -0.035em; }
+.lp-hero h1 { font-size: clamp(38px, 4.2vw, 60px); line-height: 1.23; letter-spacing: -0.035em; }
 .lp-hero h1 span { color: #247daf; }
 .landing-page .lp-lead { margin-top: 17px; color: var(--lp-sub); font-size: 16px; line-height: 1.8; }
 .lp-start-links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
@@ -343,7 +341,6 @@
   .lp-brand { font-size: 24px; gap: 3px; }
   .lp-brand .st-companion { width: 35px; height: 35px; }
   .lp-header nav { gap: 15px; font-size: 12px; }
-  .lp-header .lp-admin-entry { display: none; }
   .lp-hero { grid-template-columns: 1fr; gap: 25px; padding-block: 32px; }
   .lp-art { min-height: 280px; width: 300px; max-width: 100%; margin: 0 auto; }
   .lp-art-sun { width: 230px; height: 230px; top: 0; right: 0; }
@@ -354,8 +351,7 @@
   .lp-art-spark { top: -4px; left: 42px; }
   .lp-cloud-one { top: 38px; left: -8px; }
   .lp-cloud-two { transform: scale(0.7); right: -6px; }
-  .lp-hero h1 { margin-top: 14px; font-size: 42px; }
-  .lp-eyebrow { font-size: 12px; }
+  .lp-hero h1 { font-size: 42px; }
   .landing-page .lp-lead { margin-top: 12px; font-size: 14px; }
   .lp-start-links { display: grid; grid-template-columns: 1fr 1fr; margin-top: 22px; }
   .lp-button { min-height: 46px; padding-inline: 8px; font-size: 14px; }

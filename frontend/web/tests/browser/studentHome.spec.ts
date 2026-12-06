@@ -265,6 +265,21 @@ test('일요일(프리미엄): 토요일과 같이 안 푼 문제 풀기·되돌
   await throughTodayScene(page)
 })
 
+// #1202: 지난 테마를 다시 쓰는 주(reused)는 홈과 시작 이야기에 "단서는 새로 모은다"는 한 줄을 둔다
+test('지난 테마를 다시 만나는 주: 홈에 단서를 새로 모은다는 안내가 보인다', async ({ page }) => {
+  await student(page)
+  await homeState(page, 'today')
+  await expect(page.locator('.sh-reused-note')).toHaveCount(0)
+  await page.evaluate(async () => {
+    const cache = '/src/data/queryClient.ts'
+    const { queryClient } = await import(cache)
+    for (const query of queryClient.getQueryCache().findAll({ queryKey: ['weekly-theme'] }))
+      queryClient.setQueryData(query.queryKey, (old: Record<string, unknown> | null | undefined) => old ? { ...old, reused: true } : old)
+  })
+  await expect(page.locator('.sh-hello')).toContainText('지난 테마를 다시 만나요')
+  await expect(page.locator('.sh-reused-note')).toHaveText('단서는 이번 주에 처음부터 새로 모아요.')
+})
+
 test('테마 없음: 준비 중 안내와 내 공책·더 풀어 보기', async ({ page }) => {
   await student(page)
   await homeState(page, 'none')

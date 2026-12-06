@@ -155,6 +155,8 @@ test('#915 학습 현황 카드 이름·동의 체크박스 크기·문의 결�
   const back = page.getByRole('link', { name: '돌아가기', exact: true })
   await expect(back).toBeVisible()
   expect(await back.evaluate(el => getComputedStyle(el).textDecorationLine)).toContain('underline')
+  // #1243: 처리 결과 목록의 돌아가기는 학습 현황이 아니라 문의 화면(같은 자녀·기간)
+  expect(await back.getAttribute('href')).toBe(`/parent/support${scope}`)
   // 자녀 추가의 동의 체크박스는 24×24px 이상(target-size)
   await navigate(page, `/parent/settings${scope}`)
   await page.getByRole('button', { name: /자녀 추가 등록/ }).click()

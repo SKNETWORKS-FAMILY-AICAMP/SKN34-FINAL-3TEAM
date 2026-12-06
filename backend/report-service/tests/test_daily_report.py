@@ -26,7 +26,7 @@ from app.generation.repository import ReportRepository, weekly_report
 from app.generation.theme_summary import ThemeSummary, ThemeSummaryBuilder
 from app.messaging.contracts import InvalidEvent
 from app.messaging.envelope import EventEnvelope
-from app.query.schemas import ReportDetail
+from app.query.schemas import DailyProblem, ReportDetail
 from app.rendering.renderer import ReportRenderer
 from tests.record_helpers import attempt_for, records_for
 from tests.report_helpers import command_for
@@ -112,6 +112,41 @@ def test_daily_always_keeps_answer_quote_and_evidence():
     assert problem.payload["followups"] and problem.payload["quotes"]
     assert problem.evidence
     learning.evidence.assert_called_once()
+
+
+def test_daily_final_answer_identity_is_pinned_even_when_versions_have_same_text():
+    _, records, learning = daily_fixture()
+    attempt = records.attempts[0]
+    last = attempt.answers[-1]
+    first = replace(attempt.answers[0], text=last.text)
+    records = replace(records, attempts=(replace(attempt, answers=(first, last)),))
+
+    result = asyncio.run(DailyReportBuilder().build(records, learning))
+    problem = DailyProblem.model_validate(result.items[1].payload)
+
+    assert problem.final_answer == first.text == last.text
+    assert problem.final_answer_id == last.id
+    assert problem.final_answer_version == last.version
+    assert problem.final_answer_id != first.id
+    wire = problem.model_dump(mode="json", by_alias=True)
+    assert wire["finalAnswerId"] == str(last.id)
+    assert wire["finalAnswerVersion"] == last.version
+
+
+def test_daily_final_answer_identity_is_optional_for_stored_text_only_problem():
+    _, records, learning = daily_fixture()
+    result = asyncio.run(DailyReportBuilder().build(records, learning))
+    old = {
+        key: value
+        for key, value in result.items[1].payload.items()
+        if key not in {"finalAnswerId", "finalAnswerVersion"}
+    }
+
+    problem = DailyProblem.model_validate(old)
+
+    assert problem.final_answer == records.attempts[0].answers[-1].text
+    assert problem.final_answer_id is None
+    assert problem.final_answer_version is None
 
 
 def test_invalid_quote_does_not_become_verified_or_no_record():
@@ -581,13 +616,21 @@ def test_no_times_mean_empty_list_and_no_time_lines(db_session):
         )
 
 
-def test_stored_daily_problem_without_answer_times_reads_as_empty():
+def test_stored_daily_problem_without_optional_answer_fields_preserves_original():
     from app.generation.presentation import assemble
 
     _, records, learning = daily_fixture()
     result = asyncio.run(DailyReportBuilder().build(records, learning))
     old = [
-        (item.type, None, {k: v for k, v in item.payload.items() if k != "answerTimes"})
+        (
+            item.type,
+            None,
+            {
+                k: v
+                for k, v in item.payload.items()
+                if k not in {"answerTimes", "finalAnswerId", "finalAnswerVersion"}
+            },
+        )
         for item in result.items
     ]
     metadata = {
@@ -609,6 +652,9 @@ def test_stored_daily_problem_without_answer_times_reads_as_empty():
     }
     detail = assemble(metadata, old)
     assert detail["problems"][0]["answerTimes"] == []
+    assert detail["problems"][0]["finalAnswerId"] is None
+    assert detail["problems"][0]["finalAnswerVersion"] is None
+    assert detail["problems"][0]["finalAnswer"] == records.attempts[0].answers[-1].text
     ReportDetail.model_validate(detail)
     assert "처음 답:" not in ReportRenderer.markdown(detail, "합성학생")
 

@@ -30,7 +30,7 @@ async function parentServer(context: BrowserContext, mode: 'normal' | 'consent' 
     const json = (body: unknown, status = 200) => route.fulfill({ status, json: body })
     const nextAction = mode === 'consent' ? 'CONSENT_REQUIRED' : 'READY'
     if (path === '/auth/refresh') return json({ accessToken: 'synthetic-parent', expiresIn: 900, role: 'PARENT', nextAction, startPath: '/parent/onboarding' })
-    if (path === '/me') return json({ userId: 'parent', role: 'PARENT', authMethod: 'GOOGLE', name: '합성 보호자', email: 'parent@example.test', permissions: [], nextAction, startPath: '/parent/onboarding' })
+    if (path === '/me') return json({ userId: 'parent', role: 'PARENT', authMethod: 'GOOGLE', loginId: 'parent@example.test', name: '합성 보호자', email: 'parent@example.test', permissions: [], nextAction, startPath: '/parent/onboarding' })
     if (path === '/children') return mode === 'consent' ? json({ code: 'CONSENT_REQUIRED' }, 403) : json({ items: [child] })
     if (path.endsWith('/entitlement')) return json({ childId: child.id, product: free, status: 'FREE', autoRenew: false, refundPending: false, conversationEnabled: false, narrativeEnabled: false })
     if (path === '/products') return mode === 'error' ? json({ status: 503, code: 'PRODUCTS_UNAVAILABLE', title: '이용권을 불러오지 못했습니다.', detail: '상품 조회 연결 실패', traceId: 'trace-synthetic' }, 503) : json({ items: mode === 'empty' ? [] : [free, product] })
@@ -87,7 +87,11 @@ test('판매 상품이 없으면 빈 주문 확인과 비활성 구매 버튼을
 test('결제 설정 장애는 문의 경로와 사용자 문구를 보여 주고 주문을 만들지 않는다', async ({ page, context }) => {
   const calls = await parentServer(context)
   await page.goto('/parent/billing')
+  await expect(page.getByRole('region', { name: '현재 이용권', exact: true }).getByRole('heading', { name: '기본 이용권', exact: true })).toBeVisible()
+  await expect(page.locator('.premium-offer')).toHaveCount(0)
+  await page.getByRole('button', { name: '이용권 변경', exact: true }).click()
   await expect(page.getByRole('note').filter({ hasText: '지금 결제를 이용할 수 없어요.' })).toBeVisible()
+  await expect(page.getByRole('region', { name: '무료 이용권', exact: true }).getByRole('button', { name: '현재 이용권', exact: true })).toBeDisabled()
   await expect(page.getByRole('region', { name: '프리미엄 이용권', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '결제 준비 중', exact: true })).toBeDisabled()
   await expect(page.getByRole('link', { name: '결제 문의하기', exact: true })).toHaveAttribute('href', '/parent/support')
@@ -99,7 +103,7 @@ test('선택 자녀의 거래 페이지와 환불 제한은 독립적이며 승�
   const childId = '00000000-0000-4000-8000-000000000001'
   const sub = {subscriptionId:'sub',childId,status:'ACTIVE',billingRegistered:true,autoRenew:false,product:null,periodStart:'2026-11-01',periodEnd:'2026-12-01',nextBillingDate:null}
   await context.route('**/subscriptions', route => route.fulfill({json:{items:[sub]}}))
-  await context.route('**/entitlement', route => route.fulfill({json:{childId,subscriptionId:'sub',status:'ACTIVE',product:{name:'이용권',limits:{},features:{}},refundPending:true}}))
+  await context.route('**/entitlement', route => route.fulfill({json:{childId,subscriptionId:'sub',status:'ACTIVE',product:{id:'premium',code:'PREMIUM',name:'이용권',price:14900,billingCycle:'MONTHLY',childLimit:1,active:true,limits:{},features:{}},refundPending:true}}))
   await context.route('**/api/v1/payments?**', route => {
     const params = new URL(route.request().url()).searchParams
     const page = Number(params.get('page')), selected = params.get('childId')
@@ -120,10 +124,11 @@ test('선택 자녀의 거래 페이지와 환불 제한은 독립적이며 승�
   await expect(page.getByText(/환불 검토 중에는 결제수단 등록/)).toBeVisible()
 })
 
-test('거래에는 자녀 별명을 쓰고 미지의 상태 코드와 주문번호를 기본 화면에 노출하지 않는다', async ({ page, context }) => {
+test('거래에는 승인일을 유지하고 대상 자녀·미지의 상태 코드·주문번호를 기본 화면에 노출하지 않는다', async ({ page, context }) => {
   await parentServer(context, 'history')
   await page.goto('/parent/billing')
-  await expect(page.getByText('대상 자녀 별빛', { exact: false })).toBeVisible()
+  await expect(page.getByText('대상 자녀', { exact: false })).toHaveCount(0)
+  await expect(page.getByText('승인일 2026-11-09 (한국 시간)', { exact: true })).toBeVisible()
   await expect(page.getByText(/UNKNOWN_STATUS|UNKNOWN_REFUND/)).toHaveCount(0)
   await expect(page.getByText('주문번호 synthetic-order-123456', { exact: true })).not.toBeVisible()
   await capture(page, 'payment-history')

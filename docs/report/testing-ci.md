@@ -6,7 +6,8 @@ DB 파일을 바꾸지 않은 API·이벤트 계약 변경도 CI에서 검사하
 
 | 구성 | 동작 |
 |---|---|
-| `_web.yml` | npm ci → lint → **npm test** → build |
+| `_web.yml` | `build` 작업: npm ci → lint → **test:types** → **npm test** → build. 브라우저 작업은 따로 돈다: `browser`(`test:browser`를 3개로 나눠 병렬, `--shard=n/3`), `browser-preview`(`parent-tour`·`mock-page-runtime`), `browser-prod`(build 뒤 `parent-tour-prod`·`rewards`·`auth`·`models`). Playwright 브라우저 설치는 패키지 서버 시간 초과에 대비해 최대 3번(30초 간격) 시도한다(#1166). 실패하면 Playwright 보고서를 7일 artifact로 남김 |
+| `e2e.yml` | 전체 스택 기동 뒤 Playwright e2e. 브라우저 설치는 `_web.yml`과 같이 최대 3번 시도(#1166) |
 | `ci-contracts.yml` | PR·develop/main push·수동 실행. 계약·backend·web·scripts·설계 문서·Compose·RabbitMQ 정의 변경을 검사 |
 | 계약 CI의 저장소 검사 | Python 3.12, PyYAML 6.0.3, jsonschema 4.26.0으로 `python -O -m unittest discover -s scripts/tests -v` |
 | 계약 CI의 실제 응답 검사 | JDK21에서 core 통합 테스트 8개 클래스로 산출물을 생성하고 validator 7개 실행 |

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
+import { studentZoom } from './bigScreen.ts'
 import type { FriendView } from './friendArt.ts'
 import { MATS, onFloor, projectToHolder, ROOM, ROOM_VIEW, RUG } from './roomArt.ts'
 
@@ -98,12 +99,13 @@ export function useRoomWalk({ start = { x: RUG.x, z: RUG.z }, paused = false, bl
     const holder = holderRef.current?.getBoundingClientRect()
     if (!holder) return true
     const ui = holderRef.current?.parentElement?.querySelectorAll<HTMLElement>('[data-room-ui]') ?? []
+    const zoom = studentZoom() // 화면 좌표 → 방 칸 길이(#1195 큰 화면 배율)
     for (const el of ui) {
       const r = el.getBoundingClientRect()
       if (!r.width) continue
       const pad = 10
-      if (box.r > r.left - holder.left - pad && box.l < r.right - holder.left + pad &&
-          box.b > r.top - holder.top - pad && box.t < r.bottom - holder.top + pad) return false
+      if (box.r > (r.left - holder.left) / zoom - pad && box.l < (r.right - holder.left) / zoom + pad &&
+          box.b > (r.top - holder.top) / zoom - pad && box.t < (r.bottom - holder.top) / zoom + pad) return false
     }
     return true
   }
@@ -285,7 +287,7 @@ export function useRoomWalk({ start = { x: RUG.x, z: RUG.z }, paused = false, bl
       const el = ev.target as HTMLElement | null
       if (!moved && ev.type === 'pointerup' && ev.pointerType === 'touch' && el?.classList.contains('st-room-floor') && !paused) {
         touchWalked.current = Date.now()
-        walkTo({ x: ev.offsetX - ROOM.W / 2, z: ev.offsetY - ROOM.D / 2 })
+        walkTo({ x: ev.offsetX / studentZoom() - ROOM.W / 2, z: ev.offsetY / studentZoom() - ROOM.D / 2 })
       }
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
@@ -298,8 +300,9 @@ export function useRoomWalk({ start = { x: RUG.x, z: RUG.z }, paused = false, bl
   /** 바닥 누르기: 바닥 면 안 좌표 → 방 좌표 */
   const onFloorClick = (e: ReactMouseEvent<HTMLDivElement>) => {
     if (justDragged.current || paused || Date.now() - touchWalked.current < 700) return
-    const { offsetX, offsetY } = e.nativeEvent
-    walkTo({ x: offsetX - ROOM.W / 2, z: offsetY - ROOM.D / 2 })
+    // offsetX·Y는 큰 화면 배율이 곱해져 나온다(Chrome 표준 zoom, #1195) → 바닥 면 길이로 되돌림
+    const z = studentZoom(), { offsetX, offsetY } = e.nativeEvent
+    walkTo({ x: offsetX / z - ROOM.W / 2, z: offsetY / z - ROOM.D / 2 })
   }
   const turn = (d: number) => setView((v) => ({ ...v, ry: clamp(v.ry + d, -50, -12) }))
   const faceCamera = (x: number, y: number, z: number) => `translate3d(${x}px,${y}px,${z}px) rotateY(${-view.ry}deg) rotateX(${-view.rx}deg)`
@@ -315,7 +318,7 @@ export function useRoomWalk({ start = { x: RUG.x, z: RUG.z }, paused = false, bl
       const stage = el.closest('.st-stage')
       let h = Infinity
       if (stage && window.matchMedia('(min-width: 901px) and (min-height: 520px)').matches) {
-        const top = el.getBoundingClientRect().top - stage.getBoundingClientRect().top + stage.scrollTop
+        const top = (el.getBoundingClientRect().top - stage.getBoundingClientRect().top) / studentZoom() + stage.scrollTop
         h = stage.clientHeight - top - 24
       }
       const drawerH = drawerRef.current ? drawerRef.current.offsetHeight + 14 : 0

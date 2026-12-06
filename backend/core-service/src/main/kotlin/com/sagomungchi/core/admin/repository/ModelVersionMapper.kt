@@ -11,8 +11,11 @@ data class ModelVersionRow(val id: UUID, val kind: String, val name: String, val
     val refId: UUID?, val artifactUri: String?, val evalResult: JsonNode?, val status: String,
     val approvedBy: UUID?, val activatedAt: OffsetDateTime?, val createdAt: OffsetDateTime)
 
+data class AdminNameRow(val id: UUID, val name: String)
+
 @Mapper
 interface ModelVersionMapper {
+    fun adminNames(@Param("ids") ids: Collection<UUID>): List<AdminNameRow>
     fun insert(row: ModelVersionRow): Int
     fun find(id: UUID): ModelVersionRow?
     fun list(@Param("kind") kind: String?, @Param("offset") offset: Long, @Param("size") size: Int): List<ModelVersionRow>

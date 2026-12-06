@@ -9,9 +9,10 @@ import { LoginHelp } from './service/LoginHelp.tsx'
 import { lazy, Suspense } from 'react'
 import type { ComponentType } from 'react'
 import { PageUnavailable } from './common/PageUnavailable.tsx'
+import { loadWithReloadOnce } from './common/chunkReload.ts'
 
 // 역할별 작업 공간과 결제·계정 화면은 들어갈 때 받는다(#247). 학생 기기 첫 화면은 학부모·관리자 코드를 받지 않는다.
-const page = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }))
+const page = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await loadWithReloadOnce(load) }))
 const ClassroomApp = page(() => import('./ClassroomApp.tsx').then(m => m.ClassroomApp))
 const ParentWorkspace = page(() => import('./parent/ParentWorkspace.tsx').then(m => m.ParentWorkspace))
 const AdminWorkspace = page(() => import('./admin/AdminWorkspace.tsx').then(m => m.AdminWorkspace))

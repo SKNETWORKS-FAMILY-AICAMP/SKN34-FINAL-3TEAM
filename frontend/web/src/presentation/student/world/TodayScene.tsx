@@ -12,6 +12,7 @@ import { QueryStateNotice } from '../../common/QueryStateNotice.tsx'
 import { useReducedMotion } from '../../common/useReducedMotion.ts'
 import { ErrorNotice } from '../../shared/ClassroomParts.tsx'
 import { companionLabel } from '../../../domain/studentLook.ts'
+import { studentZoom } from './bigScreen.ts'
 import { Companion } from './Companion.tsx'
 import { useLook } from './lookContext.ts'
 import './today-scene.css'
@@ -102,7 +103,10 @@ export function TodayScene({ child, day, onHome, onProblem }: {
     const f = frame.current, t = talk.current, b = box.current, n = name.current
     if (speakerX === undefined || !f || !t || !b) { setTail(null); return }
     const place = () => {
-      const fr = f.getBoundingClientRect(), tr = t.getBoundingClientRect(), br = b.getBoundingClientRect()
+      // 화면 좌표를 배율로 나눠 틀 안 길이(이름표 offsetWidth·style px)와 맞춘다(#1195 큰 화면 배율)
+      const z = studentZoom()
+      const box = (r: DOMRect) => ({ left: r.left / z, right: r.right / z, width: r.width / z })
+      const fr = box(f.getBoundingClientRect()), tr = box(t.getBoundingClientRect()), br = box(b.getBoundingClientRect())
       if (!fr.width || !br.width) return
       const aim = fr.left + (speakerX / 100) * fr.width - tr.left
       const boxLeft = br.left - tr.left, max = br.right - tr.left - TAIL_CORNER

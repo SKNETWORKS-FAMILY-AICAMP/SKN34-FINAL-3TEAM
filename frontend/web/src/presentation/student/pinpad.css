@@ -9,7 +9,7 @@
 #class-journal .st-world:has(> .device-login) { background: var(--sk-frame); padding: 18px; }
 #class-journal .device-login {
   box-sizing: border-box;
-  min-height: calc(100dvh - 36px);
+  min-height: calc(calc(100 * 1dvh / var(--st-z, 1)) - 36px);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -27,6 +27,8 @@
   gap: 8px 16px;
 }
 #class-journal .sl-top > .sl-guardian { margin-left: auto; }
+/* 메인 페이지로 가는 로고(#1195): 무늬 바탕 위에서 읽히게 흰 둥근 칸 */
+#class-journal .sl-top > .app-brand { --brand-width: 120px; display: inline-flex; align-items: center; min-height: 44px; padding: 4px 14px; border-radius: 999px; background: #ffffff; }
 #class-journal .device-login .sl-pill {
   display: inline-flex;
   align-items: center;
@@ -337,8 +339,6 @@
   background: transparent;
 }
 #class-journal .device-login .pin-dots span.on { background: var(--sk-ink, #0f3b36); }
-/* 5·6번째 자리는 넣어도 되고 안 넣어도 됨: 점선(모양으로 구분) */
-#class-journal .device-login .pin-dots span.optional { border-style: dashed; border-color: #6b7f7b; }
 #class-journal .device-login .pin-help {
   margin: 0;
   color: var(--sk-sub, #3f5a66);
@@ -396,7 +396,7 @@
 /* ── 태블릿(900px 이하) ── */
 @media (max-width: 900px) {
   #class-journal .st-world:has(> .device-login) { padding: 10px; }
-  #class-journal .device-login { min-height: calc(100dvh - 20px); padding: 18px 20px 22px; border-radius: 26px; }
+  #class-journal .device-login { min-height: calc(calc(100 * 1dvh / var(--st-z, 1)) - 20px); padding: 18px 20px 22px; border-radius: 26px; }
   #class-journal .sl-typing { gap: 24px 32px; }
   #class-journal .sl-buddy { width: 220px; height: 220px; }
   #class-journal .sl-profiles { gap: 20px; }

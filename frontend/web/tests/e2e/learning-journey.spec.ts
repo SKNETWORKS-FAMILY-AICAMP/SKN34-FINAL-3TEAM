@@ -1,7 +1,7 @@
 import { openCompletedReport } from './support/reports.ts'
 import { expect, test, type BrowserContext } from '@playwright/test'
 import { newParent, useGoogleIdentity, type GoogleIdentity } from './support/google.ts'
-import { onboardParent } from './support/onboarding.ts'
+import { onboardParent, parentGuide } from './support/onboarding.ts'
 import { queueWeeklyReport } from './support/db.ts'
 import { expectJournalDone, loginStudent, solveNarrative, startExtraMission } from './support/student.ts'
 
@@ -39,6 +39,9 @@ test.describe.serial('학생 미션 → 학부모 대시보드·리포트', () =
     await page.getByRole('link', { name: 'Google 계정으로 계속하기' }).click()
     await page.waitForURL('**/parent/journal**')
     await expect(page.getByRole('heading', { name: `${nickname}의 학습 현황`, exact: true })).toBeVisible()
+    // A new browser context receives the first-visit guide even for an existing parent.
+    await parentGuide(page).getByRole('button', { name: '안내 종료', exact: true }).click()
+    await expect(parentGuide(page)).toHaveCount(0)
     await page.getByRole('button', { name: '생각 활동 전체 보기', exact: true }).click()
     const row=page.getByRole('row').filter({hasText:mission})
     await expect(row.getByRole('button',{name:'원문 보기 ↗'})).toBeVisible()

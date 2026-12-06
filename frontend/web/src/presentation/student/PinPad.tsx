@@ -6,6 +6,8 @@ import './pinpad.css'
 
 /**
  * 저학년용 PIN 숫자 키패드. 큰 버튼 + 입력 자리 점 표시.
+ * 점은 처음에 꼭 넣어야 하는 PIN_MIN(4)개만 빈 동그라미로 보이고, 5·6번째는 누를 때 채운 동그라미로 붙는다(#1248:
+ * 빈 5·6번째 칸을 미리 그리면 4자리만 넣어도 덜 입력된 것처럼 보였다).
  * 실제 키보드 숫자·Backspace·Enter도 받는다. 화면에 나타날 때 이 영역에 포커스를 두어 바로 입력되게 하고,
  * 전역 단축키는 쓰지 않는다(이 영역 밖 입력란에는 영향 없음).
  *
@@ -51,8 +53,8 @@ export function PinPad({
   return (
     <div className="pin-pad" ref={area} tabIndex={-1} onKeyDown={onKeyDown}>
       <div className="pin-dots" role="status" aria-live="polite" aria-label={`${label} ${pin.length}자리 입력됨`}>
-        {Array.from({ length: PIN_MAX }, (_, i) => (
-          <span key={i} className={i < pin.length ? 'on' : i < PIN_MIN ? '' : 'optional'} aria-hidden="true" />
+        {Array.from({ length: Math.max(PIN_MIN, pin.length) }, (_, i) => (
+          <span key={i} className={i < pin.length ? 'on' : undefined} aria-hidden="true" />
         ))}
       </div>
       {message}

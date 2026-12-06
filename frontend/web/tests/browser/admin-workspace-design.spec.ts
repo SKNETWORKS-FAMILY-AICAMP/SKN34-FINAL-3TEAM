@@ -7,7 +7,7 @@ async function login(page: Page, email = 'admin@example.test') {
   await page.getByLabel('로그인 ID', { exact: true }).fill(email)
   await page.getByRole('button', { name: '로그인', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/home/)
-  await expect(page.getByRole('heading', { name: '운영 요약', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '운영 홈', exact: true })).toBeVisible()
 }
 async function openMenu(page: Page) {
   const button = page.getByRole('button', { name: '메뉴', exact: true })
@@ -30,7 +30,7 @@ test('메뉴 검색은 승인된 메뉴만 찾고 이동 후 모바일 메뉴를
   await expect(nav.getByRole('link')).toHaveCount(1)
   await nav.getByRole('link', { name: '모델·프롬프트', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/models/)
-  await expect(page.getByRole('heading', { name: '모델·프롬프트 버전', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '모델·프롬프트', exact: true })).toBeVisible()
   const button = page.getByRole('button', { name: '메뉴', exact: true })
   if (await button.isVisible()) {
     await expect(button).toHaveAttribute('aria-expanded', 'false')
@@ -149,7 +149,7 @@ test('감사 이력 검색과 결과 필터를 초기화하면 원래 목록이 
   await search.fill('MODEL_ACTIVATE')
   await expect(table.locator('tbody tr')).toHaveCount(1)
   await modelRow.getByText('모델 버전 조치 상세', { exact: true }).click()
-  await expect(modelRow.getByText('초등 3학년 · 서술형 판정', { exact: true })).toBeVisible()
+  await expect(modelRow.getByText('초3 · 서술형 판정', { exact: true })).toBeVisible()
   await search.clear()
   await expect(table.getByText('작업 재처리', { exact: true })).toBeVisible()
   await expect(table.getByText('미션 게시', { exact: true })).toBeVisible()
@@ -180,6 +180,42 @@ test('문의함과 공지 작업을 분리하고 상세 창을 키보드로 닫�
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: '새 공지', exact: true })).toBeFocused()
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
+})
+
+test('2560px에서 학습 카드와 작업·문의 행은 내용에 맞는 높이를 쓴다', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'laptop', '대형 데스크톱 창 레이아웃')
+  await page.setViewportSize({ width: 2560, height: 1440 })
+  await login(page)
+  const metric = page.getByRole('region', { name: '학습 현황' }).getByRole('article').first()
+  const jobRow = page.getByRole('region', { name: '처리 현황 표' }).locator('tbody tr').first()
+  await expect(metric).toBeVisible()
+  await expect(jobRow).toBeVisible()
+  expect((await metric.boundingBox())!.height, '학습 지표 카드').toBeLessThan(150)
+  expect((await jobRow.boundingBox())!.height, '처리 현황 행').toBeLessThan(68)
+  await navigate(page, '문의·공지')
+  const inquiry = page.getByRole('button', { name: '학습 기록은 어디서 확인하나요? 문의 선택', exact: true })
+  await expect(inquiry).toBeVisible()
+  expect((await inquiry.boundingBox())!.height, '문의 요약 행').toBeLessThan(100)
+})
+
+test('2560px에서 주간 테마 상세는 장면·요일별 미션 탭을 오가도 본문 폭이 같다', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'laptop', '대형 데스크톱 창 레이아웃')
+  await page.setViewportSize({ width: 2560, height: 1440 })
+  await page.goto('/admin/login')
+  await page.getByLabel('로그인 ID', { exact: true }).fill('content@example.test')
+  await page.getByLabel('비밀번호', { exact: true }).fill('demo-only')
+  await page.getByRole('button', { name: '로그인', exact: true }).click()
+  await expect(page).toHaveURL(/\/admin\/home/)
+  await page.goto('/admin/theme-drafts?grade=G4&source=AUTO&stage=review')
+  await page.getByRole('link', { name: / 상세 열기$/ }).first().click()
+  await expect(page.getByRole('heading', { name: '주간 스토리보드' })).toBeVisible()
+  const detail = page.locator('.rv-detail')
+  const scenes = (await detail.boundingBox())!
+  await page.getByRole('button', { name: /^요일별 미션/ }).click()
+  await expect(page.getByRole('heading', { name: '요일별 미션', exact: true })).toBeVisible()
+  const missions = (await detail.boundingBox())!
+  expect(Math.round(missions.x), '본문 시작 위치').toBe(Math.round(scenes.x))
+  expect(Math.round(missions.width), '본문 폭').toBe(Math.round(scenes.width))
 })
 
 test('알림은 한국 시각과 읽음 상태를 구분하고 화면 안에 표시한다 @responsive', async ({ page }) => {
@@ -240,6 +276,8 @@ test('작업 필터는 선택 문구와 화살표 공간을 분리한다 @respon
 
 test('관리자 메뉴의 정보 영역은 화면 폭 안에 유지된다 @responsive', async ({ page }, testInfo) => {
   test.setTimeout(60_000)
+  const wideDesktop = testInfo.project.name === 'laptop'
+  if (wideDesktop) await page.setViewportSize({ width: 2560, height: 1440 })
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await login(page)
@@ -251,22 +289,42 @@ test('관리자 메뉴의 정보 영역은 화면 폭 안에 유지된다 @respo
   const firstLinks = ['운영 홈', '감사 이력', '주간 테마 검수', '게시 관리', '미션 관리', '미션 초안', '꾸미기 아이템']
   for (const [index, label] of firstLinks.entries()) await expect(menu.nth(index)).toHaveAccessibleName(label)
   await nav.getByRole('link', { name: '운영 홈', exact: true }).click()
-  for (const [label, path] of [
-    ['운영 홈', 'home'], ['감사 이력', 'audit'], ['주간 테마 검수', 'theme-drafts'], ['게시 관리', 'themes'],
-    ['미션 관리', 'missions'], ['미션 초안', 'mission-drafts'], ['꾸미기 아이템', 'looks'],
-    ['작업 재처리', 'jobs'], ['작업 대기열', 'queues'], ['오류 신고', 'errors'], ['문의·공지', 'support'],
-    ['모델·프롬프트', 'models'], ['표현 검토', 'expressions'], ['AI 사용량', 'usage'], ['결제·환불', 'payments'],
+  for (const [label, path, listSelector] of [
+    ['운영 홈', 'home', '.ad-job-matrix table'],
+    ['감사 이력', 'audit', 'table'],
+    ['주간 테마 검수', 'theme-drafts', '.themes-table'],
+    ['게시 관리', 'themes', '.ad-plan-weeks'],
+    ['미션 관리', 'missions', '.ad-resource-list'],
+    ['미션 초안', 'mission-drafts', '[aria-label="초안 목록 표"] table'],
+    ['꾸미기 아이템', 'looks', 'table'],
+    ['작업 재처리', 'jobs', 'table'],
+    ['작업 대기열', 'queues', '.ad-queue-grid'],
+    ['오류 신고', 'errors', '.ws-card'],
+    ['문의·공지', 'support', '.ad-inbox-list'],
+    ['모델·프롬프트', 'models', '[aria-label="등록된 버전"]'],
+    ['표현 검토', 'expressions', '.ops-records'],
+    ['AI 사용량', 'usage', 'table'],
+    ['결제·환불', 'payments', 'table'],
   ]) {
     await navigate(page, label)
-    await expect(page.locator('#admin-main h1')).toBeVisible()
+    const main = page.locator(`#admin-main[data-page="${path}"]`)
+    await expect(main.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.getByText('불러오고 있습니다.', { exact: true })).toHaveCount(0)
+    const list = main.locator(listSelector).first()
+    await expect(list).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), path).toBe(false)
+    if (wideDesktop) {
+      const sidebar = (await page.locator('#admin-navigation').boundingBox())!
+      const workspaceWidth = await page.evaluate(() => document.documentElement.clientWidth) - sidebar.x - sidebar.width
+      expect((await list.boundingBox())!.width, label + ' 목록 너비').toBeGreaterThan(workspaceWidth * 0.9)
+    }
     await page.screenshot({ path: testInfo.outputPath(`${path}.png`), fullPage: true })
   }
   expect(errors).toEqual([])
 })
 
 async function sidebarLook(page: Page) {
+  const collapsible = await page.getByRole('button', { name: '메뉴', exact: true }).isVisible()
   await openMenu(page)
   const sidebar = page.locator('#admin-navigation')
   await expect(sidebar).toBeVisible()
@@ -286,14 +344,16 @@ async function sidebarLook(page: Page) {
     }
   })
   const header = await page.locator('.ad-topbar').boundingBox()
-  return { look, header: { x: header!.x, height: header!.height }, logo: await page.locator('#admin-navigation .ad-brand .app-brand').count() }
+  return { look, collapsible, header: { x: header!.x, height: header!.height }, logo: await page.locator('#admin-navigation .ad-brand .ad-brand-icon').count() }
 }
 
-test('주간 테마 목록과 상세에서 관리자 메뉴 위치를 유지하고 상단 경로로 홈에 돌아간다 @responsive', async ({ page }) => {
+test('주간 테마 목록·상세와 표현 검토는 운영 홈과 같은 사이드바를 쓴다 @responsive', async ({ page }, testInfo) => {
+  if (testInfo.project.name === 'tablet') await page.setViewportSize({ ...page.viewportSize()!, width: 850 })
   await login(page)
   const home = await sidebarLook(page)
+  if (testInfo.project.name === 'tablet') expect(home.collapsible).toBe(true)
   expect(home.logo).toBe(1)
-  expect(home.look.brand).not.toContain('admin')
+  expect(home.look.brand).toBe('사고뭉치생각을 잇는 배움')
   await page.locator('#admin-navigation').getByRole('link', { name: '주간 테마 검수', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/theme-drafts/)
   expect(await sidebarLook(page)).toEqual(home)
@@ -306,5 +366,8 @@ test('주간 테마 목록과 상세에서 관리자 메뉴 위치를 유지하�
   if (await closeMenu.isVisible()) await closeMenu.click()
   await page.getByRole('link', { name: '워크스페이스', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/home$/)
-  await expect(page.getByRole('heading', { name: '운영 요약', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '운영 홈', exact: true })).toBeVisible()
+  await navigate(page, '표현 검토')
+  await expect(page.getByRole('heading', { name: '표현 검토', exact: true })).toBeVisible()
+  expect(await sidebarLook(page)).toEqual(home)
 })

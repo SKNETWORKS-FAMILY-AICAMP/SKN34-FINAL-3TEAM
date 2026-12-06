@@ -2,6 +2,7 @@ import { useCallback, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import type { MutateOptions } from '@tanstack/react-query'
 import { adminApi } from './api.ts'
+import type { AdminMission } from '../../domain/admin/operations.ts'
 export function useAdminQuery<T>(
   key: unknown[],
   fn: (signal: AbortSignal) => Promise<T>,
@@ -51,4 +52,42 @@ export function useStandardsByCodes(codes: string[]) {
 /** scoring Pod 모델 로딩 보고 (#370). 15초마다 다시 조회 */
 export function useModelLoading() {
   return useAdminQuery(['model-loading'], (signal) => adminApi.modelLoading(signal), true, () => 15000)
+}
+
+/** 주간 테마 요일 문제 후보 한 번에 받는 쪽 크기(목록 API 상한)와 최대 쪽 수 */
+export const MISSION_CANDIDATE_PAGE_SIZE = 100
+export const MISSION_CANDIDATE_MAX_PAGES = 20
+export interface MissionCandidates {
+  items: AdminMission[]
+  /** 서버가 센 그 학년 게시 미션 수(마지막으로 받은 쪽 기준) */
+  totalElements: number
+  /** false면 상한(20쪽)에 걸렸거나 중간 쪽이 비어 일부만 받았다. 화면은 이 값으로 "일부만 불러옴"을 안내한다 */
+  complete: boolean
+}
+type MissionPage = { items: AdminMission[]; totalElements: number }
+
+/**
+ * 테마 학년에 맞는 게시 미션을 쪽 단위로 모은다. 게시 검사가 다른 학년(GRADE_MISMATCH)을 막으므로 학년으로 거른다.
+ * 쪽 사이에 게시가 바뀌어 같은 미션이 다시 오면 한 번만 넣는다. 다 받기 전에 멈추면 complete=false로 돌려준다(잘린 목록을 정상처럼 쓰지 않게)
+ */
+export async function publishedMissionCandidates(
+  grade: number,
+  signal: AbortSignal,
+  fetchPage: (filters: Record<string, string>, signal?: AbortSignal) => Promise<MissionPage> = adminApi.missions,
+): Promise<MissionCandidates> {
+  const items: AdminMission[] = []
+  const seen = new Set<string>()
+  let totalElements = 0
+  for (let page = 0; page < MISSION_CANDIDATE_MAX_PAGES; page++) {
+    const res = await fetchPage({ status: 'PUBLISHED', grade: String(grade), page: String(page), size: String(MISSION_CANDIDATE_PAGE_SIZE) }, signal)
+    totalElements = res.totalElements
+    for (const m of res.items) if (!seen.has(m.missionId)) { seen.add(m.missionId); items.push(m) }
+    if (items.length >= totalElements || !res.items.length) break
+  }
+  return { items, totalElements, complete: items.length >= totalElements }
+}
+
+/** 주간 테마 편집의 요일 문제 후보(#1188: 쪽 수집·완전성 검사는 Data 계층에서) */
+export function usePublishedMissionCandidates(grade: number) {
+  return useAdminQuery(['missions', 'theme-picker', grade], (signal) => publishedMissionCandidates(grade, signal))
 }

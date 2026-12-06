@@ -42,7 +42,6 @@
   justify-content: flex-end;
   font-size: var(--st-fs-xs, 14px);
 }
-#class-journal .st-world .sw-ask .sw-report,
 #class-journal .st-world .sw-card .sw-report { justify-content: flex-start; }
 #class-journal .st-world .sw-report a { color: var(--sk-sub); font-weight: var(--st-ui-weight); }
 
@@ -268,7 +267,7 @@
   gap: 8px;
 }
 #class-journal .st-world .sw-panel-head h2 {
-  font-size: clamp(26px, 2.1vw, 32px);
+  font-size: clamp(26px, calc(2.1 * 1vw / var(--st-z, 1)), 32px);
   line-height: 1.15;
 }
 #class-journal .st-world .sw-submit-row {
@@ -281,7 +280,7 @@
   min-width: 0;
   min-height: 60px;
   padding: 0 32px;
-  font-size: clamp(21px, calc(1.6vw + 1px), 25px);
+  font-size: clamp(21px, calc(calc(1.6 * 1vw / var(--st-z, 1)) + 1px), 25px);
 }
 
 /* 입력 틀(시안 InputTypes·Problems): 남청 2px 선 칸, 손글씨 아닌 본문 글꼴 */
@@ -598,7 +597,7 @@
   gap: 8px;
 }
 #class-journal .st-world .sw-feedback-head h2 {
-  font-size: clamp(26px, 2.3vw, 34px);
+  font-size: clamp(26px, calc(2.3 * 1vw / var(--st-z, 1)), 34px);
   line-height: 1.15;
 }
 #class-journal .st-world .sw-feedback .sw-trial {
@@ -645,7 +644,7 @@
 }
 #class-journal .st-world .sw-actions > p { flex-basis: 100%; margin: 0; text-align: right; }
 #class-journal .st-world .sw-actions .mg-read { min-height: 56px; padding: 0 22px; }
-#class-journal .st-world .sw-actions .sw-go { min-height: 56px; padding: 0 28px; font-size: clamp(19px, 1.5vw, 22px); }
+#class-journal .st-world .sw-actions .sw-go { min-height: 56px; padding: 0 28px; font-size: clamp(19px, calc(1.5 * 1vw / var(--st-z, 1)), 22px); }
 /* 피드백 대기 표시(#847): 친구(착용 포함) + 돋보기 + 말풍선. 단계마다 움직임 하나, 막대·퍼센트 없음 */
 /* "찾았다!"(결과 전구)는 피드백 패널 기준으로 자리를 잡는다.
    대기 그림·말풍선 크기는 창 폭이 아니라 패널 폭(container)을 따른다: 창 폭 기준이면 두 칸이 되는 920~960px·좁은 360px에서
@@ -945,7 +944,7 @@
 /* 대기 중에만: 제목은 본문보다 조금 크게·굵게, 상자 아래 빈 공간 줄이기(결과·실패 모양은 그대로) */
 #class-journal .st-world .sw-feedback[data-waiting] { gap: 8px; }
 #class-journal .st-world .sw-feedback[data-waiting] .sw-feedback-head h2 {
-  font-size: clamp(20px, 1.5vw, 22px);
+  font-size: clamp(20px, calc(1.5 * 1vw / var(--st-z, 1)), 22px);
   /* 제목 글꼴이 이미 굵은 제목체라 굵기를 더하면 브라우저가 가짜 굵게로 번지게 그린다. 글꼴 굵기 그대로 */
   font-weight: 400;
   font-synthesis: none;
@@ -1097,7 +1096,7 @@
   border-radius: 24px;
   background: var(--sk-soft);
 }
-#class-journal .st-world .sw-ideas h3 { font-size: clamp(20px, 1.6vw, 22px); }
+#class-journal .st-world .sw-ideas h3 { font-size: clamp(20px, calc(1.6 * 1vw / var(--st-z, 1)), 22px); }
 #class-journal .st-world .sw-ideas p { margin: 0; }
 /* 내 답 | 예시 답(정답) */
 #class-journal .st-world .sw-reveal {
@@ -1189,7 +1188,7 @@
 }
 @keyframes sw-done-pop { from { transform: scale(0.8); opacity: 0; } to { transform: none; opacity: 1; } }
 #class-journal .st-world .sw-done-face { display: flex; justify-content: center; }
-#class-journal .st-world .sw-done-card h2 { margin: 0; font-family: var(--st-display); font-weight: 400; font-size: clamp(36px, 4vw, 44px); line-height: 1.1; }
+#class-journal .st-world .sw-done-card h2 { margin: 0; font-family: var(--st-display); font-weight: 400; font-size: clamp(36px, calc(4 * 1vw / var(--st-z, 1)), 44px); line-height: 1.1; }
 #class-journal .st-world .sw-done-card h2:focus { outline: none; }
 #class-journal .st-world .sw-done-badge {
   transform: none;
@@ -1250,7 +1249,7 @@
 /* ── 마무리 D안(#807, 사용자 결정 2026-11-23): 오늘의 문제 → 내 답 | 예시 답·생각 스티커 → 어땠나요 → '미션 완료하기' ──
  * 배치 세 가지(StudentWorkPage useFitHeight): 아래 줄(한 화면 맞춤 [data-fit]), 세 칸([data-fit][data-wide], 낮고 넓은 화면),
  * 이어 붙임(속성 없음, 휴대폰·아주 낮은 화면 — 칸을 자르지 않음). '더 보기'로 펼친 동안은 [data-fit]만 빠진다 */
-#class-journal .st-world .sw-qline { display: flex; gap: 10px; align-items: baseline; margin: 0; padding: 10px 16px; border: 2px solid var(--sk-line); border-radius: 16px; background: #fff7dc; font-weight: 700; font-size: clamp(16px, 1.3vw, 19px); line-height: 1.45; flex: none; white-space: pre-line; }
+#class-journal .st-world .sw-qline { display: flex; gap: 10px; align-items: baseline; margin: 0; padding: 10px 16px; border: 2px solid var(--sk-line); border-radius: 16px; background: #fff7dc; font-weight: 700; font-size: clamp(16px, calc(1.3 * 1vw / var(--st-z, 1)), 19px); line-height: 1.45; flex: none; white-space: pre-line; }
 #class-journal .st-world .sw-qline b { flex: none; padding: 1px 10px; border: 2px solid var(--sk-line); border-radius: 999px; background: #ffd84d; font-size: 14px; }
 /* 마무리 화면은 제목 줄을 한 줄로(유형·교과 줄 숨김) */
 #class-journal .st-world .sw-work:has(.sw-finish) .sw-title > span { display: none; }
@@ -1627,7 +1626,7 @@
 #class-journal .st-world .sw-done-dim { background: rgba(36, 125, 175, 0.32); }
 #class-journal .st-world .sw-done-card {
   position: relative;
-  width: min(600px, calc(100vw - 32px));
+  width: min(600px, calc(calc(100 * 1vw / var(--st-z, 1)) - 32px));
   max-width: 600px;
   box-sizing: border-box;
   gap: 10px;
@@ -1828,6 +1827,11 @@
 #class-journal .st-world .sw-talk-links button[aria-expanded='true'] { color: var(--st-ink); }
 #class-journal .st-world .sw-talk-links svg { width: 18px; height: 18px; }
 #class-journal .st-world .sw-hint-text { margin: 0; color: var(--st-ink); font-size: 17px; line-height: 1.5; }
+/* #1223 M2 글 정리 안내 한 줄(되묻기 질문 아래). 질문보다 작게, 생각 열기와 같은 노란 칩 */
+#class-journal .st-world .sw-m2-tip { display: flex; gap: 8px; align-items: center; width: fit-content; max-width: 100%; margin: 12px 0 0; padding: 8px 14px; border-radius: 12px; background: #fff4d6; color: #5b4a1f; font-size: 16px; line-height: 1.5; }
+#class-journal .st-world .sw-m2-tip b { flex: none; padding: 2px 9px; border-radius: 999px; background: #ffd66b; color: #4a3a10; font-size: 13px; font-weight: 700; }
+/* #1243 생각 열기를 다 연 뒤 또 누르면 한도 안내 한 줄(질문 아래, 시작 문장 줄과 같은 색) */
+#class-journal .st-world .sw-hint-text .sw-hint-limit { display: block; margin-top: 6px; color: var(--st-sub); font-size: 15px; }
 #class-journal .st-world .sw-talk-starters { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 10px; }
 #class-journal .st-world .sw-talk-line { margin: 0; color: var(--st-sub); font-size: 15px; }
 #class-journal .st-world .sw-talk-starters .sw-starters { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1922,7 +1926,7 @@
 #class-journal .st-world .sw-body-feedback[data-waiting] .sw-mhead-kicker { display: none; }
 #class-journal .st-world .sw-body-feedback[data-waiting] .sw-mhead-q { color: var(--st-sub); font-size: 17px; }
 #class-journal .st-world .sw-body-feedback[data-waiting] .sw-answers {
-  margin-left: clamp(0px, 14vw, 180px);
+  margin-left: clamp(0px, calc(14 * 1vw / var(--st-z, 1)), 180px);
   padding: 18px 24px;
   border: 2px solid var(--st-line-cream);
   border-radius: 28px 28px 8px 28px;
@@ -1978,7 +1982,7 @@
 
 /* ── 피드백 화면도 같은 말풍선(#1110 add2 12'): 내 답 묶음(크림) → 내 말풍선, 뭉치 묶음(하늘) → 뭉치 말풍선. 내용·흐름은 그대로 ── */
 #class-journal .st-world .sw-body-feedback:not([data-waiting]) .sw-answers {
-  margin-left: clamp(0px, 14vw, 180px);
+  margin-left: clamp(0px, calc(14 * 1vw / var(--st-z, 1)), 180px);
   padding: 18px 24px;
   border: 2px solid var(--st-line-cream);
   border-radius: 28px 28px 8px 28px;
@@ -2012,6 +2016,9 @@
 #class-journal .st-world .sw-finish .sw-card .sw-version .cj-quote { font-size: 18px; font-weight: 400; line-height: 1.5; }
 #class-journal .st-world .sw-finish-report { display: flex; justify-content: flex-end; margin-top: -8px; }
 #class-journal .st-world .sw-finish-report .sw-report a { color: var(--st-sub); font-size: 15px; text-decoration: underline; }
+/* 되묻기에 답하는 중 결과 신고(#1256): 말풍선 밖 바로 아래 오른쪽, 칸 사이 틈을 당겨 말풍선에 붙임. 누르는 높이 44px */
+#class-journal .st-world .sw-talk > .sw-report { margin-top: -14px; }
+#class-journal .st-world .sw-talk > .sw-report a { display: inline-flex; align-items: center; min-height: 44px; color: var(--st-sub); font-size: 15px; text-decoration: underline; }
 /* 되묻기 없는 정답(#1110 fix_fbok): 테두리 상자 대신 연하늘 바탕 묶음, 기쁜 뭉치 크게, "정답이야!" 큰 제목 + 칭찬 한 줄 */
 #class-journal .st-world .sw-body-feedback .sw-feedback[data-ok]:not([data-waiting]) {
   grid-template-columns: 150px minmax(0, 1fr);
@@ -2121,7 +2128,7 @@
 #class-journal#class-journal .st-world .sw-flow-top .sw-title h1 {
   font-family: var(--st-display);
   font-weight: 400;
-  font-size: clamp(28px, 2.6vw, 40px);
+  font-size: clamp(28px, calc(2.6 * 1vw / var(--st-z, 1)), 40px);
   line-height: 1.15;
   color: #0f3b36;
   overflow: visible;
@@ -2159,7 +2166,7 @@
 }
 
 /* ── 말판(보드게임 길) ── */
-#class-journal .st-world .sw-board { --sw-board-dot: 58px; --sw-board-gap: clamp(56px, 11vw, 172px); display: flex; align-items: flex-start; justify-content: center; gap: 22px; margin: 18px auto 30px; }
+#class-journal .st-world .sw-board { --sw-board-dot: 58px; --sw-board-gap: clamp(56px, calc(11 * 1vw / var(--st-z, 1)), 172px); display: flex; align-items: flex-start; justify-content: center; gap: 22px; margin: 18px auto 30px; }
 #class-journal .st-world .sw-board-path { display: flex; gap: var(--sw-board-gap); margin: 0; padding: 0; list-style: none; }
 #class-journal .st-world .sw-board-path > li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; width: var(--sw-board-dot); }
 #class-journal .st-world .sw-board-path > li + li::before {
@@ -2356,7 +2363,7 @@
 #class-journal#class-journal .st-world .sw-flow .sw-feedback:not([data-ok]) .sw-feedback-head h2 { margin: 0; color: #0f3b36; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: 18px; }
 #class-journal#class-journal .st-world .sw-flow .sw-feedback .sw-trial { margin-left: auto; color: #4f6b78; font-size: 14px; white-space: nowrap; }
 #class-journal#class-journal .st-world .sw-flow .sw-feedback .sw-ask { margin: 0; padding: 0; border: 0; background: none; }
-#class-journal#class-journal .st-world .sw-flow .sw-feedback .sw-ask-text { margin: 0; color: #0f3b36; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: clamp(22px, 1.9vw, 28px); line-height: 1.5; word-break: keep-all; }
+#class-journal#class-journal .st-world .sw-flow .sw-feedback .sw-ask-text { margin: 0; color: #0f3b36; font-family: var(--st-ui); font-weight: var(--st-ui-weight); font-size: clamp(22px, calc(1.9 * 1vw / var(--st-z, 1)), 28px); line-height: 1.5; word-break: keep-all; }
 /* 결과 전구("?"가 켜짐, 0.5초)는 말풍선 왼쪽 밖 뭉치 머리 위에(말풍선 제목·"AI 채점(시범)"·단추를 가리지 않게) */
 #class-journal#class-journal .st-world .sw-flow .sw-body-feedback .sw-found { top: -8px; bottom: auto; left: 88px; padding: 0; border: 0; background: none; }
 @media (max-width: 900px) {
@@ -2379,7 +2386,7 @@
 /* 단추 줄: "질문에 답하기"(노랑) | "마무리 보기"(흰 보조) 같은 높이 */
 #class-journal#class-journal .st-world .sw-flow .sw-actions { display: flex; flex-direction: column; align-items: stretch; gap: 12px; margin: 0; }
 #class-journal .st-world .sw-fb-buttons { display: flex; gap: 18px; align-items: stretch; margin-left: 142px; }
-#class-journal#class-journal .st-world .sw-flow .sw-fb-buttons > button { min-height: 68px; margin: 0; padding: 0 28px; justify-content: center; font-size: clamp(19px, 1.6vw, 23px); white-space: nowrap; }
+#class-journal#class-journal .st-world .sw-flow .sw-fb-buttons > button { min-height: 68px; margin: 0; padding: 0 28px; justify-content: center; font-size: clamp(19px, calc(1.6 * 1vw / var(--st-z, 1)), 23px); white-space: nowrap; }
 #class-journal#class-journal .st-world .sw-flow .sw-fb-buttons > .sw-answer-go { flex: 1.8 1 0; }
 #class-journal#class-journal .st-world .sw-flow .sw-fb-buttons > .sw-finish-go { flex: 1 1 0; }
 #class-journal#class-journal .st-world .sw-flow .sw-fb-links { display: flex; justify-content: flex-end; margin: 0; }
@@ -2427,7 +2434,7 @@
 #class-journal#class-journal .st-world .sw-flow .sw-reveal .cj-quote { color: #0f3b36; font-size: 20px; line-height: 1.6; }
 #class-journal#class-journal .st-world .sw-flow .sw-howwas { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
 #class-journal#class-journal .st-world .sw-flow .sw-finish-next { justify-content: stretch; }
-#class-journal#class-journal .st-world .sw-flow .sw-finish-next .sw-go { flex: 1; min-height: 72px; justify-content: center; font-size: clamp(21px, 1.8vw, 26px); }
+#class-journal#class-journal .st-world .sw-flow .sw-finish-next .sw-go { flex: 1; min-height: 72px; justify-content: center; font-size: clamp(21px, calc(1.8 * 1vw / var(--st-z, 1)), 26px); }
 
 /* ── 1280 아래: 한 단, 문제 카드는 가로로 눕힘(작은 그림 + 질문) ── */
 @media (max-width: 1279px) {
@@ -2435,7 +2442,7 @@
   #class-journal#class-journal .st-world .sw-flow > .sw-qcard .ux-scene { grid-row: 1 / span 2; }
 }
 @media (max-width: 900px) {
-  #class-journal .st-world .sw-board { --sw-board-dot: 40px; --sw-board-gap: clamp(28px, 8vw, 110px); gap: 12px; margin: 10px auto 18px; }
+  #class-journal .st-world .sw-board { --sw-board-dot: 40px; --sw-board-gap: clamp(28px, calc(8 * 1vw / var(--st-z, 1)), 110px); gap: 12px; margin: 10px auto 18px; }
   #class-journal .st-world .sw-board-path > li:not([data-state="now"]) .sw-board-name { display: none; }
   #class-journal .st-world .sw-board-dot { font-size: 17px; }
   #class-journal .st-world .sw-board-dot .st-companion { width: 32px; }
@@ -2524,7 +2531,7 @@
 }
 /* 1280보다 좁으면 문제 카드가 위에 가로로 놓여 옆 쪽지가 카드를 가리므로, 같은 쪽지를 아래에서 올라오는 판으로(가로 꽉, 높이 70%) */
 @media (max-width: 1279px) {
-  #class-journal#class-journal .st-world .sw-sheet { position: fixed; left: 0; right: 0; bottom: 0; height: 70vh; height: 70dvh; z-index: 60; animation: sw-sheet-up 200ms ease-out; }
+  #class-journal#class-journal .st-world .sw-sheet { position: fixed; left: 0; right: 0; bottom: 0; height: calc(70 * 1vh / var(--st-z, 1)); height: calc(70 * 1dvh / var(--st-z, 1)); z-index: 60; animation: sw-sheet-up 200ms ease-out; }
   #class-journal#class-journal .st-world .sw-sheet > section { border-radius: 26px 26px 0 0; }
 }
 @keyframes sw-sheet-in { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }

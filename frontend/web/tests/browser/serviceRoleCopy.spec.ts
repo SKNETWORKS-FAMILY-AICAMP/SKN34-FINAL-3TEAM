@@ -48,3 +48,24 @@ for (const role of ['parent', 'student'] as const) {
     await support.screenshot({ path: info.outputPath(`1094-${role}-support.png`) })
   })
 }
+
+// #1243: 학부모 화면에서 technical을 따로 넘기지 않은 오류 칸도 영어 코드·확인 번호를 펼쳐 보이지 않고, 한글 설명이 없으면 쉬운 안내 한 줄
+test('학부모 처리 결과 조회 오류는 코드 없이 쉬운 안내로 보인다 @responsive', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = window.fetch.bind(window)
+    window.fetch = (input, init) => {
+      const path = new URL(input instanceof Request ? input.url : String(input), location.href).pathname
+      const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
+      if (path === '/api/v1/error-reports' && method === 'GET')
+        return Promise.resolve(Response.json({ status: 503, title: 'Service Unavailable', code: 'SYNTHETIC_REPORTS_DOWN', traceId: 'synthetic-1243-trace' }, { status: 503, headers: { 'Content-Type': 'application/problem+json' } }))
+      return original(input, init)
+    }
+  })
+  await page.goto('/login')
+  await page.getByRole('button', { name: '시연 계정으로 로그인', exact: true }).click()
+  await expect(page.getByRole('combobox', { name: '현재 자녀 선택' })).toBeVisible()
+  await navigate(page, '/parent/support/results')
+  const alert = page.getByRole('alert').first()
+  await expect(alert).toContainText('서버에 잠깐 문제가 생겼어요. 잠시 뒤 다시 해 주세요.')
+  await expect(alert).not.toContainText(/SYNTHETIC_REPORTS_DOWN|synthetic-1243-trace|확인 번호|문제 자세히 보기/)
+})

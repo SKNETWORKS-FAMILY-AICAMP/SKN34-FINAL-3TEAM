@@ -58,7 +58,7 @@
 #class-journal .st-world .mg-art-img {
   display: block;
   width: 100%;
-  max-height: calc(100dvh - 330px);
+  max-height: calc(calc(100 * 1dvh / var(--st-z, 1)) - 330px);
   aspect-ratio: 448 / 330;
   object-fit: cover;
   border-radius: 20px;
@@ -173,7 +173,7 @@
    실제 그림(img)은 5:4를 지키고, 높이 상한에 맞춰 폭을 줄여 가운데에(기본 장면 아틀라스·그림은 그대로) */
 #class-journal .st-world img.mg-art-img {
   aspect-ratio: 5 / 4;
-  width: min(100%, calc((100dvh - 330px) * 1.25));
+  width: min(100%, calc((calc(100 * 1dvh / var(--st-z, 1)) - 330px) * 1.25));
   max-height: none;
   margin-inline: auto;
 }

@@ -13,14 +13,14 @@ export function EmptyParentReport({ today }: { today: string }) {
   return <div className="report-explorer parent-report-inline" aria-label="리포트 내용" role="region">
     <section className="ws-card report-detail report-empty" data-period-type={kind}>
       <header className="report-toolbar">
-        <div className="report-period-heading">
+        <div className="report-period-heading" data-parent-tour="reports-period">
           <h2>{daily ? '일일 리포트' : '주간 리포트'}</h2>
           <p>{daily ? today : `${week.from} ~ ${week.to}`}</p>
           <div className="report-period-types" role="group" aria-label="리포트 종류">
             {(['WEEKLY', 'DAILY'] as const).map(type => <button key={type} type="button" aria-pressed={kind === type} onClick={() => setKind(type)}>{type === 'WEEKLY' ? '주간' : '일일'}</button>)}
           </div>
         </div>
-        <div className="report-toolbar-actions" aria-describedby={noticeId}>
+        <div className="report-toolbar-actions" data-parent-tour="reports-actions" aria-describedby={noticeId}>
           <button className="cj-secondary" disabled>리포트 전체 보기</button>
           <button className="cj-secondary" disabled>이 리포트로 질문하기</button>
           <div className="report-download-controls">

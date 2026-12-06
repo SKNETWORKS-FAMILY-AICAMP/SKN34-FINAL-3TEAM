@@ -7,8 +7,9 @@ import { useAdminMutation, useAdminQuery } from '../../data/admin/queries.ts'
 import { ApiError } from '../../data/apiClient.ts'
 import { thinkingLabels, inputLabels } from '../../domain/classroom.ts'
 import { THEME_GRADE_LABELS } from '../../domain/admin/retention.ts'
-import { THEME_SCENES, failureStageLabels, regenButtonLabels, regenConfirmText, regenKindsOf, regenTargetLabel,
+import { THEME_SCENES, draftDisplayTitle, failureStageLabels, regenButtonLabels, regenConfirmText, regenKindsOf, regenTargetLabel,
   sceneLabels, themeDraftActions, themeDraftLabels } from '../../domain/admin/themeDrafts.ts'
+import { draftReviewStage, reviewStageLabels } from '../../domain/admin/themeDraftReviews.ts'
 import type { RegenKind, RegenTarget, ThemeDraft, ThemeSceneName } from '../../domain/admin/themeDrafts.ts'
 import { versionName } from '../../domain/admin/sceneVersions.ts'
 import { QueryFeedback } from '../common/Workspace.tsx'
@@ -20,6 +21,7 @@ import { ThemeDraftList } from './ThemeDraftList.tsx'
 import { ThemeSceneReview } from './ThemeSceneReview.tsx'
 import { useAdoptedTheme, useStoryboardScenes } from '../../data/admin/themeReviewQueries.ts'
 import { ThemeStoryboard } from './ThemeStoryboard.tsx'
+import { ThemeReviewNotes } from './ThemeReviewNotes.tsx'
 import { ThemeWeekMissions, ThemeAdoptedFooter } from './ThemeWeekMissions.tsx'
 import { ThemeWeekPlayback } from './ThemeWeekPlayback.tsx'
 import type { ScenePairs, SceneSettings, SceneView } from './ThemeSceneReview.tsx'
@@ -166,9 +168,9 @@ function ThemeDraftDetail({ draftId, params, change, leave, choose, requestedNot
   const missionTab = view === 'missions' || view === 'mission'
   const adoptedStatus = !adopted.error && adopted.data?.theme.status
   const weeks = reviewWeeks(d.weekStart, d.plannedWeek, d.status === 'ADOPTED' ? adopted.data?.theme.weekStart ?? d.plannedWeek ?? d.weekStart : null)
-  const statusLabel = d.status === 'DISCARDED' ? '버림' : adoptedStatus === 'PUBLISHED' ? '게시 완료'
-    : d.weekLocked ? '주차 확정 · 읽기 전용' : adoptedStatus === 'REVIEW_REQUIRED' ? '테마 검토 요청'
-    : d.status === 'ADOPTED' ? '초안 채택 완료' : d.status === 'READY' ? '검수 대기' : themeDraftLabels[d.status]
+  // 검수 목록과 같은 단계 이름(#1199 A9)
+  const stage = draftReviewStage(d, adoptedStatus || null, pendingComparisons.length > 0)
+  const draftTitle = draftDisplayTitle(theme?.title, d.input.topic)
   const showRegen = d.status !== 'GENERATING'
   const regenReason = d.weekLocked ? '게시가 확정된 주차에서는 장면을 다시 생성할 수 없습니다.'
     : d.status === 'ADOPTED' ? '채택한 초안의 장면은 다시 생성할 수 없습니다.'
@@ -189,14 +191,14 @@ function ThemeDraftDetail({ draftId, params, change, leave, choose, requestedNot
     <div className="rv-crumb"><button type="button" onClick={()=>d.weekLocked && adopted.data ? navigate('/admin/themes?' + new URLSearchParams({ grade: adopted.data.theme.grade, weekStart: adopted.data.theme.weekStart })) : leave(d.status === 'DISCARDED')}>{d.status === 'DISCARDED' ? '버림 이력' : d.weekLocked && adopted.data ? '주차별 편성·게시' : '검수함'}</button><span>/</span><span>{d.weekLocked ? '내용 보기' : '초안 검수'}</span></div>
     {notice && <p role="status">{notice}</p>}
     <header className="rv-page-head">
-      <div className="rv-title-line"><h1>{theme?.title || d.input.topic || '초안 상세'}</h1>
-        <span className="rv-status" data-status={d.status}>{statusLabel}</span>
+      <div className="rv-title-line"><h1>{draftTitle}</h1>
+        <span className="rv-status" data-status={d.status} data-stage={stage}>{reviewStageLabels[stage]}</span>
         {allowed.regenerate && !d.weekLocked && view!=='week' &&
           <button type="button" className="rv-primary rv-regenerate-draft" {...busyProps(act.isPending, !!confirm || pendingChild)}
             onClick={()=>setConfirm({action:'regenerate'})}><RotateCw size={15} aria-hidden="true" />
             {d.status==='DISCARDED'?'이 초안으로 새 초안 생성':'초안 전체 다시 생성'}</button>}
       </div>
-      <div className="rv-meta">{d.grade && <span>{d.grade.slice(1)}학년</span>}
+      <div className="rv-meta">{d.grade && <span>{THEME_GRADE_LABELS[d.grade]}</span>}
         <span className="rv-week-group"><CalendarDays size={15} aria-hidden="true" />{weeks.length ? weeks.map(w=><span key={w.label}>{w.label} <time dateTime={w.date}>{w.range}</time></span>) : '생성 기준 주 미확인'}</span>
         <span>{d.source === 'ADMIN' ? '직접 요청' : d.source === 'AUTO' ? '자동 생성' : '출처 미확인'}</span>
       </div>
@@ -205,7 +207,7 @@ function ThemeDraftDetail({ draftId, params, change, leave, choose, requestedNot
       {d.status==='DISCARDED' && <p>버린 초안입니다. 보존된 장면과 요일 미션을 열어볼 수 있습니다.</p>}
       {d.input.regenerate && <p>{d.input.regenerate.targets.map(regenTargetLabel).join(', ')}만 다시 만듦 · <button className="ad-link-button" onClick={()=>choose(d.input.regenerate!.baseDraftId)}>원래 초안 열기</button></p>}
       {d.checkResults.some(v=>v.failures.length>0) && <div className="ad-note"><h3>검사 실패</h3>{d.checkResults.flatMap(r=>r.failures.map((f,i)=><p key={r.attempt+'-'+i}>{r.attempt}회차 · {failureStageLabels[f.stage]??f.stage}: {f.reasons.join(' / ')}</p>))}</div>}
-      {d.draft?.warnings.map((w,i)=><p key={i} className="ad-note">{failureStageLabels[w.stage]??w.stage} · {w.reason}</p>)}
+      {d.draft && <ThemeReviewNotes warnings={d.draft.warnings} onOpenScene={(s,g)=>g==='STORY'&&s!=='INTRO'&&s!=='OUTRO'?open(s,'mission'):route(s,sceneView(s))} />}
     {generationId && <div className="ad-note" aria-live="polite"><QueryFeedback query={work}/>
       {work.data && <span>부분 생성 · {themeDraftLabels[work.data.status]}{work.data.failureCode?' · '+work.data.failureCode:''}</span>}
       <button className="ad-link-button" onClick={()=>choose(generationId)}>요청한 초안 열기</button></div>}
@@ -255,7 +257,7 @@ function ThemeDraftDetail({ draftId, params, change, leave, choose, requestedNot
       </details>
     </details>
     {confirm && <Modal title={actionText+' 확인'} onClose={()=>{if(!act.isPending)setConfirm(null)}}>
-      <p><strong>{theme?.title || d.input.topic || '주간 테마 초안'}</strong> · {confirm.action==='adopt'
+      <p><strong>{draftTitle}</strong> · {confirm.action==='adopt'
         ? [d.grade && THEME_GRADE_LABELS[d.grade], '적용 주 '+(confirm.plannedWeek ?? d.weekStart ?? '미확인')].filter(Boolean).join(' · ')
         : context}</p>
       <p>{confirm.target?regenConfirmText(confirm.target):confirm.action==='adopt'?'채택하면 이 학년과 적용 주가 고정됩니다. 선택한 장면과 미션 5개로 테마를 만들고, 학생 공개는 게시 관리에서 확정합니다.':

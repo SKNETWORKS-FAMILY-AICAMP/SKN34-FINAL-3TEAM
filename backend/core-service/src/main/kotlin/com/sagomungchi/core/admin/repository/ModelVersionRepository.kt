@@ -13,6 +13,8 @@ class ModelVersionRepository(private val mapper: ModelVersionMapper, private val
     fun find(id: UUID) = mapper.find(id)?.let(::model)
     fun list(kind: ModelKind?, page: Int, size: Int) = mapper.list(kind?.name, page.toLong() * size, size).map(::model)
     fun count(kind: ModelKind?) = mapper.count(kind?.name)
+    fun adminNames(ids: Collection<UUID>): Map<UUID, String> =
+        if (ids.isEmpty()) emptyMap() else mapper.adminNames(ids.distinct()).associate { it.id to it.name }
     fun active() = mapper.active().map(::model)
     fun current(kind: ModelKind, name: String) = mapper.current(kind.name, name)?.let(::model)
     fun lockGroup(kind: ModelKind, name: String) { mapper.lockGroup(kind.name, name) }

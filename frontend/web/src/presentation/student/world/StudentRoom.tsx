@@ -5,6 +5,7 @@ import { useSaveLook, useStudentLook } from '../../../data/studentLook/queries.t
 import { useAlbum, useDecorSpots, useFrameSlots, useLookItems, useMarkFramesSeen, useSaveDecorSpots, useSaveFrameSlots, useWeeklyTheme } from '../../../data/retention/queries.ts'
 import { blockedByDecor, cellPlane, cellsOf, cellSpan, decorCenter, decorFaces, decorFloorBlocks, drawableDecor, firstPlace, placeableCells, placeProblem, stepCell } from './decorArt.ts'
 import { RoomPanArrows } from './RoomPanArrows.tsx'
+import { studentZoom } from './bigScreen.ts'
 import { ApiError } from '../../../data/apiClient.ts'
 import type { Child } from '../../../domain/classroom.ts'
 import { DECOR_MAX_OWNED, DECOR_SPOT_LIMIT, episodeKey, FRAME_SLOT_COUNT, FURNITURE_SLOTS, NO_EQUIPPED, SLOT_LABELS, weekLabel } from '../../../domain/retention.ts'
@@ -289,14 +290,15 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
     const perUnit = (toHolder(x, y + 10, z).y - toHolder(x, y - 10, z).y) / 20
     return `${(16 / Math.max(perUnit, 0.1)).toFixed(2)}px`
   }
-  // 걷기 안내(오른쪽 위, 꾸밈 글 aria-hidden)가 가구 팻말과 겹치면 안내를 숨긴다(누르는 팻말이 먼저, #1093: 1280×800에서 옷장 팻말이 가려졌다.
-  // 아래로 내리면 문 팻말을 덮었다). 그린 뒤 화면 위치를 재서 안내 요소의 visibility만 바꾼다(상태 없음 → 다시 그리기 없음, 숨겨도 자리는 남아 다시 잴 수 있음)
+  // 걷기 안내(오른쪽 아래, 꾸밈 글 aria-hidden)가 가구 팻말이나 뭉치와 겹치면 안내를 숨긴다(누르는 팻말이 먼저, #1093: 1280×800에서 옷장 팻말이 가려졌다.
+  // 아래로 내리면 문 팻말을 덮었다). 안내는 걷기를 막지 않는다(data-room-ui 아님): 막으면 낮은 창(1280×720 등)에서 문 앞 바닥이 안내에 가려
+  // 뭉치가 문까지 못 갔다(#1195, 사용자 의견 2026-12-03). 그린 뒤 화면 위치를 재서 안내 요소의 visibility만 바꾼다(상태 없음 → 다시 그리기 없음, 숨겨도 자리는 남아 다시 잴 수 있음)
   const hintRef = useRef<HTMLParagraphElement>(null)
   useLayoutEffect(() => {
     const hint = hintRef.current, holder = holderRef.current
     if (!hint || !holder) return
     const r = hint.getBoundingClientRect()
-    const hit = [...holder.querySelectorAll<HTMLElement>('.st-room-sign')].some((t) => {
+    const hit = [...holder.querySelectorAll<HTMLElement>('.st-room-sign, .st-room-char')].some((t) => {
       const q = t.getBoundingClientRect()
       return q.width > 0 && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top
     })
@@ -311,7 +313,7 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
     if (!holder) return
     const next: Partial<Record<MatId, number>> = {}
     for (const t of holder.querySelectorAll<HTMLElement>('.st-room-tag[data-sign]')) {
-      const w = t.querySelector('.st-room-sign')?.getBoundingClientRect().width ?? 0
+      const w = (t.querySelector('.st-room-sign')?.getBoundingClientRect().width ?? 0) / studentZoom()
       if (w > 0) next[t.dataset.sign as MatId] = Math.round(w)
     }
     const changed = (Object.keys(next) as MatId[]).some((k) => Math.abs((signW[k] ?? 0) - (next[k] ?? 0)) > 2)
@@ -359,10 +361,11 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
       setBubbleSize(before => before.w === w && before.h === ht ? before : { w, h: ht })
       // 기본 자리: CSS translate(-50%, -100% - 22px)
       const box = { left: bubbleLeft - w / 2, right: bubbleLeft + w / 2, top: bubbleTop - 22 - ht, bottom: bubbleTop - 22 }
+      const z = studentZoom() // 화면 좌표 → 방 칸 길이(#1195 큰 화면 배율)
       hit = [...holder.querySelectorAll<HTMLElement>('.st-room-sign')].some((t) => {
         const q = t.getBoundingClientRect()
-        const left = q.left - h.left - holder.clientLeft, top = q.top - h.top - holder.clientTop
-        return q.width > 0 && left < box.right && left + q.width > box.left && top < box.bottom && top + q.height > box.top
+        const left = (q.left - h.left) / z - holder.clientLeft, top = (q.top - h.top) / z - holder.clientTop
+        return q.width > 0 && left < box.right && left + q.width / z > box.left && top < box.bottom && top + q.height / z > box.top
       })
     }
     // 그린 뒤 재야 아는 값이라 측정 → 상태(그리기 전 layout effect라 깜빡임 없음, 값이 같으면 React가 다시 그리지 않음)
@@ -613,7 +616,7 @@ export function StudentRoom({ child, onTheme, onAlbum, onCustomize, onFriends, o
             추억 앨범 열기
           </button>}
           {!editing && <RoomPanArrows points={shownDecor.map(decorCenter)} toHolder={toHolder} width={fit.w} limX={limX} panX={pan.x} panTo={panTo} />}
-          {CAN_WALK && !editing && <p ref={hintRef} className="st-room-hint" data-room-ui aria-hidden="true">바닥을 누르면 걸어가요 · 방향키로 움직여요</p>}
+          {CAN_WALK && !editing && <p ref={hintRef} className="st-room-hint" aria-hidden="true">바닥을 누르면 걸어가요 · 방향키로 움직여요</p>}
           {CAN_ROTATE && (
             <div className="st-room-controls" data-room-ui>
               <span>끌어서 돌려 보기</span>

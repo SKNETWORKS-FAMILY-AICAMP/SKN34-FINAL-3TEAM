@@ -16,7 +16,9 @@
         FROM theme_draft d LEFT JOIN weekly_theme t ON t.id=d.theme_id WHERE d.id=#{id}
     </select>
     <select id="candidates" resultType="com.sagomungchi.learning.theme.repository.PlannerDraft">
-        SELECT id AS draft_id, COALESCE(NULLIF(output -> 'theme' ->> 'title',''),input ->> 'topic','테마 초안') AS title,
+        SELECT id AS draft_id, COALESCE(NULLIF(output -> 'theme' ->> 'title',''),
+                   CASE WHEN input ->> 'topic' LIKE '줄거리: %' THEN '제목 없는 초안 · ' || split_part(substr(input ->> 'topic', 6), ' / ', 1)
+                       ELSE '제목 없는 초안' END) AS title,
                week_start AS generation_week, planned_week
         FROM theme_draft d WHERE grade=#{grade} AND status='READY' AND input -> 'regenerate' ->> 'baseDraftId' IS NULL
         AND NOT EXISTS (SELECT 1 FROM theme_draft child WHERE child.family_root_id=d.id AND child.status='ADOPTED')

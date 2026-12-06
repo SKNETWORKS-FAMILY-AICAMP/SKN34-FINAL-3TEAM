@@ -123,6 +123,20 @@ class ThemeDraftMediaServiceTest : PostgresRepositoryTest() {
     }
 
     @Test
+    fun `untitled drafts show only the story type, never the raw generation topic`() {
+        val seeded = ThemeDraft.requested(UUID.randomUUID(),ThemeGrade.G5,week,ThemeDraftSource.ADMIN,admin,
+            ThemeDraftFixtures.input(topic = "줄거리: 소리 탐정 / 뭉치 역할: 소리 수집가(헤드폰) / 장소: 할머니 댁 / 밝힐 것: 밤에 들린 소리"),Instant.now())
+        drafts.insert(seeded)
+        finish(seeded,ThemeDraftAttempt.AiFailed("AI_UNAVAILABLE"))
+        val free = ThemeDraft.requested(UUID.randomUUID(),ThemeGrade.G5,week,ThemeDraftSource.ADMIN,admin,input,Instant.now())
+        drafts.insert(free)
+        val filter = ThemeDraftReviewFilter(ThemeGrade.G5,null,null,null,null,week,false,true)
+        val titles = service.reviewPage(filter,0,20).items.associate { it.draftId to it.title }
+        assertEquals("제목 없는 초안 · 소리 탐정",titles[seeded.id])
+        assertEquals("제목 없는 초안",titles[free.id])
+    }
+
+    @Test
     fun `a ready partial recovery of a failed original remains available for adoption`() {
         val original = ThemeDraft.requested(UUID.randomUUID(),ThemeGrade.G5,week,ThemeDraftSource.ADMIN,admin,input,Instant.now())
         drafts.insert(original)

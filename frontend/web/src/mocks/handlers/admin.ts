@@ -612,7 +612,10 @@ export const adminHandlers = [
       const q = new URL(request.url).searchParams, kind = q.get('kind')
       const rows = modelVersions.filter(v => !kind || v.kind === kind)
       const index = Number(q.get('page') ?? 0), size = Number(q.get('size') ?? 20)
-      return { items: rows.slice(index * size, (index + 1) * size), page: index, size, totalElements: rows.length }
+      const items = rows.slice(index * size, (index + 1) * size)
+      const names: Record<string, string> = { 'mock-reviewer': '시연 검토자', 'mock-service-ops': '시연 관리자' }
+      const approverNames = Object.fromEntries(items.flatMap(v => v.approvedBy && names[v.approvedBy] ? [[v.approvedBy, names[v.approvedBy]]] : []))
+      return { items, page: index, size, totalElements: rows.length, approverNames }
     }),
   ),
   http.post('/api/v1/admin/model-versions', ({ request }) =>

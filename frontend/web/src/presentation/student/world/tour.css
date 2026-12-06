@@ -21,7 +21,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  --st-tour-inner: min(1100px, calc(100vw - 32px));
+  --st-tour-inner: min(1100px, calc(calc(100 * 1vw / var(--st-z, 1)) - 32px));
 }
 /* 강조할 곳이 화면 아래에 있으면 대화창을 위로(모서리·얼굴·그만 볼래 위치를 뒤집음) */
 #class-journal .st-tour-dock.st-tour-dock-top { top: 0; bottom: auto; }
@@ -34,7 +34,7 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   column-gap: 30px;
-  padding: 18px max(16px, calc((100vw - var(--st-tour-inner)) / 2)) max(20px, env(safe-area-inset-bottom));
+  padding: 18px max(16px, calc((calc(100 * 1vw / var(--st-z, 1)) - var(--st-tour-inner)) / 2)) max(20px, env(safe-area-inset-bottom));
   border: 3px solid var(--sk-line);
   border-bottom: 0;
   border-radius: 30px 30px 0 0;
@@ -119,7 +119,7 @@
 /* 그만 볼래: 학생 버튼(내 방 버튼과 같은 알약) */
 #class-journal .st-tour .st-tour-skip {
   position: absolute;
-  right: max(16px, calc((100vw - var(--st-tour-inner)) / 2));
+  right: max(16px, calc((calc(100 * 1vw / var(--st-z, 1)) - var(--st-tour-inner)) / 2));
   top: -26px;
   display: inline-flex;
   align-items: center;
