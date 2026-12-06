@@ -722,6 +722,49 @@ LLM: 판정 87·되묻기 93·분석 4건은 모두 대역(토큰 1). 실제 호
 - kind에 남김: develop `9311b3ce` 이미지(이전 이미지는 `:pre-808` 태그), 시험 시계 이미지 `sagomungchi/{core,learning}-service:demo-clock808`, dm854p01~06 가족·시연 학부모·리허설 관리자, 시험 구독 4건, 11/9~12/6 미래 날짜 기록·리포트·공지 3건·문의·정정 요청
 - kind는 learning 주간 초안 자동 생성(수 03:00)이 기본으로 켜져 있고 11/30 주 G4·G6 테마가 없어, 실제 11/25(수) 03:00에 실제 OpenAI로 초안이 만들어질 수 있었다. 리허설 뒤 kind learning에 `APP_THEMEDRAFT_ENABLED=false`를 직접 넣어 껐다(2026-11-23). helm upgrade를 하면 다시 켜진다
 
+### 9.7.7 B 12/7 00:00 뒤 확인 (#1231, 2026-12-07 01:32~01:40 KST, 수행 구분: B 실서버)
+
+12/7 00:00 주간 리포트 생성(00:00:52~00:33:01) 뒤 B에서 확인했다. DB는 일회성 Pod의 psql로 `BEGIN READ ONLY; … ROLLBACK;` 안에서 조회했다. 운영 데이터를 바꾼 것은 담당자 승인 뒤 실행한 `decorate`(시연 학생 2명)뿐이고 설정은 바꾸지 않았다.
+
+시연 가족(학부모 1명)의 자녀는 마루(초5, 프리미엄 구독 ACTIVE)와 하늘이(초6, 무료) 2명이다.
+
+#### #624 시연 데이터 마무리
+
+| 항목 | 결과 | 근거 |
+|---|---|---|
+| 세 DB `audit-demo-data.sql` | 세 DB 모두 오류 없이 끝남. 기준 월요일 12/7(실제 날짜라 복사본 날짜 수정 없음). 파일 끝 `COMMIT`만 `ROLLBACK`으로 바꾼 사본으로 실행 | core: 지난 주(11/30) 주간 리포트 COMPLETED 학생 G5 80/80·G6 16/17. learning: 검색 문서 READY 313건(학생 44명), 지난 주 M2 점수 답변 83건(27명), 최근 3주 보류 `MODEL_DISAGREEMENT` 0건(`INSUFFICIENT_EVIDENCE` 29·`TOO_SHORT` 22), M2 입력 공개 기준표 서술 G5 3·G6 3, 논술 G5 1·G6 1. report: 11/30 주 주간 102건 COMPLETED(설명 카드 있는 리포트 21건), 최근 일일 571건 COMPLETED |
+| 시연 학생 회차·액자 | 두 학생 모두 11/16·11/23·11/30 주 테마 5문제 완료, 액자 3개 | learning `attempt`·`theme_frame` |
+| 앨범 "새 액자" | 마루: 11/16·11/23 확인함(12/2 18:56), 11/30 미확인 → "새 액자" 표시. 하늘이: 액자 3개 모두 미확인 | `theme_frame.seen_at` |
+| 추억의 벽 | 두 학생 모두 슬롯 2개(1: 11/23, 2: 11/16). 11/30 액자는 벽에 없음 | core `room_frame_slot` |
+| 가구 | 두 학생 모두 책상 `DESK_MINT` 해금·착용, 벽지(WALL)·옷장 없음. 포인트 마루 190·하늘이 185 | core `student_look_unlock`·`student_look_equipment`·`reward_point_balance` |
+| 추억 검색 문서 | 두 학생 모두 READY 15건(3회차) | learning `memory_search_doc` |
+| 리포트 | 두 학생 모두 11/30 주간 `OK`(00:13 생성), 12/5·12/6 일일 COMPLETED | core `report_job`, report `weekly_report` |
+| `verify` | **실행하지 않음** | 시연 학부모 비밀번호(`DEMO_PARENT_*`)가 비밀 파일에만 있어 이 확인에서 열지 않았다. `verify`는 학부모 로그인·학생 세션을 만들고 추억 검색 하루 한도 1회를 써서 완전한 읽기도 아니다. 위 DB 조회(앨범·벽·가구·검색 문서·리포트)로 갈음했다 |
+| `decorate` | 담당자 승인 뒤 01:40:02~01:40:06 두 학생에게 실행, 둘 다 성공 | 아래 |
+
+`decorate`(담당자 승인 2026-12-07): `demo_account_data.py`의 `decorate --min-frames 3 --keep-newest-unseen --furniture DESK_MINT,WALL_WOOD`와 같은 함수를 두 학생에게 실행했다. 시연 가족 로그인은 `DEMO_PARENT_*` 대신 #808 시연 가족 비밀 파일(저장소 밖)에서 읽었고 값은 출력하지 않았다. 실행 뒤 DB 읽기 전용 조회 결과:
+
+| 학생 | 앨범 확인 | 추억의 벽 | 가구·포인트 |
+|---|---|---|---|
+| 마루 | 바뀜 없음(11/16·11/23은 12/2에 확인), 11/30은 "새 액자"로 남음 | 2칸 → 3칸: 1 11/30·2 11/23·3 11/16 | `DESK_MINT`(이미 해금, 차감 없음)·`WALL_WOOD`(새로 해금 60점) 착용, 190 → 130 |
+| 하늘이 | 11/16·11/23 확인 처리(01:40:05), 11/30은 "새 액자"로 남음 | 마루와 같음 | 마루와 같음, 185 → 125 |
+
+- 벽지는 README 예시(`<DESK 코드>,<WALL 코드>`)에 맞춰 가장 싼 `WALL_WOOD`를 골랐다
+- 해금마다 `Idempotency-Key` 기록과 학부모·학생 로그인 세션이 함께 생겼다
+
+#### #668 초5 주간 리포트 설명 카드
+
+| 항목 | 결과 | 근거 |
+|---|---|---|
+| 마루 11/30 주간 | `COMPLETED`·`OK`, 12/7 00:13:38 생성. 설명 카드(`EXPLANATION`) **3개 모두 OK·검사 통과**, 생각 유형 REFLECT·CREATE·EVALUATE, 카드마다 근거 답변 1개. 그 밖에 지표 25(OK 4·표본 부족 21)·인용 5·성찰 5·사고 유형 5 | report `report_item`·`report_item_evidence` |
+| 서술 | `narrative.source` = LLM, 모델 `gemma-4-26b-a4b-it-qat-awq-int4`, 프롬프트 `report@3` | report `weekly_report.narrative`·`versions` |
+| `narrative.modelExplanation` | null | 생성기가 항상 null로 두는 칸이다(`narrative_generator.py`). 설명 카드는 `report_item`의 `EXPLANATION` 행에 저장되므로 이 칸으로는 판정하지 않았다 |
+| 마루 11/30 주 판정 | 5건 모두 CORRECT, 그중 4건 M2 점수 있음 | learning `judgment.model_scores` |
+| 하늘이(초6 무료) | `OK`, 설명 카드 없음 | 설명 카드는 프리미엄 대상이라 정상 |
+| 11/30 주 전체 | 102건: OK 61·표본 부족 26·기록 없음 15, 설명 카드 있는 리포트 21건(카드 3개 14·2개 4·1개 3) | report `weekly_report` 집계 |
+
+판정: 시연 초5 학생(마루) 주간 리포트에 설명 카드 3개가 들어갔다. 12/6 시계 작업 세션 보고(해설 3·지표 25·인용 5·성찰 5·사고 유형 5)와 DB 값이 같다.
+
 ## 9.8 prod 테마 자산 버킷과 네임스페이스 기본 거부 준비 (#652·#657, 2026-11-16)
 
 AWS가 내려가 있어(EKS 삭제, RDS 정지) 저장소 값과 문서만 고쳤다. AWS 호출은 읽기도 하지 않았고, 적용·확인은 A 계정 재가동(#601) 때 한다. 2026-11-17 재가동 때 실제로 적용·확인한 결과는 9.8.3에 있다.
@@ -1853,6 +1896,18 @@ Pod 로그는 클러스터 밖으로 모으지 않는다(Loki·Fluent Bit·Cloud
 - 11/25 A 확인 순서: cd-release 실행 → 실행 요약 링크로 PR 열기(제목·본문 채워짐) → `pull_request` ci-gitops → 다른 code owner 승인·병합 → Argo CD Synced/Healthy → `verify_cd_deployment.py` 결과 PR 댓글 → revert 병합으로 이전 버전 복구 → 최신으로 다시 배포([CD README](../../infrastructure/cd/README.md#1125-a-계정-확인-절차-858)). 결과는 이 절에 덧붙인다.
 - 확인(2026-11-20, GitHub·AWS 실행 없음): `scripts/tests` 시험(images 파일 계약 fixture), digest-pr job 셸 단계 모의 실행(임시 저장소·로컬 bare 원격·가짜 `gh`): 파일 6개만 바뀐 커밋, `cd/prod-images-main-<SHA 12자리>-<run id>` 브랜치 push까지. 11/24 변경 뒤에는 `test_cd_deployment.py`가 권한(`contents: write`만), `gh pr create`·`gh workflow run` 없음, `-F` 커밋, compare 링크를 검사한다.
 - 한계: PR 작성자는 링크로 연 사람이라 본인 승인이 세지 않는다. 다른 code owner(동섭 ↔ 태윤)가 없으면 병합할 수 없다(막히면 비상용 Helm 경로). PR 열기가 사람 손이라 링크를 열지 않으면 브랜치만 남고 배포되지 않으며, 오래된 digest 브랜치·PR은 사람이 닫고 지운다. 11/20 안의 한계였던 "봇 작성자라 실행한 사람도 승인 가능"과 "`GITHUB_TOKEN` PR에는 ci-gitops 외 `pull_request` CI가 돌지 않음"은 사람이 PR을 열면서 없어졌다. #857 병합으로 생긴 실제 images 파일 6개는 `RealImagesFileTests`가 구조를 검사한다.
+
+### 9.18.5 B 12/7까지 비상용 Helm 경로 미사용 확인 (#1231, 2026-12-07 01:36~01:40 KST, 수행 구분: B 실서버)
+
+| 항목 | 결과 | 근거 |
+|---|---|---|
+| Helm 릴리스 | 클러스터 전체에 `argocd` 1개뿐(rev 1, 2026-12-01 02:16 KST 설치). 앱 서비스 릴리스 없음 | `helm list -A`, `helm history argocd -n argocd`, `kubectl get secrets -A -l owner=helm` |
+| cd-release 실행 | B 전환 뒤(11/30~12/5) 7회: 성공 5회는 모두 `digest-pr` 성공·`deploy`(비상용 Helm job) **skipped**, 실패 2회는 `validate` 실패로 뒤 단계 전부 skipped | `gh run view <id> --json jobs` |
+| Argo CD 앱 | 앱 7개·플랫폼 11개 모두 Synced·Healthy, 자동 동기화(selfHeal) 켬. 앱 Deployment는 Argo CD 추적 표시(`prod-core-service:apps/Deployment:app/core-service`) | `kubectl -n argocd get applications`, Deployment 주석 |
+| 앱 배포 이력 | 모두 `automated` 동기화. 리비전이 모두 main 병합 커밋: #1145(12/1 03:02, B 전환), #1148(3차 릴리스, ai만 12/1 11:53), #1150(12/1 12:09), #1191(4차 릴리스, ai만 12/3 13:57), #1194(12/3 14:35), #1245(5차 릴리스 #1242의 digest, 12/4 18:32), #1254(6차 릴리스 #1253의 digest, 12/5 18:23) | `kubectl -n argocd get application <앱> -o jsonpath='{.status.history}'`, `gh pr view` |
+| 12/6 시계 작업 | core·learning에 `kubectl set env`(시계 변수·`sslmode=require`)와 Argo CD 자동 동기화 해제를 임시로 했고 끝난 뒤 되돌렸다. Helm 경로가 아니다. 되돌린 뒤 두 앱에 #1258(7차 릴리스, 웹 변경만) 리비전으로 자동 동기화 1회(12/6 18:43)가 남았다. 지금 두 Deployment는 시계 변수·`sslmode=require`·`do-not-disrupt` 없음, 1/1 Ready, ApplicationSet 컨트롤러 1대 | Argo 이력, `kubectl get deploy -o json` |
+
+판정: 12/7까지 비상용 Helm 경로(`delivery=helm-emergency`)를 쓰지 않았다. 앱 배포는 모두 digest PR 병합 → Argo CD 자동 동기화였고, Helm으로 설치된 것은 Argo CD 자신뿐이다. 12/2·12/6 시계 작업의 임시 `kubectl` 변경은 Helm 경로 사용은 아니지만 Git 밖 변경이었다는 점을 함께 남긴다.
 
 ## 9.19 B 복원용 스냅샷의 고객 관리 KMS 키 공유 (#809, 2026-11-23)
 
