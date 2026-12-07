@@ -1,0 +1,9 @@
+@font-face{font-family:SagoRound;src:url('../../../../frontend/web/src/assets/fonts/student/SagoRound-Regular.woff2');font-weight:400}
+@font-face{font-family:SagoRound;src:url('../../../../frontend/web/src/assets/fonts/student/SagoRound-Bold.woff2');font-weight:700}
+@font-face{font-family:SagoRound;src:url('../../../../frontend/web/src/assets/fonts/student/SagoRound-ExtraBold.woff2');font-weight:800}
+@font-face{font-family:BH;src:url('../../../../frontend/web/src/assets/fonts/student/BlackHanSans-Regular.woff2')}
+:root{--ink:#0f3b36;--cream:#fff6e3;--yellow:#ffda76;--lip:#d9a93a;--sky:#eaf5fd;--line:#cfe2ee;--mute:#5d7a76;
+ --learn:#2f8f7f;--learn-bg:#e3f4ef;--ai:#3b6fd8;--ai-bg:#e8effd;--admin:#c46a1d;--admin-bg:#fdeedd;--pub:#0f3b36}
+*{box-sizing:border-box;margin:0}
+body{font-family:SagoRound,sans-serif;color:var(--ink);background:transparent}
+.canvas{display:inline-block;padding:28px;background:var(--cream);border-radius:28px;border:2px solid #f0d9a6}

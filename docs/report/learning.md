@@ -180,7 +180,7 @@ core #126(#47)이 관리자 미션 요청 10개(경로 8개)를 learning `/inter
 | 공개 중 수정 | 상태는 `PUBLISHED` 그대로, 학생은 계속 공개 버전. `PUBLISHED`에서 검토 요청은 바뀐 것이 있을 때만(상태 유지), 승인 뒤 재게시로 교체 | 프론트·core 합의(학생 화면에서 미션이 갑자기 사라지지 않게) |
 | 전이 | 검토 중(`REVIEW_REQUIRED`) 수정은 `DRAFT`로. 검토 요청 `DRAFT`·`UNPUBLISHED` → `REVIEW_REQUIRED`. 반려(`CHANGES_REQUESTED`)는 검토 중이면 `DRAFT`, 공개 중 수정본이면 상태 유지. 게시는 검토 대상일 때만, 중단은 `PUBLISHED`만. 그 밖은 409 `CONFLICT` | state-diagram 3.1 |
 | 버전 대조 | 검토 요청·검토 본문의 `missionVersion`·`rubricVersion`이 현재 버전과 다르면 409 `MISSION_VERSION_CONFLICT`(낡은 화면에서 다른 버전을 승인하지 않게) | P07, core 허용 오류 코드 |
-| 공개 검사 | 누락을 모두 모아 422 `MISSION_PUBLISH_INCOMPLETE` + 영문 `missingFields`(`title`·`question`·`subject`·`grade`·`achievementStandards`·`choices`·`categories`·`rubric`·`rubric.elements`·`rubric.elements.points`·`answerKey`·`exampleAnswer`·`review`). 기준표 요소는 **입력 방식 무관 1개 이상**(구 #81), `review`는 현재 버전 최신 검토가 `APPROVED` | FN-ADM-11, 프론트 합의(화면이 한글 표시), core 프록시가 영문 경로 모양만 통과 |
+| 공개 검사 | 누락을 모두 모아 422 `MISSION_PUBLISH_INCOMPLETE` + 영문 `missingFields`(`title`·`question`·`subject`·`grade`·`achievementStandards`·`choices`·`categories`·`rubric`·`rubric.elements`·`rubric.elements.points`·`answerKey`·`exampleAnswer`·`review`). 기준표 요소는 **입력 방식 무관 1개 이상**(구 #81), `review`는 현재 버전 최신 검토가 `APPROVED` → 뒤에 #262(20절)가 `rubric.elements.code`, #353(22절)이 `achievementLevels`·`rubric.elements.standardCode`를 더함 | FN-ADM-11, 프론트 합의(화면이 한글 표시), core 프록시가 영문 경로 모양만 통과 |
 | 정답 키 | 입력 방식 모양 객체 `{choiceIds}`·`{assignments}`·`{finalAnswer}`, 선택지·그룹과 맞는지 공개 검사 | 프론트 합의, #79 |
 | 동시 수정 | 쓰기 전 미션 행만 `FOR UPDATE`로 잠그고 다시 읽음. 같은 미션 동시 수정 8건 → 버전 2~9, 실패 없음 | 조인한 채 잠그면 기다린 뒤 새 버전 행을 못 보고 404가 나던 것을 동시 테스트로 확인 |
 | 업로드·감사 | 장면은 URI 입력 유지(업로드 미구현). 감사 기록은 core #47 `MissionAuditService`(응답의 `missionId`·버전 사용) | 이슈 확인 필요 ①, core 답변 |
@@ -353,13 +353,13 @@ learning 피드백 응답(#25 PR #78 "프론트 확인", #146 `judgmentId`)을 �
 | 사용량 | 이벤트 없음, 지표(호출·flagged·건너뜀 사유·지연)만 | #691 본문(LLM 아님, 토큰 단가 없음). core `callType`은 늘리지 않음 |
 | 임계값 | 꼭 통과할 글(데모 시드·웹 데모·`ExpressionPolicyTest` 통과 문장, 11/18 정책으로 "바보야"를 빼 389개) 오탐 0, 단어 목록이 통과시킨 검증 정상 글 추가 오탐 1% 이하에서 F1 최대 → 지금 모델 int8 0.99(채널별, scoring처럼 글 하나씩 잼). 11/17 첫 모델은 int8 0.95·fp32 0.97 | 에픽 기준안, 담당자 확정(#690 지침, 2026-11-17). #205의 "데모 491"은 추출 스크립트가 저장소 밖이라 같은 방식으로 다시 뽑음. 결과 [eval_tox.md](../../ml/tox/results/eval_tox.md) |
 
-- 칸 수·글 길이·창·마감·잠금 전 호출은 이슈·에픽에 없어 담당자가 정한 기준안이다. 길이·창·마감은 11/16 측정(분류 머리 학습 전 `beomi/KcELECTRA-base`, 작업 공간 CPU 1개 스레드)이라 #691에서 실제 Pod로, M2와 CPU를 나눠 쓸 때도 다시 잰다. 메모리는 모델 로딩 약 +300MiB·추론 중 약 +300MiB로 limit 2Gi에 빠듯할 수 있어 같이 확인
+- 칸 수·글 길이·창·마감·잠금 전 호출은 이슈·에픽에 없어 담당자가 정한 기준안이다. 길이·창·마감은 11/16 측정(분류 머리 학습 전 `beomi/KcELECTRA-base`, 작업 공간 CPU 1개 스레드)이라 #691에서 실제 Pod로, M2와 CPU를 나눠 쓸 때도 다시 잰다. 메모리는 모델 로딩 약 +300MiB·추론 중 약 +300MiB로 limit 2Gi에 빠듯할 수 있어 같이 확인 → 다시 잰 값은 아래 로컬 확인 줄 끝
 - 학습 데이터 후보(#690): 학습 K-MHaS·Korean HateSpeech(BEEP!)(CC BY-SA 4.0), 평가 APEACH(CC BY-SA 4.0), 기본 모델 `beomi/KcELECTRA-base`(MIT). 11/19 지금 모델은 `monologg/koelectra-small-v3-discriminator`(Apache 2.0, GitHub `monologg/KoELECTRA` LICENSE 원문, HF 카드엔 표기 없음)에 Claude가 지은 아이 말투 문장 691개를 더함(NFR-DAT-03 예외 #887, 아래). KOLD(라이선스 표기 없음)·Korean UnSmile(상업 사용 문의 필요)은 제외. BEEP!는 저장소 LICENSE 원문, 나머지는 HF 데이터 카드로 확인(11/16). KOLD 저장소에는 LICENSE 파일이 없음
 - 12/7 데모에 넣는 것으로 진행. CC BY-SA는 에픽 제외 기준(비상업 전용·변경 금지·출처 불명)에 해당하지 않아 쓰며, 출처는 모델 문서에 표시하고 원자료·고친 데이터는 커밋·배포하지 않음
 - 학습·평가(#690, 2026-11-17): `beomi/KcELECTRA-base` 3에폭(RunPod 4090, 4분 20초). 시험(K-MHaS)에서 단어 목록만 29.3% → int8 0.95 모델을 붙이면 71.7% 잡음(단어 목록이 놓친 막을 글의 59.9%), 정상 추가 오탐 1.33%(검증 0.93%). APEACH 25.9% → 45.1%. 꼭 통과할 글 390개 오탐 0, Claude가 지은 아이 말투 정상 문장 40개 오탐 0·욕 없는 모욕 10개 중 4개 잡음
 - 지연·int8 결정(#690): CPU 1코어 p95 1,500자 fp32 1.62초(포드)·2.32초(개발 PC)로 처리 마감 1.3초를 넘고 int8은 0.55초·1.07초. 합계 1,500자는 그대로 두고 scoring이 불러올 때 Linear 채널별 int8로 바꾼다(fp32·0.97보다 시험 재현율 0.82%p 손해, 추가 오탐 기준은 같음. 같은 날 오전 층 전체 한 눈금 방식은 5.2%p였고, int8 확률이 같이 계산한 글에 따라 달라져 평가를 scoring처럼 글 하나씩으로 바꿈). #691에서 운영 Pod로 다시 재서 fp32가 마감 안이면 `train_info.json`만 fp32·0.97로 되돌린다
 - 모델 교체(#690 후속, 2026-11-19): 첫 모델이 아이 말투 모욕을 잘 못 잡아(Claude가 지은 문장 100개 중 단어 목록과 합쳐 34개) 아이 문장 재학습·작은 모델·평균·증류를 비교했고, **증류 다**(KoELECTRA-small 학생이 아이 문장 ×3으로 재학습한 KcELECTRA-base에게 배움, `tox-koelectra-small` 1.0-1119)를 쓴다. int8 0.99에서 아이 모욕 76/100·아이 정상 150개 오탐 0·실제 초5·6 답(AI Hub 71818 서술형 16,385개, 원문 저장 안 함) 오탐 0·꼭 통과 389개 오탐 0, 1,200자 p95 99ms(첫 모델 767ms, 같은 작업 공간). 대신 어른 시험(K-MHaS) 단어 목록과 합쳐 66.79%(첫 모델 71.6%)·APEACH F1 0.507(0.574)로 판정 기준4·5 미달 → 실제 아이 데이터로 고도화. 모양만 바꾼 아이 모욕은 114/351만 잡아, 임계값 0.99로 쓰고 놓친 말은 신고로 처리한다(팀장 결정 2026-11-19). 같은 설정이어도 학습마다 결과가 흔들려(아이 모욕 69~77) `train.py`에 결정적 학습을 넣고 같은 포드에서 두 번 학습해 가중치가 같음을 확인했다. 후보 표·기준은 [eval_tox.md](../../ml/tox/results/eval_tox.md) "11/19 모델 교체"
-- 로컬 확인(#690·#691·#692, 2026-11-19, compose `e2e.env`): MinIO 업로드(파일 5개 SHA-256) → 사전 검사 `FILES_AND_METADATA_VERIFIED` → 등록·승인·활성화 → `/internal/toxicity/checks` 정상 `flagged:false`·모욕 `true`. M2 서술 3.0-1112b·논술 3.1-1112b를 같이 켜도 M2 채점 정상. M2 채점과 같이 돌 때 1,200자 tox 요청은 PC에서 p95 569ms(혼자 375ms, HTTP 포함)로 마감 1.3초 안이며 운영 Pod 값은 배포 때 다시 잰다
+- 로컬 확인(#690·#691·#692, 2026-11-19, compose `e2e.env`): MinIO 업로드(파일 5개 SHA-256) → 사전 검사 `FILES_AND_METADATA_VERIFIED` → 등록·승인·활성화 → `/internal/toxicity/checks` 정상 `flagged:false`·모욕 `true`. M2 서술 3.0-1112b·논술 3.1-1112b를 같이 켜도 M2 채점 정상. M2 채점과 같이 돌 때 1,200자 tox 요청은 PC에서 p95 569ms(혼자 375ms, HTTP 포함)로 마감 1.3초 안이며 운영 Pod 값은 배포 때 다시 잰다 → 2026-11-24 운영 A scoring Pod에서 다시 잼([infra 9.26.3](infra.md#9263-927-a-칸-결과) #691 행): 1,500자 1칸 혼자 p95 332ms, M2와 같이 p95 1,061ms(마감 1.3초 안), 메모리 522Mi → 최대 591Mi(limit 2Gi)
 - 한계: 학습 데이터가 성인 뉴스 댓글이라 초등 답과 말투가 다르다. 미션 본문에 나온 말을 허용하는 규칙(`HATE`·맥락 단어)이 모델에는 없어 차별을 다루는 미션에서 오탐이 날 수 있다. 합계 1,500자 뒤의 글과 21번째 칸부터는 모델이 보지 않는다. 동시 요청이 몰리면 게이트에서 기다리다 통과될 수 있다. 장애 중에는 단어 목록만 적용된다. 11/19 모델: 아이 말투 숫자는 Claude가 지은 문장으로 잰 것이라 부풀었을 수 있고(실제 아이 모욕 데이터 없음), 욕과 같은 글자가 든 정상 문장("시바새끼도 귀여워")을 막을 수 있다. 앞 단계 단어 목록이 "새끼"가 든 정상 문장("새끼돼지가 귀엽다")을 막는 것은 원래부터이며 예외 보완은 나중 할 일이다
 
 #### learning 연동 구현 (#692, 2026-11-18)
@@ -413,9 +413,9 @@ learning 피드백 응답(#25 PR #78 "프론트 확인", #146 `judgmentId`)을 �
 - 모델이 경계 구간에도 넣지 않고 신고도 없는 신조어는 모이지 않는다. 단어 목록(`answer-filter`) 갱신은 이 루프 밖이다
 - 이어 학습을 반복하면 예전에 배운 것을 잊을 수 있다. 공개 데이터를 섞고 APEACH 하락 조건으로 확인한다. 섞는 비율은 #729에서 기준안(새 라벨의 3배)을 그대로 썼다. 실제 라벨로 다시 본다
 - 경계 답변은 운영자 라벨이 쌓여야 쓸 수 있어, 라벨이 없으면 재학습이 돌지 않는다(주기마다 성공 종료)
-- CPU 학습 시간·메모리는 #729에서 실측했다(아래 구현 기록). CronJob을 둘 노드는 #730에서 정한다
+- CPU 학습 시간·메모리는 #729에서 실측했다(아래 구현 기록). CronJob을 둘 노드는 #730에서 정한다 → #730(2026-11-26)에서 Karpenter burst 노드(`workload=application-burst`)로 정함(infra 9.35)
 - 모델 개선 이용 고지(#732, 사용자 결정 2026-11-22): 개인정보 처리방침 1.1 9.③이 "입력 정보를 인공지능 모델 학습에 이용하지 않음"이라 재학습과 충돌했다. core V54로 처리방침 1.2·법정대리인 동의서 1.1(둘 다 필수, 2026-11-23 시행)을 게시해 처리 목적·항목·보유 기간에 표현 분류 모델 개선을 넣고 9.③은 외부 생성형 AI에 한정했다. 기존 학부모·자녀는 다시 동의해야 이용 가능. 필수 동의라 재학습 데이터 범위(#727)는 바꾸지 않는다. 경위는 [인증·계정 보고서](auth-account.md) 8절
-- 확인 필요: Job 실패 경보의 지표 출처(kube-state-metrics 유무) → #730
+- 확인 필요: Job 실패 경보의 지표 출처(kube-state-metrics 유무) → #730 → #730에서 kube-state-metrics 곁 컨테이너로 정함(infra 9.35)
 - 구현: scoring `review` #726, learning 검토 대기·내보내기 #727, core·web 라벨링·자동 등록·추천 태그 #728, `ml/tox` 재학습 #729, CronJob·네트워크 #730
 
 #### learning 표현 검토 대기 구현 (#727, 2026-11-20)
@@ -439,7 +439,7 @@ learning 피드백 응답(#25 PR #78 "프론트 확인", #146 `judgmentId`)을 �
 
 #### 재학습 작업 구현 (#729, 2026-11-23)
 
-- **운영 실행은 CronJob(#730) 준비 뒤.** #887에서 기능명세 NFR-DAT-03 예외로 정했다(2026-11-23). 지금 활성 모델 1.0-1119는 Claude가 쓴 아이 말투 문장으로 배운 모델이고 이어 학습한 모델도 그것을 이어받는다. 이 구현은 활성 모델을 따라가므로 아이 말투 문장 없이 처음부터 학습한 모델로 바꿔도(그때 예외가 없어짐) 코드는 그대로다
+- **운영 실행은 CronJob(#730) 준비 뒤.** #887에서 기능명세 NFR-DAT-03 예외로 정했다(2026-11-23). 지금 활성 모델 1.0-1119는 Claude가 쓴 아이 말투 문장으로 배운 모델이고 이어 학습한 모델도 그것을 이어받는다. 이 구현은 활성 모델을 따라가므로 아이 말투 문장 없이 처음부터 학습한 모델로 바꿔도(그때 예외가 없어짐) 코드는 그대로다 → #730(2026-11-26)으로 운영 CronJob·권한·이미지·경보를 넣음. 예약 실행은 꺼 두고 수동 실행 1회는 라벨 0건이라 건너뜀(infra 9.35)
 - 코드: `ml/tox/scripts/retrain.py`(진입점), `ml/tox/Dockerfile`(CPU torch, uid 10001, 빌드 기준은 저장소 루트), `ml/tox/tests/test_retrain.py`. 학습·평가는 기존 `train.py`·`eval.py`(`score_texts`)·`wordlist.py`(`pick`)·`quant.py`를 쓴다
 - 새 모델 `train_info.json`: `data`는 이번 학습 자료만(K-MHaS·BEEP! 건수, 서비스 라벨 건수·해시), `dataSha256`은 라벨·학습·홀드아웃·공개 묶음 해시. 출발 모델의 자료 설명은 이어받지 않고, 계보에 아이 말투 문장 학습이 있으면 `initFrom.kidWrittenLineage`에 내력만 남긴다(#887)
 - 순서: `last.json`의 `labelsUntil` → 새 라벨 수(200건 미만이면 종료 코드 0) → 내보내기 → 활성 모델·public-v1 받기(해시 대조) → 이어 학습 → `threshold`·`review_threshold`를 다시 계산해 `train_info.json`에 → 비교·추천 태그 → 업로드(파일마다 전체 SHA-256 PUT, HEAD `FULL_OBJECT`) → 자동 등록 → 성공했을 때만 `last.json`
@@ -472,7 +472,7 @@ learning 피드백 응답(#25 PR #78 "프론트 확인", #146 `judgmentId`)을 �
 - 홀드아웃·검증·APEACH·꼭 통과할 글과 같은 글은 학습에서 뺀다. 공개 묶음에 `kid-written` 줄이 있거나 389개 고정본이 저장소 것과 다르면 멈춘다
 - 학습률·배치는 `train.py` 기본값(2e-5·32), `OMP_NUM_THREADS` 기본 2
 - 조건에 맞는 임계값이 없으면 기존 스크립트처럼 실패로 끝내고 등록하지 않는다. 409는 종료 코드 0이지만 `last.json`은 바꾸지 않는다
-- 업로드는 이미지에 AWS CLI 대신 boto3 `put_object`(같은 PutObject, `upload_file` 안 씀). 인자는 scoring.md 6.3과 같고 재시도 없음. `--expected-bucket-owner`는 `S3_BUCKET_OWNER`를 줄 때 붙으므로 운영에서는 #730이 넣는다
+- 업로드는 이미지에 AWS CLI 대신 boto3 `put_object`(같은 PutObject, `upload_file` 안 씀). 인자는 scoring.md 6.3과 같고 재시도 없음. `--expected-bucket-owner`는 `S3_BUCKET_OWNER`를 줄 때 붙으므로 운영에서는 #730이 넣는다 → #730 차트가 `S3_BUCKET_OWNER`를 넣음
 
 로컬 확인(2026-11-23, compose e2e·MinIO·재학습 이미지, 실제 AWS·EKS 아님):
 
@@ -488,9 +488,9 @@ learning 피드백 응답(#25 PR #78 "프론트 확인", #146 `judgmentId`)을 �
 
 남은 것·한계:
 
-- 운영 실행·CronJob·권한·이미지 배포(#730). #887은 기능명세 NFR-DAT-03 예외로 결정(2026-11-23). 첫 실행에 `last.json`이 없을 때 S3가 404를 주려면 `s3:ListBucket`이 필요하다(없으면 403이라 종료 코드 11)
+- 운영 실행·CronJob·권한·이미지 배포(#730). #887은 기능명세 NFR-DAT-03 예외로 결정(2026-11-23). 첫 실행에 `last.json`이 없을 때 S3가 404를 주려면 `s3:ListBucket`이 필요하다(없으면 403이라 종료 코드 11) → #730(2026-11-26)으로 운영 CronJob·권한·이미지·경보를 넣음. 예약 실행은 꺼 두고 수동 실행 1회는 라벨 0건이라 건너뜀(infra 9.35)
 - #907 5번(`label-count`의 count·latest 두 조회): 재학습은 `until = latestLabeledAt`으로 내보내기를 받아 두 조회 사이에 커밋된 라벨도 학습에 들어간다(건수만 더 많음). 그사이 삭제되면 count > 0·latest null이라 종료 코드 12로 끝난다. `labeled_at`이 `until`보다 이른데 내보내기 뒤에 커밋된 라벨은 다음 `since`에서 빠질 수 있고, 이것은 한 문장 조회로도 남는다
-- public-v1은 운영 S3에 아직 없다. `ExpressionPolicy`가 바뀌면 `wordlist_flags.json`을 다시 뽑아 새 버전 경로로 올려야 한다
+- public-v1은 운영 S3에 아직 없다. `ExpressionPolicy`가 바뀌면 `wordlist_flags.json`을 다시 뽑아 새 버전 경로로 올려야 한다 → 2026-11-27 A models 버킷에 올렸지만(6개 파일, sha256 일치, #730) A 버킷은 12/1~12/2에 지웠고, B(운영)에 있는지는 확인하지 않았다. 재학습 예약을 켜기 전에 B에 올리고 sha256을 확인한다
 - 등록 뒤 `last.json` 쓰기만 실패하면 다음 주기에 같은 라벨로 한 번 더 등록된다. 업로드 뒤 등록이 실패하면 객체는 남는다(scoring.md 6.3)
 - 홀드아웃이 최소 40개(200건의 20%)라 한두 문장으로 추천이 갈릴 수 있다(로컬 확인의 비추천도 막을 글 22개 중 1개 차이). 기준안 조정은 운영 데이터를 보고 판단한다. APEACH·389개는 매번 같은 세트라 반복하면 그 세트에 치우칠 수 있다
 
@@ -527,7 +527,7 @@ MLOps 점검(develop `564940e2`)에서 운영 모니터링이 ❌였다. 모델�
 시험·확인:
 
 - `ToxicityClientTest`(WireMock + `InMemoryMetricReader`): 4종 `result`·`model` 값, `unchecked`에 `model` 없음, 속성 키가 `result`·`model`뿐, DISABLED·빈 칸은 기록 없음. learning `./gradlew test bootJar` 725개(건너뜀 3) 통과
-- chart: Helm 4.3.1 `lint --strict`(기본·local·prod), `verify_chart.py` 대시보드 단언 PASS, 기존 Docker 경보 시험(Grafana 13.3.0 provisioning 포함) 통과. 단, `verify_chart.py`는 develop에서 이미 #910의 trace processor 이름(`transform/trace_urls`)과 app-service 이미지 schema를 따라가지 못해 그 두 블록을 뺀 임시 사본으로 돌렸다(이 이슈 밖)
+- chart: Helm 4.3.1 `lint --strict`(기본·local·prod), `verify_chart.py` 대시보드 단언 PASS, 기존 Docker 경보 시험(Grafana 13.3.0 provisioning 포함) 통과. 단, `verify_chart.py`는 develop에서 이미 #910의 trace processor 이름(`transform/trace_urls`)과 app-service 이미지 schema를 따라가지 못해 그 두 블록을 뺀 임시 사본으로 돌렸다(이 이슈 밖) → 원본 스크립트는 #996에서 고침(infra 9.24)
 - local(2026-11-24, compose, kind 아님): learning(이 브랜치 이미지 + OTel Java agent(app-service chart와 같은 이미지), `OTEL_METRIC_EXPORT_INTERVAL` 10초) → chart로 렌더한 Collector·Prometheus 설정 → Grafana 13.3.0(렌더한 datasource·대시보드). scoring은 로컬 S3 모델이 없어 글 표시로 판정을 고르는 대역으로 바꿈. 데모 미션 2번(NARRATIVE)에 학생마다 시도를 열어 제출
   - 1차 18건: 막힘 응답은 422 `ANSWER_INAPPROPRIATE`, 나머지는 201(장애 대역도 201, fail-open). Prometheus 값이 제출과 같음
 
@@ -543,9 +543,9 @@ MLOps 점검(develop `564940e2`)에서 운영 모니터링이 ❌였다. 모델�
 
 - 통계적 분포 변화(drift) 감지, 라벨 기반 운영 정확도(운영자 라벨과 모델 판정 비교)
 - 점수 분포 지표: 집계 히스토그램이 NFR-SEC-05 "지표에 점수 미기록"과 충돌하는지 결정 필요
-- 경보 규칙은 #730에서 이 지표로 추가(예: 검사 안 됨 비율, 모델 교체 뒤 막은 비율 급변)
+- 경보 규칙(예: 검사 안 됨 비율, 모델 교체 뒤 막은 비율 급변)은 아직 없음. #730(2026-11-26)은 재학습 Job 경보 2개(`tox-retrain-failed`·`tox-retrain-missed`)만 넣음(infra 9.35)
 - 모델 활성화 시점 주석(세로선): 사용자 결정 2026-11-24로 이번에는 모델별 선 구분만. 등록부 이벤트를 Grafana가 읽으려면 datasource·권한·NetworkPolicy가 더 필요
-- prod 반영은 observability chart가 `main`을 따라가므로 release 뒤
+- prod 반영은 observability chart가 `main`을 따라가므로 release 뒤 → 대시보드 파일은 11/24 main에 들어갔고(#984, `5dcdfa51`) prod 값 `grafana.dashboards.enabled=true`라 B `prod-observability`(12/1 Synced/Healthy, #809)에 포함된다. prod Grafana 화면에서 패널을 직접 본 기록은 없다
 
 ## 17. 고착 RUNNING 판정 1분 주기 탐지 (#241)
 
@@ -727,7 +727,7 @@ learning의 `spring.threads.virtual.enabled`를 false로 바꿔 기존 Tomcat의
 | 다음 생성의 이전 실패 | 지금까지 모든 시도의 실패 사유 전달 | 앞에서 고친 문제가 다시 나오지 않게 |
 | 한 주기 생성 수 | 레플리카마다 주기(10초)에 초안 1개. 점유는 `FOR UPDATE SKIP LOCKED` + 조건 재확인 UPDATE | |
 | 미션 초안 시간 (P12 예외) | ai LLM 60초 1회·마감 63초, learning ai 클라이언트 대기 70초(`app.mission-draft.ai-read-timeout`). 생성 리스 90초 안 | 논술 초안이 15초 제한에 막혀 모두 `FAILED`였음. 실측 15~31.7초. 주기 작업이라 기다리는 사람이 없음 |
-| 스케줄러 스레드 | `spring.task.scheduling.pool.size: 3` | 기본값 1이면 초안 생성 동안 고착 판정 탐지·이벤트 정리가 밀림 |
+| 스케줄러 스레드 | `spring.task.scheduling.pool.size: 3` → #438부터 5(31장) | 기본값 1이면 초안 생성 동안 고착 판정 탐지·이벤트 정리가 밀림 |
 | `mission.source` SQL DEFAULT | 두지 않고 V10에서 기존 행을 채운 뒤 NOT NULL | ERD "DEFAULT 없음" 규칙 |
 
 ### 한계
@@ -765,11 +765,11 @@ P23의 learning 몫. 2026-11-10 개정(#483: 누적 공개·토요일까지 풀�
 | 항목 | 정한 내용 | 근거 |
 |---|---|---|
 | 게시 중 수정 | 미션과 같은 버전 방식(`current_`·`published_`·`review_version_id`). 학생은 게시본, 관리자는 현재본, 재게시 때 교체 | 상태만 두면 수정하는 순간 학생 화면이 바뀜 |
-| 학년군·주 위치 | 테마 행(버전 밖). 게시 중 변경은 409 | 게시 부분 UK `(grade_band, week_start)` |
+| 학년군·주 위치 | 테마 행(버전 밖). 게시 중 변경은 409 | 게시 부분 UK `(grade_band, week_start)` → #438(V15)부터 `(grade, week_start)`(31장) |
 | 검토·승인 | 별도 `/review` 경로 없음. 검토 요청한 버전이 현재본일 때의 게시가 승인. 검토 중 수정은 `DRAFT` | core가 7경로만 프록시 |
-| 학년군 검사 | 미션 게시본이 학년군 전체를 덮어야 함. 초3~4는 논술 불가, 시연 전용 제외 | 학년군 안 어느 학생에게나 문제가 열려야 함 |
+| 학년군 검사 | 미션 게시본이 학년군 전체를 덮어야 함. 초3~4는 논술 불가, 시연 전용 제외 → #438부터 테마 학년 하나를 덮으면 됨(31장) | 학년군 안 어느 학생에게나 문제가 열려야 함 |
 | 오류 코드 | 전이 불가 409 `CONFLICT`, 게시 검사 422 `WEEKLY_THEME_PUBLISH_INCOMPLETE` + `errors:[{code, message}]`(6종: `DAYS_INCOMPLETE`·`MISSION_NOT_PUBLISHED`·`MISSION_DEMO_ONLY`·`GRADE_MISMATCH`(#438)·`THINKING_TYPES`·`WEEK_ALREADY_PUBLISHED`) | 웹이 `errors[].message`를 그대로 표시 |
-| 이번 주 테마 | 그 주 게시본, 없으면 이전 최근 게시본(`reused`). 그 학년에 게시 테마가 없으면 404(학년별 테마 #438) | P23 |
+| 이번 주 테마 | 그 주 게시본, 없으면 이전 최근 게시본(`reused`). 그 학년에 게시 테마가 없으면 404(학년별 테마 #438) → #1178(2026-12-02): 그 주에 다른 학년 테마로 테마 시도를 시작했으면 그 테마를 그 주 끝까지(55장) | P23 |
 | 시작 순서 | 진행 중 시도 반환(검사 없음) → 미션 공개·범위 → 테마 검사 | 자정이 지나도 이어하기 |
 | `THEME_DAY` | 공개된(`OPEN`) 문제를 토요일까지, 그 주 이미 마무리한 문제는 거부(#484). 아니면 409 `THEME_DAY_CLOSED` | 누적 공개(34장) |
 | `THEME_REVIEW` | 그 주 그 문제 `THEME_DAY` 시도를 마무리했을 때만, 토요일·프리미엄 일요일(#484). 아니면 409 `THEME_REVIEW_NOT_ALLOWED` | |
@@ -837,6 +837,8 @@ local kind에서 core·learning·ai·report를 실제로 붙여 확인. 데모 �
 
 ## 28. 교육과정 지식 RAG 계약 고정 (#464, 에픽 #463, 2026-11-11)
 
+> 2026-11-12 에픽 #463 중단으로 #470(생성 연결)은 진행하지 않음. 이 계약 중 코드 조회 두 경로만 구현했고(33장) 부르는 곳은 없다([api-spec 4.1.2](../design/api-spec.md#412-교육과정-지식-내부-api-463-계약-464-c5-구현-469)·4.2.5). 아래는 당시 기록이다.
+
 하위 이슈 #465~#471이 서로 기다리지 않도록 형식·테이블·내부 API·샘플·가짜 구현을 먼저 정했다. 모든 값은 **기준안(팀 확인 전)**이다. ai 쪽(C6·C7·모델·가짜)은 [ai 15장](ai.md#15-교육과정-지식-rag-계약-464-2026-11-11), 실제 추출은 [knowledge](knowledge.md).
 
 | 계약 | 위치 |
@@ -871,7 +873,7 @@ local kind에서 core·learning·ai·report를 실제로 붙여 확인. 데모 �
 - 테이블: learning V14 `knowledge_dataset`·`knowledge_chunk`·`knowledge_standard_semester`·`knowledge_fits`·`knowledge_prerequisite`·`knowledge_covers`. V17이 임베딩 칸(`knowledge_chunk.embedding vector(1536)`)·HNSW 인덱스·`knowledge_dataset.embedding_model`·`embedding_dimensions`를 지움
 - 판 관리 API: `/internal/admin/knowledge/datasets…`([api-spec 4.1.3](../design/api-spec.md#413-교육과정-지식-판-관리-466)), 운영 스크립트 `scripts/knowledge/manage_datasets.py`
 - 조회 API: #469 코드 조회(`standards?codes`, `thinking-types/{type}`)가 `ACTIVE` 판 하나만 읽음
-- `vector` 확장은 관리자 bootstrap([DB 개발 가이드 8.7](db-dev-guide.md#87-learning_db-vector-확장-466)). 지금 쓰는 칸은 없지만 V14를 처음부터 적용할 때 필요
+- `vector` 확장은 관리자 bootstrap([DB 개발 가이드 8.7](db-dev-guide.md#87-learning_db-vector-확장-466)). 지식 표에는 쓰는 칸이 없지만 V14를 처음부터 적용할 때와 추억 검색 V20 `memory_search_doc.embedding vector(1536)`에 필요
 
 | 항목 | 결정 (동섭 2026-11-11) | 근거 |
 |---|---|---|
@@ -908,6 +910,8 @@ local kind에서 core·learning·ai·report를 실제로 붙여 확인. 데모 �
 - 원래 계획한 실제 OpenAI 임베딩(토큰 약 187,000개·요청 21회·약 0.004달러)은 팀 결정에 따라 부르지 않았다. 국어 교과 지침 조각 하나(11,445자)가 임베딩 상한(8,000자)을 넘는 문제도 임베딩을 쓰지 않아 없어졌다
 
 ## 30. 지식 관계 후보 생성과 사람 확인 (#468, 에픽 #463, 2026-11-11)
+
+> 2026-11-12 에픽 #463 중단으로 관계 후보 생성(#468)은 멈춤(37장). 아래 "초3·초4 전체 사람 확인"은 진행하지 않았고 적재본의 사람 확인 관계는 0건이다(33장). 아래는 당시 기록이다.
 
 고시 자료로 자동으로 만들 수 없는 관계 세 가지(맞는 생각 유형 FITS·선수 PREREQUISITE·다루는 내용 요소 COVERS)의 후보를 만들고, 사람이 확인한 행만 관계 테이블에 넘기는 도구. 초3·초4 전체 사람 확인과 수락률 정리는 실제 레코드로 같은 도구를 써서 진행한다.
 
@@ -981,12 +985,12 @@ python scripts/knowledge/manage_datasets.py load --records R --reviews FIRST --d
 | 항목 | 정한 내용 | 근거 |
 |---|---|---|
 | 상태·다시 생성 | 미션 초안과 같은 전이. 다시 생성은 같은 입력으로 새 초안(`source = ADMIN`), 원래 초안은 그대로. `GENERATING`·`ADOPTED`는 409. 대상을 고르는 부분 다시 생성은 40장(#537) | 자동 초안 부분 UK와 부딪히지 않음 |
-| 자동 생성 성취기준 (기준안) | 그 학년이 속한 학년군 표에서 `SOLVE`는 수학, 나머지는 국어. 같은 학년 최근 4주 초안에 쓴 코드는 빼고 무작위 1개. 초3·초4 따져 보기는 서술. #536에서 후보를 학기 대응표의 그 학년·학기로 거름(35장, RAG 안 씀) | P15 국어 우선, 문제 해결하기 수학 예외 |
+| 자동 생성 성취기준 (기준안) | 그 학년이 속한 학년군 표에서 `SOLVE`는 수학, 나머지는 국어. 같은 학년 최근 4주 초안에 쓴 코드는 빼고 무작위 1개. 초3·초4 따져 보기는 서술. #536에서 후보를 학기 대응표의 그 학년·학기로 거름(35장, RAG 안 씀) → 그 뒤 #782·#971로 바뀜: 읽고 쓰기·사건 지문과 맞지 않는 54개 뺌(44·48장), 국어 유형은 생각 유형 짝 표 코드만(52장, 수요일은 51장), 자동 유형은 후보 최대 3개를 ai 작가가 고름(49장) | P15 국어 우선, 문제 해결하기 수학 예외 |
 | 빈 유형·빈 주제 | 관리자가 고르지 않은 유형은 자동 규칙으로 채워 `input`에 저장. 주제가 비면 주제 씨앗으로 채움 | ai 요청은 유형 5개가 다 있어야 함 |
 | 주간 자동 | 수요일 03:00 KST(`app.theme-draft.weekly-cron`)에 다음 주 초안 — #1169(2026-12-02)부터 학년별 일정(54장). 그 학년·주에 게시 테마가 있으면 만들지 않음. 학년마다 실패 격리 | 쓰지 않을 초안에 ai 비용을 쓰지 않게 |
-| 상한·대기 (기준안) | 생성 시도 3회, ai 마감 15분, learning→ai 대기 16분(`app.theme-draft.ai-read-timeout`), 리스 18분, 생성 주기 10초 — #971(2026-11-26)부터 ai 마감 25분·대기 27분·리스 30분(49장) | 실측 후 조정 |
+| 상한·대기 (기준안) | 생성 시도 3회, ai 마감 15분, learning→ai 대기 16분(`app.theme-draft.ai-read-timeout`), 리스 18분, 생성 주기 10초 — #971(2026-11-26)부터 ai 마감 25분·대기 27분·리스 30분(ai.md 30.10) | 실측 후 조정 |
 | 서킷 | `ai-theme-draft`. 느린 호출 설정 없음 | 테마 실패가 다른 호출을 막지 않게 |
-| 스레드 | `spring.task.scheduling.pool.size` 5. ai 호출은 트랜잭션 밖(16분 동안 DB 연결을 잡지 않음) | 긴 ai 대기가 고착 판정 탐지를 밀지 않게 |
+| 스레드 | `spring.task.scheduling.pool.size` 5. ai 호출은 트랜잭션 밖(16분, #971부터 27분 동안 DB 연결을 잡지 않음) | 긴 ai 대기가 고착 판정 탐지를 밀지 않게 |
 | learning 검사 | 요일·유형 배치(월 `ANALYZE`·화 `EVALUATE`·수 `CREATE`·목 `SOLVE`·금 `REFLECT`), 미션 5개 게시 규칙(`DraftRules.learningFailures`), 정답 논리, 글 길이. 대화·장면 키 모양은 보지 않음 | 채택한 테마를 관리자 화면에서 다시 저장할 때 400이 나지 않게 |
 | 실패 기록 | `check_results[].failures[].stage`: ai `THEME`·`MISSION`·`REVIEW`·`IMAGE`, learning `LEARNING`, 호출 실패 `AI_CALL`. ai에 보내는 `previousFailures`는 learning 실패를 `THEME`·`MISSION`으로 바꾸고 AI 호출 실패와 사유가 빈 묶음은 뺌. `MISSION` 사유는 `<요일> <검사 코드> <자세히>` | ai 요청 `stage`는 네 값 enum이고 `reasons`는 1개 이상이라 어기면 422로 같은 초안이 계속 실패 |
 | ai `failure`가 있을 때 | learning 검사 없이 ai 실패만 기록, 받은 결과는 `output`에 저장 | 관리자가 실패한 초안도 볼 수 있게 |
@@ -1039,6 +1043,8 @@ python scripts/knowledge/manage_datasets.py load --records R --reviews FIRST --d
 기록 목록·상세·daily-attempts에 실제 `attempt.context`를 추가했다. 주간 요약은 `WeeklyThemeReportService`가 #207 비교 로직을 재사용해 `reviewRetries[].comparison`에 상태와 요소 변화만 담는다. 학생 범위를 검사하고, 미마무리 시도는 null이며 원문·인용은 전달하지 않는다. 위 #385 이력의 기록 context 후속은 이 변경으로 완료했고 학생 시도 상세 context는 이번 범위 밖이다.
 
 ## 33. 지식 코드 조회 내부 API (#469, 2026-11-12)
+
+> #470을 진행하지 않아(에픽 #463 중단) 아래의 learning 미션 초안 직접 호출·ai 테마 생성 HTTP 호출·ai 대기 시간은 만들지 않았다. 지금 두 경로는 호출처가 없다(api-spec 4.1 내부 경로 표). 아래는 당시 기록이다.
 
 ### 확정 범위와 선행 변경
 
@@ -1179,6 +1185,8 @@ P23·P20·P21 개정(#483)의 learning 몫. core #485(`sundayTheme` 전달·포�
 테스트: `WeeklyThemeServiceTest`(누적 공개·일요일·마무리한 문제 409·정답 고르기·엔딩·단서 공개·당일 풀이/주간 완주·요약·커뮤니티 잠김), `WeeklyThemeControllerTest`(`sundayTheme`·`answer-picks`), `AttemptThemeStartTest`, `AttemptControllerTest`, `ThemeAnswerRulesTest`(엔딩 판정). learning 471개, scripts 303개, `check_db_migrations.py`(learning 37표·329칼럼, 음성 검사 63), 요약·커뮤니티 실제 응답 계약 검사 통과.
 
 ## 35. 주간 테마 자동 성취기준 룰 베이스 (#536, 2026-11-12)
+
+> 2026-11-19~27 #782·#971로 후보 풀이 바뀜: 자동 후보에서 빼는 성취기준(44·48장), 후보 3개를 ai 작가가 고름(49장), 국어 유형 생각 유형 짝 표(51·52장). 학기 단계·학기 경계·교과(문제 해결하기만 수학) 규칙은 그대로다. 아래는 당시 기록이다.
 
 팀 결정(2026-11-11, 에픽 #463 정리 코멘트)으로 생성에 RAG(벡터 검색·임베딩)를 쓰지 않고 성취기준은 코드 규칙으로 고른다. 31장 "자동 성취기준의 한계와 다음 설계"의 학년 한계(초3 테마에 4학년 성취기준이 뽑힘, #437 실측 초3 실패 3건)를 #465 학기 대응표로 없앴다. 설계(class-diagram 4.4 "자동 성취기준 후보 풀")대로 learning이 계속 고르고 **후보 풀만** 바꿨다. ai 요청 `missions[].standards` 계약·DB·ERD는 그대로다.
 
@@ -1370,7 +1378,7 @@ P23·P20·P21 개정(#483)의 learning 몫. core #485(`sundayTheme` 전달·포�
 
 ### 남은 것
 
-- 실서버(core·learning·ai)에서 부분 다시 생성 → 그 장면만 바뀐 새 초안 확인(AI 비용이 들어 사용자 확인 뒤)
+- 실서버(core·learning·ai)에서 부분 다시 생성 → 그 장면만 바뀐 새 초안 확인(AI 비용이 들어 사용자 확인 뒤) → 2026-11-18 운영 A(main `e3cb5084`)에서 확인: 시작 영상만 다시 → 새 초안 38e69e40(S3에 INTRO.mp4만 새로 저장, 나머지 원래 키, 원래 초안 그대로). 종료 그림만 다시 → 새 초안 0a3af355(OUTRO2 SCENE_FIT 실패로 원래 그림·영상 유지). 기록은 #537 코멘트
 - ai IAM `s3:GetObject`는 정책 파일만 이 PR에서 고치고 AWS 적용은 #652(담당 확인 2026-11-17)
 
 ## 41. 학습 기록·되묻기 조회 인덱스 (#775, 2026-11-18)
@@ -1486,7 +1494,7 @@ learning #801이 병합되기 전이라 api-spec 3.1 기준으로 `demoGateway`�
 
 ### 42.3 report 일일 리포트 표시 (#803, 2026-11-19)
 
-learning #801 병합 전에 목 입력으로 개발했고, 병합된 learning OpenAPI `AnswerItem`(정수·null, 0~86400, 쌍)과 읽는 규칙이 같음을 확인했다. 실제 서버에서 관리자 재생성으로 표시를 확인하는 일은 남았다.
+learning #801 병합 전에 목 입력으로 개발했고, 병합된 learning OpenAPI `AnswerItem`(정수·null, 0~86400, 쌍)과 읽는 규칙이 같음을 확인했다. 실제 서버에서 관리자 재생성으로 표시를 확인하는 일은 남았다. → 같은 날 kind 실제 서버에서 관리자 재생성으로 표시를 확인했다(42.4, #803). 운영 AWS 확인 기록은 없다.
 
 | 항목 | 정한 값 | 근거 |
 |---|---|---|
@@ -1538,7 +1546,7 @@ learning #801 병합 전에 목 입력으로 개발했고, 병합된 learning Op
 
 발견(이번 범위 밖, 고치지 않음)
 
-- 학부모 일일 리포트 문제 카드의 "돌아보기" 줄이 원문 공개 상태에서 난이도 코드를 그대로 `돌아보기 · NORMAL`로 보인다(비공개 상태는 `쓰지 않음`). Markdown도 `### 돌아보기` 아래 `NORMAL`. 난이도 코드를 화면 문구(쉬웠어요·보통이에요·어려웠어요)로 바꾸는 처리가 없는 것으로 추정
+- 학부모 일일 리포트 문제 카드의 "돌아보기" 줄이 원문 공개 상태에서 난이도 코드를 그대로 `돌아보기 · NORMAL`로 보인다(비공개 상태는 `쓰지 않음`). Markdown도 `### 돌아보기` 아래 `NORMAL`. 난이도 코드를 화면 문구(쉬웠어요·보통이에요·어려웠어요)로 바꾸는 처리가 없는 것으로 추정 → 2026-11-20 #860에서 웹 화면·Markdown 모두 한글 표기로 고침
 - Markdown·PDF 파일은 생성 때의 공개 설정으로 만들어져, 비공개 때 생성한 판은 나중에 공개로 바꿔도 "원문 비공개 또는 답변 없음"으로 남는다(기존 동작, 이번 기능과 무관)
 
 ## 43. 주간 테마 장면 검수·주차 편성·게시 확정 (#882, 2026-11-23 문서 정리 #909)
@@ -1578,13 +1586,15 @@ PR #889(learning V25~V27)로 구현한 관리자 주간 테마 운영의 서버 
 
 | 위치 | 바뀐 것 |
 |---|---|
-| `theme/domain/ThemeDraftRules.kt` | `AUTO_EXCLUDED`(25개, 성취기준마다 까닭 주석). `candidatePools`가 학기 단계와 학년군 표 모두에서 뺌 |
+| `theme/domain/ThemeDraftRules.kt` | `AUTO_EXCLUDED`(25개, 성취기준마다 까닭 주석 → 48장(#971)에서 54개). `candidatePools`가 학기 단계와 학년군 표 모두에서 뺌 |
 | `ThemeDraftRulesTest` | 빼는 목록 25개·듣기·말하기 13개, 학기 단계·학년군 표에서 빠짐, 관리자가 고르면 그대로. 후보 풀 시험의 예 코드(4국01-01~03)를 빼지 않는 읽기 코드(4국02-02~04)로 바꿈 |
 | `ThemeDraftServiceTest` | 최근 4주 시험의 후보 계산에 같은 목록을 뺌 |
 
 설계: class-diagram 4.4 "자동 성취기준 후보 풀" 문장. ai 요청 `missions[].standards` 계약·DB는 그대로.
 
 ## 45. 주제 씨앗을 장소 목록으로 — 종류 → 장소 → 사건 → 역할 (#782, 2026-11-19, 기준안 — 확인 전)
+
+> 2026-11-29 #1105 리팩터로 목록 파일 읽기는 `theme/repository/ThemePlacesConfig`로 옮겨졌고(`ThemePlaces`는 형식 검사만, `ThemeTopicSeeds`는 장소 목록을 받는 빈), 다시 쓰지 않는 기간은 `ThemeTopicSeeds.recentWeeks`(사건 개수로 계산)다. 실제 파일 개수·104주 이어 고르기 시험은 `ThemePlacesConfigTest`로 옮겼다. 고르는 규칙과 결과는 같다. 아래는 당시 기록이다.
 
 씨앗 64줄이 (종류, 역할, 장소, 대상) 한 줄씩 고정이라 같은 씨앗이 돌아오면 같은 사건·같은 역할이 되풀이됐다(#779 콘티: 떡집 5번 모두 너구리 — 정답 쪽은 ai `candidate_plan_for`, ai.md 27절). 씨앗을 장소 목록으로 바꾸고 장소·사건·역할을 따로 고른다. 방향은 담당자 결정, 값은 모두 기준안이며 고르기 시뮬레이션·사건 글 검사·작은 생성·40쌍 실측으로 확인한 뒤 확정한다.
 

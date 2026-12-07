@@ -52,9 +52,9 @@ aws iam put-role-policy --profile $profile --role-name sagomungchi-demo-github-c
   --policy-name ecr-push --policy-document file://infrastructure/aws/iam/github-cd-publish-role.inline.ecr-push.json
 ```
 
-2026-11-17 저장소 변경: 인라인 `ecr-push`의 대상에 `sagomungchi/core-migrate`·`sagomungchi/learning-migrate`를 더했다(migration 이미지 게시). **AWS에는 아직 넣지 않았다.** 재가동 때 위 `put-role-policy`를 같은 파일로 한 번 더 실행해야 publish가 migration 이미지를 올릴 수 있다. 그 전에는 publish가 migration 게시에서 실패하고 배포로 넘어가지 않는다. `demo_stack.py plan`도 그때까지 이 정책을 차이로 보고한다.
+2026-11-17 저장소 변경: 인라인 `ecr-push`의 대상에 `sagomungchi/core-migrate`·`sagomungchi/learning-migrate`를 더했다(migration 이미지 게시). **AWS에는 아직 넣지 않았다.** 재가동 때 위 `put-role-policy`를 같은 파일로 한 번 더 실행해야 publish가 migration 이미지를 올릴 수 있다. 그 전에는 publish가 migration 게시에서 실패하고 배포로 넘어가지 않는다. `demo_stack.py plan`도 그때까지 이 정책을 차이로 보고한다. → 11/19 A 실행에서 migrate 이미지 게시 확인(run 44435484318)
 
-2026-11-24 저장소 변경(#985): 인라인 `ecr-push`의 대상에 `sagomungchi/tox-retrain`(표현 분류 재학습 이미지)을 더했다. **AWS에는 아직 넣지 않았다.** 아래 [작업 이미지 게시](#작업-이미지-게시-tox-retrain-985)의 AWS 손 작업(저장소 생성 → 위 `put-role-policy` 재실행)이 끝나기 전에는 `jobs`를 넣은 계획의 publish가 실패한다. `jobs`가 없는 계획은 영향이 없다.
+2026-11-24 저장소 변경(#985): 인라인 `ecr-push`의 대상에 `sagomungchi/tox-retrain`(표현 분류 재학습 이미지)을 더했다. **AWS에는 아직 넣지 않았다.** 아래 [작업 이미지 게시](#작업-이미지-게시-tox-retrain-985)의 AWS 손 작업(저장소 생성 → 위 `put-role-policy` 재실행)이 끝나기 전에는 `jobs`를 넣은 계획의 publish가 실패한다. `jobs`가 없는 계획은 영향이 없다. → A 1차 릴리스 digest PR #1077에서 tox-retrain 게시(infra 9.35)
 
 2026-11-04 적용 완료: OIDC 제공자와 역할(인라인 `ecr-push`)을 만들었고, 역할은 `infrastructure/aws/demo-stack.json`에 넣어 `demo_stack.py plan` 대조 대상이다(OK=58). OIDC 제공자는 `demo_stack.py`가 관리하지 않으므로 빈 계정에서 다시 만들 때는 위 명령으로 제공자를 먼저 만든다.
 
@@ -68,7 +68,7 @@ aws iam put-role-policy --profile $profile --role-name sagomungchi-demo-github-c
 | Settings → Actions → General | Fork pull request workflows: 외부 기여자 승인 필요 |
 | OIDC subject (API) | `gh api -X PUT repos/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-3TEAM/actions/oidc/customization/sub -F use_default=false -f "include_claim_keys[]=repo" -f "include_claim_keys[]=context" -f "include_claim_keys[]=job_workflow_ref"` |
 
-2026-11-04 적용 완료(위 표 그대로, 외부 기여자 승인은 `all_external_contributors`). `policy.json`의 `environmentProtectionVerified`를 true로 바꿨다. Environment `prod`는 digest PR 방식에서는 쓰지 않지만 비상용 Helm 경로가 쓰므로 12/7까지 그대로 둔다.
+2026-11-04 적용 완료(위 표 그대로, 표의 계정 번호는 12/1 #1144로 B 값. 11/04 적용은 A `347161580747`, 외부 기여자 승인은 `all_external_contributors`). `policy.json`의 `environmentProtectionVerified`를 true로 바꿨다. Environment `prod`는 digest PR 방식에서는 쓰지 않지만 비상용 Helm 경로가 쓰므로 12/7까지 그대로 둔다.
 
 ### B2. digest PR 저장소 설정 (#858, 관리자 손 작업, #1004)
 
@@ -180,7 +180,7 @@ gh pr comment <PR 번호> --body "경로 확인: ok=$($s.ok), $(($s.steps | ForE
 - digest PR: `images/tox-retrain.json`의 `image.digest`(계정 전환이면 `image.repository`도)만 바꾼다. 본문 표와 계획 기록 JSON(`jobs`)에 함께 나온다.
 - 비상용 Helm 경로(`helm-emergency`)는 앱 release만 다루므로 `jobs`가 있는 계획은 validate에서 거부한다.
 - PR 확인: `ci-ml-tox`의 `image` job이 `docker build -f ml/tox/Dockerfile .`만 한다(push·로그인 없음).
-- 처음 `images/tox-retrain.json`의 digest는 `sha256:0…0` 자리표시다. 첫 `jobs` 실행의 digest PR이 실제 값으로 바꾸기 전에는 #730 prod CronJob을 켜지 않는다.
+- 처음 `images/tox-retrain.json`의 digest는 `sha256:0…0` 자리표시다. 첫 `jobs` 실행의 digest PR이 실제 값으로 바꾸기 전에는 #730 prod CronJob을 켜지 않는다. (#1077부터 실제 digest)
 
 AWS 손 작업(계정마다 한 번, 저장소 변경만으로는 반영되지 않음):
 
@@ -336,7 +336,7 @@ digest PR 방식의 되돌리기는 위 "digest PR 되돌리기"(revert)다. 아
 
 ## 웹 배포 (cd-web, S3·CloudFront)
 
-2026-11-30 추가. `.github/workflows/cd-web.yml`이 [B 런북 11단계](../aws/README.md#순서)의 손 작업(빌드 → S3 업로드 → 무효화)을 자동으로 한다. Argo CD는 S3를 다루지 않으므로 웹은 이 workflow가 맡는다. **GitHub·AWS에서 아직 실행하지 않았다.** 확인은 actionlint·YAML 검사·로컬 `npm run build`까지다.
+2026-11-30 추가. `.github/workflows/cd-web.yml`이 [B 런북 11단계](../aws/README.md#순서)의 손 작업(빌드 → S3 업로드 → 무효화)을 자동으로 한다. Argo CD는 S3를 다루지 않으므로 웹은 이 workflow가 맡는다. 추가 당시에는 GitHub·AWS에서 실행하지 않았고 확인은 actionlint·YAML 검사·로컬 `npm run build`까지였다. → B 계정에서 12/1(run 46566319642, digest PR #1150 병합 push)부터 prepare·deploy가 성공했다(verify는 건너뜀).
 
 ```
 트리거(main push: frontend/web/** 또는 prod images/**, 또는 수동 실행)
@@ -416,10 +416,10 @@ gh workflow run cd-web.yml --ref main -f rollbackIndexVersion=<이전 index.html
 ## 한계
 
 - 실제 승인·게시·적용과 scoring 롤백 리허설은 2026-11-04·05에 실행했다([infra 7.4](../../docs/report/infra.md#74-운영-실행에서-얻은-주의점)).
-- migration 단계(2026-11-17)는 AWS에서 아직 실행하지 않았다. 로컬 확인은 시험(`scripts/tests/test_cd_*.py`, 가짜 aws·kubectl과 실제 helm 렌더링)과 kind의 server dry-run·Job 상태 읽기까지다. 첫 실행은 재가동 때 publish 역할 정책 갱신(위 A) 뒤에 한다.
+- migration 단계(2026-11-17)는 AWS에서 아직 실행하지 않았다. 로컬 확인은 시험(`scripts/tests/test_cd_*.py`, 가짜 aws·kubectl과 실제 helm 렌더링)과 kind의 server dry-run·Job 상태 읽기까지다. 첫 실행은 재가동 때 publish 역할 정책 갱신(위 A) 뒤에 한다. → 11/19 A cd-release(run 44435484318)에서 core·learning·report migration Job 3개 complete(`docs/report/evidence/issue811-cd-history-a`)
 - 적용 단계는 작업자 PC가 켜져 있어야 한다. 노드 여유가 작으므로 dry-run의 Pod 변경을 보고 승인한다(#185 노드그룹 분리 기록).
 - 웹(S3/CloudFront) 배포는 cd-release가 아니라 `cd-web.yml`이 한다(위 [웹 배포](#웹-배포-cd-web-s3cloudfront)). RDS 초기화(`rds-bootstrap`), 운영 데이터 seed(성취기준 표 등 일회성 Job)는 workflow 범위 밖이다.
-- 빈 클러스터 첫 배포(2026-11-18)는 AWS에서 아직 실행하지 않았다. 확인은 시험(가짜 aws·kubectl·helm)과 일회용 kind 빈 클러스터의 migration·앱 server dry-run까지다.
-- 계정 `453569741021`·클러스터 `sagomungchi-demo-eks`가 `redeploy-app.ps1`·values·IAM 정책에 고정돼 있다. B 계정(시연용)에서 쓰려면 이 값들을 함께 바꿔야 한다.
-- digest PR 방식(2026-11-20, 11/24 사람이 PR 열기로 변경)은 GitHub·AWS에서 끝까지 실행하지 않았다. 11/24 첫 실행은 `gh pr create`에서 조직 정책으로 멈췄다. 확인은 시험(`scripts/tests/test_cd_digest_pr.py`, `test_cd_deployment.py`)까지다. 링크로 연 PR의 제목·본문 채움, `pull_request` ci-gitops, 승인 규칙, Argo CD 동기화는 11/25 A에서 처음 확인한다(위 절차).
+- 빈 클러스터 첫 배포(2026-11-18)는 AWS에서 아직 실행하지 않았다. 확인은 시험(가짜 aws·kubectl·helm)과 일회용 kind 빈 클러스터의 migration·앱 server dry-run까지다. → B 첫 배포(12/1)는 계획 `currentRelease: "none"`으로 cd-release를 돌렸지만 digest PR 방식이라 deploy job은 건너뛰었고(run 46472158258), 설치는 digest PR #1145 병합 뒤 Argo CD가 했다. 비상용 Helm 첫 설치는 AWS에서 실행하지 않았다.
+- 계정 `453569741021`(B, 12/1 #1144로 A `347161580747`에서 바꿈)·클러스터 `sagomungchi-demo-eks`가 `redeploy-app.ps1`·values·IAM 정책에 고정돼 있다. 다른 계정에서 쓰려면 `scripts/aws_account_switch.py`와 AWS README B 계정 전환 런북대로 함께 바꾼다.
+- digest PR 방식(2026-11-20, 11/24 사람이 PR 열기로 변경)은 GitHub·AWS에서 끝까지 실행하지 않았다. 11/24 첫 실행은 `gh pr create`에서 조직 정책으로 멈췄다. 확인은 시험(`scripts/tests/test_cd_digest_pr.py`, `test_cd_deployment.py`)까지다. 링크로 연 PR의 제목·본문 채움, `pull_request` ci-gitops, 승인 규칙, Argo CD 동기화는 11/25 A에서 처음 확인한다(위 절차). → 11/25~27 A에서 끝까지 실행(1차 #1077 승인 0건, 2차 #1090 승인·동기화·경로 확인, infra 9.36·9.38). B에서도 digest PR로 배포(#1145 등)
 - PR 열기는 사람 손이다. 링크를 열지 않으면 브랜치만 남고 배포되지 않는다. 오래된 digest 브랜치는 PR을 닫을 때 함께 지운다.

@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="gantt.css">
+<div class="canvas"></div><script src="gantt.js"></script><script>
+draw({title:'회수 · 부하 종료부터',sub:'200명 단계 · 2회차',max:660,step:60,
+ note:'가로축: 경과 시간(분:초)',
+ rows:[
+  {tag:'Pod',color:'#2f8f7f',bars:[{a:0,b:305,label:'HPA 3→1 축소 5분 5초'}]},
+  {tag:'노드',color:'#3b6fd8',bars:[{a:275,b:646,label:'노드 0대까지 10분 46초'}]}
+ ]});
+</script>
