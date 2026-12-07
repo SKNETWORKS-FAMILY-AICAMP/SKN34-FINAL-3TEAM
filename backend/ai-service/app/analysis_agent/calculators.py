@@ -51,6 +51,9 @@ class Computation:
     insufficient: str | None = None  # NO_RECORD·NO_CHANGES·NO_REFLECTIONS
     extra_numbers: set[str] = field(default_factory=set)  # 답변에 써도 되는 기간 날짜 숫자
     reflection_ratings: list[tuple[str, str]] = field(default_factory=list)
+    # 돌아보기는 남겼지만 글 없이 난이도만 고른 활동의 미션 제목 (글은 선택 입력)
+    reflections_without_text: list[str] = field(default_factory=list)
+    reflections_written: int = 0  # 기간 안에 남긴 돌아보기 수 (글 유무와 무관)
 
 
 def compute(intent: Intent, records: Records, scope: Scope) -> Computation:
@@ -60,6 +63,8 @@ def compute(intent: Intent, records: Records, scope: Scope) -> Computation:
     metrics = [total]
     sources: list[Source] = []
     reflection_ratings: list[tuple[str, str]] = []
+    without_text: list[str] = []
+    reflections_written = 0
     insufficient = "NO_RECORD" if total.count == 0 else None
     titles = {a.attempt_id: a.mission_title for a in records.activities or []}
 
@@ -111,6 +116,16 @@ def compute(intent: Intent, records: Records, scope: Scope) -> Computation:
         metrics.append(
             count_metric("돌아보기를 쓴 활동", len(written), "기간 안에 쓴 돌아보기 수", period)
         )
+        texted = [a for a in written if a.reflection and (a.reflection.text or "").strip()]
+        metrics.append(
+            count_metric(
+                "글을 쓴 돌아보기", len(texted), "기간 안에 글을 함께 쓴 돌아보기 수", period
+            )
+        )
+        reflections_written = len(written)
+        texted_ids = {a.attempt_id for a in texted}
+        without_text = [a.mission.title for a in written if a.attempt_id not in texted_ids]
+        without_text = without_text[:THOUGHT_LIMIT]
         difficulty = Counter(a.reflection.difficulty for a in written if a.reflection)
         reflection_ratings = [
             (a.mission.title, DIFFICULTY_LABELS[a.reflection.difficulty])
@@ -133,7 +148,7 @@ def compute(intent: Intent, records: Records, scope: Scope) -> Computation:
                 a.reflection.text,
                 submitted_at=a.reflection.created_at,
             )
-            for a in written
+            for a in texted
             if a.reflection and a.reflection.text
         ]
         if total.count and not written:
@@ -142,7 +157,16 @@ def compute(intent: Intent, records: Records, scope: Scope) -> Computation:
     extra = {
         str(part) for day in (scope.from_, scope.to) for part in (day.month, day.day, day.year)
     }
-    return Computation(metrics, sources, total.count, insufficient, extra, reflection_ratings)
+    return Computation(
+        metrics,
+        sources,
+        total.count,
+        insufficient,
+        extra,
+        reflection_ratings,
+        without_text,
+        reflections_written,
+    )
 
 
 def count_metric(label: str, count: int, formula: str, period: Period) -> Metric:

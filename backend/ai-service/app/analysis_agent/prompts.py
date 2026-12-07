@@ -6,6 +6,7 @@ answer는 일반 텍스트: 아이 글은 큰따옴표로 옮기고, 출처는 �
 일일 리포트 고정 대화(#392)는 core가 넘긴 리포트 요약(개수·판정)을 [고정 리포트]로 덧붙임.
 분류에는 요청 시각 기준 한국 날짜를 [오늘]로 넣어 "오늘·어제"를 실제 날짜로 바꿔 비교함(#454).
 DIFFERENT_PERIOD면 질문한 기간도 날짜로 받아 되묻기 선택지로 씀(#1123).
+돌아보기 글은 선택 입력이라, 난이도만 고른 돌아보기는 [원문] 대신 그 사실을 넘김(analysis@7).
 """
 
 import json
@@ -21,7 +22,7 @@ from app.analysis_agent.models import (
 )
 from app.judgment.models import ApiModel
 
-PROMPT_VERSION = "analysis@6"
+PROMPT_VERSION = "analysis@7"
 HISTORY_TURNS = 6  # 맥락 파악에 쓰는 최근 이전 대화 수
 WEEKDAYS = "월화수목금토일"
 # 웹 학부모 일일 리포트와 같은 표시 문구 (ParentReports.tsx)
@@ -105,6 +106,12 @@ ANSWER_SYSTEM = """\
    난이도만 있으면 이유는 확인되지 않았다고 말한다.
    어려움에 대한 직접 기록이 없을 때 리포트에 나온 제안은 글을 더 다듬을 지점으로 안내한다.
    보완 제안이나 미충족 항목을 아이가 실제로 어려워했던 일로 단정하지 않는다.
+9. 돌아보기 글은 아이가 고를 수 있는 선택 입력이다. 난이도만 고르고 글은 쓰지 않아도 된다.
+   [원문]이 없거나 "(없음"으로 시작해도 원문이 제공되지 않았다·볼 수 없다·전해 드리기 어렵다고
+   말하지 않는다. 아이가 쓴 글이 없다는 사실을 그대로 말한다.
+   [글 없이 난이도만 고른 돌아보기]에 있는 활동은 글 없이 난이도만 골랐다고 말한다.
+   글이 있는 활동은 규칙 2대로 [원문]의 글을 큰따옴표로 옮긴다.
+   글이 없는 활동의 글을 지어내지 않는다.
 """
 
 
@@ -134,6 +141,7 @@ def build_answer_user(request: AnalysisRequest, intent: Intent, computation: Com
         f"S{index} [{source.evidence.mission_title}] {source.text}"
         for index, source in enumerate(computation.sources, start=1)
     )
+    notes = _without_text(intent, computation) + _ratings(computation)
     return f"""\
 [조회 기간] {request.scope.from_.isoformat()} ~ {request.scope.to.isoformat()}
 [질문 유형] {intent}
@@ -141,11 +149,27 @@ def build_answer_user(request: AnalysisRequest, intent: Intent, computation: Com
 [계산 결과]
 {json.dumps(metrics, ensure_ascii=False, indent=1)}
 [원문]
-{sources or "(없음)"}
-{_ratings(computation)}{_report(request.report)}{_explanations(request.explanations)}[이전 대화]
+{sources or _no_sources(intent, computation)}
+{notes}{_report(request.report)}{_explanations(request.explanations)}[이전 대화]
 {_history(request)}
 [질문]
 {request.question}"""
+
+
+def _no_sources(intent: Intent, computation: Computation) -> str:
+    if intent == "REFLECTIONS" and computation.reflections_written:
+        return "(없음: 기간 안의 돌아보기는 모두 난이도만 고르고 글은 쓰지 않았어요)"
+    return "(없음)"
+
+
+def _without_text(intent: Intent, computation: Computation) -> str:
+    """일부만 글을 쓴 경우, 글 없이 난이도만 고른 활동을 따로 알림."""
+    if intent != "REFLECTIONS" or not computation.sources:
+        return ""
+    if not computation.reflections_without_text:
+        return ""
+    rows = json.dumps(computation.reflections_without_text, ensure_ascii=False)
+    return f"[글 없이 난이도만 고른 돌아보기]\n{rows}\n"
 
 
 def _ratings(computation: Computation) -> str:
