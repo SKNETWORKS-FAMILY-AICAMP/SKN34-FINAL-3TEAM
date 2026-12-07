@@ -9046,6 +9046,44 @@ paths:
         schema:
           type: string
           format: uuid
+    delete:
+      tags:
+      - Conversations
+      operationId: delete_conversations_conversationId
+      description: '대화 하나 삭제(#1275). 학부모 본인 대화의 근거·메시지·대화를 바로 지우고 본문 없이 204.
+        다시 시도 요청은 메시지와 함께 지워지고, 이미 쓴 질문 횟수(결제 사용 기록)는 되돌리지 않는다. 확인 순서: 학부모 세션(403)
+        → 대화 존재·본인 대화(다른 학부모도 404 NOT_FOUND) → 자녀 연결·동의(403) → 답을 만드는 중(RUNNING이 130초 안이거나
+        재시도 QUEUED·RUNNING이면 409 ANALYSIS_IN_PROGRESS).'
+      responses:
+        '204':
+          description: 지움
+        '403':
+          description: 권한 없음(FORBIDDEN·CHILD_NOT_LINKED 등)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 대화 없음 또는 다른 학부모의 대화(NOT_FOUND)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 답을 만드는 중(ANALYSIS_IN_PROGRESS)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/LearningProblem'
+      parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
   /conversations/{conversationId}/messages:
     post:
       tags:
