@@ -1,0 +1,52 @@
+<html><head><link rel="stylesheet" href="base.css"><style>
+.stage{position:relative;width:1240px;height:700px}
+svg{position:absolute;left:0;top:0}
+.node{position:absolute;transform:translate(-50%,-50%);background:#fff;border-radius:18px;border:2px solid var(--line);box-shadow:0 4px 0 var(--line);padding:12px 16px 12px;text-align:center}
+.node .t{font:21px BH;line-height:1.15;white-space:nowrap}.node .s{font:700 13.5px SagoRound;color:var(--mute);margin-top:4px}
+.node .bar{position:absolute;left:14px;right:14px;top:-2px;height:6px;border-radius:0 0 6px 6px}
+.db{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font:800 13px SagoRound;padding:3px 10px 3px 8px;border-radius:999px;background:var(--sky);color:#2b5a76}
+.db:before{content:"";width:12px;height:14px;border-radius:6px/3px;background:linear-gradient(#5a8db0 0 3px,#a9cbe2 3px)}
+.nodb{background:#f1f3f2;color:#6b7c79}.nodb:before{display:none}
+.infra{background:#fffdf7;border:2.5px dashed #c7b98f;box-shadow:none}
+.ext{background:#f3effd;border-color:#d3c8f4;box-shadow:0 4px 0 #d3c8f4}
+.web{background:var(--ink);color:#fff;border-color:var(--ink);box-shadow:0 4px 0 #082420}.web .s{color:#cfe7e2}
+.pill{font:700 13px SagoRound;fill:#0f3b36}
+</style></head><body><div class="canvas"><div class="stage" id="st"><svg id="s" width="1240" height="700"></svg></div></div>
+<script>
+const N={
+ WEB:[620,48,'React Web','학생 · 학부모 · 관리자','','web'],
+ CORE:[620,175,'core-service','진입점 · 권한 · 결제','core_db','','#0f3b36'],
+ MQ:[1060,175,'RabbitMQ','작업·이벤트','','infra'],
+ LEARN:[175,350,'learning-service','미션 · 판정 · 기록','learning_db','','#2f8f7f'],
+ AI:[620,350,'ai-service','LLM · LangGraph','-','','#3b6fd8'],
+ REPORT:[1060,350,'report-service','API · worker','report_db','','#c46a1d'],
+ SCORE:[175,560,'scoring-service','M2 · 표현 분류','-','','#7a5bd0'],
+ EXT:[560,560,'OpenAI · Google Veo','글 · 그림 · 임베딩 · 영상','','ext'],
+ SM:[810,560,'AWS SageMaker','리포트 Gemma','','ext'],
+ S3:[1060,560,'S3 / MinIO','파일 · 그림 · 가중치','','infra']}
+const st=document.getElementById('st')
+for(const [k,[x,y,t,s,db,cls,bar]] of Object.entries(N)){const d=document.createElement('div');d.className='node '+cls;d.id=k;d.style.left=x+'px';d.style.top=y+'px'
+ d.innerHTML=(bar?`<div class="bar" style="background:${bar}"></div>`:'')+`<div class="t">${t}</div><div class="s">${s}</div>`+(db==='-'?`<div class="db nodb">업무 DB 없음</div>`:db?`<div class="db">${db}</div>`:'');st.appendChild(d)}
+const B=k=>{const e=document.getElementById(k);return{l:e.offsetLeft-e.offsetWidth/2,r:e.offsetLeft+e.offsetWidth/2,t:e.offsetTop-e.offsetHeight/2,b:e.offsetTop+e.offsetHeight/2,x:e.offsetLeft,y:e.offsetTop}}
+const W=B('WEB'),C=B('CORE'),M=B('MQ'),L=B('LEARN'),A=B('AI'),R=B('REPORT'),S=B('SCORE'),E=B('EXT'),G=B('SM'),F=B('S3')
+const ink='#0f3b36'
+const edges=[
+ [[[W.x,W.b],[C.x,C.t]],'#0f3b36'],
+ [[[C.l,C.y],[L.x,C.y],[L.x,L.t]],'#2f8f7f',['학습',(C.l+L.x)/2,C.y-10]],
+ [[[C.x,C.b],[A.x,A.t]],'#3b6fd8',['상담',A.x+30,(C.b+A.t)/2+5,'s']],
+ [[[C.r,C.y],[M.l,M.y]],'#c46a1d',['리포트 작업',(C.r+M.l)/2,C.y-10]],
+ [[[M.x,M.b],[R.x,R.t]],'#c46a1d'],
+ [[[L.r,L.y-14],[A.l,L.y-14]],'#2f8f7f',['판정·되묻기 · 미션·테마 초안',(L.r+A.l)/2,L.y-50],['낱말 · 추억 질의·설명 · 임베딩',(L.r+A.l)/2,L.y-31]],
+ [[[L.x,L.b],[S.x,S.t]],'#2f8f7f',['답변 표현 분류',L.x+12,(L.b+S.t)/2+5,'s']],
+ [[[A.l,A.y+26],[405,A.y+26],[405,S.y],[S.r,S.y]],'#3b6fd8',['교차 확인',340,S.y-10]],
+ [[[R.l,R.y],[A.r,R.y]],'#c46a1d',['서술 · 설명',(R.l+A.r)/2,R.y-10],null,1],
+ [[[R.x,R.b],[F.x,F.t]],'#c46a1d'],
+ [[[E.x,A.b],[E.x,E.t]],'#3b6fd8',['판정·분석·초안·낱말·추억',E.x+12,(A.b+E.t)/2+8,'s'],['임베딩·그림·영상',E.x+12,(A.b+E.t)/2+27,'s']],
+ [[[A.r-20,A.b],[A.r-20,A.b+28],[G.x,A.b+28],[G.x,G.t]],'#3b6fd8',['리포트 서술·설명',G.x+10,(A.b+28+G.t)/2+12,'s']],
+ [[[G.x,A.b+28],[F.l+40,A.b+28],[F.l+40,F.t]],'#3b6fd8',['테마 그림·영상',(G.x+F.l+40)/2,A.b+20]],
+ [[[S.x,S.b],[S.x,660],[F.x,660],[F.x,F.b]],'#7a5bd0',['가중치 읽기',620,654]]]
+let g='<defs>'+[...new Set(edges.map(e=>e[1]))].map(c=>`<marker id="m${c.slice(1)}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${c}"/></marker>`).join('')+'</defs>'
+for(const [pts,c,l1,l2,dash] of edges){g+=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round" ${dash?'stroke-dasharray="8 6"':''} marker-end="url(#m${c.slice(1)})"/>`
+ for(const l of [l1,l2]) if(l){const anc=l[3]==='s'?'start':l[3]==='e'?'end':'middle';g+=`<text x="${l[1]}" y="${l[2]}" text-anchor="${anc}" class="pill" style="paint-order:stroke;stroke:#fff6e3;stroke-width:7px;stroke-linejoin:round">${l[0]}</text>`}}
+document.getElementById('s').innerHTML=g
+</script></body></html>

@@ -1,0 +1,16 @@
+.g{width:1040px}
+.g h3{font:28px BH;letter-spacing:.3px}
+.g .sub{font:700 15px SagoRound;color:var(--mute);margin:4px 0 18px}
+.plot{position:relative;margin-left:96px;margin-right:28px}
+.row{position:relative;height:66px;border-bottom:2px dashed #ecd9ad}
+.row:first-child{border-top:2px dashed #ecd9ad}
+.tag{position:absolute;left:-96px;top:50%;transform:translateY(-50%);width:80px;text-align:center;font:800 15px SagoRound;color:#fff;border-radius:999px;padding:6px 0}
+.bar{position:absolute;top:50%;transform:translateY(-50%);height:38px;border-radius:12px;display:flex;align-items:center;padding:0 12px;font:800 15.5px SagoRound;color:#fff;white-space:nowrap;box-shadow:0 3px 0 rgba(15,59,54,.18)}
+.bar.soft{color:var(--ink)}
+.out{position:absolute;top:50%;transform:translateY(-50%);font:800 15.5px SagoRound;white-space:nowrap}
+.end{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;background:var(--yellow);border:3px solid var(--ink);transform:translate(-50%,-50%)}
+.axis{position:relative;height:40px}
+.tick{position:absolute;top:0;transform:translateX(-50%);font:700 13.5px SagoRound;color:var(--mute);padding-top:8px}
+.tick:before{content:'';position:absolute;left:50%;top:0;width:2px;height:6px;background:#d8c08c}
+.grid{position:absolute;top:0;bottom:40px;width:1px;background:#f0dfb9}
+.note{margin-top:6px;font:700 13.5px SagoRound;color:var(--mute)}

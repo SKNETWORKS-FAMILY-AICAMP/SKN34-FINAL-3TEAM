@@ -96,13 +96,7 @@ SK Networks Family AI Camp 34기 · 최종 프로젝트 · 3팀
 
 ### 2.1 학생의 학습이 학부모의 대화로 이어지는 과정
 
-```mermaid
-flowchart LR
-  A["미션 선택<br/>생각 작성"] --> B["근거 확인<br/>되묻기"]
-  B --> C["답변 보완<br/>돌아보기"]
-  C --> D["학습 기록<br/>전후 변화"]
-  D --> E["학부모 상담<br/>주간 리포트"]
-```
+![학생의 학습이 학부모의 대화로 이어지는 5단계. 미션 풀기, 근거 확인, 답변 보완, 학습 기록의 전후 변화, 학부모와의 대화](docs/assets/readme/diagrams/learning-loop.png)
 
 | 단계 | 사용자가 하는 일 | 서비스가 제공하는 것 |
 |:---:|---|---|
@@ -247,26 +241,7 @@ AWS 데모의 배포 구성과 주요 진입 경로입니다. CloudFront가 웹 
 
 웹의 업무 API 진입점은 core-service입니다. 내부 서비스는 API와 이벤트로 연결하고, 다른 서비스의 DB를 직접 조회하지 않습니다.
 
-```mermaid
-flowchart TB
-  WEB["React Web<br/>학생 · 학부모 · 관리자"] --> CORE
-  CORE["core-service"] -->|학습| LEARN["learning-service"]
-  CORE -->|상담| AI["ai-service"]
-  CORE -->|리포트 작업| MQ["RabbitMQ"]
-  MQ --> REPORT["report-service<br/>API · worker"]
-  LEARN -->|판정·되묻기 · 미션·테마 초안<br/>낱말 · 추억 질의·설명 · 임베딩| AI
-  LEARN -->|답변 표현 분류| SCORE
-  AI -->|교차 확인| SCORE["scoring-service"]
-  REPORT -.->|서술 · 설명| AI
-  CORE --> CDB[("core_db")]
-  LEARN --> LDB[("learning_db")]
-  REPORT --> RDB[("report_db")]
-  REPORT --> S3["S3 / MinIO"]
-  SCORE -->|가중치 읽기| S3
-  AI -->|테마 그림·영상| S3
-  AI -->|리포트 서술 · 설명| SM["AWS SageMaker<br/>Gemma"]
-  AI -->|판정 · 분석 · 초안 · 낱말 · 추억<br/>임베딩 · 그림 · 영상| EXT["OpenAI · Google Veo"]
-```
+![다섯 서비스 구성도. React Web에서 core-service로 들어와 learning·ai·report·scoring 서비스, RabbitMQ, 각 서비스 DB, S3/MinIO, AWS SageMaker, OpenAI·Google Veo로 연결](docs/assets/readme/diagrams/service-architecture.png)
 
 | 서비스 | 담당 업무 | 영속 저장소 |
 |---|---|---|
@@ -320,26 +295,7 @@ flowchart TB
 
 ### 5.2 학부모 질문 → 기록 조회 → 근거 있는 답변
 
-```mermaid
-sequenceDiagram
-  actor Parent as 학부모
-  participant Core as core
-  participant Agent as ai / LangGraph
-  participant Learning as learning
-  participant LLM as LLM
-  Parent->>Core: 자녀·기간과 질문
-  Core->>Core: 연결·권한·이용 한도 확인
-  Core->>Agent: 확인된 범위와 대화 이력
-  Agent->>Agent: 질문 분류·조회 도구 결정
-  Agent->>Learning: 범위 내 기록·집계 조회
-  Learning-->>Agent: 수치·답변·돌아보기 근거
-  Agent->>LLM: 확인한 기록으로 답변 생성
-  LLM-->>Agent: 답변 초안
-  Agent->>Agent: 숫자·인용·허용 표현 검증
-  Agent-->>Core: 검증된 결과 또는 규칙 안내
-  Core->>Core: 메시지·근거 저장
-  Core-->>Parent: SSE 결과·근거 링크
-```
+![학부모 질문부터 근거 있는 답변까지 12단계. core 권한·한도 확인, ai 질문 분류와 learning 기록 조회, LLM 답변 생성, 숫자·인용 검증, SSE 결과와 근거 링크](docs/assets/readme/diagrams/parent-ask-sequence.png)
 
 LangGraph는 질문 분류·조회·계산·답변·검증 분기를 연결합니다. 자녀·기간은 core가 확인한 범위만 사용하고, 범위가 분명하지 않으면 되묻고 지원하지 않는 질문에는 안내로 답합니다. 수치는 학습 서비스의 집계 계약을 따르며, 조회 실패를 “기록 없음”으로 바꾸지 않습니다. 기록이 부족하면 그 사실을 안내하고, LLM 장애·검증 실패에는 규칙 응답을 사용합니다. 규칙 응답을 포함한 최종 검증도 실패하면 오류로 종료합니다.
 
@@ -351,12 +307,7 @@ LangGraph는 질문 분류·조회·계산·답변·검증 분기를 연결합�
 
 ![주간 리포트의 한 주의 기록. 한 주 답변 요약과 이번 주 저녁 질문](docs/assets/readme/parent-weekly-report.png)
 
-```mermaid
-flowchart LR
-  A["core → RabbitMQ<br/>생성 요청 · Outbox"] --> W["report-worker<br/>집계 · 검증 · 렌더링"]
-  W --> F["S3 / MinIO<br/>파일 저장"]
-  F --> C["RabbitMQ → core<br/>결과 반영 · 알림"]
-```
+![리포트 생성 흐름. core가 Outbox로 RabbitMQ에 생성 요청, report-worker가 집계·검증·렌더링해 S3/MinIO에 저장, 완료 이벤트를 받은 core가 보호자에게 알림](docs/assets/readme/diagrams/report-pipeline.png)
 
 - 수치에는 분자·분모·계산 기준을 함께 보존합니다. 리포트의 관찰 기록에는 생각 유형·필수 요소, 되묻기 전후 변화, 돌아보기가 포함됩니다.
   예를 들어 ‘되묻기 후 새로 확인된 생각 요소’는 **첫 답에서 빠졌던 필수 요소 중 이후 답에서 확인된 비율**입니다. 처음 빠진 요소가 두 개이고 보완한 답에서 한 개가 확인됐다면 1/2로 집계합니다.
@@ -372,15 +323,7 @@ flowchart LR
 
 주간 테마는 학년마다 한 주짜리 사건 이야기입니다. 뭉치가 사건 현장에 출동하고, 학생은 월~금 하루 한 문제를 풀 때마다 단서를 하나씩 얻어 후보 네 개 중 정답을 좁혀 갑니다. 이야기·요일별 미션 다섯 개·그림·시작과 종료 영상까지 ai-service의 LangGraph가 한 번에 초안으로 만들고, 관리자가 검수해 게시합니다.
 
-```mermaid
-flowchart LR
-  A["learning<br/>학년·주 · 성취기준 후보"] --> B["작가<br/>한 주 이야기 · 단서"]
-  B --> C["코드 검사<br/>정답 논리 · 금지 표현"]
-  C --> D["요일 미션 5개<br/>대화 · 검토"]
-  D --> E["그림 · 영상<br/>장면 검토"]
-  E --> F["관리자<br/>장면 고르기 · 채택"]
-  F --> G["게시<br/>그 주 잠금"]
-```
+![주간 테마 생성·검수·게시 7단계. learning 주제 고르기, ai 한 주 이야기·코드 검사·요일 미션 5개·그림과 영상, 관리자 검수, 게시. 검사·검토에서 막히면 실패한 단계만 다시](docs/assets/readme/diagrams/weekly-theme-pipeline.png)
 
 | 단계 | 하는 일 | 확인하는 것 |
 |---|---|---|
@@ -684,50 +627,9 @@ AWS 데모의 정규 배포는 **digest PR 승인·병합 뒤 Argo CD 동기화*
 
 **2차에서 확인한 결과.** 가상 사용자 100명 단계에서 learning Pod를 배치할 공간이 부족해지자 Karpenter가 노드를 추가했습니다. 배치 대기부터 새 노드 준비까지 **41초**가 걸렸고, 부하를 낮춘 뒤 두 차례 모두 **약 11분** 만에 추가 노드를 회수했습니다. 300명 단계에서는 세 서비스가 각각 3개 Pod까지 늘었습니다.
 
-```mermaid
----
-config:
-  gantt:
-    barHeight: 30
-    barGap: 8
-    fontSize: 15
-    sectionFontSize: 15
-    leftPadding: 90
-    rightPadding: 110
----
-gantt
-  title 확장 · learning Pod 배치 대기부터 (11월 18일, 가상 사용자 100명)
-  dateFormat HH:mm:ss
-  axisFormat %M:%S
-  todayMarker off
-  section 노드
-  새 노드 준비 41초 :00:00:00, 00:00:41
-  section Pod
-  배치 대기 37초 :00:00:00, 00:00:37
-  기동→Ready (누적 1분 55초) :00:00:37, 00:01:56
-```
+![확장 · learning Pod 배치 대기부터 11월 18일 가상 사용자 100명 시간표. 새 노드 준비 41초, 배치 대기 37초, 기동→Ready 누적 1분 55초](docs/assets/readme/diagrams/load-scale-out.png)
 
-```mermaid
----
-config:
-  gantt:
-    barHeight: 30
-    barGap: 8
-    fontSize: 15
-    sectionFontSize: 15
-    leftPadding: 90
-    rightPadding: 110
----
-gantt
-  title 회수 · 부하 종료부터 (200명 단계, 2회차)
-  dateFormat HH:mm:ss
-  axisFormat %M:%S
-  todayMarker off
-  section Pod
-  HPA 3→1 축소 5분 5초 :00:00:00, 00:05:05
-  section 노드
-  노드 0대까지 10분 46초 :00:04:35, 00:10:46
-```
+![회수 · 부하 종료부터 200명 단계 2회차 시간표. HPA 3→1 축소 5분 5초, 노드 0대까지 10분 46초](docs/assets/readme/diagrams/load-scale-in.png)
 
 <sub>가로축은 경과 시간(분:초)입니다. 1회차(1,000명 단계 중단 뒤)에는 노드 0대까지 11분 20초가 걸렸습니다. [실측 기록](docs/report/infra.md#9145-축소와-d안-삭제-순서)</sub>
 

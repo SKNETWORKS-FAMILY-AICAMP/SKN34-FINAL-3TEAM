@@ -1,0 +1,13 @@
+<html><head><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="flow.css"></head><body><div class="canvas"><div class="row">
+ <div class="lane core"><span class="tag">core-service</span><div class="cards">
+  <div class="card"><div class="n">1</div><div class="t">생성 요청</div><div class="d">Outbox에 저장 뒤<br>RabbitMQ로 발행</div></div></div></div>
+ <div class="arrow">›</div>
+ <div class="lane worker"><span class="tag">report-worker</span><div class="cards">
+  <div class="card"><div class="n">2</div><div class="t">집계·검증</div><div class="d">분자·분모 보존<br>수치·서술 검증</div></div><div class="arrow">›</div>
+  <div class="card"><div class="n">3</div><div class="t">렌더링</div><div class="d">리포트 파일을<br>S3·MinIO에 저장</div></div></div></div>
+ <div class="arrow">›</div>
+ <div class="lane core"><span class="tag">core-service</span><div class="cards">
+  <div class="card"><div class="n">4</div><div class="t">결과 반영</div><div class="d">완료 이벤트 받아<br>보호자에게 알림</div></div></div></div>
+ <div class="box side"><h4><span>↺</span>놓치지 않게</h4><ul>
+  <li>발행 실패 격리·재시도</li><li>중복 소비 방지</li><li>완료 이벤트 유실 복구</li><li>관리자 재처리(원작업과 관계 기록)</li></ul></div>
+</div></div></body></html>

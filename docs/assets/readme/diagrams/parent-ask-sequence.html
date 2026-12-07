@@ -1,0 +1,28 @@
+<html><head><link rel="stylesheet" href="base.css"><style>
+.canvas{padding:26px 30px}
+.head{display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin-bottom:6px}
+.who{justify-self:center;display:flex;flex-direction:column;align-items:center;gap:6px}
+.chip{font:21px BH;padding:10px 18px;border-radius:16px;color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.18)}
+.sub{font:700 13.5px SagoRound;color:var(--mute)}
+svg text{font-family:SagoRound}
+.lbl{paint-order:stroke;stroke:#fff6e3;stroke-width:7px;stroke-linejoin:round}
+</style></head><body><div class="canvas" id="c">
+<div class="head" id="h"></div><svg id="s" width="1100" height="10"></svg></div>
+<script>
+const W=1100, cols=[
+ {n:'학부모',s:'웹 화면',c:'#c46a1d'},{n:'core',s:'권한·저장',c:'#0f3b36'},{n:'ai',s:'LangGraph',c:'#3b6fd8'},{n:'learning',s:'학습 기록',c:'#2f8f7f'},{n:'LLM',s:'답변 문장',c:'#7a5bd0'}]
+const X=i=>W/5*i+W/10
+const steps=[[0,1,'자녀·기간과 질문'],[1,1,'연결·권한·이용 한도 확인'],[1,2,'확인된 범위와 대화 이력'],[2,2,'질문 분류·조회 도구 결정'],[2,3,'범위 내 기록·집계 조회'],[3,2,'수치·답변·돌아보기 근거',1],[2,4,'확인한 기록으로 답변 생성'],[4,2,'답변 초안',1],[2,2,'숫자·인용·허용 표현 검증',0,1],[2,1,'검증된 결과 또는 규칙 안내',1],[1,1,'메시지·근거 저장'],[1,0,'SSE 결과·근거 링크',1]]
+document.getElementById('h').innerHTML=cols.map(c=>`<div class="who"><div class="chip" style="background:${c.c}">${c.n}</div><div class="sub">${c.s}</div></div>`).join('')
+const R=52, T0=26, H=T0+steps.length*R+20, s=document.getElementById('s'); s.setAttribute('height',H)
+let g=`<defs>${cols.map((c,i)=>`<marker id="m${i}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="15" markerHeight="15" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${c.c}"/></marker>`).join('')}</defs>`
+cols.forEach((c,i)=>g+=`<line x1="${X(i)}" y1="0" x2="${X(i)}" y2="${H}" stroke="${c.c}" stroke-opacity=".28" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round"/>`)
+steps.forEach(([a,b,t,ret,key],k)=>{const y=T0+k*R, c=cols[a].c
+ g+=`<circle cx="22" cy="${y}" r="14" fill="#ffda76" stroke="#d9a93a" stroke-width="2"/><text x="22" y="${y+5}" text-anchor="middle" font-size="14" font-weight="800" fill="#0f3b36">${k+1}</text>`
+ if(a===b){const w=t.length*14.5+30
+  g+=`<rect x="${X(a)-w/2}" y="${y-17}" width="${w}" height="34" rx="17" fill="${key?'#0f3b36':'#fff'}" stroke="${c}" stroke-width="2"/><text x="${X(a)}" y="${y+5}" text-anchor="middle" font-size="15" font-weight="700" fill="${key?'#ffda76':'#0f3b36'}">${t}</text>`}
+ else{const x1=X(a)+(b>a?8:-8), x2=X(b)+(b>a?-10:10)
+  g+=`<line x1="${x1}" y1="${y+6}" x2="${x2}" y2="${y+6}" stroke="${c}" stroke-width="3" ${ret?'stroke-dasharray="7 6"':''} marker-end="url(#m${a})"/>`
+  g+=`<text class="lbl" x="${(X(a)+X(b))/2}" y="${y-4}" text-anchor="middle" font-size="15" font-weight="700" fill="#0f3b36">${t}</text>`}})
+s.innerHTML=g
+</script></body></html>
