@@ -66,4 +66,8 @@
 <update id="rate">UPDATE conversation_message SET rating=#{rating},rated_at=#{now} WHERE id=#{id} AND status='COMPLETED' AND feedback_requested</update>
 <select id="evidence" resultMap="evidence" flushCache="true" useCache="false">SELECT * FROM message_evidence WHERE message_id=#{id} ORDER BY id</select>
 <insert id="insertEvidence">INSERT INTO message_evidence(id,message_id,attempt_id,answer_id,answer_version,kind) VALUES(#{id},#{messageId},#{attemptId},#{answerId},#{answerVersion},#{kind})</insert>
+<select id="retryActive" resultType="boolean" flushCache="true" useCache="false">SELECT EXISTS(SELECT 1 FROM conversation_job_retry r JOIN conversation_message m ON m.id=r.message_id WHERE m.conversation_id=#{id} AND r.status IN ('QUEUED','RUNNING'))</select>
+<delete id="deleteEvidence">DELETE FROM message_evidence WHERE message_id IN (SELECT id FROM conversation_message WHERE conversation_id=#{id})</delete>
+<delete id="deleteMessages">DELETE FROM conversation_message WHERE conversation_id=#{id}</delete>
+<delete id="delete">DELETE FROM conversation WHERE id=#{id}</delete>
 </mapper>

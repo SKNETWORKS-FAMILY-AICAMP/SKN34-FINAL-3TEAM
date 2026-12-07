@@ -165,7 +165,7 @@ export const spotlightSteps: ParentSpotlightStep[] = [
   },
   {
     id: 'chat-history', section: 'chat', title: '대화와 연결한 기록',
-    body: '이전 대화를 선택하거나 새로운 대화를 시작합니다. 리포트에서 들어온 경우에는 질문에 연결한 리포트를 확인합니다.',
+    body: '이전 대화를 선택하거나 새로운 대화를 시작합니다. 필요 없는 대화는 휴지통으로 지울 수 있습니다. 리포트에서 들어온 경우에는 질문에 연결한 리포트를 확인합니다.',
     target: '.pc-layout > aside > h3',
   },
   {

@@ -176,6 +176,35 @@ class ConversationIntegrationTest : IntegrationTestSupport() {
         jdbc.update("UPDATE consent SET status='WITHDRAWN',withdrawn_at=now() WHERE subject_user_id=? AND student_id=?", user, student)
         assertEquals(403, call("/conversations/$id").statusCode()); assertEquals(403, message(id).statusCode())
     }
+    @Test fun `parent deletes one own conversation but not a foreign or still-answering one and keeps used count`() {
+        val id = create(); message(id)
+        val saved = rows(id).single()
+        val otherToken = tokens.access(session(jdbc, parent(jdbc), "PARENT"))
+        assertEquals(404, call("/conversations/$id", method = "DELETE", token = otherToken).statusCode())
+        jdbc.update("UPDATE conversation_message SET status='RUNNING' WHERE id=?", saved.id)
+        jdbc.update("UPDATE conversation SET updated_at=now() WHERE id=?", id)
+        assertEquals(409, call("/conversations/$id", method = "DELETE").statusCode())
+        jdbc.update("UPDATE conversation_message SET status='FAILED' WHERE id=?", saved.id)
+        jdbc.update("INSERT INTO conversation_job_retry(id,message_id,generation,requested_by,idempotency_key,status,accepted_at) VALUES(?,?,1,?,?,'QUEUED',now())",
+            UUID.randomUUID(), saved.id, user, UUID.randomUUID())
+        assertEquals(409, call("/conversations/$id", method = "DELETE").statusCode())
+        jdbc.update("UPDATE conversation_job_retry SET status='FAILED',finished_at=now() WHERE message_id=?", saved.id)
+
+        val deleted = call("/conversations/$id", method = "DELETE")
+        assertEquals(204, deleted.statusCode(), deleted.body())
+        assertEquals(404, call("/conversations/$id").statusCode())
+        assertTrue(rows(id).isEmpty()); assertTrue(repository.evidence(saved.id).isEmpty())
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM conversation_job_retry WHERE message_id=?", Int::class.java, saved.id))
+        assertEquals(0, json.readTree(call("/conversations?childId=$student").body()).path("items").size())
+        val usage = org.mockito.Mockito.mockingDetails(entitlement).invocations.map { it.method.name }
+        assertEquals(1, usage.count { it == "recordAttempt" })
+
+        // 130초 넘게 멈춘 RUNNING은 끝난 것으로 보고 지울 수 있다
+        val stuck = create(); message(stuck)
+        jdbc.update("UPDATE conversation_message SET status='RUNNING' WHERE conversation_id=?", stuck)
+        jdbc.update("UPDATE conversation SET updated_at=now()-interval '200 seconds' WHERE id=?", stuck)
+        assertEquals(204, call("/conversations/$stuck", method = "DELETE").statusCode())
+    }
     @Test fun `free and expired plans block and invalid period never invokes AI`() {
         `when`(entitlement.entitlement(user, student)).thenReturn(AnalysisEntitlement(UUID.randomUUID(), 0, null, false))
         assertEquals(429, call("/conversations", mapOf("childId" to student)).statusCode())

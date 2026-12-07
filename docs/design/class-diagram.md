@@ -751,6 +751,7 @@ classDiagram
     +retry(conversationId, messageId) SseEmitter
     +evidence(conversationId, messageId) List
     +rate(conversationId, messageId, request)
+    +delete(conversationId)
   }
   class ConversationService {
     <<service>>
@@ -762,6 +763,7 @@ classDiagram
     +retry(messageId) ConversationMessage
     +evidence(messageId) List
     +rate(id, messageId, rating)
+    +delete(conversationId)
   }
   class Conversation {
     <<entity>>

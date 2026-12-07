@@ -1,4 +1,4 @@
-import { ArrowUp, MessageSquare, SquarePen, Search } from 'lucide-react'
+import { ArrowUp, MessageSquare, SquarePen, Search, Trash2 } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ReportProblem } from '../service/ReportProblem.tsx'
 import type { Child } from '../../domain/classroom.ts'
@@ -42,6 +42,9 @@ export function ParentConversation({
       !!id,
     )
   const [historySearch, setHistorySearch] = useState('')
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null),
+    [deleting, setDeleting] = useState(false),
+    [deleteError, setDeleteError] = useState<{ conversationId: string; message: string } | null>(null)
   const [question, setQuestion] = useState(''),
     [state, setState] = useState<StreamState>({ phase: 'IDLE', temporary: '' }),
     [error, setError] = useState<unknown>(null),
@@ -110,6 +113,31 @@ export function ParentConversation({
     setState({ phase: 'IDLE', temporary: '' })
     setError(null)
   }
+  function startNew() {
+    cancelQuestion()
+    onAnswer?.(null); conversationRef.current = null
+    setId(null)
+    setState({ phase: 'IDLE', temporary: '' })
+    setError(null)
+  }
+  /** 대화 하나 삭제(#1275). 이미 없는 대화(404)는 지운 것으로 보고 목록만 새로 고친다. */
+  async function remove(conversationId: string) {
+    setDeleting(true)
+    try {
+      await parentApi.deleteConversation(conversationId).catch((e: unknown) => {
+        if (!(e instanceof ApiError && e.problem.status === 404)) throw e
+      })
+      if (id === conversationId) startNew()
+      await list.refetch()
+    } catch (e) {
+      setDeleteError({ conversationId, message: e instanceof ApiError && e.problem.code === 'ANALYSIS_IN_PROGRESS'
+        ? '답을 만드는 중이라 지금은 지울 수 없어요. 답이 끝난 뒤 다시 지워 주세요.'
+        : '대화를 지우지 못했어요. 잠시 뒤 다시 시도해 주세요.' })
+    } finally {
+      setDeleting(false)
+      setDeleteTarget(null)
+    }
+  }
   const messages = detail.data?.childId === child.id && !detail.error ? detail.data.messages : [],
     pending = state.phase === 'RUNNING'
   const lastMessage = messages.at(-1)
@@ -130,25 +158,40 @@ export function ParentConversation({
           {!report && list.data &&
             !list.error &&
             list.data.items.filter(c => `${c.title} ${c.period.from} ${c.period.to}`.toLocaleLowerCase().includes(historySearch.trim().toLocaleLowerCase())).map((c) => (
-              <button
-                className="cj-secondary"
-                key={c.conversationId}
-                aria-current={id === c.conversationId ? 'true' : undefined}
-                onClick={() => open(c.conversationId)}
-              >
-                <span title={c.title}>{c.title || '학습 기록 질문'}</span><small>{c.period.from} ~ {c.period.to}</small>
-              </button>
+              <div className="pc-history-item" key={c.conversationId}>
+                {deleteTarget === c.conversationId
+                  ? <div className="pc-history-confirm" role="group" aria-label="대화 삭제 확인">
+                      <strong>이 대화를 지울까요?</strong>
+                      <p>지운 대화는 되돌릴 수 없어요. 아이의 학습 기록은 그대로 남아요.</p>
+                      <div>
+                        <button className="cj-primary pc-history-danger" disabled={deleting} onClick={() => void remove(c.conversationId)}>지우기</button>
+                        <button className="cj-secondary" disabled={deleting} autoFocus onClick={() => setDeleteTarget(null)}>취소</button>
+                      </div>
+                    </div>
+                  : <>
+                      <button
+                        className="cj-secondary pc-history-open"
+                        aria-current={id === c.conversationId ? 'true' : undefined}
+                        onClick={() => open(c.conversationId)}
+                      >
+                        <span title={c.title}>{c.title || '학습 기록 질문'}</span><small>{c.period.from} ~ {c.period.to}</small>
+                      </button>
+                      <button
+                        className="pc-history-delete"
+                        aria-label={`${c.title || '학습 기록 질문'} 대화 삭제`}
+                        title="대화 삭제"
+                        onClick={() => { setDeleteError(null); setDeleteTarget(c.conversationId) }}
+                      >
+                        <Trash2 size={16} aria-hidden="true" />
+                      </button>
+                    </>}
+                {deleteError?.conversationId === c.conversationId && <p className="pc-history-blocked" role="alert">{deleteError.message}</p>}
+              </div>
             ))}
           </div>
           <button
             className="cj-secondary pc-new-chat"
-            onClick={() => {
-              cancelQuestion()
-              onAnswer?.(null); conversationRef.current = null
-              setId(null)
-              setState({ phase: 'IDLE', temporary: '' })
-              setError(null)
-            }}
+            onClick={startNew}
           >
             <SquarePen size={16} aria-hidden="true" /> 새 대화
           </button>
