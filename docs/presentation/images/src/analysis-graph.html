@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>분석 대화 그래프</title>
+<!-- 28번 슬라이드 "LLM은 고르고, 코드는 맞춰 본다" 오른쪽 그림 자리(5.65×3.30in 카드, 안쪽 5.35×3.10in, 가로:세로 1.72) -->
+<!-- 슬라이드에서 5.35in 폭으로 줄어듦(1px ≈ 0.45pt). 글자는 21px(약 9.5pt) 이상, 제목은 슬라이드 소제목이 대신함 -->
+<!-- 구성: 예시 질문 하나가 5단계를 지나는 모습(가운데) + 단계별 실패 시 끝나는 응답(오른쪽) -->
+<!-- 원천: backend/ai-service/app/analysis_agent/graph.py, nodes/*.py, calculators.py(COUNT → 학습한 활동 수), templates.py -->
+<!-- 색·글꼴: theme-pipeline.html과 같음. 행 색은 주체별: LLM 하늘, 코드 주황 -->
+<!-- PNG 출력(2배 해상도):
+  chrome --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=2 --virtual-time-budget=8000 \
+    --window-size=860,500 --screenshot=../analysis-graph.png file:///<절대경로>/analysis-graph.html -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gowun+Dodum&display=block">
+<style>
+  :root { --ink:#0F3B36; --sub:#3F5A66; --line:#1F4E6B; --accent:#FF8A1F; --sky:#3EAFED; --sh:0 3px 0 rgba(31,78,107,.18); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: var(--ink); font-family: 'Gowun Dodum', 'Malgun Gothic', sans-serif; }
+  #c { position: relative; width: 860px; height: 500px; overflow: hidden; background: #fff; }
+  .abs { position: absolute; }
+  .t { font-family: 'Black Han Sans', 'Malgun Gothic', sans-serif; font-weight: 400; }
+  .row { border: 3px solid; border-radius: 12px; box-shadow: var(--sh); display: flex; align-items: center; }
+  .row.gen { border-color: #2B8FCB; background: #EEF7FF; }
+  .row.code { border-color: #C2410C; background: #FFF4E8; }
+  .no { width: 30px; height: 30px; border-radius: 50%; font-size: 18px; display: flex; align-items: center; justify-content: center; flex: none; margin: 0 10px 0 12px; }
+  .gen .no { background: var(--sky); }
+  .code .no { background: var(--accent); }
+  .name { font-size: 30px; width: 70px; flex: none; }
+  .chip { display: inline-block; border-radius: 999px; padding: 1px 10px; font-size: 18px; font-weight: 700; white-space: nowrap; }
+  .who { width: 66px; flex: none; }
+  .llm { background: #fff; color: var(--line); border: 2px solid var(--sky); }
+  .cd { background: var(--accent); color: var(--ink); }
+  .what { flex: 1; border-left: 2px solid rgba(31,78,107,.25); padding-left: 14px; white-space: nowrap; }
+  .what .do { font-size: 24px; letter-spacing: -.5px; }
+  .what .ex { font-size: 21px; color: #1F6E99; margin-top: 2px; letter-spacing: -.5px; }
+  .fail { font-size: 21px; line-height: 1.2; color: var(--sub); white-space: nowrap; }
+  .fail b { font-family: 'Black Han Sans', 'Malgun Gothic', sans-serif; font-weight: 400; font-size: 23px; color: var(--ink); }
+  .head { font-size: 21px; color: var(--sub); }
+  .q { display: inline-block; background: #fff; border: 2px solid var(--line); border-radius: 999px; padding: 2px 14px; font-size: 22px; color: var(--ink); }
+</style>
+</head>
+<body>
+<div id="c"></div>
+<script>
+const c = document.getElementById('c');
+function add(html) { c.insertAdjacentHTML('beforeend', html); }
+
+// 머리: 예시 질문(가운데 열 위), "실패하면"(오른쪽 열 위)
+const L = 14, RW = 600, FX = L + RW + 30, TOP = 62, RH = 74, GAP = 10;
+add(`<div class="abs head" style="left:${L}px;top:12px">학부모 질문 예 <span class="q">“이번 주에 몇 개 풀었어?”</span></div>`);
+add(`<div class="abs head t" style="left:${FX}px;top:22px;color:var(--ink)">실패하면</div>`);
+
+const rows = [
+  ['gen',  1, '분류', '질문 유형·자녀·기간 확인',        '→ 개수 질문, 이번 주',             '범위가 불분명', '되묻기'],
+  ['code', 2, '조회', '유형별 표대로 기록 조회',          '→ 개수 질문은 요약 기록만',        '조회 실패', '오류 안내'],
+  ['code', 3, '계산', '개수·비율을 코드로 계산',          '→ 학습한 활동 12개',               '기록 부족', '정해진 안내'],
+  ['gen',  4, '답',   '계산값만 보고 답 쓰기',            '→ “이번 주 12개 활동했어요”',     'LLM 장애', '계산값·원문만'],
+  ['code', 5, '검사', '답의 숫자·인용을 기록과 대조',     '→ 12가 기록과 같음 → 답변 확정',          '대조 실패', '계산값·원문만'],
+];
+const ax = [];
+rows.forEach(([cls, n, name, todo, ex, why, out], i) => {
+  const y = TOP + i * (RH + GAP);
+  const chip = cls === 'gen' ? '<span class="chip llm">LLM</span>' : '<span class="chip cd">코드</span>';
+  add(`<div class="abs row ${cls}" style="left:${L}px;top:${y}px;width:${RW}px;height:${RH}px">
+    <div class="no t">${n}</div><div class="t name">${name}</div><div class="who">${chip}</div>
+    <div class="what"><div class="do">${todo}</div><div class="ex">${ex}</div></div></div>`);
+  add(`<div class="abs fail" style="left:${FX + 34}px;top:${y + 10}px">${why}<br><b>${out}</b></div>`);
+  ax.push(`<path d="M${L + RW + 4} ${y + RH / 2} L${FX + 24} ${y + RH / 2}" class="b"/>`);
+  if (i < rows.length - 1) ax.push(`<path d="M${L + 27} ${y + RH + 1} L${L + 27} ${y + RH + GAP - 1}" class="m"/>`);
+});
+add(`<svg class="abs" style="left:0;top:0" width="860" height="500">
+  <defs><marker id="am" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1F4E6B"/></marker></defs>
+  <style>.m{stroke:#1F4E6B;stroke-width:3;fill:none} .b{stroke:#1F4E6B;stroke-width:2.5;fill:none;stroke-dasharray:6 5;marker-end:url(#am)}</style>
+  ${ax.join('\n')}
+</svg>`);
+</script>
+</body>
+</html>
