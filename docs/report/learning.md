@@ -1411,6 +1411,8 @@ kind Postgres(PostgreSQL 17, CPU 한도 500m)에 learning_db를 복사한 비교
 
 ## 42. 답변 생각·작성 시간과 붙여넣기 막기 설계 (#800, 2026-11-19)
 
+> 2026-11-26 에픽 #1064로 학생 원문 공개 설정(#206)과 비공개 차단(`STUDENT_RECORDS_PRIVATE`)을 없앰. 지금 규칙은 [auth-account 20절](auth-account.md#20-원문-제공-법정대리인-필수-동의-1064). 이 절의 "원문 비공개" 경우와 그 시험 결과는 당시 기록이다.
+
 #231 코멘트(학생이 얼마나 생각했는지 시간으로 확인, 붙여넣기 막기)가 2026-11-19 12/7 데모 범위로 결정됐다(에픽 #799). 지금은 시도 시작(`attempt.started_at`)과 제출(`answer.submitted_at`)만 있어 언제 쓰기 시작했는지 모르고, 답변 칸 붙여넣기 처리도 없다. 문서 이슈 #800에서 기준안을 확정해 [기능명세 P28](../design/functional-spec.md#14-확정-정책)·FN-LRN-05·08·FN-RPT-14, [API 3.1·3.8·4.1·4.1.1·2.5](../design/api-spec.md#31-답변-제출--post-attemptsattemptidanswers), [ERD 4.2](../design/erd.md#42-학습-시도답변판정-fn-lrn-fn-jdg) 구현 전 표, UC-08·시퀀스 3.1에 반영했다.
 
 ### 정한 것
