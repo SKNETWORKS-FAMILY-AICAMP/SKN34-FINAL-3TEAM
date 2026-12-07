@@ -24,7 +24,7 @@ def test_versions_returns_active_prompt_versions() -> None:
         "prompts": {
             "judgment": "judge@2",
             "followup": "followup@4",
-            "analysis": "analysis@6",
+            "analysis": "analysis@7",
             "reportNarrative": "report@3",
             "reportTemplate": "analysis-template@1",
             "missionDraft": "mission-draft@1",

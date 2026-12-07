@@ -96,7 +96,7 @@ START → classify ─(범위 불명확·충돌)→ END [clarification]
 ```
 
 - P25(#392, [서비스 기획 방향](planning.md#3-서비스-기획-방향-리텐션일일-리포트-2026-11-06-p20p25)): 일일 리포트 고정 대화는 core가 범위(그날)와 리포트 요약을 요청에 넣는다. ai는 report를 직접 호출하지 않고 기존 흐름을 그대로 쓴다
-- 구성: `analysis_agent/graph.py`(조립), `service.py`(`AnalysisService`: 범위·기한·프롬프트 선택, 그래프 실행·최종 상태 → 이벤트, #253), `state.py`, `context.py`(`AgentContext`), `nodes/`(understand·retrieve·respond), `tools.py`(`RecordTools`, 호출마다 권한 재확인), `calculators.py`, `verification.py`, `templates.py`, `prompts.py`(`analysis@6`, #454·#1123), `router.py`(SSE), `clients/learning_client.py`(learning 기록 조회 HTTP, #65)
+- 구성: `analysis_agent/graph.py`(조립), `service.py`(`AnalysisService`: 범위·기한·프롬프트 선택, 그래프 실행·최종 상태 → 이벤트, #253), `state.py`, `context.py`(`AgentContext`), `nodes/`(understand·retrieve·respond), `tools.py`(`RecordTools`, 호출마다 권한 재확인), `calculators.py`, `verification.py`, `templates.py`, `prompts.py`(`analysis@7`, #454·#1123·#1268), `router.py`(SSE), `clients/learning_client.py`(learning 기록 조회 HTTP, #65)
 - LLM 호출은 기존 `LlmClient` 사용(재시도·사용량 이벤트 `ANALYSIS`·대체 모델 유지). classify는 `generate`(구조화 출력), answer는 `stream`(일반 텍스트). LangGraph는 분기·상태·스트리밍만
 - 도구 선택은 질문 유형 → 도구 표(6유형). 학생·기간은 LLM이 아니라 core가 확인한 `scope`만 사용
 
@@ -367,7 +367,7 @@ core #43의 `GET /internal/model-versions/active`와 `model.version.activated.v1
 |---|---|---|
 | `judgment` | `ai/judgment` | `judgment/prompts.py`, `judge@2` |
 | `followup` | `ai/followup` | `followup/prompts.py`, `followup@4` |
-| `analysis` | `ai/analysis` | `analysis_agent/prompts.py`, `analysis@6` (#454·#1123) |
+| `analysis` | `ai/analysis` | `analysis_agent/prompts.py`, `analysis@7` (#454·#1123·#1268) |
 | `reportNarrative` | `ai/report-narrative` | `report_narrative/prompts.py`, `report@3` (#1103) |
 | `reportTemplate` | `ai/report-template` | `analysis_agent/template_prompts.py`, `analysis-template@1` (#280) |
 | `missionDraft` | `ai/mission-draft` | `mission_draft/prompts.py`, `mission-draft@1` (#354) |
@@ -470,6 +470,16 @@ P25의 ai 몫. core가 메시지마다 고정 판을 읽어 넘긴 리포트 요
 - `OTHER_CHILD`·`UNCLEAR`, 날짜를 못 정한 `DIFFERENT_PERIOD`는 지금처럼 선택지 없이 안내만
 - 웹은 바꾸지 않음(이미 options로 버튼을 그리고, 일일 리포트 고정 대화에서 다른 기간을 고르면 새 대화로 넘어감)
 - 실제 LLM이 `asked_from`·`asked_to`를 잘 채우는지는 kind·운영에서 확인 필요
+
+### 10.3 글 없는 돌아보기 (#1268)
+
+돌아보기 글(`reflection.changed_text`)은 선택 입력이라 난이도만 고른 돌아보기도 정상 기록이다. 글이 있는 돌아보기만 [원문]으로 넘기고 없으면 「(없음)」만 넣어, 챗봇이 「원문은 제공되지 않아 전해드리기 어렵다」고 답했다(원문 공개 설정은 #1064에서 없앰).
+
+- REFLECTIONS 지표에 `글을 쓴 돌아보기`(기간 안에 글을 함께 쓴 돌아보기 수) 추가. 답변의 「5개 중 2개」 같은 숫자도 대조를 통과
+- 돌아보기는 있는데 글이 하나도 없으면 [원문]에 `(없음: 기간 안의 돌아보기는 모두 난이도만 고르고 글은 쓰지 않았어요)`
+- 일부만 글이 있으면 `[글 없이 난이도만 고른 돌아보기]`에 해당 미션 제목 목록(최대 8개)
+- `analysis@7`: 답변 규칙 9 추가. 원문이 없어도 「제공되지 않았다·볼 수 없다」고 말하지 않고 쓰지 않았다고 말함. 있는 글은 인용, 나머지는 난이도만 골랐다고 말함
+- 규칙 응답·검증 구조는 그대로. 규칙 응답 목록에 새 지표 한 줄이 더 나옴
 
 ## 11. 모델 등록 API (#367)
 
