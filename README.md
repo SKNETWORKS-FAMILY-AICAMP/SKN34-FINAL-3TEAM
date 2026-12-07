@@ -7,7 +7,9 @@
 학생이 이야기 속 미션에 답하면 AI 캐릭터 뭉치가 그 이유를 되묻습니다.<br/>
 학부모는 “되묻기 전후 무엇이 달라졌어?”라고 물어보고, 아이의 첫 답과 보완한 답을 직접 읽을 수 있습니다.
 
-**[서비스 체험하기](https://www.sagomungchi.co.kr/) · [최종 발표 자료 (PDF)][slides] · [추억 그림책 예시 (PDF)](frontend/web/public/demo/memory-book-sample.pdf)**
+**[서비스 체험하기](https://www.sagomungchi.co.kr/) · [요약 영상 (85초)](https://github.com/user-attachments/assets/42e80a87-a1f3-4107-afe6-5462a75e471d) · [최종 발표 자료 (PDF)][slides] · [추억 그림책 예시 (PDF)](frontend/web/public/demo/memory-book-sample.pdf)**
+
+https://github.com/user-attachments/assets/42e80a87-a1f3-4107-afe6-5462a75e471d
 
 SK Networks Family AI Camp 34기 · 최종 프로젝트 · 3팀
 
@@ -41,7 +43,7 @@ SK Networks Family AI Camp 34기 · 최종 프로젝트 · 3팀
 7. [결과의 근거 확인과 학생 데이터 보호](#trust)
 8. [실행 방법과 배포 환경](#getting-started)
 9. [문제 해결과 검증](#results)
-10. [팀원과 프로젝트 문서](#team-docs)
+10. [회고와 프로젝트 문서](#team-docs)
 
 ---
 
@@ -732,22 +734,9 @@ gantt
 시험 계정과 실제 판정에 들어간 요청 수가 달라 응답 시간은 각 시험 조건에서 읽어야 합니다. 2차 고부하 구간을 분석한 결과, DB 부하의 약 82%가 학습 기록과 최근 되묻기를 조회하는 두 쿼리에 집중됐습니다. 이 결과를 바탕으로 인덱스를 추가한 뒤 12월 1일 3차 시험에서 다시 측정했습니다. 300명 단계의 API p95는 1,042ms에서 322ms로, RDS CPU 최대는 72%에서 52%로 줄었습니다. 2차에서 포화였던 400명 단계도 p95 331ms(2차 1,984ms)·CPU 68%(2차 98%)였습니다. 600명 단계는 오류 0.05%로 동작했지만 p95가 1,363ms로 1초 기준을 넘고 CPU가 90~91%여서, CPU 80% 안쪽 여유는 대략 450~500명으로 봅니다. [1차 측정 기록](docs/report/infra.md#9-aws-데모-부하-시험-1차-361) · [2차 자동 확장과 병목 분석](docs/report/infra.md#914-aws-데모-부하-시험-2차-hpakarpenter-확장축소-384-2026-11-18) · [인덱스 적용 후 재측정](docs/report/infra.md#939-aws-데모-부하-시험-3차-learning-인덱스-뒤-재측정-1140-2026-12-01)
 
 <a id="team-docs"></a>
-## 10. 팀원과 프로젝트 문서
+## 10. 회고와 프로젝트 문서
 
-### 10.1 팀원
-
-역할과 담당 범위는 11월 26일 기획서 v3.0.0을 기준으로 합니다. 대표 기여에는 각 팀원이 작성한 커밋 한 건을 연결했습니다.
-
-| 팀원 | 주요 역할 | 담당 범위 | GitHub | 대표 기여 |
-|---|---|---|---|---|
-| **김&#8288;태&#8288;윤** | PM · Ops | 일정·범위·산출물, 통합 테스트·모니터링·장애 대응 | [kty2001](https://github.com/kty2001) | [학생 답변 표현 분류 지표와 Grafana 대시보드 구성](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-3TEAM/commit/5dcdfa5162c70ceb68f6559b9463654af6bc4b10) |
-| **김&#8288;동&#8288;섭** | APM · Infra | 미션·성취기준 검수, kind·AWS EKS·CI/CD·운영 경보 | [20220348-kim](https://github.com/20220348-kim) | [S3·CloudFront 웹 배포 자동화와 전용 OIDC 역할 구성](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-3TEAM/commit/21478cb3be36eb4f70b4f8417fa0ec6b7c2f4b7d) |
-| **김&#8288;재&#8288;현** | Frontend · LLM | 학생·학부모·관리자 웹, LangGraph 분석 에이전트 | [kim-4480](https://github.com/kim-4480) | [LangGraph 분석 대화 에이전트와 SSE 내부 API 구현](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-3TEAM/commit/6ca1c5202a7cd4839f58063e1f4dc60c815b6aa6) |
-| **최&#8288;인&#8288;영** | Backend · DB | report·scoring, API·백엔드 검증, PostgreSQL 설계·마이그레이션, 자녀 이관 | [inyoung9629](https://github.com/inyoung9629) | [주간 리포트에 대표 답변 설명 연결](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-3TEAM/commit/2eb9237175ee02475b23094973732ae47150360d) |
-| **최&#8288;성&#8288;욱** | LLM · Backend | 프롬프트·미션 초안·판정·되묻기, learning·ai, 분석 에이전트 설계·검증 | [Overlay1010](https://github.com/Overlay1010) | [미션 초안 생성과 자동 검사 API 구현](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-3TEAM/commit/482a14a6d9f14f21497179278a880b191e328a4f) |
-| **황&#8288;수&#8288;빈** | ML/DL | M2 학습·평가, 판정 품질 평가 도구·자료, 데이터 전처리 | [subinss838](https://github.com/subinss838) | [M2 서술·논술 모델의 새 주제 검증 옵션 구현](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN34-FINAL-3TEAM/commit/613675e15f7775fce57853a9bf898bbe00e05ec0) |
-
-**프로젝트 회고**
+### 10.1 프로젝트 회고
 
 - 학부모 상담에서 “무엇이 달라졌는지” 설명하려면 최종 답 한 편으로는 부족했습니다. 첫 답·되묻기·보완 답을 같은 활동에 연결해, 보호자가 설명을 읽으며 학생의 표현을 직접 대조할 수 있게 했습니다. [학습 기록이 보호자의 근거가 되는 예시](#22-기록이-답변의-근거가-되는-예시)
 - 1차 부하 시험에서는 가상 사용자를 늘려도 같은 자녀의 미션에 요청이 몰렸습니다. 2차에서는 시험 데이터를 여러 자녀와 미션으로 나눠 자동 확장을 관찰했고, 부하가 집중된 두 조회 쿼리를 찾아 인덱스를 보완했습니다. [시험 조건을 바꾼 이유와 측정 결과](#93-aws-데모-부하-시험)
