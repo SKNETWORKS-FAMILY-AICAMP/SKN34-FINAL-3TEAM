@@ -353,6 +353,13 @@ def test_answer_streams_draft_as_deltas() -> None:
     assert {e["event"] for e in written[1:]} == {"delta"}
 
 
+def test_answer_output_limit_leaves_room_for_reasoning() -> None:
+    # 추론 토큰이 상한에 포함되는 모델에서 1024는 원문 인용 답을 자름(2026-12-07)
+    llm = FakeLlm("3개 시도 중 1개에서 답을 다시 썼어요.")
+    run(respond.answer, state("CHANGES"), llm)
+    assert llm.requests[0].max_tokens == respond.ANSWER_MAX_TOKENS == 2048
+
+
 @pytest.mark.parametrize(
     "step,sent",
     [
