@@ -235,7 +235,7 @@ AWS 데모의 배포 구성과 주요 진입 경로입니다. CloudFront가 웹 
 | 웹 | React 빌드 결과물을 S3에 게시한 뒤 CloudFront 캐시를 갱신합니다. |
 | 백엔드 | 이미지를 ECR에 게시하고 해당 이미지의 digest를 지정한 PR을 승인·병합합니다. Argo CD는 EKS에서 필요한 DB 마이그레이션을 먼저 실행한 뒤 앱을 동기화합니다. |
 
-**현재 AWS 구성도** · 2026년 12월 3일 기준
+**현재 AWS 구성도**
 
 [![사고뭉치 AWS 구성도. CloudFront·S3 웹, ALB·EKS 서비스, SageMaker·RDS·S3·ECR, Argo CD](docs/assets/readme/system-architecture-aws.png)](docs/assets/readme/system-architecture-aws.png)
 

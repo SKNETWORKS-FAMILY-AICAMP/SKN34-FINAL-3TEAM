@@ -28,7 +28,7 @@
 |---|---|
 | [학생](student.png) · [학부모](parent.png) · [관리자](admin.png) | README 2.1의 화면 세 장. 12월 7일 운영 서버 촬영(학생 홈은 이번 주 「리본 상자의 비밀」 월요일, 학습 현황은 「욱」 12/1~12/7, 관리자는 검수 대기 초5 「연못에 남은 작은 실마리」, 창 1440×1060). 옛 캡처는 Git 이력에 남아 있다. |
 | [한 주를 마친 회차](student-episode.png) · [주간 리포트 한 주의 기록](parent-weekly-report.png) | README 1.3과 5.3. 12월 7일 운영 촬영. 이번 주 단서 모음은 월요일이라 비어 있어, 1.3은 지난주 「쉼터에 남은 작은 흔적」 회차 화면(이야기의 끝·답·다섯 문제)으로 바꿨다. 5.3은 실제 11/30~12/6 주간 리포트의 ‘한 주의 기록 읽기’(저녁 질문 포함). |
-| [현재 AWS 구성도](system-architecture-aws.png) | README 4.1. 12월 3일 기준 구성도. ECR 박스의 설명(‘앱 · 모델 검사 이미지’)은 실제 저장 이미지(앱·마이그레이션·SageMaker 설명 모델·tox-retrain)와 다르다. 12월 6일 그림은 고치지 않고 그대로 두기로 했다. |
+| [현재 AWS 구성도](system-architecture-aws.png) | README 4.1. 12월 7일 판으로 바꿨다(사용자 12-07). 12월 3일 판과 구성·화살표는 같고, 상자마다 버전 표시와 왼쪽 ‘오픈소스 버전 요약’이 더해졌다. 버전은 잠금 파일·Dockerfile·gitops 값과 대조해 모두 맞음(vLLM 0.33.0은 SageMaker DLC v2.8.2에 든 판). ECR 박스 설명(‘앱 · 모델 검사 이미지’)은 실제 저장 이미지(앱·마이그레이션·SageMaker 설명 모델·tox-retrain)보다 짧게 적혀 있다. 옛 판은 Git 이력에 남아 있다. |
 | [추억 그림책 예시](memory-book-tuesday.jpg) | README 2.2에서 연결한다. 가상 회차의 PDF 3쪽에 첫 답·되묻기·보완 답이 함께 담겨 있다. |
 | [학생 첫 답](../../report/evidence/issue803-kind-20261119/01-first-answer.jpg) · [되묻기](../../report/evidence/issue803-kind-20261119/02-followup.jpg) | 11월 19일 kind 통합 시험 기록. 학생의 전후 답변을 보여 줄 발표용 화면은 위 2번에서 같은 회차로 촬영한다. |
 | [기존 AWS 구성도](system-architecture.png) | README 4.1에서 현재 구성도 아래에 ‘기존 전체 구성도’로 남겨 둔다(초기 Helm 배포 경로 표시). 배포 경로는 현재 구성도 위의 표가 설명한다. |
