@@ -30,7 +30,7 @@ python infrastructure/aws/demo_stack.py --profile sagomungchi-provided plan
 - CloudFront ID: `EW2QD9OAPEVRK`. 웹과 API가 같은 origin을 사용하므로 Secure 인증 쿠키를 사용한다.
 - API는 CachingDisabled, AllViewerExceptHostHeader, 압축 false, origin read timeout 60초. ALB idle timeout 120초, XFF preserve.
 - ALB inbound는 CloudFront origin-facing prefix list `pl-22a6434b`로 제한한다. 추가로 CloudFront와 ALB rule의 `X-Sagomungchi-Origin` 값이 일치해야 한다.
-- CloudFront→ALB는 현재 HTTP이며 전 구간 TLS는 아니다. 사용자→CloudFront는 HTTPS(대체 도메인 `www.sagomungchi.co.kr`, us-east-1 ACM 인증서, TLSv1.2_2021). 루트 `sagomungchi.co.kr`은 CloudFront 별칭에 넣지 않고 가비아 포워딩으로 www에 넘긴다. ALB 인증서 적용은 별도 결정이다.
+- CloudFront→ALB는 현재 HTTP이며 전 구간 TLS는 아니다. 사용자→CloudFront는 HTTPS(대체 도메인 `www.sagomungchi.co.kr`, us-east-1 ACM 인증서, TLSv1.2_2021). 루트 `sagomungchi.co.kr`은 CloudFront 별칭에 넣지 않고 가비아 포워딩으로 www에 넘긴다. ALB 인증서 적용은 별도 결정이다. → 12/7 확인: 루트 `sagomungchi.co.kr`도 CloudFront로 들어와 함수가 `https://www.sagomungchi.co.kr/`로 301을 돌려준다(인증서에 루트 포함). 별칭·함수·DNS 설정 기록은 저장소에 없다.
 - core `AUTH_WEB_ORIGIN`은 `https://www.sagomungchi.co.kr` 하나라 기본 주소(`d3jf0rnm6vhd9v.cloudfront.net`)로 열면 로그인·refresh가 막힌다(OAuth callback 불일치, `PublicAuthFilter` Origin 403).
 - `spa-router.js`는 배포 때 사용한 CloudFront Function 소스다. extensionless 웹 경로를 index.html로 연결하고 `/internal`, `/actuator` 직접 접근을 막는다. API behavior에는 이 함수를 연결하지 않는다.
 
@@ -89,7 +89,7 @@ A 적용(이 PR 전 준비, 배포 전에 있어야 함):
 2. `aws eks create-pod-identity-association --cluster-name sagomungchi-demo-eks --namespace app --service-account tox-retrain --role-arn <역할 ARN>` → `plan` 전부 OK
 3. `app/internal` Secret에 `INTERNAL_TOKEN_OPS` 키를 무작위 값으로 더한다(기존 키 보존, 값은 출력하지 않음). 키가 없으면 ExternalSecret `internal-service-credentials` 전체가 동기화 실패로 남는다
 
-B에서는 런북 1·3·6단계(역할 14개, `app/internal` 7개, Pod Identity 11개)에 들어 있어 따로 할 일이 없다. 공개 학습 데이터 `datasets/tox-retrain/public-v1/`은 A에도 아직 없어서 S3 복사 대상이 아니다(올린 뒤라면 models 행에 더한다).
+B에서는 런북 1·3·6단계(역할 14개, `app/internal` 7개, Pod Identity 11개)에 들어 있어 따로 할 일이 없다. 공개 학습 데이터 `datasets/tox-retrain/public-v1/`은 A에도 아직 없어서 S3 복사 대상이 아니다(올린 뒤라면 models 행에 더한다). → 11/27 A에는 올렸으나(#730) A 버킷을 지웠고, B에 올렸는지는 확인하지 않았다. 재학습 예약을 켜기 전에 B에 올린다.
 
 ## 리포트 Gemma SageMaker 엔드포인트 (#746, 2026-11-18)
 
@@ -293,7 +293,7 @@ Google OAuth의 승인된 origin은 위 HTTPS 주소, redirect URI는 `/api/v1/a
 | A S3 객체 | (미정. A 버킷을 B 복사가 끝날 때까지 남기고 B 작업자가 읽게 하는지) | 2단계 |
 | B AWS CLI 프로필 이름 | (미정) | 명령의 `--profile`, `redeploy-app.ps1` 기본값 `sagomungchi-provided`, runner의 `CD_AWS_PROFILE` |
 | scoring 모델 경로 전환 | (결정 필요) | 8단계. 정하지 않으면 첫 배포가 scoring에서 멈춘다 |
-| #777 적재 때 검사 이미지 | 미정 | 13단계 |
+| #777 적재 때 검사 이미지 | 적용(11/24 결정, 12/2 B 확인 #927) | 13단계 |
 
 ### 선행 (저장소, 11/26 전)
 
@@ -378,7 +378,7 @@ aws rds describe-db-snapshot-attributes --db-snapshot-identifier sagomungchi-dem
 | 10 | 권한 정리 | 9단계 migration Job 3개 Complete 뒤 `rds-bootstrap --execute` 한 번 더(손으로) | 새 테이블 app 권한, 이력 테이블 app 권한 회수 | 5분 | 같음(master secret을 쓰므로 PostSync 훅으로 옮기지 않음, #857) |
 | 11 | 웹 | **자동(cd-web, 2026-11-30)**: 먼저 웹 역할 `sagomungchi-demo-github-cd-web`을 만들고(`iam/github-cd-web-role.*`, 배포 ID는 4단계 값) 저장소 변수 `CD_WEB_ROLE_ARN`·`WEB_BUCKET`·`WEB_DISTRIBUTION_ID`를 넣는다([CD README 웹 배포 1회 설정](../cd/README.md#1회-설정-b-계정-손-작업)). 그다음 `gh workflow run cd-web.yml --ref main -f sha=<9단계 main SHA>` → prod 승인 → 빌드·업로드·무효화·sha256 확인을 workflow가 하고, 요약에 이전/새 `index.html` 버전·무효화 ID를 남긴다. 이후 digest PR 병합(images push)마다 같은 SHA로 자동 실행된다. **손으로(workflow를 못 쓸 때)**: 9단계와 같은 main SHA로 `frontend/web`에서 `npm ci && npm run build`(11/19처럼 env 없음) → `aws s3 cp dist/assets s3://<web 버킷>/assets --recursive` → 그 밖 정적 파일 → `index.html`을 `--cache-control no-cache`로 마지막 → `aws cloudfront create-invalidation --distribution-id <ID> --paths "/*"`(Git Bash면 `MSYS_NO_PATHCONV=1`). 되돌리기는 [CD README 웹 되돌리기](../cd/README.md#되돌리기) | CloudFront index의 해시 파일이 로컬 빌드와 같은 sha256(workflow는 자동 확인), 콘솔 오류 0 | 역할·변수 15분 + 실행 10분 | 같음(Argo CD는 S3를 다루지 않음) |
 | 12★ | ALB·API origin | `core-alb-network.json`은 플랫폼 Application wave 9 `prod-app-network`가 이미 적용했다(확인만). 검토한 core Ingress는 손으로(origin 헤더 실제 값은 Git 밖, Argo CD 대상 아님) → 새 ALB DNS로 CloudFront `/api/*` origin·behavior 추가(Google OAuth는 도메인이 같아 그대로) | `prod-app-network` Synced, prefix list만 허용, idle 120·XFF preserve, `/api/*` 응답 | 20분(11/17 실측 4분) | NetworkPolicy는 Application(#856), Ingress·CloudFront·OAuth는 손으로 |
-| 13★ | SageMaker | [위 절](#리포트-gemma-sagemaker-엔드포인트-746-2026-11-18)의 새 계정 순서: SG `sagomungchi-demo-sagemaker-explanation-sg`(ingress 없음, egress 443) → `sagemaker_explanation.py --profile <B> verify` → `apply --confirm-account <B 계정>` → `schedule` → 확인 뒤 `copies 0`. `manifest.json`은 2단계에서 같은 sha256으로 복사했으므로 `manifest --upload`는 하지 않는다(같은 키면 `PreconditionFailed`). #777 검사 이미지는 미정: 쓰기로 하면 ECR 저장소 추가·이미지 게시 뒤 apply, 아니면 지금처럼 AWS DLC | 엔드포인트 InService, ai Pod에서 호출 200(infra 9.13.9), IC 0대로 내림 | 40분(IC 9분 + 인스턴스) | 같음 |
+| 13★ | SageMaker | [위 절](#리포트-gemma-sagemaker-엔드포인트-746-2026-11-18)의 새 계정 순서: SG `sagomungchi-demo-sagemaker-explanation-sg`(ingress 없음, egress 443) → `sagemaker_explanation.py --profile <B> verify` → `apply --confirm-account <B 계정>` → `schedule` → 확인 뒤 `copies 0`. `manifest.json`은 2단계에서 같은 sha256으로 복사했으므로 `manifest --upload`는 하지 않는다(같은 키면 `PreconditionFailed`). #777 검사 이미지를 쓴다(11/24 결정): ECR `sagomungchi/sagemaker-explanation`에 게시한 digest가 `explanation-endpoint.json` `imageDigest`와 같은지 확인한 뒤 apply한다. 12/2 B에서 digest `sha256:02b233dd…` 일치를 확인했다(#927) | 엔드포인트 InService, ai Pod에서 호출 200(infra 9.13.9), IC 0대로 내림 | 40분(IC 9분 + 인스턴스) | 같음 |
 | 14 | 운영 데이터 | 스냅샷에 관리자·동의 문서·FREE 상품·모델 버전·성취기준 표·시연 학부모가 있다. 관리자 로그인, 모델 활성 상태·로딩(관리자 화면), 테마 그림 URL(learning presigned, B 버킷), 리포트 다운로드 | 모두 B 버킷에서 열림 | 20분 | 같음 |
 | 15 | fixture·테마 | `www` CNAME을 B로 바꾼 뒤 `https://www.sagomungchi.co.kr`에서 fixture 학부모 Google 로그인(refresh 쿠키 7일)·학생 기기 등록(`student_device`, 도메인별)으로 fixture 파일 갱신. 시연 주차 테마 초안 생성 → 채택 → 미션 검토·게시(11/17 A에서 READY까지 14분). 11/30~12/8은 두 주라 주마다 | 학생 로그인이 `CHILD_NOT_LINKED`가 아님, 학생 주간 테마에 시연 주차 문제 | 1시간 | 같음 |
 | 16 | 확인 | 같은 계획을 다시 승인받아 실행(migration `already-complete`, 앱 `upgrade`) 또는 `python scripts/verify_cd_deployment.py --base-url https://www.sagomungchi.co.kr --fixture <파일> --output <파일>` → 리포트 설명(SageMaker 창 안에서만) → #624 시연 데이터·#668 M2 입력은 각 절차대로 | 6단계 통과, 결과를 #783에 기록 | 30분 | 동기화 상태 Healthy를 함께 본다. 배포는 cd-release `delivery=pull-request`(B 첫 실행은 서비스 5개·`allowRepositoryChange=true`) → digest PR 승인·병합 → Synced/Healthy → `verify_cd_deployment.py` 결과를 PR 댓글로 → (시연 일정에 지장 없는 시점에) digest PR revert 복구 1회와 재배포([CD README](../cd/README.md#digest-pr-배포-기본-858)). 막히면 비상용 Helm(`delivery=helm-emergency`, 자동 동기화 끄고) |

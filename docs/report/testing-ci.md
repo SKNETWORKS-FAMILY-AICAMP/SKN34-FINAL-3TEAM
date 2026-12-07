@@ -8,15 +8,15 @@ DB 파일을 바꾸지 않은 API·이벤트 계약 변경도 CI에서 검사하
 |---|---|
 | `_web.yml` | `build` 작업: npm ci → lint → **test:types** → **npm test** → build. 브라우저 작업은 따로 돈다: `browser`(`test:browser`를 3개로 나눠 병렬, `--shard=n/3`), `browser-preview`(`parent-tour`·`mock-page-runtime`), `browser-prod`(build 뒤 `parent-tour-prod`·`rewards`·`auth`·`models`). Playwright 브라우저 설치는 패키지 서버 시간 초과에 대비해 최대 3번(30초 간격) 시도한다(#1166). 실패하면 Playwright 보고서를 7일 artifact로 남김 |
 | `e2e.yml` | 전체 스택 기동 뒤 Playwright e2e. 브라우저 설치는 `_web.yml`과 같이 최대 3번 시도(#1166) |
-| `ci-contracts.yml` | PR·develop/main push·수동 실행. 계약·backend·web·scripts·설계 문서·Compose·RabbitMQ 정의 변경을 검사 |
+| `ci-contracts.yml` | PR·develop/main push·수동 실행. 계약·backend·web·scripts·설계 문서·Compose·`.env.example`·local gitops 환경 파일·RabbitMQ 정의 변경을 검사. PR은 `changes` job이 바뀐 경로로 core·learning 산출물 job 실행 여부를 정하고 push·수동 실행은 전부 실행 |
 | 계약 CI의 저장소 검사 | Python 3.12, PyYAML 6.0.3, jsonschema 4.26.0으로 `python -O -m unittest discover -s scripts/tests -v` |
-| 계약 CI의 실제 응답 검사 | JDK21에서 core 통합 테스트 8개 클래스로 산출물을 생성하고 validator 7개 실행 |
+| 계약 CI의 실제 응답 검사 | JDK21에서 core 통합 테스트 12개 클래스로 산출물을 만들어 검증기 9개, learning 통합 테스트 4개 클래스로 검증기 4개 실행 |
 | `ci-db-schema.yml` | DB 검증기 회귀와 실제 마이그레이션·ERD 대조 유지. API 계약용 jsonschema 별도 설치와 전체 계약 테스트 중복 실행 제거 |
 | `ci-report-service.yml` | PR·push 모두 `contracts/openapi/report-service.yaml` 변경도 report CI 실행 |
 
 - 계약 테스트가 컨트롤러 외 서비스·DTO·웹 어댑터도 읽으므로 `backend/**`, `frontend/web/**` 전체를 경로 필터에 포함. 보고서(`docs/report/**`)만 수정하면 CI 미실행. 경로 필터는 PR 전체 diff 기준
 - `_spring.yml`의 서비스 전체 테스트·빌드·이미지 빌드는 유지. 계약 CI의 선택 테스트는 산출물 생성에 필요한 범위이며 core 전체 회귀를 대체하지 않음
-- `clean test`로 이전 빌드 JSON 재사용 방지, 산출물 누락·스키마 불일치는 실패. continue-on-error·Docker 미존재 시 skip 없음. `test_contract_artifact_presence.py`가 산출물이 없는 임시 디렉터리에서 일곱 검증기 모두 실패하는지 검사
+- `clean test`로 이전 빌드 JSON 재사용 방지, 산출물 누락·스키마 불일치는 실패. continue-on-error·Docker 미존재 시 skip 없음. `test_contract_artifact_presence.py`가 산출물이 없는 임시 디렉터리에서 아홉 검증기(report·notification·support·payment·admin_report_retry·analysis·admin_operations·reward·knowledge) 모두 실패하는지 검사
 
 | 검사 | 실제 응답 생성 테스트 | 산출물 (core-service/build 기준) |
 |---|---|---|
@@ -27,6 +27,12 @@ DB 파일을 바꾸지 않은 API·이벤트 계약 변경도 CI에서 검사하
 | 관리자 리포트 재처리 | AdminReportRetryIntegrationTest | admin-retry-contracts/report-retry-*.json |
 | 분석 대화 | ConversationIntegrationTest | generated-contracts/analysis.json |
 | 관리자 운영 | AdminOperationsIntegrationTest | generated-contracts/admin-operations.json |
+| 커뮤니티 | CommunityIntegrationTest, FriendRoomIntegrationTest | generated-contracts/community-*.json |
+| 포인트·꾸미기·추억의 벽 | RewardIntegrationTest, RoomFrameSlotIntegrationTest | generated-contracts/reward-*.json·room-frame-slots.json |
+| learning 커뮤니티 | CommunityTest | learning-service/build/generated-contracts/learning-community-*.json |
+| learning 표현 검토 대기 | ExpressionReviewApiTest | learning-service/build/generated-contracts/learning-expression-review-*.json |
+| 테마 요약 | AttemptComparisonIntegrationTest | learning-service/build/generated-contracts/theme-summary.json |
+| 지식 코드 조회 | KnowledgeApiIntegrationTest | learning-service/build/contracts/knowledge/*.json |
 
 - 분석 대화는 다섯 결과 유형(LLM, VERIFICATION_FAILED, AI_UNAVAILABLE, NO_RECORD, UNSUPPORTED) 테스트에서 core가 반환한 최종 SSE result를 내보냄(AI 대역 응답을 복사하지 않음). 관리자 운영은 인증된 MockMvc 요청으로 overview·jobs·job·queues·audit-logs 응답 생성, 큐 조회는 Testcontainers RabbitMQ 관리 API. 파일에 인증 헤더·토큰 미저장
 - PostgreSQL·Redis·RabbitMQ와 core 코드는 실제, AI·learning·외부 결제는 테스트 대역. 운영 외부 연동 E2E로 해석하지 않음
@@ -35,7 +41,7 @@ DB 파일을 바꾸지 않은 API·이벤트 계약 변경도 CI에서 검사하
 
 - Docker 실행 필수(core·learning·report 통합 테스트는 Testcontainers 사용, 합성 데이터·테스트 자격 증명)
 - 웹: Node 22로 `npm ci`, `npm run lint`, `npm test`, `npm run build`
-- 계약: `.github/workflows/ci-contracts.yml`의 테스트 8개 클래스와 검증 단계 7개를 그대로 실행. 분석·관리자 운영 검증기는 위 표의 JSON 경로를 인자로 받음
+- 계약: `.github/workflows/ci-contracts.yml`의 core 12개·learning 4개 클래스와 검증 단계 13개를 그대로 실행. 분석·관리자 운영 검증기는 위 표의 JSON 경로를 인자로 받음
 - Windows는 Python `.venv-contracts/Scripts/python.exe`, `gradlew.bat`, JAVA_HOME JDK21. Docker 컨테이너에서 Gradle을 실행하면 Docker 소켓 접근 설정 필요
 
 ## 2. 실서버 브라우저 E2E와 외부 스텁 (#246)
@@ -67,7 +73,7 @@ Node 22 alpine 표준 라이브러리만 사용(RS256 서명 필요). 각 이미
 | 스텁 | 구현 경로 | 동작 |
 |---|---|---|
 | google-stub | `GET /jwks`, `POST /token` | 기동 시 RSA 키 생성. `code`는 base64url JSON `{sub,email,name,nonce,challenge,redirectUri}`라 상태 없음. client_id·secret·redirect_uri·PKCE(S256) 검증 후 `iss=https://accounts.google.com`, `aud=GOOGLE_CLIENT_ID`, `email_verified=true` id_token 발급 |
-| llm-stub | `POST /v1/chat/completions` | `response_format.json_schema.name`으로 응답 선택. `Extraction`은 프롬프트의 모든 `elementId`를 답변 원문 인용·FOUND로 반환(정답 판정), `GeneratedQuestion`·`GeneratedNarrative`(숫자 없음)·`Classification`·`TemplateProposal` 고정 응답, `stream:true`는 SSE 조각·사용량·`[DONE]`(리포트 설명 sLLM 평문도 이 응답, #625). 그 외 이름은 400 |
+| llm-stub | `POST /v1/chat/completions`, `POST /endpoints/{이름}/invocations`(SageMaker, #747) | `response_format.json_schema.name`으로 응답 선택. `Extraction`은 프롬프트의 모든 `elementId`를 답변 원문 인용·`FOUND`로 반환, `GeneratedQuestion`·`GeneratedNarrative`(숫자 없음)·`ExplanationDetail`·`Classification`·`TemplateProposal` 고정 응답, 스키마 없는 리포트 상세 설명 지시문은 평문 고정 응답, `stream:true`(SageMaker 제외)는 SSE 조각·사용량·`[DONE]`. 그 밖은 400. `LLM_STUB_RECORD_FILE`이면 받은 요청을 JSONL로 기록(#884) |
 | scoring-stub(#625) | `POST /internal/m2/scores`, `POST /internal/m1/checks` | ai `ScoringClient`의 `M2Scores` 형식 고정 점수. 서술은 `hol` 4·나머지 8항목 5(평균이 `M2_NARRATIVE_HIGH` 이상이라 정답 판정과 불일치 보류 없음), 논술은 3항목 3. M1은 `{active:false}` |
 | toss-stub | confirm, `orders/{orderId}` 조회, billing 발급·청구, cancel, transactions | 메모리 저장. Basic 키는 `test_` 접두사만 허용, 정기결제 키면 `TOSS_TEST_BILLING_MID`, 아니면 `TOSS_TEST_MID`. 조회 실패는 404 `NOT_FOUND_PAYMENT` |
 
@@ -86,16 +92,24 @@ Node 22 alpine 표준 라이브러리만 사용(RS256 서명 필요). 각 이미
 
 `playwright.e2e.config.ts` 별도 파일(webServer가 설정 파일 단위라 MSW 설정과 분리). 웹은 `http://127.0.0.1:5272` Vite dev(`VITE_API_MOCK=false`)로 `/api`를 core에 프록시.
 
+> 아래 표는 2026-12-07 스펙 기준으로 고쳤다. 122행 검증(11-16)은 당시 스펙으로 돌린 결과다.
+
 | 스펙 | 흐름 |
 |---|---|
 | `admin-home.spec.ts` | 관리자 Google 로그인 → `/admin/home` 운영 현황·실제 집계 기간·학습 시도·처리 현황 |
-| `learning-journey.spec.ts` 1 | 학부모 로그인·동의·자녀 등록 → 학습 시작 → 미션 작성·제출 → 정답 판정·되묻기 → 돌아보기 저장 → 내 공책 한 줄 '마무리' → 답 공개 설정 |
-| `learning-journey.spec.ts` 2 | 같은 학부모 재로그인 → 대시보드 학습 기록·원문 보기 → 이번 주 리포트 생성 → 상세 기간·수치 |
+| `learning-journey.spec.ts` 1 | 학부모 로그인·동의·자녀 등록 → 학생 기기 등록·PIN 로그인 → "더 풀어 보기" 미션 작성·제출 → 정답 판정·되묻기 → 돌아보기 저장 → 내 공책 한 줄 '마무리' |
+| `learning-journey.spec.ts` 2 | 같은 학부모 새 컨텍스트 재로그인 → 첫 안내 닫기 → "생각 활동 전체 보기" 원문 보기 → 이번 주 리포트 생성 → 기간, 무료 "프리미엄에서 더 볼 수 있어요" 제목·비교표 링크(#998) |
 | `payment.spec.ts` | 유료 이용권 선택 → 주문 생성 → `/payment/success` → core confirm이 toss-stub 호출 → 결제 완료 |
-| `weekly-theme.spec.ts`(#625) | 관리자 테마 게시 → 학생 홈 테마 제목·요일 칩 → 월요일 문제 열기(월요일 "오늘 문제 풀기", 화~토 "아직 안 푼 문제 · 월요일") → 시작 이야기 화면(`/student/theme/intro`) → 미션 안내 → 답·정답 판정 → 되묻기 답 → 마무리·돌아보기 → 홈 월요일 칩 ✓ → 내 포인트 잔액·"미션 학습 완료" 내역 → 꾸미기 페이지 "옷 입히기" 탭 E2E 모자 해금(잔액 차감) → "이대로 입기". KST 일요일 skip |
-| `community.spec.ts`(#625) | 학부모 커뮤니티 선택 동의 → 학생 친구 공개 켜기 → 같은 미션 마무리(공유) → 동의 없는 다른 학생은 마무리 전 "아직 마무리한 미션이 없어요"·마무리 뒤 "친구 생각"에서 미션 골라 답 열람 → 반응 "이유가 잘 보여" → 작성자 "내가 나눈 생각 보기"에 받은 반응 수 |
-| `student-room.spec.ts`(#625) | 학생 메뉴 "내 방" → "○○의 미니룸" 가구 이름표 6개 → "추억 앨범 열기" → 기념 액자 0개·안내 칸(이번 주 테마가 있으면 "이번 주 액자 자리") → "← 내 방" |
-| `parent-reports.spec.ts`(#625) | 설명 모델 등록·활성화 → 초5 자녀·프리미엄 결제 → 학생 학부모 공개 → 11번 서술 답·되묻기 → 일일 리포트 상세 "그날 푼 문제" 되묻기·마지막 답·원문 근거 → 주간 리포트 상세 "대표 답변 설명" 카드(미션 제목·AI 관찰) |
+| `weekly-theme.spec.ts`(#625) | 관리자 테마 게시 → 학생 홈 테마 제목·"이번 주 사건"·요일 칩 → 월요일 문제 열기(월요일 "오늘 단서 찾기", 화~금 "아직 안 푼 문제 N개 · 월…", 토요일 요일 칩 "월요일 문제 풀기") → 시작 이야기(`/student/theme/intro`) "이번 주 시작하기" → 오늘 장면 → 답·정답 판정 → 되묻기 답 → 마무리·돌아보기 → 홈 월요일 칩 ✓ → 내 포인트 잔액(월요일 15·그 밖 10)·"미션 학습 완료" 내역 → 꾸미기 "옷 입히기" 탭 E2E 모자 해금(잔액 차감) → "이대로 입기". KST 일요일 skip |
+| `community.spec.ts`(#625) | 학부모 커뮤니티 동의(동의 내용 확인 창, #1154) → 작성 학생 친구 공개 켜기 → 같은 미션 마무리(공유) → 동의 없는 열람 학생은 마무리 전 "아직 마무리한 미션이 없어요"·마무리 뒤 "친구 생각"에서 답 열람 → "이상한 글 신고" → 목록에서 숨김 → 관리자 "오류 신고"에서 `HIDDEN_REPORT` 확인·검토 뒤 다시 공개(`VISIBLE`) → 열람 학생에게 다시 보임 → 반응 "이유가 잘 보여" → 작성자 "내가 나눈 생각 보기"에 받은 반응 수 → 작성자 방 놀러 가기(#709, 읽기 전용) → 작성자가 친구 공개를 끄면 놀러 가기 거부·목록에서 빠짐 |
+| `student-room.spec.ts`(#625) | 학생 메뉴 "내 방" → "○○의 미니룸" 가구 이름표 6개 → "방 꾸미기" 서랍 "방 소품" 놓음 0/0(#705) → "추억 앨범 열기" → 기념 액자 0개·안내 칸(이번 주 테마가 있으면 "이번 주 액자 자리") → "← 내 방" |
+| `parent-reports.spec.ts`(#625) | 설명 모델 등록·활성화 → 초5 자녀·프리미엄 결제 → 11번 서술 답·되묻기 → 일일 리포트 "오늘 푼 활동" 전체 보기에서 그 문제 되묻기·마지막 답·"내용" 단추 → 주간 리포트 "대표 답변 설명"에서 미션 고르기 → "상세 분석" |
+| `memory-book.spec.ts`(#975) 1 | 프리미엄 자녀에 지난 회차(DB 삽입)·MinIO 장면 그림 준비 → 학생 앨범 액자 → 회차 상세에 그림책 칸 없음 → 학부모 리포트 화면 "추억 그림책"에서 발급 → "만드는 중" → 받기(PDF `%PDF-`, 200KB 초과) → "같이 읽었어요"(#1026) 오늘 날짜 → 새로 고침해도 비공개 안내 없음(#1064) |
+| `memory-book.spec.ts`(#1000) 2 | 무료 자녀의 8주 전 회차 → 책장에 "지난 그림책 N권은 프리미엄에서" 안내만, 제목·발급 단추 없음 → "프리미엄 혜택보기" → `/parent/billing?childId=…#plan-compare` |
+| `parent-guide.spec.ts`(#1037) 1 | 가입 뒤 첫 안내 "안내 종료" → 로그아웃·재로그인해도 자동으로 안 열림("안내받기" 단추만) |
+| `parent-guide.spec.ts`(#1037) 2 | 도움말 "이 탭 안내 다시 보기" → 안내 시작 → Esc·새로 고침 → 동의·기기·계정 쓰기 요청 0건 |
+| `student-pin.spec.ts` | 학부모 "기기·PIN" → 자녀 PIN 저장 → `PUT …/pin` 204·`X-Reauth-Token` 없음·재인증 요청 0건 → 창 닫힘·완료 안내·초점 복귀 → 다시 열면 설정 완료 |
+| `student-tour.spec.ts`(#1038) | 새 학생 첫 로그인 둘러보기 자동 표시 → 8단계 끝까지 → `PUT /students/me/onboarding` 200 → 새로 고침·PIN 재로그인 뒤 안 뜸 → 도움말 "화면 둘러보기 다시 하기"로 1번부터 → "그만 볼래"해도 서버 완료 시각 그대로 |
 
 - 학생 토큰은 메모리에만 있어 학생 단계는 화면 내 이동만 사용. 학생 모드 진입 시 학부모 refresh 쿠키가 지워져 학부모 단계는 새 컨텍스트에서 재로그인
 - 토스 결제 위젯 JS·Google 폰트 차단, 외부 네트워크 호출 없음
@@ -119,18 +133,18 @@ $COMPOSE down -v
 
 검증(로컬 Docker compose 새 스택 `down -v` 뒤 `up --build`, Windows 11·Docker 29.6, 2026-11-13 금요일 KST, #625): 기존 4개 + 신규 4개 스펙 9개 테스트 통과(2.0분). 실행 후 DB 확인: core `student_look_unlock` `E2E_HAT`(원장 연결)·`reward_point_ledger` `MISSION_COMPLETED` 10·`COMMUNITY_POSTED` 5·`REACTION_GIVEN` 1·`UNLOCK` -10, `model_version` `report-explanation` ACTIVE, learning `weekly_theme` PUBLISHED(주 2026-11-09)·`community_reaction` `CLEAR_REASON`·M2 점수가 저장된 판정 2건(핵심어를 넣은 11번 답·되묻기 답), report `report_item` `EXPLANATION` 1건. 수행 구분(NFR-QA-04): 모의 응답(LLM·M2·설명 sLLM·Google·토스 대역)만 사용, PG 테스트 거래·실제 API·배포 확인은 미수행, 원격 CI(`e2e.yml`)는 아직 미실행. 금요일 실행이라 월요일 문제 당일 풀이(+5)는 확인하지 않음. 같은 브랜치를 develop(#649 M2 경계·#639~641 풀이 화면 접근성 포함)에 맞춘 뒤 2026-11-15 일요일 KST 새 스택에서 다시 실행: 8개 통과·`weekly-theme.spec.ts` 1개는 일요일 skip(사유 표시), report `EXPLANATION` 1건·`community_reaction` `CLEAR_REASON` 재확인. 이 실행에서 커뮤니티 동의 상태 문구와 다른 동의 목록의 "불러오고 있습니다." status가 함께 잡히는 경우가 있어 현재 상태 문구(`현재 …`)만 보도록 선택자를 좁힘
 
-검증(#648 새 학생 화면에 맞춤, 로컬 Docker 29.8 compose `e2e.yml`과 같은 명령, 2026-11-16 월요일 KST): `weekly-theme`·`community`·`learning-journey`·`student-room`·`parent-reports`와 `support/student.ts`를 새 화면(홈 요일 칩·시작 이야기 화면·꾸미기 페이지·내 공책 한 줄·친구 생각 미션 버튼·미니룸)에 맞춤([frontend](frontend.md) "실서버 E2E를 새 학생 화면에 맞춤"). 새 스택(`down -v` 뒤 `up --build`, 테마 없는 상태에서 시작) 9개 통과(6.0분), 같은 스택 재실행(초3 테마 있음 → 홈 "더 풀어 보기"·앨범 "이번 주 액자 자리" 경로) 9개 통과(4.6분). 실행 뒤 core `reward_point_ledger`: `MISSION_COMPLETED` 10×10·`THEME_ON_TIME` 5×2(월요일 당일 풀이 첫 확인)·`COMMUNITY_POSTED` 5×2·`REACTION_GIVEN` 1×2·`UNLOCK` -10×2. 중간 실행 1회에서 답 입력 직후 자동 저장과 "다 썼어요" 클릭이 겹쳐 제출되지 않은 채 멈춰, 도우미가 자동 저장 완료("저장했어요")를 본 뒤 보내게 함(화면도 저장 중에 누르면 저장 뒤 보내게 고침, [frontend](frontend.md) 같은 절). 수행 구분은 위와 같음(대역만, 원격 CI 미실행)
+검증(#648 새 학생 화면에 맞춤, 로컬 Docker 29.8 compose `e2e.yml`과 같은 명령, 2026-11-16 월요일 KST): `weekly-theme`·`community`·`learning-journey`·`student-room`·`parent-reports`와 `support/student.ts`를 새 화면(홈 요일 칩·시작 이야기 화면·꾸미기 페이지·내 공책 한 줄·친구 생각 미션 버튼·미니룸)에 맞춤([frontend](frontend.md) "실서버 E2E를 새 학생 화면에 맞춤"). 새 스택(`down -v` 뒤 `up --build`, 테마 없는 상태에서 시작) 9개 통과(6.0분), 같은 스택 재실행(초3 테마 있음 → 홈 "더 풀어 보기"·앨범 "이번 주 액자 자리" 경로) 9개 통과(4.6분). 실행 뒤 core `reward_point_ledger`: `MISSION_COMPLETED` 10×10·`THEME_ON_TIME` 5×2(월요일 당일 풀이 첫 확인)·`COMMUNITY_POSTED` 5×2·`REACTION_GIVEN` 1×2·`UNLOCK` -10×2. 중간 실행 1회에서 답 입력 직후 자동 저장과 "다 썼어요" 클릭이 겹쳐 제출되지 않은 채 멈춰, 도우미가 자동 저장 완료("저장했어요")를 본 뒤 보내게 함(화면도 저장 중에 누르면 저장 뒤 보내게 고침, [frontend](frontend.md) 같은 절). 수행 구분은 위와 같음(대역만, 원격 CI 미실행) (원격 야간 CI 결과는 9.2)
 
 ### 미검증 범위
 
-- 학생 기기 등록·PIN 로그인, Google 재인증 팝업
+- Google 재인증 팝업
 - 토스 결제 위젯 JS, 정기결제 등록·갱신·실패·해지·환불 경로(toss-stub 경로만 구현)
 - 분석 대화 스트리밍·리포트 템플릿 제안(llm-stub 응답만 구현)
 - 지난주 기간 cron 스케줄링 자체
 - kind `<target>-stub` Service·NetworkPolicy egress
-- (#625) 지난 회차가 있는 추억 앨범·회차 상세·기념 액자·추억의 벽 걸기(#624), 추억 검색·설명(#567)
+- (#625) 지난 회차가 있는 추억 앨범·회차 상세·기념 액자·추억의 벽 걸기(#624), 추억 검색·설명(#567) (지난 회차 앨범·회차 상세·기념 액자는 이후 `memory-book.spec.ts`(#975, DB로 넣은 회차)에서 확인, 추억의 벽 걸기·추억 검색은 아직 없음)
 - (#625) 무료 일요일 닫힘·토요일 되돌아보기·월~금 개근·주간 완주 포인트, 테마 엔딩·정답 고르기(관리자 작성 본문에 이야기 정답 구조 미포함)
-- (#625) 실제 M2 모델 점수·설명 sLLM 문장 품질(대역 고정 응답), 커뮤니티 신고·숨김
+- (#625) 실제 M2 모델 점수·설명 sLLM 문장 품질(대역 고정 응답), 커뮤니티 신고·숨김 (커뮤니티 신고·숨김은 이후 `community.spec.ts`에 들어감: 신고 → 숨김 → 관리자 재공개)
 
 ## 3. core 계정 HTTP 경로 테스트 (#136)
 
@@ -154,7 +168,7 @@ $COMPOSE down -v
 
 ## 4. GitOps chart CI (#238)
 
-`.github/workflows/ci-gitops.yml`. `infrastructure/gitops/**`, migration 이미지가 복사하는 core·learning `db/migration/**`, 워크플로 파일 변경 PR과 `develop`·`main` push에서 실행.
+`.github/workflows/ci-gitops.yml`. `infrastructure/gitops/**`, migration 이미지가 복사하는 core·learning `db/migration/**`, 작업 이미지 목록이 든 `infrastructure/cd/policy.json`, 워크플로 파일 변경 PR과 `develop`·`main` push, 수동 실행에서 실행.
 
 | job | 검사 | 실패 조건 |
 |---|---|---|
@@ -241,7 +255,7 @@ A1~A21 모두 해결(#69·#166~#171·#192·#204·#249~#256·#278~#280·#314·#63
 
 ### 5.5 남은 공백
 
-- CI: `tests/*-browser.mjs`·JDK 21 `verify_*`는 수동. `e2e.yml` 야간 실행 결과 미확인
+- CI: `tests/*-browser.mjs`·JDK 21 `verify_*`는 수동. `e2e.yml` 야간 실행은 9.2에서 확인(11/20 9 passed)
 - 요구사항 차이: FN-AGT-12 수학 점검 예시 질문은 요구사항을 실제 동작(고정 5문항, 기록 유무로 일괄 판단)에 맞추고 M1 활성 후 추가로 정리(#632, 2026-11-13 결정)
 - 로컬 실행 주의: core·learning이 Gradle 캐시 볼륨 하나를 함께 쓰면 잠금 충돌로 빌드가 시작 전 실패
 
@@ -337,11 +351,11 @@ develop `7ef72985` 병합 시 PR #544의 테스트·이미지 빌드 병렬화, 
 | SEC-04 | LLM·토스 키를 저장소·배포 파일·화면에 두지 않음 | CI | Gitleaks 전체 이력 스캔에서 합성 값 3건 예외 처리 뒤 0건. 이후 모든 PR·push에서 실행(9.2 `a836e3e8` success) | [8절](#8-비밀-정보-스캔-ci-810), [infra 4.3](infra.md#43-비밀-정보-스캔-ci-810) | 11/19 | 충족 |
 | SEC-05 | 비밀번호·키·카드 정보·학생 원문을 운영 로그에 미기록 | 모의 | 대역 스택 E2E 1회 서비스 로그 219줄에서 비밀 값 27종 원문·키·토큰·카드번호·비밀번호·PIN·학생 답변 원문 0건. 잠재 위험: DB 제약 오류 상세·비밀 값 `toString()` #898(해결), ai·scoring 응답 검증 오류 입력값 #899(해결) | [10절](#10-민감정보-점검-884-2026-11-22), [evidence/issue884-sensitive-audit](evidence/issue884-sensitive-audit/) | 11/22 | 충족 |
 | SEC-06 | 결제수단 민감 정보는 PG 처리, 화면·로그 비노출 | 모의·CI(저장 데이터) | 저장 데이터: 빌링 자격 무작위·암호화, 결제·환불 응답과 멱등 저장 기록에 PG 키 없음. 로그(모의): core 결제 테스트 51개(승인·실패 재청구·환불·웹훅·빌링) 출력과 E2E 결제 승인 로그에 PG 키·결제 필드·카드번호 0건. trace의 토스 URL 키는 Collector에서 저장 전 가림(#900, 운영 Tempo 확인은 배포 후) | core `payment/PaymentProtectionTest`·`payment/PaymentIntegrationTest`(#168), [core-gateway 24.6](core-gateway.md#246-pg-검증운영-입력), [10절](#10-민감정보-점검-884-2026-11-22) | 11/22 | 충족 |
-| SEC-07 | 가상 학생·자체 미션만, 실제 아동 정보 미수집 | 배포(B) | B 12/7 01:32~01:40 `audit-demo-data.sql` 세 DB 통과(기준 월요일 12/7). 12/7 02시 무렵 core 조회: 탈퇴 제외 학부모 144명 모두 `is_demo=true`(관리자 12명), 삭제 안 된 학생 106명 모두 `is_demo=true`. 참고: kind 11/13 같은 SQL 3개 DB 통과 | `infrastructure/aws/audit-demo-data.sql`, [infra 9.7.7](infra.md#977-b-127-0000-뒤-확인-1231-2026-12-07-01320140-kst-수행-구분-b-실서버)(PR #1259), [infra 9.7.2](infra.md#972-kind-확인-실제-17201745) | 12/7 | 충족 |
+| SEC-07 | 가상 학생·자체 미션만, 실제 아동 정보 미수집 | 배포(B) | B 12/7 01:32~01:40 `audit-demo-data.sql` 세 DB 통과(기준 월요일 12/7). 12/7 02시 무렵 core 조회: 탈퇴 제외 학부모 144명 모두 `is_demo=true`(관리자 12명), 삭제 안 된 학생 106명 모두 `is_demo=true`. 참고: kind 11/13 같은 SQL 3개 DB 통과 | `infrastructure/aws/audit-demo-data.sql`, [infra 9.7.7](infra.md#977-b-127-0000-뒤-확인-1231-2026-12-07-01320140-kst-수행-구분-b-실서버)(PR #1259), [infra 9.7.2](infra.md#972-kind-확인-실제-17201745) | 12/7 | 충족 (12/7 02시 무렵 조회 수치는 이 표가 원기록 #1260, 근거 절에는 없음) |
 | SEC-08 | PIN·기기 자격은 해시, 쿠키 httpOnly·Secure·SameSite=Strict | 모의·CI | 미등록·위조·다른 자녀·만료·해제 기기는 PIN 전 거부, 동시 실패 5회 잠금·해제 후 초기화, PIN `pbkdf2-sha256` 해시, 페어링 코드는 해시만 Redis, 쿠키 HttpOnly·SameSite=Strict. 시험 설정이 `cookie-secure=false`라 Secure 속성은 미확인 | core `account/StudentDeviceAuthTest`, [auth-account 4](auth-account.md#4-학생-기기pin-로그인-p01-개정-58) | 11/20 | 충족 |
 | DAT-01 | 답변·판정·되묻기·돌아보기를 덮어쓰지 않음 | 모의·CI | 보완 답변 v2·v3 제출 뒤 v1 행 그대로, 시도 버전 [1,2,3] | learning `answer/service/AnswerServiceTest`·`attempt/service/AttemptComparisonIntegrationTest` | 11/20 | 충족 |
 | DAT-02 | 결과마다 미션·기준표·모델·프롬프트 버전 연결 | 모의·CI | 판정·되묻기에 모델·프롬프트 버전, 답변에 기준표 버전 저장, 공개 중 수정은 새 버전·진행 중 시도는 시작 버전 유지. "판정 뒤 기준표 변경 → 과거 판정 재조회"를 한 번에 잇는 시험은 없음 | learning `judgment/facade/FeedbackFacadeTest`·`mission/service/AdminMissionServiceTest`·`attempt/service/AttemptServiceTest`, ai `test_active_versions.py` | 11/20 | 충족 |
-| DAT-03 | AI Hub 데이터 저장소·화면 미포함, 생성형 AI 출력은 학습 자료로 미사용 | 저장소 점검 | `git ls-files`(`dadc2dd5` + 이 PR의 `ml/tox/results/887-compare` 요약): zip·parquet 0개, jsonl·csv 13개는 자체 작성 평가 자료·교육과정 지식(11/20 뒤 추가 1개는 추억 검색 평가셋 memory@2, 학습에 안 씀), AI Hub 이름·자료 번호가 든 4개(#887에서 `aihub_kid16k_pc_summary.json` 추가)는 집계 요약·스크립트로 원문 0건. `.gitignore` 16~22행이 AI Hub 폴더·파일명 차단. 생성형 AI 출력 쪽은 `ml/tox` 아이 말투 학습 문장만 기능명세 예외(#887, 2026-11-23) | 이 절 점검, [기능명세 NFR-DAT-03](../design/functional-spec.md), [ml/tox README](../../ml/tox/README.md) | 11/23 | 충족 |
+| DAT-03 | AI Hub 데이터 저장소·화면 미포함, 생성형 AI 출력은 학습 자료로 미사용 | 저장소 점검 | `git ls-files`(`dadc2dd5` + 이 PR의 `ml/tox/results/887-compare` 요약): zip·parquet 0개, jsonl·csv 13개는 자체 작성 평가 자료·교육과정 지식(11/20 뒤 추가 1개는 추억 검색 평가셋 memory@2, 학습에 안 씀), AI Hub 이름·자료 번호가 든 4개(#887에서 `aihub_kid16k_pc_summary.json` 추가)는 집계 요약·스크립트로 원문 0건. `.gitignore` 18~24행(점검 당시 `dadc2dd5` 16~22행)이 AI Hub 폴더·파일명 차단. 생성형 AI 출력 쪽은 `ml/tox` 아이 말투 학습 문장만 기능명세 예외(#887, 2026-11-23) | 이 절 점검, [기능명세 NFR-DAT-03](../design/functional-spec.md), [ml/tox README](../../ml/tox/README.md) | 11/23 | 충족 |
 | DAT-04 | 삭제 정책을 문제풀이·대화·리포트·대시보드에 동일 적용 | 모의·CI | 학생 삭제 뒤 learning 근거 `available=false`·원문 없음, report 삭제 대기 중 조회·생성 차단, core 대화 근거 이용 불가, 웹은 `available:false` 근거를 링크하지 않음. 화면 전체 미노출 확인은 수동 `parent-admin-browser.mjs`뿐(CI 밖) | learning `record/StudentDeletionTest`, report `test_deletion.py`, core `conversation/ConversationIntegrationTest`, web `reportHighlight.test.ts` | 11/20 | 충족 |
 | DAT-05 | PITR 7일, RPO 5분·RTO 4시간, 복구 정합성 확인 | 배포(A) | RTO 요청→`available` 19분 8초. RPO 5분 23초(같은 날 다른 시점 3분 37초). 답변 2,814건 md5·스키마·열 지문 일치. 근거 연결·결제 행이 0건이라 그 정합성과 PG 대조는 실데이터로 미확인 | [infra 9.12](infra.md#912-rds-pitr-복구-시험-629-2026-11-18) | 11/18 | 미충족(RPO: PITR 로그 업로드 주기가 약 5분이라 5분을 넘을 수 있음. 목표는 유지, 2026-11-20 결정) |
 | REL-01 | 제출·결제 승인·PG 통지·알림·재처리 1회만 반영 | 모의·CI | 같은 키 재제출은 첫 답변 반환, 동시 승인 → PG 호출 1·구독 1, 같은 갱신 기간 1회 청구, 서명된 중복 웹훅 1회 반영, 반복 사건 알림 1건, 소비자 `processed_event` 중복 무시 | learning `AnswerServiceTest`·`answer/service/AnswerConcurrencyTest`, core `payment/PaymentIntegrationTest`·`notification/NotificationIntegrationTest`·`_common/messaging/MessagingIntegrationTest` | 11/20 | 충족 |
@@ -350,7 +364,7 @@ develop `7ef72985` 병합 시 PR #544의 테스트·이미지 빌드 병렬화, 
 | REL-04 | 저장/AI 결과, 보류/실패, 기록 없음/조회 실패 분리 | 모의·CI | 보류는 DONE + 사유, 실패는 FAILED, core·report 클라이언트가 기록 없음과 조회 실패 구분, 웹은 조회 실패·처리 중을 빈 기록으로 바꾸지 않음 | learning `judgment/domain/JudgmentTest`, core `learning/LearningRecordClientTest`·`learning/FeedbackIntegrationTest`, report `test_learning_client.py`, web `dashboard40Contract.test.ts` | 11/20 | 충족 |
 | PRF-01 | 제출·되묻기·분석 대화·리포트 지연 실측, 목표는 측정 후 합의 | 실API·배포(kind·A) | 실제 LLM·동시 1명: 판정 SSE p95 8.9초(kind)·8.8초(A), 판정+되묻기 12.5·12.8초, 분석 대화 8.9·8.1초, 주간 리포트 재생성 35.3초(kind만). LLM 스텁 부하: 300명 API p95 374ms(1차)·1,042ms(2차), 한계는 RDS CPU | [infra 9](infra.md#9-aws-데모-부하-시험-1차-361)·[9.10](infra.md#910-실제-llm-조건-로컬-응답-시간-실측-630-2026-11-16)·[9.10.6](infra.md#9106-aws-운영-데모-실측-2026-11-18)·[9.14](infra.md#914-aws-데모-부하-시험-2차-hpakarpenter-확장축소-384-2026-11-18), [ai 19.5](ai.md#195-aws-운영-데모-실측과-kind-비교-2026-11-18) | 11/05~11/18 | 충족(실측 기록. 응답 목표 수치는 "측정 후 합의"라 범위 밖, B 재측정 9.4) |
 | PRF-02 | 호출별 입력·출력 토큰 기록, 학생 ID·답변 미기록, 원가 산식 | 모의·CI·실API | `llm.usage.recorded.v1` 스키마에 학생·답변 필드 없음(`additionalProperties: false`), 발행 본문 `subject` 없음 시험. 실제 OpenAI 호출 종류별 평균 토큰(판정 입력 585·출력 301)과 원가 산식 계산 | `contracts/events/llm.usage.recorded.v1.schema.json`, ai `messaging/test_usage_recorder.py`, [ai 19.2](ai.md#192-호출-종류별-평균-토큰비용-이번-측정)·[19.3](ai.md#193-원가-산식-기획서-39) | 11/16 | 충족 |
-| PRF-03 | 리포트 설명 주 1회 일괄, 엔드포인트 일 23:30~월 02:00만 1대 | 배포(A·B) | B 실제 주간 창: 12/6 23:30:30 예약 확장 시작 → 23:42:36 InService 1대. 12/7 00:00 주간 리포트 때 LoRA 어댑터 추론 구성 요소 `sagomungchi-demo-explanation-explain` Invocations 00:00~00:45 255회(137·91·27), `Invocation5XXErrors` 0. 주간 102건·일일 102건 모두 COMPLETED, FAILED 0. 한계: ai-service `/internal/report-explanations` 56건 중 503 2건이 있어 설명 카드 2개가 빠짐. B 02:00 축소(0대)는 #1167에서 따로 확인. 참고(A): 11/29 23:30:01 1대 → 11/30 02:00:43 0대(Successful), 창 동안 설명 호출 0건 | `infrastructure/aws/sagemaker/explanation-endpoint.json`, [infra 9.7.7](infra.md#977-b-127-0000-뒤-확인-1231-2026-12-07-01320140-kst-수행-구분-b-실서버)(PR #1259), [infra 9.38](infra.md#938-운영-확인-항목별-결과-886-2026-11-30), [infra 9.13.9](infra.md#콜드-시간과-예약-확장) | 11/30·12/7 | 충족 |
+| PRF-03 | 리포트 설명 주 1회 일괄, 엔드포인트 일 23:30~월 02:00만 1대 | 배포(A·B) | B 실제 주간 창: 12/6 23:30:30 예약 확장 시작 → 23:42:36 InService 1대. 12/7 00:00 주간 리포트 때 LoRA 어댑터 추론 구성 요소 `sagomungchi-demo-explanation-explain` Invocations 00:00~00:45 255회(137·91·27), `Invocation5XXErrors` 0. 주간 102건·일일 102건 모두 COMPLETED, FAILED 0. 한계: ai-service `/internal/report-explanations` 56건 중 503 2건이 있어 설명 카드 2개가 빠짐. B 02:00 축소(0대)는 #1167에서 따로 확인. 참고(A): 11/29 23:30:01 1대 → 11/30 02:00:43 0대(Successful), 창 동안 설명 호출 0건 | `infrastructure/aws/sagemaker/explanation-endpoint.json`, [infra 9.7.7](infra.md#977-b-127-0000-뒤-확인-1231-2026-12-07-01320140-kst-수행-구분-b-실서버)(PR #1259), [infra 9.38](infra.md#938-운영-확인-항목별-결과-886-2026-11-30), [infra 9.13.9](infra.md#콜드-시간과-예약-확장) | 11/30·12/7 | 충족 (12/7 02시 무렵 조회 수치는 이 표가 원기록 #1260, 근거 절에는 없음) |
 | AIQ-01 | 미션당 예시 20개·평가자 2명, 사람-사람·사람-AI QWK | 실API·배포(kind) | 데모 미션 5개 × 자체 작성 답안 20개: 결과 QWK 사람-사람 0.809·사람-AI 0.792, 요소 일치율 0.880·0.875, 보류 12%, 인용 불일치 0. 최저 DEMO-14 0.676. 합격선은 AIQ-06 | [ai 1 기준선 결과](ai.md#기준선-결과-585-2026-11-13), `evaluation/results/judgment/` | 11/13 | 충족 |
 | AIQ-02 | M2 klue 학습, 처음 보는 주제 분리 평가, 기준선·공개 LLM 비교, 사람끼리 상관 함께 보고 | 학습 기록(RunPod) | Pearson 처음 보는 주제 서술 0.538·논술 0.452(사람끼리 0.694·0.560), 학습한 주제 0.685·0.700, 공개 LLM LoRA(Qwen3-1.7B 0.684·Kanana-2-3B 0.689) 비교 뒤 klue 유지. 규칙·TF-IDF 기준선은 2.0 모델(71819) QWK로만 있고 `c26d8455` 이전 `ml/m2/README.md`에 남음 | [ml/m2 README](../../ml/m2/README.md), [planning 2.3](planning.md#23-m2-중간-결과-112-기준) | 11/01~11/02 | 충족 |
 | AIQ-03 | 설명 sLLM 인용·금지어 검사와 사람 검토 50개, 허용 기준 11/22 | 실API(SageMaker·RunPod) | 참고: 가상 글 1편 15회 `checks.py` 통과 LoRA 14/15·기반 단독 8/15, 파일럿 금지어 0·인용 4/4 원문 일치. 사람 검토: 서비스 데모 문항·가상 답 모델 출력 50건 검수 완료(검수자 김재현, 11/23~24, 지적·수정 기록은 [explanation-output-review](explanation-output-review.md)). 실제 학생 글 통과율 미집계, 허용 기준 미정 | [ml/sllm README 평가](../../ml/sllm/README.md#평가), [gemma-explanation-validation 3](gemma-explanation-validation.md#3-결과), [infra 9.13.9](infra.md#기반-단독과-lora-비교-746-d2), [explanation-output-review](explanation-output-review.md) | 11/16~11/24 | 미충족(허용 기준 값을 정하지 않아 판정 불가) |
@@ -361,7 +375,7 @@ develop `7ef72985` 병합 시 PR #544의 테스트·이미지 빌드 병렬화, 
 | UX-02 | 키보드·터치, 색 외 글 안내, 입력 이름·선택 대상 | 모의·CI | 대역 compose 실서버(#885, 1회 기록)에서 학생 18·학부모 16·관리자 17화면을 1440·390px(터치) axe 99회: critical 0, 학생 위반 0. serious는 관리자 15메뉴 전부 글자 대비(285건, 3.31~4.45:1, 추가 확인한 테마 초안 실패 상세도 13건)·로그인 2화면 대비·관리자 390 가로 스크롤 표 키보드 불가 3화면·학부모 동의 체크박스 크기 2화면·`aria-label` 금지 1·문장 속 링크 1. 키보드 Tab 99회 초점 유실 0(학부모·관리자 본문 건너뛰기, 대화 창 Esc 복귀), 이름 없는 입력 0, 선택 표시(`aria-current`·`aria-selected`·`aria-pressed`), 오류·진행은 `role=status`·`role=alert` 글. #805 색 단추의 고른 색 초점 안 보임은 찾아서 고침. 이후 관리자 대비·390 가로 스크롤 표는 #914로 고쳐 관리자 로그인·메뉴 16개·상세 2개 1440·390 axe serious 191건 → 0건(`tests/browser/admin-contrast.spec.ts`), 처리 중 단추 초점(아이템 저장 409·테마 초안 요청 오류를 키보드로 제출 시 `body`)은 #917로 고쳐 단추에 유지(1440·390, `tests/browser/admin-busy-focus.spec.ts`). 학부모 4종은 #915로 고친 뒤 같은 대역 스택·같은 점검 스크립트로 다시 재 99회 전체 serious·critical 0(학부모 16·공개 2화면 1440·390 34회 포함, #885 학부모·학부모 로그인 15건 → 0, 넘침 133회 0). 회귀는 MSW `tests/browser/accessibility.spec.ts`(#915 카드 역할·링크 밑줄·동의 체크박스 크기 추가)·위 두 시험(CI). 학부모 로그인 아이디 폼은 실제 모드에서만 나와 실서버 재점검으로만 확인. 화면 읽기 프로그램·실기기 미점검 | [evidence/issue885-ux-real-server](evidence/issue885-ux-real-server/README.md)·[issue914-admin-contrast](evidence/issue914-admin-contrast/)·[issue917-admin-busy-focus](evidence/issue917-admin-busy-focus/)·[issue915-parent-a11y](evidence/issue915-parent-a11y/README.md), [frontend 40](frontend.md#40-학생학부모-주요-화면-접근성-점검-nfr-ux-02-630-일부-2026-11-13)·[44](frontend.md#44-학생학부모-접근성-버그-수정-639640641-2026-11-13)·[50](frontend.md#50-관리자-글자-대비가로-스크롤-표-키보드-접근-914-nfr-ux-02-2026-11-23)·[51](frontend.md#51-관리자-처리-중-단추의-키보드-초점-유지-917-nfr-ux-02-2026-11-23)·[53](frontend.md#53-학부모-화면-접근성-serious-4종-수정-nfr-ux-02-915-2026-11-23) | 11/13~11/23 | 충족(대역 실서버 axe serious 0. 화면 읽기 프로그램·실기기는 범위 밖) |
 | UX-03 | 학년이 이해할 길이·표현, 대표 시나리오에서 문구 확인 | 문서 점검 | 학생 화면 글자·간격·폭과 문구 47+12곳 정리, 넘긴 18줄 모두 반영 | [frontend 21](frontend.md#21-학생-화면-글자-크기간격폭과-문구-정리-431-2026-11-12)·[31](frontend.md#31-문제-푸는-화면-개편-440-2026-11-15) | 11/12~11/15 | 충족 |
 | UX-04 | 미션 10분 안팎 | — | 콘텐츠 검토 기록 없음 | — | — | 미충족(검토 기록 없음) |
-| OPS-01 | 환경별 데이터·외부 연동 분리, 시연·테스트 거래가 운영 통계에 안 섞임 | 배포(B) | B 감사 SQL 세 DB 통과(SEC-07과 같은 실행). 12/7 02시 무렵 core 조회: 탈퇴 제외 학부모 144명·삭제 안 된 학생 106명 모두 `is_demo=true`(관리자 12명). 결제·구독은 모두 시연 학생 것(QA-03). 참고: kind 감사 SQL 통과(11/13), A는 신규 보호자 `is_demo=true` | `infrastructure/aws/audit-demo-data.sql`, [infra 9.7.7](infra.md#977-b-127-0000-뒤-확인-1231-2026-12-07-01320140-kst-수행-구분-b-실서버)(PR #1259), [infra 9.7.2](infra.md#972-kind-확인-실제-17201745) | 12/7 | 충족 |
+| OPS-01 | 환경별 데이터·외부 연동 분리, 시연·테스트 거래가 운영 통계에 안 섞임 | 배포(B) | B 감사 SQL 세 DB 통과(SEC-07과 같은 실행). 12/7 02시 무렵 core 조회: 탈퇴 제외 학부모 144명·삭제 안 된 학생 106명 모두 `is_demo=true`(관리자 12명). 결제·구독은 모두 시연 학생 것(QA-03). 참고: kind 감사 SQL 통과(11/13), A는 신규 보호자 `is_demo=true` | `infrastructure/aws/audit-demo-data.sql`, [infra 9.7.7](infra.md#977-b-127-0000-뒤-확인-1231-2026-12-07-01320140-kst-수행-구분-b-실서버)(PR #1259), [infra 9.7.2](infra.md#972-kind-확인-실제-17201745) | 12/7 | 충족 (12/7 02시 무렵 조회 수치는 이 표가 원기록 #1260, 근거 절에는 없음) |
 | OPS-02 | 승인 절차 배포·수행자·시점 기록, 시연 URL 경로 확인 | 배포(A) | Argo CD digest PR #1090(`main-44887ccdc754`): main 보호 규칙 아래 kty2001 승인 뒤 11/26 23:54 병합, Synced/Healthy·migration Job 3개 Complete, 11/27 00:09 경로 확인 `ok=true` 6단계. 1차 #1077은 보호 규칙 전 병합이라 승인 0건. 참고: cd-release 5회 기록(11/04~11/19) | [infra 9.38](infra.md#938-운영-확인-항목별-결과-886-2026-11-30), [infra 9.36](infra.md#936-2차-릴리스-a-배포와-보호-규칙-첫-digest-pr-1084-2026-11-2627), [evidence/issue811-cd-history-a](evidence/issue811-cd-history-a/) | 11/27 | 충족 |
 | OPS-03 | 장애 시 승인된 이전 버전 복구, 호환성·영향 확인 | 배포(A) | 이전 digest로 되돌리기 리허설 미실행. 11/24 digest revert 확인(#1008)에서 report-api PreSync 실패·주간 테마 404(통합 테스트 결함 DEF-05, 복구 #1010), 1차 릴리스에 core V58·V59가 있어 fix-forward 대상. 진행 중 학습·결제 영향 기록 없음. 참고: 11/04 scoring 이전 release 되돌리기 통과 | [infra 9.38](infra.md#938-운영-확인-항목별-결과-886-2026-11-30), [infra 9.26.6](infra.md#9266-858-revert-복구-확인), [infra 7.4](infra.md#74-운영-실행에서-얻은-주의점) | 11/30 | 미충족(DEF-05 이전 버전 호환 실패와 migration 포함 릴리스로 리허설 보류, migration 없는 배포 때 재시도 9.4) |
 | OPS-04 | 오류율·지연·적체 경보를 Grafana → 디스코드 | 배포(A) | A prod 규칙(1차 릴리스 22개)에서 OTel Collector 0대 → `demo-metrics-target-down` 16:13 Firing, Discord `aws-alerts` 16:14 수신 → 16:15 Normal. 부수로 `llm-budget-80` 데이터 없음 Firing·Resolved 수신(#1088로 `noDataState` OK). 참고: kind DLQ 적재 경보 Firing·Resolved | [infra 9.38](infra.md#938-운영-확인-항목별-결과-886-2026-11-30), [infra 8.2](infra.md#82-검증-상태) | 11/26 | 충족 |
@@ -369,7 +383,7 @@ develop `7ef72985` 병합 시 PR #544의 테스트·이미지 빌드 병렬화, 
 | OPS-06 | DB 집계만, 기간·분모·대상 기록, 인과 주장 없음 | 배포(kind) | 지표 6개를 원본 행과 대조(학생 11명, 기준일 11/16·11/23), 대조에서 `seen_at` NULL 결함 발견·수정 | `scripts/retention_metrics/`, [retention-expansion 15.3](retention-expansion.md#153-kind-대조-2026-11-13-읽기-전용) | 11/13 | 충족 |
 | QA-01 | 판정·화면·리포트·분석·권한 필수 자동 검증, 실패·중복·보류·선공개 포함 | CI | develop 서비스별 CI 전부 통과, 야간 실서버 E2E 9개 통과(9.2). 남은 위험: core 통합 테스트 DB 연결 최대 99/100(3절) | 9.2, [2절](#2-실서버-브라우저-e2e와-외부-스텁-246)·[3절](#3-core-계정-http-경로-테스트-136) | 11/20 | 충족 |
 | QA-02 | 토스 테스트 결제로 승인·실패·중복 통지·갱신 실패·해지·환불 | 모의·CI·PG | 모의: 위 경로 전부 core 통합 테스트. PG: kind에서 테스트 결제 승인·구독 `ACTIVE` 1건만. 빌링 발급·정기 청구·취소·웹훅은 실제 PG 미검증, A는 공용 위젯 키 500으로 결제 불가 | core `payment/PaymentIntegrationTest`, [core-gateway 24.8](core-gateway.md#248-검증-범위와-한계), [infra 3.2](infra.md#32-kind-환경값외부-egress-236) | 11/03 | 미충족(실제 PG는 승인만) |
-| QA-03 | 테스트 거래가 실제 결제·매출과 분리 | 모의·CI·배포(B) | 운영(`live`) 키·PG 설정 누락은 네트워크 호출 전 거부, 웹은 `live_gsk_` 거부·샌드박스 권한 표시. B 12/7 02시 무렵 core 조회: 결제는 시연 학생 환불 1건(14,900원)뿐이고 `not_demo` 결제 0건, 구독도 모두 시연 학생 것(ACTIVE 29·CANCELED 97) | core `payment/PaymentProtectionTest`, web `paymentCheckout.test.ts` | 11/20·12/7 | 충족 |
+| QA-03 | 테스트 거래가 실제 결제·매출과 분리 | 모의·CI·배포(B) | 운영(`live`) 키·PG 설정 누락은 네트워크 호출 전 거부, 웹은 `live_gsk_` 거부·샌드박스 권한 표시. B 12/7 02시 무렵 core 조회: 결제는 시연 학생 환불 1건(14,900원)뿐이고 `not_demo` 결제 0건, 구독도 모두 시연 학생 것(ACTIVE 29·CANCELED 97) | core `payment/PaymentProtectionTest`, web `paymentCheckout.test.ts` | 11/20·12/7 | 충족 (12/7 02시 무렵 조회 수치는 이 표가 원기록 #1260, 근거 절에는 없음) |
 | QA-04 | 모의·PG·실제 API·원격 CI·배포 확인을 각각 기록 | 문서 | 이 표의 검증 구분 칸 | 이 절 | 11/20 | 충족 |
 
 ### 9.4 점검 예정
