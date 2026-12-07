@@ -98,6 +98,7 @@ START → classify ─(범위 불명확·충돌)→ END [clarification]
 - P25(#392, [서비스 기획 방향](planning.md#3-서비스-기획-방향-리텐션일일-리포트-2026-11-06-p20p25)): 일일 리포트 고정 대화는 core가 범위(그날)와 리포트 요약을 요청에 넣는다. ai는 report를 직접 호출하지 않고 기존 흐름을 그대로 쓴다
 - 구성: `analysis_agent/graph.py`(조립), `service.py`(`AnalysisService`: 범위·기한·프롬프트 선택, 그래프 실행·최종 상태 → 이벤트, #253), `state.py`, `context.py`(`AgentContext`), `nodes/`(understand·retrieve·respond), `tools.py`(`RecordTools`, 호출마다 권한 재확인), `calculators.py`, `verification.py`, `templates.py`, `prompts.py`(`analysis@7`, #454·#1123·#1268), `router.py`(SSE), `clients/learning_client.py`(learning 기록 조회 HTTP, #65)
 - LLM 호출은 기존 `LlmClient` 사용(재시도·사용량 이벤트 `ANALYSIS`·대체 모델 유지). classify는 `generate`(구조화 출력), answer는 `stream`(일반 텍스트). LangGraph는 분기·상태·스트리밍만
+- 출력 상한: classify 256토큰, answer 2048토큰(`respond.py` `ANSWER_MAX_TOKENS`). gpt-6-luna는 `max_completion_tokens`에 추론 토큰이 포함되어, 보이는 답이 약 374자인 원문 인용 답도 출력 931~1024토큰이 된다. 1024에서는 `finish_reason=length`(`LLM_INVALID_OUTPUT`)로 잘려 `AI_UNAVAILABLE` 대체 응답이 되어 2048로 올렸다(2026-12-07, 12/7 하루 8건)
 - 도구 선택은 질문 유형 → 도구 표(6유형). 학생·기간은 LLM이 아니라 core가 확인한 `scope`만 사용
 
   | 질문 유형 | 조회 |
