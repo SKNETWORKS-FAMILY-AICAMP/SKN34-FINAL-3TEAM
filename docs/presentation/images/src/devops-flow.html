@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>DevOps 고리</title>
+<!-- 38번 슬라이드 "Git에 적힌 것이 곧 운영"(08 운영 · DevOps) 그림 자리(왼쪽 7.2×3.28in, 가로:세로 2.2) -->
+<!-- 메시지: 운영에서 본 것이 다시 개발로 도는 고리 + 반복은 기계가, 결정은 사람이. 카드 색: 사람(협업) 초록 점선, 기계(자동화) 하늘. 태그는 색으로 안 드러나는 DevOps 요소(CI·CD·클라우드·모니터링)만 -->
+<!-- 원천: docs/report/infra.md 8·9.14·9.18·9.34·9.38(OPS-04·05), .github/workflows/(20개), .github/CODEOWNERS -->
+<!-- 색·글꼴: docs/presentation/theme-design.md 1절(학생 "맑은 하늘"), 사람 카드 초록은 images/src/theme-pipeline.html과 같음 -->
+<!-- PNG 출력(2배 해상도):
+  chrome --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=2 --virtual-time-budget=3000 \
+    --window-size=1160,578 --screenshot=../devops-flow.png file:///<절대경로>/devops-flow.html -->
+<style>
+  :root { --ink:#0F3B36; --sub:#3F5A66; --line:#1F4E6B; --soft:#EEF7FF; --accent:#FF8A1F; --yellow:#FFD84D; --sky:#3EAFED; --green:#3E8E2F; --sh:0 4px 0 rgba(31,78,107,.18); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: var(--ink); font-family: 'Gowun Dodum', 'Malgun Gothic', sans-serif; }
+  #c { position: relative; width: 1160px; height: 578px; overflow: hidden; }
+  .abs { position: absolute; }
+  .t { font-family: 'Black Han Sans', 'Malgun Gothic', sans-serif; font-weight: 400; }
+  .frame { left: 8px; top: 8px; width: 1144px; height: 562px; border: 3px solid var(--line); border-radius: 18px; background: #FBFDFF; }
+  .band { border: 2px dashed #B9D3E3; border-radius: 16px; background: rgba(238,247,255,.55); }
+  .zone { background: var(--line); color: #fff; border-radius: 999px; padding: 4px 16px; font-size: 20px; }
+  .st { border: 3px solid #2B8FCB; border-radius: 14px; background: #EEF7FF; box-shadow: var(--sh); padding: 15px 14px 0; }
+  .st.human { border-color: var(--green); border-style: dashed; box-shadow: none; background: #EFF8EC; }
+  .st .no { position: absolute; left: -14px; top: -16px; width: 36px; height: 36px; border-radius: 50%; background: var(--sky); color: var(--ink); font-size: 21px; display: flex; align-items: center; justify-content: center; }
+  .st.human .no { background: #6DBF5A; }
+  .st .name { font-size: 29px; line-height: 1.1; }
+  .st .tags { position: absolute; right: 10px; top: 15px; display: flex; gap: 4px; }
+  .tag { border: 1.5px solid var(--line); background: #fff; color: var(--line); border-radius: 999px; padding: 1px 8px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .st ul { margin: 10px 0 0; padding: 0; list-style: none; }
+  .st li { font-size: 16px; line-height: 1.32; margin-bottom: 6px; padding-left: 13px; position: relative; letter-spacing: -.3px; word-break: keep-all; }
+  .st li::before { content: ''; position: absolute; left: 0; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--sky); }
+  .st.human li::before { background: var(--green); }
+  .chip { display: inline-block; border-radius: 999px; padding: 2px 11px; font-size: 15px; font-weight: 700; white-space: nowrap; }
+  .ppl { background: #EFF8EC; color: var(--ink); border: 2px dashed var(--green); }
+  .mch { background: #EEF7FF; color: var(--ink); border: 2px solid #2B8FCB; }
+  .loop { background: #fff; color: var(--ink); border: 2px solid var(--accent); font-size: 15px; }
+</style>
+</head>
+<body>
+<div id="c">
+  <div class="abs frame"></div>
+  <div class="abs t" style="left:28px;top:23px;font-size:31px">개발과 운영이 한 고리로</div>
+  <div class="abs" style="right:28px;top:28px;display:flex;gap:8px">
+    <span class="chip ppl">협업</span><span class="chip mch">자동화</span>
+  </div>
+</div>
+<script>
+const c = document.getElementById('c');
+function add(html) { c.insertAdjacentHTML('beforeend', html); }
+function stage(n, x, y, w, h, name, human, tags, items) {
+  add(`<div class="abs st ${human ? 'human' : ''}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">
+    <div class="no t">${n}</div><div class="tags">${tags.map(t => `<span class="tag">${t}</span>`).join('')}</div>
+    <div class="t name">${name}</div>
+    <ul>${items.map(i => `<li>${i}</li>`).join('')}</ul></div>`);
+}
+
+// 영역: 카드는 x 84~1076, 왼쪽·오른쪽 여백에 고리 화살표
+const L = 84, Rr = 1076, G = 30;
+const H = 154;                               // 카드 높이
+const CT = 30;                               // 띠 위 → 카드 위 간격
+const B1 = 90, BH = CT + H + 14;             // 띠(개발·운영) 위치·높이
+const B2 = B1 + BH + 69;
+add(`<div class="abs band" style="left:${L - 16}px;top:${B1}px;width:${Rr - L + 32}px;height:${BH}px"></div>`);
+add(`<div class="abs band" style="left:${L - 16}px;top:${B2}px;width:${Rr - L + 32}px;height:${BH}px"></div>`);
+add(`<div class="abs t zone" style="right:${1160 - Rr - 6}px;top:${B1 - 14}px">Dev</div>`);
+add(`<div class="abs t zone" style="right:${1160 - Rr - 6}px;top:${B2 - 14}px">Ops</div>`);
+
+// 1줄: 개발(왼쪽 → 오른쪽)
+const W1 = (Rr - L - 3 * G) / 4, Y1 = B1 + CT;
+const X1 = [0, 1, 2, 3].map(i => L + i * (W1 + G));
+stage(1, X1[0], Y1, W1, H, '계획', true, [], [
+  '작업은 이슈 단위로 관리', '결정·실측은 날짜와 함께 보고서에 기록']);
+stage(2, X1[1], Y1, W1, H, '개발', true, [], [
+  '모든 변경은 PR로 제출', 'code owner 승인 없이 main 병합 불가']);
+stage(3, X1[2], Y1, W1, H, '검사', false, ['CI'], [
+  'PR마다 계약·DB 스키마·비밀 정보·서비스 검사', '워크플로 20개 자동 실행']);
+stage(4, X1[3], Y1, W1, H, '승인', true, ['CD'], [
+  '빌드·브랜치는 자동 생성', '배포 PR은 사람이 열고 승인']);
+
+// 2줄: 운영(오른쪽 → 왼쪽)
+const W2 = (Rr - L - 2 * G) / 3, Y2 = B2 + CT;
+const X2 = [2, 1, 0].map(i => L + i * (W2 + G));   // 5 오른쪽, 7 왼쪽
+stage(5, X2[0], Y2, W2, H, '배포', false, ['CD'], [
+  'Argo CD가 운영을 Git과 일치시킴', 'DB 변경 먼저, 앱 교체는 그 뒤']);
+stage(6, X2[1], Y2, W2, H, '운영', false, ['클라우드'], [
+  'AWS EKS·RDS·SageMaker에서 운영', '부하에 따라 Pod·노드 자동 확장']);
+stage(7, X2[2], Y2, W2, H, '관측', false, ['모니터링'], [
+  '지표·trace로 요청 하나까지 추적', '이상 발생 시 팀 Discord로 경보']);
+
+// 화살표: 본 흐름(진한 선), 고리 되돌림(주황)
+const ax = [], my1 = Y1 + H / 2, my2 = Y2 + H / 2;
+X1.slice(0, 3).forEach(x => ax.push(`<path d="M${x + W1 + 3} ${my1} L${x + W1 + G - 4} ${my1}" class="m"/>`));
+[X2[1], X2[2]].forEach(x => ax.push(`<path d="M${x + W2 + G - 3} ${my2} L${x + W2 + 4} ${my2}" class="m"/>`));
+// 4 → 5: 오른쪽 바깥으로 내려감
+ax.push(`<path d="M${Rr + 3} ${my1} L${Rr + 44} ${my1} L${Rr + 44} ${my2} L${Rr + 6} ${my2}" class="m"/>`);
+// 7 → 1: 왼쪽 바깥으로 올라감(고리)
+ax.push(`<path d="M${L - 3} ${my2} L${L - 44} ${my2} L${L - 44} ${my1} L${L - 8} ${my1}" class="r"/>`);
+add(`<svg class="abs" style="left:0;top:0" width="1160" height="578">
+  <defs>
+    <marker id="am" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1F4E6B"/></marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#FF8A1F"/></marker>
+  </defs>
+  <style>.m{stroke:#1F4E6B;stroke-width:3.5;fill:none;stroke-linejoin:round;marker-end:url(#am)} .r{stroke:#FF8A1F;stroke-width:4.5;fill:none;stroke-linejoin:round;marker-end:url(#ar)}</style>
+  ${ax.join('\n')}
+</svg>`);
+// 고리 이름표: 두 띠 사이, 왼쪽
+add(`<div class="abs chip loop" style="left:${L - 60}px;top:${B1 + BH + 21}px">경보·실측 → 다음 이슈</div>`);
+
+</script>
+</body>
+</html>

@@ -44,7 +44,7 @@
 
 - HTML·PDF(Playwright Chromium)·Markdown. 이름·원문 escape, Chromium의 JavaScript·외부 요청 차단. 조회와 파일이 같은 조립 규칙(`generation/presentation.py`), 검증되지 않은 인용 원문은 노출하지 않음
 - 난이도 표시는 `쉬웠어요·보통·어려웠어요`로 출력 시점에만 변환(저장 payload는 코드 유지)
-- 키 `reports/{studentId}/{reportId}/r{revision}/{full|free}/{pdf|md|html}`. 같은 판의 full·free 6개 객체를 만들고 `report_file`에는 full 3행. 무료 투영은 AI 서술·생각 유형 summary·저녁 질문 제외
+- 키 `reports/{studentId}/{reportId}/r{revision}/{full|free}/{pdf|md|html}`. 같은 판의 full·free 6개 객체를 만들고 `report_file`에는 full 3행. 무료 투영은 AI 서술·생각 유형 summary·저녁 질문·대표 답변 설명(25절) 제외
 - 업로드 실패 시 부분 객체 정리 시도 후 FAILED. 남은 prefix는 학생 삭제 때 정리(주기 점검은 인프라 후속)
 - 다운로드 URL 수명 기본 300초(설정). 공개 MinIO 주소는 `S3_PUBLIC_ENDPOINT_URL`
 - 한글 PDF: Dockerfile에 Chromium·Noto CJK 준비, non-root·read-only root·`/tmp` tmpfs에서 생성 확인. HTML·MD는 전문 스냅샷, PDF는 공백 제외 논리 텍스트 비교 + 시각 검토. CI의 report-service에만 Chromium·폰트 설치 단계
@@ -160,7 +160,7 @@ list는 payload·학생 식별자 없이 이벤트 id/type·실패 코드/횟수
 조회 클라이언트가 이용권 헤더를 보내지 않으면 report는 기본 false를 적용하므로, 기존 공급자를 재사용하고 상세·파일 요청에 검증된 현재 권한을 전달한다. API 명세 5.8의 요청 시 선택 범위와 반환 직전 재확인 규칙을 따른다.
 
 - core의 `ReportClient`, `ReportQueryService`, `ReportViewService` 및 관련 테스트가 변경 대상이다. 기존 payment 판정·report 공급자·DB·메시지 형식은 유지한다.
-- 무료 상세의 AI 세 필드(서술·저녁 질문·생각 유형 summary)를 가리고, 무료 다운로드는 이미 생성된 free 파일을 사용한다. full URL은 최종 권한 상실 시 거부한다.
+- 무료 상세의 AI 필드(서술·저녁 질문·생각 유형 summary, 25절 이후 대표 답변 설명 포함)를 가리고, 무료 다운로드는 이미 생성된 free 파일을 사용한다. full URL은 최종 권한 상실 시 거부한다.
 - 무료 응답을 요청한 뒤 권한이 생긴 경우 프리미엄 사용을 기록하지 않는다. 환불과 같은 parent 잠금, 학생·동의 검사, 응답 학생·기간·판본 검사를 보존한다.
 - 데모 특례와 새로운 의존성은 추가하지 않는다. #132 작업 고착 정리는 별도 범위다.
 - P13·P24(#391): 일일 리포트는 서술이 없어 무료·프리미엄 동일 제공, 이 절의 무료 가림은 주간 리포트에만 적용
@@ -196,13 +196,13 @@ report-query와 report-recovery를 분리한다. 4xx·DATA_UNAVAILABLE 매핑, 2
 
 #72 논의를 #209의 11/1 결정과 담당자 승인 범위로 구현.
 
-- 원문 공개는 학생 본인의 전역 설정(#206). 학부모 설정으로 공개를 강제하거나 섹션을 임의 삭제하지 않음
+- 원문 공개는 학생 본인의 전역 설정(#206). 학부모 설정으로 공개를 강제하거나 섹션을 임의 삭제하지 않음 (→ 2026-11-26 #1064로 학생 공개 설정이 없어져 원문은 항상 제공, 34절)
 - 순서: 생각 유형·전후 변화·돌아보기·원문 인용·요약·저녁 질문 6개 전체 순열. 학생·기간·상태·집계 기준·수치 표는 유지
 - 강조: 기존 ATTEMPTS·COMPLETED·UNASSISTED 지표의 표시만 조정(계산식 불변)
 - 톤: DEFAULT·EASY·CONCISE만. 숫자·인용 대조와 실패·대체 정책 유지
 - 흐름: 분석 대화 화면에서 자연어 요청 → 변경안 또는 확인 질문 → 명시적 확인 → 저장. 취소·만료·입력 수정·대화 전환·오류에는 자동 저장하지 않음. AI는 허용 목록만 해석하며 학생 기록을 입력으로 받지 않음. 프롬프트 `analysis-template@1`
 - core는 외부 AI HTTP 동안 DB 잠금을 유지하지 않고 응답 후 권한 재확인. 제안은 10분 만료·대화 ID 일치·일회성 확인·revision 검사. 제안 접수는 분석 사용 한도에 기록, 조회·확정은 추가 차감 없음
-- 저장: 학부모별 `parent_report_template`(V22). report `CoreClient`가 학생 공개 상태와 학부모 확정 설정을 모두 읽음. 설정 조회 오류를 기본값으로 숨기지 않음
+- 저장: 학부모별 `parent_report_template`(V22). report `CoreClient`가 학생 공개 상태와 학부모 확정 설정을 모두 읽음. 설정 조회 오류를 기본값으로 숨기지 않음 (→ 공개 상태는 #1060부터 읽지 않음, 34절)
 - 새 리포트에 `versions.template={settings,revision}`을 저장하고 full/free HTML·PDF·Markdown에 순서·강조 반영. 과거 판은 다시 쓰지 않음. 배포는 core V22와 내부 설정 API 먼저, report worker 나중
 - 연결 검증: `REPORT_TEMPLATE_PROBE_PYTHON`에 report-service 가상환경 Python 경로를 지정하고 core에서 `gradlew test --tests '*ReportTemplate*' --rerun-tasks`. 보조 실행기 `scripts/verify_report_template_rendering.py`. 학습 기록·AI 응답·파일 저장소는 합성
 
@@ -259,7 +259,7 @@ P24의 core 몫. 일일 리포트를 기간 종류(`period_type`)로 일반화�
 - advisory lock·정기 작업 조회·진행 중 검사·학부모 재생성 1회 모두 `(학생, period_type, period_from)` 단위
 - 조회: `GET /children/{childId}/reports?periodType`. 목록·상세 응답에 항상 `periodType`. 항목 종류가 필터와 다르거나 기간 모양이 종류와 맞지 않으면 502 `REPORT_CONTRACT_INVALID`
 - 재생성·재처리는 원작업의 `period`(종류 포함)를 그대로 사용
-- 보호자 공개가 꺼지면 일일 `problems[]`도 판정·요소 라벨만 남김
+- 보호자 공개가 꺼지면 일일 `problems[]`도 판정·요소 라벨만 남김 (→ #1060·#1061로 공개 조건이 없어짐. 지금은 무료 일일 상세 스위치 `dailyDetailEnabled`가 false일 때만 가리며 늘 true)
 
 결정:
 
@@ -295,7 +295,7 @@ P24의 report 몫.
 ## 23. 판정 정정 영향 조회와 요소 지표 제외 (#244, 2026-11-09)
 
 - 내부 API `GET /internal/reports/correction-impact?studentId&attemptId`: 그 시도로 만든 완료 판 목록. core가 정정 성공 후 호출(api-spec 4.4·5.7)
-- 주간은 `THINKING_TYPE.missions[].attemptId`, 일일은 `PROBLEM.attemptId`로 찾음. 보호자 공유가 꺼진 판은 근거 연결을 저장하지 않아 `report_item_evidence`로는 찾을 수 없음
+- 주간은 `THINKING_TYPE.missions[].attemptId`, 일일은 `PROBLEM.attemptId`로 찾음. 보호자 공유가 꺼진 상태에서 만든(#1060 전, 34절) 판은 근거 연결을 저장하지 않아 `report_item_evidence`로는 찾을 수 없음
 - `judgment.corrected`가 true인 판정은 요소 지표와 일일 요소 표시에서 제외(제외 경로는 `HELD`와 같음)
 - 이미 만들어진 판은 바꾸지 않음. 표시·기록은 [core 21절](core-gateway.md#21-신고문의공지도움말-46) 「정정 영향 판정과 표시」
 
@@ -308,15 +308,17 @@ local kind에서 core → RabbitMQ → report-worker → core 알림까지 확�
 
 ## 25. 주간 대표 답변 설명 연동 (#479, 2026-11-10)
 
+> 2026-11-24 #993부터 M2 점수는 선택이다(있을 때만 `scores`를 보내고, 요청에 `topic`·`question`·`essay`·`criteria`를 더함). 2026-11-26 #1060으로 "원문 공개" 조건이 빠졌다(34절). 저장 학년 7~9는 6으로 맞춘다(#830). 아래는 당시 기록이다.
+
 에픽 #473(설명 sLLM)의 report 몫. 계약은 api-spec 3.4·4.2.3.
 
 - 주간·프리미엄·원문 공개 대상만 설명 단계 실행. 기존 수치 집계·요약 뒤의 선택 단계라 점수 조회나 설명 실패가 리포트 생성을 실패시키지 않음. 일일·무료는 `explanations=null`
 - 후보: SYSTEM 범위 기록 목록에 `includeModelScores=true`. `modelScores.m2`가 있는 기간 내 답변을 최신순으로, 생각 유형 중복 없이 최대 3개
-- 학년은 core 학생 프로필의 `grade`. 서술 초5~6·논술 초4~6만 호출. 학년이 없으면 임의로 정하지 않고 설명만 미포함
+- 학년은 core 학생 프로필의 `grade`. 서술 초5~6·논술 초4~6만 호출. 학년이 없으면 임의로 정하지 않고 설명만 미포함 (report 코드는 논술 초4도 받지만 2026-11-17부터 scoring 논술 승인 범위가 초5·6이고 learning이 논술을 초5부터 주어 실제로는 초5~6, scoring 7.8)
 - `POST /internal/report-explanations` 요청은 `{grade,inputType,text,scores}`. 닉네임·식별자를 글에서 가리고 식별 필드는 넣지 않음
 - 받은 설명의 숫자·점수·등급·금지 표현과 인용을 다시 검사. 인용은 같은 답변·버전 원문과 요청 글 양쪽의 부분 문자열이어야 함. `quote=null`은 정상(인용 영역만 생략)
 - 상태: 하나 이상 검증되면 `INCLUDED`, 대상은 있지만 미활성·실패·검사 탈락이면 `NOT_INCLUDED`, 대상 없음·원문 비공개면 `NO_TARGET`. `weekly_report.verification.explanationState`에 저장, 본문은 `report_item.EXPLANATION`(Alembic `20261110_08`, 항목 CHECK만 확장). 기존 `narrative.modelExplanation`은 계속 null
-- 상세·HTML·PDF·Markdown에 같은 상태와 검증된 설명 표시. 무료 다운로드 변형에는 넣지 않음. core도 현재 이용권·공개 상태로 다시 가림
+- 상세·HTML·PDF·Markdown에 같은 상태와 검증된 설명 표시. 무료 다운로드 변형에는 넣지 않음. core도 현재 이용권으로 다시 가림(공개 상태 검사는 #1060·#1061로 없어짐)
 - 대기 상한: 서술 `REPORT_NARRATIVE_TIMEOUT_SECONDS=80`, 설명 호출당 `REPORT_EXPLANATION_TIMEOUT_SECONDS=80`, 설명 단계 전체 `REPORT_EXPLANATION_BUDGET_SECONDS=300`(#747, ai가 SageMaker 실시간 호출 1회·마감 75초). 최대 3건 순차, 재시도 없음. 상한 초과 시 이미 검증한 항목은 보존. 근거와 창 밖 동작은 [AI 보고서 24절](ai.md#24-리포트-gemma-sagemaker-호출-전환-747-2026-11-18)
 - 배포 순서: core 사용량(#490) → ai API(#491), learning 점수 공급(#489)과 함께. 공급자가 구버전이면 설명 미포함으로 기존 리포트 유지
 
@@ -363,7 +365,7 @@ local kind에서 core → RabbitMQ → report-worker → core 알림까지 확�
 ## 29. 일일 리포트 답변별 생각·작성 시간 (설계 #800, 구현 #803, 2026-11-19)
 
 - [learning.md 42절](learning.md#42-답변-생각작성-시간과-붙여넣기-막기-설계-800-2026-11-19): learning `answers[].thinkingSeconds`·`writingSeconds`로 일일 `problems[].answerTimes` 생성, "처음 답/되묻기 뒤 답/두 번째 되묻기 뒤 답: 생각 N분 · 작성 N분"(60초 미만 "1분 미만", 시간 없는 답 생략, 원문 비공개여도 표시), HTML·Markdown·PDF·웹 화면 같은 문구는 #803. 주간 리포트·지표는 범위 밖
-- report 구현(#803, [learning.md 42.3](learning.md#423-report-일일-리포트-표시-803-2026-11-19)): `AnswerInput` 선택 칸(없으면 None, 하나만 있거나 0~86400 밖이면 입력 오류) → `AnswerRecord` → `DailyReportBuilder`가 `answerTimes` 저장(공유 여부 무관). 문구는 `renderer.answer_time_line`을 HTML·PDF·Markdown이 함께 씀. 이전 저장본은 `presentation.assemble`에서 `[]`. learning #801 병합 계약과 일치, kind 확인은 learning.md 42.4. core 원문 비공개 경로(`ReportDocument.withoutProblemOriginals`)는 `answerTimes`를 남기도록 고쳤고 웹 `ParentReports.tsx`도 같은 문구로 표시
+- report 구현(#803, [learning.md 42.3](learning.md#423-report-일일-리포트-표시-803-2026-11-19)): `AnswerInput` 선택 칸(없으면 None, 하나만 있거나 0~86400 밖이면 입력 오류) → `AnswerRecord` → `DailyReportBuilder`가 `answerTimes` 저장(공유 여부 무관). 문구는 `renderer.answer_time_line`을 HTML·PDF·Markdown이 함께 씀. 이전 저장본은 `presentation.assemble`에서 `[]`. learning #801 병합 계약과 일치, kind 확인은 learning.md 42.4. core 원문 비공개 경로(`ReportDocument.withoutProblemOriginals`)는 `answerTimes`를 남기도록 고쳤고 웹 `ParentReports.tsx`도 같은 문구로 표시 (원문 비공개 경로는 #1060·#1061로 없어졌고 이 함수는 `dailyDetailEnabled` 분기에만 남음)
 
 
 ## 30. 안 푼 날 일일 리포트 알림 문구 구분 (#846, 2026-11-20)
@@ -394,10 +396,12 @@ kind 확인(2026-11-20 11:42~11:46 KST, 공유 `kind-sagomungchi-local`): 이 �
 - learning은 페이지에 포함된 시도를 한 번에 조회하여 `attempt.theme_id`·`theme_week_start`·`mission_id`와 테마 게시본(없으면 현재본)의 요일을 연결한다. 이전 주 테마 재사용도 지원하며 미래 주 테마의 잘못된 연결은 제외한다. 현재 학생 학년이나 완료일로 예정 요일을 추정하지 않는다. DB 테이블·컬럼 변경은 없다.
 - 리포트 집계 날짜는 계속 KST 완료일이다. 다른 요일에 완료한 문제는 상세·PDF·Markdown에 `화요일 문제 · 목요일에 풀었어요`처럼 표시한다. 당일 풀이·추가 문제·예정 요일 없는 이전 저장본은 기존 표시를 유지한다. 이전 저장본은 재생성 없이 null로 읽는다.
 - 기준 버전: 시도에 고정된 테마 버전(`attempt.theme_version_id`, V27)의 요일을 쓰고, 값이 없는 시도만 게시본(없으면 현재본)을 쓴다. 재게시로 요일이 바뀌거나 빠져도 시작 당시 요일을 유지한다(#906).
-- 원문 비공개에서도 예정 요일은 유지한다. 판정·점수·권한·주간 리포트의 기존 동작은 변경하지 않는다.
+- 원문 비공개에서도 예정 요일은 유지한다. 판정·점수·권한·주간 리포트의 기존 동작은 변경하지 않는다. (원문 비공개는 #1060으로 없어짐)
 - 검증: 최신 develop `cc831e8a` 반영 뒤 core 리포트 테스트 106개·bootJar, report 관련 테스트 183개, 계약 검사 9개 통과. 재사용 테마를 포함한 learning 기록 테스트 59개·bootJar, web 단위 400개·타입/린트/빌드, 관련 PC·태블릿·모바일 브라우저 테스트 61개 통과. 테스트용 DB와 합성 입력을 사용했으며 운영 배포 검증과 구분한다.
 
 ## 32. 추억 그림책 같이 읽기 보강 (#1024, 2026-11-25)
+
+> 쪽 표시(이름 줄·강조 모양)는 2026-11-25 #1047(33절)과 #1131(35절)에서 바뀌었다. 가장 많이 자란 날 고르는 규칙은 그대로다. 아래는 당시 기록이다.
 
 그림책을 학부모가 아이와 **같이 읽는** 책으로 다듬었다. 새 LLM 호출·새 그림·새 쪽은 없고, 아이 답 글과 순서는 그대로 둔다. 기준은 11/24 시안("그림책 보강안"·"약점 보완안")이고, 시안과 이슈가 다르면 이슈를 따랐다(수빈 11/25). 구성 표는 [추억 그림책](../proposals/memory-book.md) 11.2.
 
@@ -438,6 +442,8 @@ kind 확인(2026-11-20 11:42~11:46 KST, 공유 `kind-sagomungchi-local`): 이 �
 - PDF 눈으로 확인(지어낸 회차 4개, `scripts/memory_book_sample.py --book`): 되묻기 있는 날(되묻기 두 번·강조 포함) 8쪽, 되묻기 없는 날만 8쪽(강조 없음), 문제가 바뀐 날 8쪽, 엔딩 전 회차 7쪽. 목차 번호와 실제 쪽이 맞고 표지가 한 쪽, 강조는 한 곳.
 
 ## 33. 추억 그림책 PDF 디자인 개편 (#1047, 2026-11-25)
+
+> 요일 쪽 짜임(질문 카드 위치·넓은 쪽)은 2026-11-30 #1131에서 다시 바뀌었다(35절). 아래는 당시 기록이다.
 
 그림책 쪽 짜임과 색·글꼴을 앱 초록 계열 시안("장점 모은 안", 11/25 수빈 승인)대로 바꿨다. 데이터·API·쪽 수·목차 번호 규칙(`memory_book_view`의 toc)은 그대로이고, 아이 답 글·순서도 그대로다. 새 LLM 호출·새 그림 파일은 없고 장식(해·별·구름)은 템플릿 안 인라인 SVG다. 구성 표는 [추억 그림책](../proposals/memory-book.md) 11.2.
 
@@ -509,7 +515,7 @@ kind 확인(2026-11-20 11:42~11:46 KST, 공유 `kind-sagomungchi-local`): 이 �
 - 파일 문구: 값이 빈 칸의 대체 문구 "원문 비공개"를 "답변 없음"으로 바꿨다(돌아보기는 썼으면 빈 칸, 안 썼으면 "미작성")
 - 이미 만든 판: 비공개 중 만든 리포트(원문 없음)는 그대로 둔다. 자동 재생성하지 않는다. `correction_impact`가 근거 링크 대신 `attemptId`로 찾는 동작은 그런 옛 판 때문에 유지
 - ai 리포트 표시 설정 제안 프롬프트(`analysis_agent/template_prompts.py`): 정책 문장을 "학생 원문 제공은 자녀 등록 때 보호자 필수 동의로 정해지며 표시 설정으로 바꿀 수 없다"로 바꿨다. 공개 설정 변경 요청은 계속 보류한다. 버전 `analysis-template@1`은 올리지 않았다(이미지가 한 버전 본문만 가지므로 올리면 core 레지스트리 활성화가 함께 필요하다. 응답 구조·허용 범위는 그대로)
-- 그대로 둔 것: 생각 메모는 리포트·분석에 넣지 않는다. 친구 공개(COMMUNITY)는 관련 없음. `contracts/openapi/report-service.yaml`의 `answerTimes` 설명에 남은 "원문 비공개(#206)여도" 문구와 core 계약의 `STUDENT_RECORDS_PRIVATE`는 #1061·#1058에서 정리
+- 그대로 둔 것: 생각 메모는 리포트·분석에 넣지 않는다. 친구 공개(COMMUNITY)는 관련 없음. `contracts/openapi/report-service.yaml`의 `answerTimes` 설명에 남은 "원문 비공개(#206)여도" 문구와 core 계약의 `STUDENT_RECORDS_PRIVATE`는 #1061·#1058에서 정리 → #1061에서 정리됨
 - 시험: `tests/test_student_sharing.py` 삭제. `test_core_profile.py`(필드 없음·`false`·잘못된 값에서도 주간 서술·설명 조건 유지), `test_memory_book_generation.py`(실제 `CoreClient`로 필드 없음·`false`·`true` 모두 READY), `test_daily_report.py`(일일 원문·인용·근거 항상 포함), `test_explanations.py`(비공개 `NO_TARGET` 경우 제거)
 
 ## 35. 그림책 요일 쪽 넘침·목차 쪽 번호 (#1131, 2026-11-30)

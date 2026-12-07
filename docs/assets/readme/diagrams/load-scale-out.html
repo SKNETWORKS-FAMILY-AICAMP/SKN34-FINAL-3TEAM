@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="gantt.css">
+<div class="canvas"></div><script src="gantt.js"></script><script>
+draw({title:'확장 · learning Pod 배치 대기부터',sub:'11월 18일 · 가상 사용자 100명',max:120,step:15,
+ note:'가로축: 경과 시간(분:초)',
+ rows:[
+  {tag:'노드',color:'#3b6fd8',bars:[{a:0,b:41,label:'새 노드 준비 41초'}]},
+  {tag:'Pod',color:'#2f8f7f',bars:[{a:0,b:37,label:'배치 대기 37초',soft:1,bg:'#bfe6dc'},{a:37,b:116,label:'기동→Ready (누적 1분 55초)'}]}
+ ]});
+</script>

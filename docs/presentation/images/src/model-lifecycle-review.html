@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>표현 분류 MLOps 고리</title>
+<!-- 39번 슬라이드 "등록은 자동, 활성화는 사람"(08 운영 · MLOps) 그림 자리(왼쪽 7.0×4.75in, 가로:세로 1.47) -->
+<!-- 검토 반영: model-lifecycle.html(주체별 두 줄)을 MLOps 단계(학습 · 배포 · 추론)로 다시 나눔. 표현 분류 재학습 고리만 다룸 -->
+<!-- 메시지: 운영에서 나온 글이 다시 학습 데이터가 되는 고리. 등록까지는 기계, 승인은 사람 -->
+<!-- 카드 색: 사람 초록, 기계 하늘(둘 다 실선) -->
+<!-- 원천: docs/report/ai.md 3·11·12절, docs/report/learning.md(재학습), docs/design/api-spec.md 5.2,
+     backend/core-service/.../admin/service/ModelVersionService.kt, backend/scoring-service/app/preflight.py·model_registry.py,
+     ml/tox/scripts/retrain.py, infrastructure/gitops/charts/tox-retrain/ -->
+<!-- 색·글꼴: docs/presentation/theme-design.md 1절(학생 "맑은 하늘"), 카드·화살표 모양은 images/src/devops-flow.html과 같음 -->
+<!-- PNG 출력(2배 해상도):
+  chrome --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=2 --virtual-time-budget=3000 \
+    --window-size=1160,568 --screenshot=../model-lifecycle-review.png file:///<절대경로>/model-lifecycle-review.html -->
+<style>
+  :root { --ink:#0F3B36; --sub:#3F5A66; --line:#1F4E6B; --soft:#EEF7FF; --accent:#FF8A1F; --yellow:#FFD84D; --sky:#3EAFED; --green:#3E8E2F; --sh:0 4px 0 rgba(31,78,107,.18); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: var(--ink); font-family: 'Gowun Dodum', 'Malgun Gothic', sans-serif; }
+  #c { position: relative; width: 1160px; height: 568px; overflow: hidden; }
+  .abs { position: absolute; }
+  .t { font-family: 'Black Han Sans', 'Malgun Gothic', sans-serif; font-weight: 400; }
+  .frame { left: 8px; top: 8px; width: 1144px; height: 552px; border: 3px solid var(--line); border-radius: 18px; background: #FBFDFF; }
+  .band { border: 2px dashed #B9D3E3; border-radius: 16px; background: rgba(238,247,255,.55); }
+  .zone { background: var(--line); color: #fff; border-radius: 999px; padding: 3px 14px; font-size: 17px; }
+  .st { border: 3px solid #2B8FCB; border-radius: 14px; background: #EEF7FF; box-shadow: var(--sh); padding: 13px 14px 0; }
+  .st.human { border-color: var(--green); background: #EFF8EC; }
+  .st .no { position: absolute; left: -12px; top: -14px; width: 32px; height: 32px; border-radius: 50%; background: var(--sky); color: var(--ink); font-size: 18px; display: flex; align-items: center; justify-content: center; }
+  .st.human .no { background: #6DBF5A; }
+  .st .name { font-size: 25px; line-height: 1.1; }
+  .st ul { margin: 9px 0 0; padding: 0; list-style: none; }
+  .st li { font-size: 16px; line-height: 1.32; margin-bottom: 6px; padding-left: 13px; position: relative; letter-spacing: -.3px; word-break: keep-all; }
+  .st li::before { content: ''; position: absolute; left: 0; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--sky); }
+  .st.human li::before { background: var(--green); }
+  .chip { display: inline-block; border-radius: 999px; padding: 2px 11px; font-size: 15px; font-weight: 700; white-space: nowrap; }
+  .ppl { background: #EFF8EC; color: var(--ink); border: 2px solid var(--green); }
+  .mch { background: #EEF7FF; color: var(--ink); border: 2px solid #2B8FCB; }
+  .loop { background: #fff; color: var(--ink); border: 2px solid var(--accent); font-size: 15px; }
+</style>
+</head>
+<body>
+<div id="c">
+  <div class="abs frame"></div>
+  <div class="abs t" style="left:28px;top:20px;font-size:27px">표현 분류 모델이 다시 배우는 고리</div>
+  <div class="abs" style="right:28px;top:24px;display:flex;gap:8px">
+    <span class="chip ppl">사람이 결정</span><span class="chip mch">기계가 실행</span>
+  </div>
+</div>
+<script>
+const c = document.getElementById('c');
+function add(html) { c.insertAdjacentHTML('beforeend', html); }
+function stage(n, x, y, w, h, name, human, items) {
+  add(`<div class="abs st ${human ? 'human' : ''}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">
+    <div class="no t">${n}</div>
+    <div class="t name">${name}</div>
+    <ul>${items.map(i => `<li>${i}</li>`).join('')}</ul></div>`);
+}
+function band(x1, x2, y, label) {
+  add(`<div class="abs band" style="left:${x1}px;top:${y}px;width:${x2 - x1}px;height:${BH}px"></div>`);
+  add(`<div class="abs t zone" style="right:${1160 - x2 + 10}px;top:${y - 14}px">${label}</div>`);
+}
+
+// 영역: 카드는 x 84~1076, 왼쪽·오른쪽 여백에 화살표
+const L = 84, Rr = 1076, G = 30;
+const H = 156;                                 // 카드 높이(가장 긴 카드 ① 기준)
+const B1 = 80, BH = 24 + H + 18, GAP = 60;            // 띠 위치·높이·사이 간격
+const B2 = B1 + BH + GAP;
+const W = (Rr - L - 2 * G) / 3;
+const P = 16, S = 11;                          // 띠 바깥 여백, 아랫줄 두 띠가 맞닿는 쪽 여백
+
+// 1줄: 학습(왼쪽 → 오른쪽)
+band(L - P, Rr + P, B1, '학습');
+const Y1 = B1 + 24, X1 = [0, 1, 2].map(i => L + i * (W + G));
+stage(1, X1[0], Y1, W, H, '데이터', true, [
+  '경계 구간 통과 답변, 신고로 숨긴 글만 모음', '신고 글은 자동 라벨, 경계 답변은 운영자가 라벨']);
+stage(2, X1[1], Y1, W, H, '재학습', false, [
+  '주 1회, 새 라벨 200건 이상일 때만', '클러스터 안에서 학습 후 데이터 삭제', '지금 모델과 비교해 추천 여부 표시']);
+stage(3, X1[2], Y1, W, H, '등록', false, [
+  'S3에 올린 뒤 SHA-256 해시 대조', '해시가 같을 때만 "승인&nbsp;대기"로 자동 등록']);
+
+// 2줄: 배포(오른쪽 두 칸) → 추론(왼쪽 한 칸)
+const Y2 = B2 + 24, X2 = [2, 1, 0].map(i => L + i * (W + G));   // 4 오른쪽, 6 왼쪽
+band(X2[1] - S, Rr + P, B2, '배포');
+band(L - P, X2[2] + W + S, B2, '추론');
+stage(4, X2[0], Y2, W, H, '승인', true, [
+  '운영자가 평가 근거를 보고 승인', '적용 범위와 승인 사유를 함께 기록']);
+stage(5, X2[1], Y2, W, H, '교체', false, [
+  '활성화하면 scoring이 새 모델로 교체', '실패&nbsp;시 이전 모델 유지', '되돌리기는 승인된 버전으로만']);
+stage(6, X2[2], Y2, W, H, '추론 · 관측', false, [
+  'scoring이 답변마다 표현 분류', 'Pod별 모델 로딩 결과를 core에 보고', '경계 구간 답변은 다음 학습용으로 저장']);
+
+// 화살표: 본 흐름(진한 선), 재학습 고리(주황)
+const ax = [], my1 = Y1 + H / 2, my2 = Y2 + H / 2;
+X1.slice(0, 2).forEach(x => ax.push(`<path d="M${x + W + 3} ${my1} L${x + W + G - 4} ${my1}" class="m"/>`));
+[X2[1], X2[2]].forEach(x => ax.push(`<path d="M${x + W + G - 3} ${my2} L${x + W + 4} ${my2}" class="m"/>`));
+// 3 → 4: 오른쪽 바깥으로 내려감
+ax.push(`<path d="M${Rr + 3} ${my1} L${Rr + 44} ${my1} L${Rr + 44} ${my2} L${Rr + 6} ${my2}" class="m"/>`);
+// 6 → 1: 왼쪽 바깥으로 올라감(재학습 고리)
+ax.push(`<path d="M${L - 3} ${my2} L${L - 44} ${my2} L${L - 44} ${my1} L${L - 8} ${my1}" class="r"/>`);
+add(`<svg class="abs" style="left:0;top:0" width="1160" height="568">
+  <defs>
+    <marker id="am" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1F4E6B"/></marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#FF8A1F"/></marker>
+  </defs>
+  <style>.m{stroke:#1F4E6B;stroke-width:3.5;fill:none;stroke-linejoin:round;marker-end:url(#am)} .r{stroke:#FF8A1F;stroke-width:4.5;fill:none;stroke-linejoin:round;marker-end:url(#ar)}</style>
+  ${ax.join('\n')}
+</svg>`);
+// 고리 이름표: 두 띠 사이, 왼쪽
+add(`<div class="abs chip loop" style="left:${L - 60}px;top:${B1 + BH + (GAP - 26) / 2}px">경계 답변 · 신고 글이 다시 학습 데이터로</div>`);
+</script>
+</body>
+</html>

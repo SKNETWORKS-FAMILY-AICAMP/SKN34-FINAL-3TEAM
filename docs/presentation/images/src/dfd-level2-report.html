@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>DFD 레벨 2 - 4 리포트 생성</title>
+<!-- 원천: docs/design/sequence-diagram.md 6.1·6.5, docs/design/architecture.md 1.4·1.5 5·8번·7.1 -->
+<style>body{margin:0;background:#fff}svg{display:block}</style>
+<script src="dfd.js"></script>
+</head>
+<body>
+<script>
+render({
+  w: 1340, h: 690,
+  nodes: [
+    { id: 'sched', type: 'entity', title: '정기 일정', sub: '매주 월·매일 00:00', x: 30, y: 40, w: 220, h: 64 },
+    { id: 'sllm', type: 'ai', title: '리포트 sLLM', sub: 'SageMaker Gemma', x: 1090, y: 40, w: 220, h: 64 },
+    { id: 'parent', type: 'entity', title: '학부모', x: 30, y: 465, w: 220, h: 60 },
+
+    { id: 'P41', type: 'process', no: '4.1', title: '작업 예약', sub: 'core 스케줄러', x: 30, y: 170, w: 220, h: 90 },
+    { id: 'P42', type: 'process', no: '4.2', title: '기간·기록 확정', sub: 'report', x: 380, y: 170, w: 220, h: 90 },
+    { id: 'P43', type: 'process', no: '4.3', title: '수치 계산', sub: 'report · 코드', x: 730, y: 170, w: 220, h: 90 },
+    { id: 'P44', type: 'process', no: '4.4', title: '서술·설명 생성', sub: 'ai · 주간 프리미엄', x: 1090, y: 170, w: 220, h: 90 },
+    { id: 'P45', type: 'process', no: '4.5', title: '숫자·인용 대조', sub: 'report · 코드', x: 1090, y: 450, w: 220, h: 90 },
+    { id: 'P46', type: 'process', no: '4.6', title: '렌더링·저장', sub: 'report · HTML·PDF·MD', x: 730, y: 450, w: 220, h: 90 },
+    { id: 'P47', type: 'process', no: '4.7', title: '완료 알림', sub: 'core · SSE·인앱', x: 380, y: 450, w: 220, h: 90 },
+
+    { id: 'D5', type: 'store', title: '리포트 작업', sub: 'core_db', x: 30, y: 330, w: 220, h: 50 },
+    { id: 'D2', type: 'store', title: '학습 기록', sub: 'learning_db', x: 470, y: 330, w: 220, h: 50 },
+    { id: 'D3', type: 'store', title: '리포트', sub: 'report_db · S3', x: 730, y: 615, w: 220, h: 50 },
+  ],
+  edges: () => [
+    { pts: [p('sched', 'b'), p('P41', 't')], label: '정해진 시각' },
+    { pts: [p('P41', 'b'), p('D5', 't')], label: '작업 행' },
+    { pts: [p('P41', 'r'), p('P42', 'l')], label: 'report.generate\n(명령)' },
+    { pts: [atX(p('D2', 't'), 500), atY([500, 0], 260)], label: '기간 내 기록', side: 'left' },
+    { pts: [p('P42', 'r'), p('P43', 'l')], label: '기간·기록' },
+    { pts: [p('P43', 'r'), p('P44', 'l')], label: '수치·변화' },
+    { pts: [p('P44', 't', 0.3), atY(p('P44', 't', 0.3), 104)], label: '요청', side: 'left' },
+    { pts: [atY(p('P44', 't', 0.7), 104), p('P44', 't', 0.7)], label: '초안', side: 'right' },
+    { pts: [p('P44', 'b'), p('P45', 't')], label: '서술·저녁 질문·설명' },
+    { pts: [p('D2', 'r'), [1130, 355], [1130, 450]], label: '원문 근거', seg: 0 },
+    { pts: [p('P45', 'l'), p('P46', 'r')], label: '검증한 내용', side: 'above' },
+    { pts: [p('P46', 'b'), p('D3', 't')], label: '리포트 파일' },
+    { pts: [p('P46', 'l'), p('P47', 'r')], label: 'report.completed\n(이벤트)' },
+    { pts: [p('P47', 't', 0.15), [413, 355], p('D5', 'r')], label: '작업 완료', seg: 1 },
+    { pts: [p('P47', 'l'), atX(p('P47', 'l'), 250)], label: '리포트 알림' },
+  ],
+  legend: [330, 72],
+  notes: [
+    [30, 600, '· 일일 리포트는 4.4 없이'],
+    [30, 622, '  템플릿 요약 (ai 호출 없음)'],
+    [30, 652, '· 대조 실패 시 템플릿 요약으로 교체'],
+  ],
+});
+</script>
+</body>
+</html>

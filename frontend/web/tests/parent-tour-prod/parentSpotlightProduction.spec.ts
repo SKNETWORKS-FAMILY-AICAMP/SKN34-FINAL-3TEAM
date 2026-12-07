@@ -93,7 +93,7 @@ test('자녀 조회를 기다리는 동안 첫 방문을 소진하지 않고 준
   await expect(welcome(page)).toBeVisible()
 })
 
-test('시작창은 바깥 클릭을 막고 Enter·Escape를 지원하며 설명 중에는 축소 후 같은 위치로 돌아온다', async ({ page }) => {
+test('시작창과 설명 단계 모두 바깥 클릭을 무시하고 Enter·Escape를 지원한다', async ({ page }) => {
   await parentServer(page)
   await page.goto(`/parent/journal?childId=${childId}`)
   await expect(welcome(page)).toBeVisible()
@@ -115,12 +115,9 @@ test('시작창은 바깥 클릭을 막고 Enter·Escape를 지원하며 설명 
   await expect(guide(page).getByRole('heading', { name: '알림', exact: true })).toBeVisible()
   await expect(paused).toHaveCount(0)
   await page.mouse.click(2, 2)
-  await expect(paused).toBeVisible()
-  await expect(guide(page)).toHaveCount(0)
-  await paused.getByRole('button', { name: '안내 계속', exact: true }).click()
+  await expect(paused).toHaveCount(0)
   await expect(guide(page).getByRole('heading', { name: '알림', exact: true })).toBeVisible()
-  await page.mouse.click(2, 2)
-  await expect(paused).toBeVisible()
+  await expect(page).toHaveURL(before)
   await page.reload()
   await expect(page.getByRole('button', { name: '안내받기', exact: true })).toBeVisible()
   await expect(welcome(page)).toHaveCount(0)
@@ -128,18 +125,22 @@ test('시작창은 바깥 클릭을 막고 Enter·Escape를 지원하며 설명 
   await expect(paused).toHaveCount(0)
 })
 
-test('일시 정지 중에도 안내받기가 남고 누르면 축소 안내를 닫고 처음부터 다시 시작한다', async ({ page }) => {
+test('직접 해 볼게요로 멈춘 뒤 안내받기를 누르면 축소 안내를 닫고 처음부터 다시 시작한다', async ({ page }) => {
   await parentServer(page)
   await page.goto(`/parent/journal?childId=${childId}`)
   await expect(welcome(page)).toBeVisible()
   const entry = page.getByRole('button', { name: '안내받기', exact: true })
   const paused = page.getByRole('region', { name: '일시 정지한 안내', exact: true })
-  await expect(entry).toBeAttached()
+  await expect(welcome(page).getByRole('button', { name: '직접 해 볼게요', exact: true })).toHaveCount(0)
   await welcome(page).getByRole('button', { name: '안내 시작', exact: true }).click()
   await guide(page).getByRole('button', { name: '다음', exact: true }).click()
   await expect(guide(page).getByRole('heading', { name: '알림', exact: true })).toBeVisible()
-  await expect(entry).toBeAttached()
-  await page.mouse.click(2, 2)
+  await guide(page).getByRole('button', { name: '직접 해 볼게요', exact: true }).click()
+  await expect(paused).toBeVisible()
+  await expect(guide(page)).toHaveCount(0)
+  await paused.getByRole('button', { name: '안내 계속', exact: true }).click()
+  await expect(guide(page).getByRole('heading', { name: '알림', exact: true })).toBeVisible()
+  await guide(page).getByRole('button', { name: '직접 해 볼게요', exact: true }).click()
   await expect(paused).toBeVisible()
   await expect(entry).toBeVisible()
   await entry.click()
@@ -154,6 +155,49 @@ test('일시 정지 중에도 안내받기가 남고 누르면 축소 안내를 
   await expect(welcome(page)).toHaveCount(0)
   await expect(guide(page)).toHaveCount(0)
   await expect(paused).toHaveCount(0)
+})
+
+test.describe('설명 단계 조작', () => {
+  test.use({ hasTouch: true })
+
+  test('바깥 클릭·터치는 무시하고 강조 대상 클릭은 실행하면서 안내를 유지한다', async ({ page }) => {
+    const calls = await parentServer(page)
+    await page.goto(`/parent/journal?childId=${childId}`)
+    await expect(welcome(page)).toBeVisible()
+    const entry = page.getByRole('button', { name: '안내받기', exact: true })
+    const paused = page.getByRole('region', { name: '일시 정지한 안내', exact: true })
+    const spotlight = page.locator('[data-parent-spotlight-target="true"]')
+    await welcome(page).getByRole('button', { name: '안내 시작', exact: true }).click()
+    await guide(page).getByRole('button', { name: '다음', exact: true }).click()
+    await expect(guide(page).getByRole('heading', { name: '알림', exact: true })).toBeVisible()
+    const before = page.url()
+
+    // 어두운 바깥(모바일은 가려진 하단 메뉴 링크 자리)은 눌러도 꺼지거나 이동·멈추지 않는다.
+    const viewport = page.viewportSize()!
+    await page.mouse.click(viewport.width - 4, viewport.height - 4)
+    await page.mouse.click(2, 2)
+    await page.touchscreen.tap(2, 2)
+    await expect(paused).toHaveCount(0)
+    await expect(guide(page).getByRole('heading', { name: '알림', exact: true })).toBeVisible()
+    await expect(page).toHaveURL(before)
+
+    // 강조된 알림 단추는 실제로 알림 창을 열고, 안내는 같은 단계로 남아 창의 닫기 단추를 강조한다.
+    await expect(spotlight).toHaveAccessibleName('알림 열기')
+    await spotlight.click()
+    await expect(paused).toHaveCount(0)
+    await expect(page.locator('.cj-modal')).toHaveCount(1)
+    await expect(guide(page).getByRole('heading', { name: '알림', exact: true })).toBeVisible()
+    await expect(spotlight).toHaveClass(/cj-close/)
+    await spotlight.click()
+    await expect(page.locator('.cj-modal')).toHaveCount(0)
+    await expect(spotlight).toHaveAccessibleName('알림 열기')
+    await expect(guide(page).getByRole('heading', { name: '알림', exact: true })).toBeVisible()
+    expect(calls.filter(call => !call.startsWith('GET ') && call !== 'POST /auth/refresh')).toEqual([])
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.parent-spotlight-layer')).toHaveCount(0)
+    await expect(paused).toHaveCount(0)
+    await expect(entry).toBeVisible()
+  })
 })
 
 for (const scenario of [

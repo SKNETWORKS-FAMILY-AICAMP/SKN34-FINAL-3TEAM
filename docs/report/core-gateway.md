@@ -76,10 +76,12 @@
 |---|---|---|
 | 학생 기기 페어링 코드 | 해시 키 `SET NX`·10분 TTL, Lua `GET`+`DEL` 1회 소비 | 503 `STUDENT_AUTH_UNAVAILABLE`. 등록된 기기의 프로필·PIN 로그인은 DB만 써서 영향 없음 |
 | 기기 등록·페어링 발급 rate limit | Lua `INCR` 후 첫 증가에만 `EXPIRE 600`(10분 고정 창, 기본 20회) | 위와 같은 503 |
+| 학부모 아이디·비밀번호 가입 IP 한도(#415) | 키 `auth:parent-signup:ip:{IP}`, Lua `INCR` 후 첫 증가에만 `PEXPIRE`(고정 창, 기본 10분 5회: `AUTH_SIGNUP_LIMIT_PER_IP`·`AUTH_SIGNUP_LIMIT_WINDOW`). 넘으면 429 `SIGNUP_RATE_LIMITED` | 503 `SIGNUP_UNAVAILABLE`(가입만 막힘) |
+| 관리자·학부모 비밀번호 로그인 IP 한도(#1054) | 키 `auth:password-login:ip:{IP}` 집합, Lua로 `SCARD` 비교와 `SADD` 예약을 한 번에, 첫 예약에만 `PEXPIRE`(기본 15분 4건: `AUTH_LOGIN_LIMIT_PER_IP`·`AUTH_LOGIN_LIMIT_WINDOW`). 성공하면 예약을 돌려줘 실패·처리 중 요청만 셈. 넘으면 429 `LOGIN_RATE_LIMITED` | 503 `LOGIN_UNAVAILABLE`(비밀번호 로그인만 막힘. Google 로그인·학생 PIN 로그인은 영향 없음) |
 | 알림 다중 레플리카 SSE 중계 | 채널 `core:notifications:v1` fan-out(at-most-once), 커밋 후 발행 | 알림 `FAILED`·`REDIS_PUBLISH_FAILED`. 알림 행·리포트 상태는 유지, 목록 재조회로 복구 |
 | 분석 대화 일일 사용량·관리자 재처리 표식 | (#225로 PostgreSQL 이전) | 영향 없음 |
 
-- 운영 코드의 Redis 접근은 위 용도뿐이고 **조회 캐시로는 쓰지 않는다**. learning·ai·scoring·report는 Redis를 쓰지 않는다
+- 운영 코드의 Redis 접근은 위 다섯 용도(페어링 코드·기기 등록 한도·가입 IP 한도·비밀번호 로그인 IP 한도·알림 중계)뿐이고 **조회 캐시로는 쓰지 않는다**. learning·ai·scoring·report는 Redis를 쓰지 않는다
 - readiness 그룹은 `readinessState,db,rabbit`이라 Redis 장애 시 Pod는 Ready를 유지하고 기능별로만 503
 - Redis는 EKS `platform` namespace의 StatefulSet(replicas 1) + EBS PVC. 금액보다 운영 항목(이미지 갱신·AOF·Secret·NetworkPolicy·관측)이 비용
 
@@ -123,7 +125,7 @@
 
 ## 8. 리포트용 학생 별명 내부 조회 (#119)
 
-`GET /internal/students/{studentId}/profile` → `200 {studentId, nickname}`, `Cache-Control: no-store`. 호출자는 report-worker([report](report.md) 10장).
+`GET /internal/students/{studentId}/profile` → `200 {studentId, nickname}`, `Cache-Control: no-store`. 2026-11-10 #479(20절)로 응답에 `grade`가 더해져 지금은 `{studentId, nickname, grade}`다. 호출자는 report-worker([report](report.md) 10장).
 
 | 조건 | HTTP / code |
 |---|---|
@@ -277,7 +279,7 @@ P25(FN-RPT-16)의 core 몫. 학부모가 일일 리포트에서 만든 분석 �
 
 P23·P13·P14의 core 몫. 무료 한도·추가 문제·일요일 규칙은 2026-11-10 개정으로 바뀌어 **18절이 우선**한다. 여기에는 지금도 유효한 구조만 남긴다.
 
-- **학생 주간 테마**: `GET /students/me/weekly-theme`·`POST …/review-views`를 learning `/internal/students/{studentId}/weekly-theme…?gradeBand&date`로 전달. 학년군은 core 학년, 날짜는 `paymentClock` 기준 KST 오늘. 클라이언트 query는 버림. `Cache-Control: no-store`
+- **학생 주간 테마**: `GET /students/me/weekly-theme`·`POST …/review-views`를 learning `/internal/students/{studentId}/weekly-theme…?grade&date&sundayTheme`로 전달. 학년은 core 학년 그대로 `G{학년}`(15절), `sundayTheme`은 18절, 날짜는 `paymentClock` 기준 KST 오늘. 클라이언트 query는 버림. `Cache-Control: no-store`
 - **시도 `context`**: `POST /missions/{id}/attempts`의 본문 없음·`{}`·`context: null`은 `EXTRA`. 허용 밖 값은 learning 호출 전 400. `themeId`는 넘기지 않음(그 주 테마는 learning이 학년·날짜로 정함). 요일·되돌아보기 검사는 learning
 - **판정 한 곳**: 무료·프리미엄 판단은 `ProductEntitlementService`의 `missionStart`·`missionStarted`에만 둠. `limits.dailyMissions`·`features.extraMissions`가 없거나 형식이 틀리면 503 `PAYMENT_PRODUCT_UNAVAILABLE`(임의 값 대체 없음)
 - **기록**: learning이 신규 `201`을 돌려준 뒤에만 기록. 무료 한도 대상은 `mission_daily_usage(attempt_id PK, student_id, mission_id, usage_date)`, 프리미엄 `EXTRA`는 부모 잠금 안에서 `payment_premium_usage(kind = EXTRA_MISSION)`(환불 판정의 프리미엄 사용, P14). 이어하기 `200`은 기록하지 않음
@@ -287,7 +289,7 @@ P23·P13·P14의 core 몫. 무료 한도·추가 문제·일요일 규칙은 202
 - **관리자 주간 테마**: `/admin/weekly-themes…`를 learning으로 관리자 미션과 같은 방식(CONTENT, ADMIN + `X-User-Id` + 빈 학생 범위)으로 전달. 요청 감사 → learning 1회 → 결과 감사(`WEEKLY_THEME_*`). 게시 검사 실패 `422 WEEKLY_THEME_PUBLISH_INCOMPLETE`는 코드만 전달
 - **학생 삭제**: 삭제 확정 트랜잭션에서 `mission_daily_usage` 삭제(P09). `payment_premium_usage`는 거래 기록이라 유지
 - **위치**: 집계·한도 확인·삭제는 `usage` 패키지. `learning` 패키지는 DB·JDBC·`@Transactional`을 쓰지 않음(`test_learning_openapi.py`)
-- **배포 후 확인**: `scripts/verify_cd_deployment.py`는 평일 오늘 `OPEN` 문제를 `THEME_DAY`로, 주말은 마무리한 문제를 `THEME_REVIEW`로 시작([CD README](../../infrastructure/cd/README.md) D)
+- **배포 후 확인**: `scripts/verify_cd_deployment.py`는 열린(`OPEN`) 요일 문제 중 그 주에 마무리하지 않은 문제(진행 중 우선)를 `THEME_DAY`로, 없으면 되돌아보기가 열린 날(토요일)에 마무리한 문제를 `THEME_REVIEW`로 시작([CD README](../../infrastructure/cd/README.md) D)
 - 마이그레이션 V34. 운영 무료 상품 값은 `infrastructure/aws/set-free-product-daily-missions.sql`
 - 테스트: `WeeklyThemeProxyIntegrationTest`, `PaymentIntegrationTest`, `scripts/tests/test_weekly_theme_contract.py`
 
@@ -306,7 +308,7 @@ P21·P22의 core `reward` 도메인. 계약은 [API 명세](../design/api-spec.m
 - **판매 중단**: 영구 해금이라 해금한 학생 목록에는 `onSale:false`로 남고 계속 착용
 - **잠금 전 선택 이관**: V35가 기존 유료 테마·캐릭터 선택을 `ledger_id` NULL 해금 행으로 옮김(차감·원장 기록 없음)
 - **`equipped` 생략은 유지**: 웹은 테마·캐릭터만 바꿀 때 `equipped`를 보내지 않음. 비우려면 슬롯을 null로
-- **학부모 조회**: 포인트는 학습 원문이 아니라 #206 공개 설정과 무관하게 연결 학부모가 조회
+- **학부모 조회**: 포인트는 학습 원문이 아니라 #206 공개 설정과 무관하게 연결 학부모가 조회(#206 공개 설정은 2026-11-26 #1061·11-29 #1078로 없어짐, 38·39절)
 - **학생 삭제**: `StudentLookService.clear`가 착용 → 해금 → 원장 → 잔액을 같은 트랜잭션에서 삭제
 
 ### 적립 연결
@@ -421,7 +423,7 @@ learning이 위 칸을 주지 않으면 core는 그 적립만 건너뜀(boolean 
 ## 20. 리포트 설명에 필요한 프로필·열람 경계 (#479, 2026-11-10)
 
 - SYSTEM 전용 `GET /internal/students/{studentId}/profile`에 `grade` 추가(report가 설명 대상 학년을 임의로 정하지 않도록). 기존 검사와 `no-store` 유지
-- 공개 리포트 상세의 `explanations`는 report 계약대로 전달하되 무료 이용권·원문 비공개이면 null로 가림. 인용 `quote`는 null 허용
+- 공개 리포트 상세의 `explanations`는 report 계약대로 전달하되 무료 이용권·원문 비공개이면 null로 가림(2026-11-26 #1061 뒤 원문 비공개 조건은 없어져 무료 이용권일 때만 null, 38절). 인용 `quote`는 null 허용
 
 ## 21. 신고·문의·공지·도움말 (#46)
 
@@ -459,6 +461,8 @@ learning이 위 칸을 주지 않으면 core는 그 적립만 건너뜀(boolean 
 | 리포트 찾기 | 시도 ID로 찾음. 보호자 공유가 꺼지면 근거 연결을 저장하지 않고(`record_generator`), 일일은 인용이 없으면 근거 연결이 없음. 주간 `THINKING_TYPE.missions`·일일 `PROBLEM`의 `attemptId`는 공유가 꺼져도 남음 |
 | 대화 찾기 | 정정한 판정의 답변 ID(기존 `GET /support/attempts/{attemptId}`)로 `message_evidence.answer_id`(`ANSWER`) 조회 + 영향받은 일일 판의 고정 대화 전체(인용 기록 없이 질문마다 고정 판을 다시 읽음, #392) |
 | 노출 | `impact`는 관리자 응답에만. 신고자 응답은 `null`(학생 신고자에게 학부모의 리포트·대화 정보가 가지 않게) |
+
+> 2026-11-26 report #1060([report 34절](report.md#34-학생-원문-공개-분기-제거-1060-2026-11-26)) 뒤 새 판은 공유 여부와 관계없이 근거 연결을 저장한다. 시도 ID로 찾는 동작은 공유가 꺼졌던 때 만든 옛 판 때문에 유지한다.
 
 - 이슈와 다른 점: 일반 대화는 이슈대로 판정의 답변 단위로 찾지만, 리포트는 시도 단위로 찾고(공유가 꺼진 판은 근거 연결이 없음) 고정 대화는 대화 전체를 대상으로 함(위 이유). 이슈 확인 필요의 값 계산 주체는 작업 위치대로 core, report에는 조회 API 하나 추가. 요소 지표 제외는 이슈 할 일에 없지만 설계(FN-RPT-05)가 #244 몫으로 정해 포함, 작업 위치에 없던 learning `judgment.corrected`도 그래서 추가
 - 이슈 범위 밖: 자동 재생성, 학부모 재생성 안내
@@ -975,7 +979,7 @@ P13·FN-ADM-19 월 예산(300 USD) 80% 경보(`llm-budget-80`)가 합산하는 `
 ### 정한 것
 
 - 무료는 learning 앨범 첫 쪽을 최대 크기(100)로 한 번 읽어 core에서 거르고 쪽을 나눈다. 앨범이 최근 주부터 정렬되어 4주 안 회차는 앞부분에 모두 있고, `lockedCount`는 learning 전체 수 − 노출 수다. learning API는 바꾸지 않았다
-- `canCreate`는 이용권 판정만 담는다. 하루 한도·원문 공개는 발급 때 기존 오류로 알린다
+- `canCreate`는 이용권 판정만 담는다. 하루 한도·원문 공개는 발급 때 기존 오류로 알린다(원문 공개 조건은 2026-11-26 #1061로 없어짐, 38절)
 - 숨긴 회차의 기록·이미 만든 그림책은 지우지 않는다. 발급 목록·받기는 바뀌지 않아 보관 기간 안 그대로 쓸 수 있고, 결제하면 다음 조회부터 전체가 보인다
 
 ### 검증
@@ -989,6 +993,8 @@ P13·FN-ADM-19 월 예산(300 USD) 80% 경보(`llm-budget-80`)가 합산하는 `
 - 웹 책장 잠금 안내·비교표 연결은 #1000
 
 ## 36. 추억 그림책 같이 읽음 표시·토요일 저녁 알림 (#1025, 2026-11-25)
+
+> 2026-11-26 #1061(38절)로 원문 공개 확인(403 `STUDENT_RECORDS_PRIVATE`)과 토요일 알림의 원문 비공개 자녀 제외가 빠졌다. 아래 권한 순서·조건 표·구조·시험의 해당 부분은 당시 기록이다.
 
 core 몫. 웹 표시(책장 "같이 읽었어요" 단추·알림 설정 이름)는 #1026, learning·report PDF는 #1024.
 

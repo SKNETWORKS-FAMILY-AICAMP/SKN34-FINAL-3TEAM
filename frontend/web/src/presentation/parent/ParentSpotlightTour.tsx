@@ -17,15 +17,21 @@ const focusable = 'a[href],button:not(:disabled),input:not(:disabled):not([type=
 function visible(el: HTMLElement) {
   return el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[inert]')
 }
+/** The clickable spotlight area: a summary target owns the panel it opens. */
+function targetArea(el: HTMLElement) {
+  const owner = el.matches('summary') ? el.parentElement : null
+  return owner instanceof HTMLDetailsElement && owner.open ? owner : el
+}
 function targetBounds(el: HTMLElement) {
-  const bounds = el.getBoundingClientRect()
-  // The unread badge deliberately extends outside its button. Include its
-  // rendered bounds rather than adding arbitrary padding around every target.
-  const badge = el.querySelector<HTMLElement>('.notification-count')
-  if (!badge || !visible(badge)) return bounds
-  const badgeBounds = badge.getBoundingClientRect()
-  const left = Math.min(bounds.left, badgeBounds.left), top = Math.min(bounds.top, badgeBounds.top)
-  return new DOMRect(left, top, Math.max(bounds.right, badgeBounds.right) - left, Math.max(bounds.bottom, badgeBounds.bottom) - top)
+  const area = targetArea(el)
+  // The unread badge deliberately extends outside its button, and an opened
+  // picker can float outside its summary. Include their rendered bounds rather
+  // than adding arbitrary padding around every target.
+  const extra = [...area.querySelectorAll<HTMLElement>('.notification-count, details[open] > :not(summary)')].filter(visible)
+  return [area, ...extra].map(item => item.getBoundingClientRect()).reduce((a, b) => {
+    const left = Math.min(a.left, b.left), top = Math.min(a.top, b.top)
+    return new DOMRect(left, top, Math.max(a.right, b.right) - left, Math.max(a.bottom, b.bottom) - top)
+  })
 }
 function clipRect(rect: DOMRect, width: number, height: number): Rect {
   const left = Math.max(0, rect.left), top = Math.max(0, rect.top)
@@ -105,6 +111,10 @@ function ParentTabTour({ entryTarget, loginId, sectionId, seenSections }: {
   function advance() {
     if (index === sectionSteps.length - 1) finish()
     else showStep(index + 1)
+  }
+  /** The only way into the paused panel: the parent chooses to try the screen freely. */
+  function tryItYourself() {
+    setRunning(false); setPaused(true); setListOpen(false)
   }
   function toggleContents() {
     setListOpen(!listOpen)
@@ -233,11 +243,12 @@ function ParentTabTour({ entryTarget, loginId, sectionId, seenSections }: {
       if (!(event.target instanceof Node) || card.current?.contains(event.target)) return
       // Background interactions cannot pause or dismiss the welcome.
       if (welcome) { event.preventDefault(); event.stopImmediatePropagation(); return }
-      if (trigger.current?.contains(event.target)) return
-      // Any outside click pauses, including the shade and non-interactive target text.
-      // Keep native control actions intact, including keyboard-driven value changes.
-      if (event.type === 'change' && !target.current?.contains(event.target)) return
-      setRunning(false); setPaused(true); setListOpen(false)
+      // During a step only the highlighted target (and the guide trigger) works; the guide stays open.
+      if (trigger.current?.contains(event.target) || (target.current && targetArea(target.current).contains(event.target))) return
+      // A value change cannot be cancelled; blocking it would desync native and React state.
+      if (event.type === 'change') return
+      // The shade and everything under it ignore clicks and touches instead of pausing the guide.
+      event.preventDefault(); event.stopImmediatePropagation()
     }
     function containWelcomeFocus(event: FocusEvent) {
       if (welcome && event.target instanceof Node && !card.current?.contains(event.target)) heading.current?.focus({ preventScroll: true })
@@ -247,8 +258,9 @@ function ParentTabTour({ entryTarget, loginId, sectionId, seenSections }: {
       if (welcome && event.key === 'Enter' && !event.isComposing) { event.preventDefault(); event.stopImmediatePropagation(); showStep(0); return }
       if (event.key !== 'Tab') return
       const controls = [...(card.current?.querySelectorAll<HTMLElement>(focusable) ?? [])].filter(visible)
-      const targetControls = !welcome && !listOpen && target.current ? (target.current.matches(focusable)
-        ? [target.current] : [...target.current.querySelectorAll<HTMLElement>(focusable)].filter(el => el.tabIndex >= 0)).filter(visible) : []
+      const area = !welcome && !listOpen && target.current ? targetArea(target.current) : null
+      const targetControls = area ? (area.matches(focusable)
+        ? [area] : [...area.querySelectorAll<HTMLElement>(focusable)].filter(el => el.tabIndex >= 0)).filter(visible) : []
       const elements = [...targetControls, ...controls]
       if (!elements.length) return
       const current = elements.indexOf(document.activeElement as HTMLElement)
@@ -258,7 +270,7 @@ function ParentTabTour({ entryTarget, loginId, sectionId, seenSections }: {
     document.addEventListener('click', useOutside, true)
     document.addEventListener('change', useOutside, true)
     document.addEventListener('keydown', keydown, true)
-    if (welcome) document.addEventListener('pointerdown', useOutside, true)
+    document.addEventListener('pointerdown', useOutside, true)
     document.addEventListener('focusin', containWelcomeFocus, true)
     return () => {
       document.removeEventListener('click', useOutside, true)
@@ -309,6 +321,7 @@ function ParentTabTour({ entryTarget, loginId, sectionId, seenSections }: {
         <div className="pt-controls">
           <button type="button" className="pt-secondary" disabled={index === 0} onClick={() => showStep(index - 1)}><ChevronLeft size={16} aria-hidden="true" />이전</button>
           <button type="button" className="pt-primary" onClick={advance}>{index === sectionSteps.length - 1 ? '안내 마치기' : '다음'}<ChevronRight size={16} aria-hidden="true" /></button>
+          <button type="button" className="pt-secondary" onClick={tryItYourself}>직접 해 볼게요</button>
           <button type="button" className="pt-list-button" onClick={finish} title={`${section.title} 설명 전체 건너뛰기`}>이 탭 안내 건너뛰기</button>
         </div>
         <button type="button" className="pt-list-button" aria-expanded={listOpen} onClick={toggleContents}><List size={16} aria-hidden="true" />{listOpen ? '설명으로 돌아가기' : '이 탭의 안내 목록'}</button>

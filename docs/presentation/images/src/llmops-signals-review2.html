@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>프롬프트 버전으로 모이는 신호</title>
+<!-- 40번 슬라이드 "모든 신호는 프롬프트 버전으로 모인다"(08 운영 · LLMOps) 그림 자리(왼쪽 540×329pt, 가로:세로 1.64) -->
+<!-- 메시지: LLM은 재학습하지 않으므로 운영 손잡이는 프롬프트 버전. 품질·비용·장애·신고·만족도 신호가 모두 프롬프트 버전 꼬리표를 달고 모이고,
+     사람이 버전끼리 비교해 켜거나 되돌림(자동 전환 없음) -->
+<!-- 카드 색: 기계가 모으는 신호 하늘, 사람이 주는 신호 초록 실선, 진행 중(#1160) 주황 -->
+<!-- 리뷰 반영(llmops-signals.html 대비): 세부 설명 제거, 허브 문구 축소, 카드 문장 정리, 사람 박스 실선+그림자
+     review2: 박스 안쪽 여백 확대, 카드 높이 축소로 빈 공간 정리, 사람이 결정 문구 교체·가운데 정렬 -->
+<!-- 원천: docs/report/ai.md 3·28절(#1030), docs/report/infra.md 9.27~9.32(#1028·#1029·#1030), docs/report/core-gateway.md 37장(#1067),
+     이슈 #1160·#1161·#1162·#1163(분석 대화 사용자 평가) -->
+<!-- 색·글꼴·카드 모양: images/src/model-lifecycle.html과 같음 -->
+<!-- PNG 출력(2배 해상도):
+  chrome --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=2 --virtual-time-budget=3000 \
+    --window-size=1160,707 --screenshot=../llmops-signals-review2.png file:///<절대경로>/llmops-signals-review2.html -->
+<style>
+  :root { --ink:#0F3B36; --sub:#3F5A66; --line:#1F4E6B; --accent:#FF8A1F; --sky:#3EAFED; --green:#3E8E2F; --sh:0 4px 0 rgba(31,78,107,.18); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: var(--ink); font-family: 'Gowun Dodum', 'Malgun Gothic', sans-serif; }
+  #c { position: relative; width: 1160px; height: 707px; overflow: hidden; }
+  .abs { position: absolute; }
+  .t { font-family: 'Black Han Sans', 'Malgun Gothic', sans-serif; font-weight: 400; }
+  .frame { left: 8px; top: 8px; width: 1144px; height: 691px; border: 3px solid var(--line); border-radius: 18px; background: #FBFDFF; }
+  .sg { border: 3px solid #2B8FCB; border-radius: 14px; background: #EEF7FF; box-shadow: var(--sh); padding: 20px 24px 0; }
+  .sg.human { border-color: var(--green); background: #EFF8EC; }
+  .sg.wip { border-color: var(--accent); background: #FFF4E8; }
+  .sg .name { font-size: 26px; line-height: 1.1; }
+  .sg .v { font-size: 19px; line-height: 1.4; margin-top: 14px; letter-spacing: -.3px; word-break: keep-all; }
+  .sg .where { position: absolute; left: 20px; right: 20px; bottom: 18px; border-radius: 9px; padding: 5px 11px; font-size: 15px; line-height: 1.25; letter-spacing: -.3px; word-break: keep-all; background: #fff; border: 1.5px solid #9DC4DA; color: var(--sub); }
+  .sg.human .where { border-color: #9CCB8E; }
+  .sg.wip .where { border-color: #F2B27A; }
+  .sg .where b { color: var(--ink); }
+  .badge { position: absolute; right: 20px; top: 20px; border-radius: 999px; padding: 2px 10px; font-size: 14px; font-weight: 700; background: var(--accent); color: #fff; }
+  .hub { border: 4px solid var(--line); border-radius: 18px; background: #FFF8D6; box-shadow: 0 5px 0 rgba(31,78,107,.25); text-align: center; display: flex; flex-direction: column; justify-content: center; }
+  .hub .t { font-size: 32px; }
+  .hub .code { font-family: Consolas, monospace; font-size: 17px; color: #6E5A00; margin-top: 4px; }
+  .hub .v { font-size: 18px; color: var(--sub); margin-top: 10px; line-height: 1.3; word-break: keep-all; }
+  .dec { border: 3px solid var(--green); border-radius: 14px; background: #EFF8EC; box-shadow: var(--sh); display: flex; align-items: center; justify-content: center; gap: 20px; padding: 0 24px; }
+  .dec .t { font-size: 24px; flex: none; }
+  .dec .v { font-size: 21px; line-height: 1.35; letter-spacing: -.3px; word-break: keep-all; }
+  .chip { display: inline-block; border-radius: 999px; padding: 2px 11px; font-size: 15px; font-weight: 700; white-space: nowrap; }
+  .mch { background: #EEF7FF; border: 2px solid #2B8FCB; }
+  .ppl { background: #EFF8EC; border: 2px solid var(--green); }
+  .wipc { background: #FFF4E8; border: 2px solid var(--accent); }
+  .lbl { background: #fff; border: 2px solid var(--line); border-radius: 999px; padding: 1px 10px; font-size: 14px; font-weight: 700; color: var(--line); }
+</style>
+</head>
+<body>
+<div id="c">
+  <div class="abs frame"></div>
+  <div class="abs t" style="left:28px;top:20px;font-size:26px">신호마다 붙는 꼬리표</div>
+  <div class="abs" style="right:28px;top:23px;display:flex;gap:8px">
+    <span class="chip mch">기계가 모음</span><span class="chip ppl">사람이 줌</span><span class="chip wipc">진행 중</span>
+  </div>
+</div>
+<script>
+const c = document.getElementById('c');
+function add(html) { c.insertAdjacentHTML('beforeend', html); }
+function sig(x, y, w, h, name, v, where, kind, badge) {
+  add(`<div class="abs sg ${kind || ''}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">
+    ${badge ? `<div class="badge">${badge}</div>` : ''}
+    <div class="t name">${name}</div><div class="v">${v}</div>
+    <div class="where">${where}</div></div>`);
+}
+
+// 배치: 위 신호 3장, 가운데 줄에 오류 신고·허브·만족도(같은 y), 맨 아래 사람 결정 띠
+const W = 320, H = 172, X = [34, 420, 806];   // 카드 사이 66px
+const Y1 = 88, Y2 = 330;                         // 줄 사이 70px
+const HX = X[1], HY = Y2, HW = W, HH = H;
+const DY = 572, DH = 84;
+
+sig(X[0], Y1, W, H, '판정 보류율',
+  '근거 불일치로 보류된 판정의 비율',
+  '<b>Grafana</b> · 버전별 추이');
+sig(X[1], Y1, W, H, '비용·토큰',
+  '호출마다 쓴 토큰과 비용을 기록',
+  '<b>관리자 AI 사용량</b> · 버전별 집계');
+sig(X[2], Y1, W, H, '지연·오류',
+  '호출마다 응답 시간과 실패를 기록',
+  '<b>관리자 AI 사용량</b> · 버전별 응답 시간');
+sig(X[0], Y2, W, H, '오류 신고',
+  '신고된 판정의 버전을 확인',
+  '<b>관리자 신고 처리</b> · 건별 추적', 'human');
+sig(X[2], Y2, W, H, '만족도 👍👎',
+  '분석 대화 답변의 만족 여부 수집',
+  '<b>Grafana</b> · 버전별 만족 비율', 'human wip', '진행 중');
+
+add(`<div class="abs hub" style="left:${HX}px;top:${HY}px;width:${HW}px;height:${HH}px">
+  <div class="t">프롬프트 버전</div>
+  <div class="v">프롬프트에 버전을 붙여 관리</div></div>`);
+
+add(`<div class="abs dec" style="left:${X[0]}px;top:${DY}px;width:${X[2] + W - X[0]}px;height:${DH}px">
+  <div class="t">사람이 결정</div>
+  <div class="v">버전별 신호 비교하여 적용할 프롬프트 선택</div></div>`);
+
+// 화살표: 신호 카드 → 허브, 허브 → 사람 결정
+const hc = { x: HX + HW / 2, y: HY + HH / 2 };
+const ax = [];
+ax.push(`<path d="M${X[0] + W - 40} ${Y1 + H + 4} L${HX + 24} ${HY - 7}" class="m"/>`);
+ax.push(`<path d="M${hc.x} ${Y1 + H + 4} L${hc.x} ${HY - 8}" class="m"/>`);
+ax.push(`<path d="M${X[2] + 40} ${Y1 + H + 4} L${HX + HW - 24} ${HY - 7}" class="m"/>`);
+ax.push(`<path d="M${X[0] + W + 4} ${hc.y} L${HX - 8} ${hc.y}" class="g"/>`);
+ax.push(`<path d="M${X[2] - 4} ${hc.y} L${HX + HW + 8} ${hc.y}" class="o"/>`);
+ax.push(`<path d="M${hc.x} ${HY + HH + 4} L${hc.x} ${DY - 8}" class="k"/>`);
+add(`<svg class="abs" style="left:0;top:0" width="1160" height="707">
+  <defs>
+    <marker id="am" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#2B8FCB"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#3E8E2F"/></marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#FF8A1F"/></marker>
+    <marker id="ak" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1F4E6B"/></marker>
+  </defs>
+  <style>
+    .m{stroke:#2B8FCB;stroke-width:3.5;fill:none;marker-end:url(#am)}
+    .g{stroke:#3E8E2F;stroke-width:3.5;fill:none;marker-end:url(#ag)}
+    .o{stroke:#FF8A1F;stroke-width:3.5;fill:none;stroke-dasharray:8 6;marker-end:url(#ao)}
+    .k{stroke:#1F4E6B;stroke-width:4.5;fill:none;marker-end:url(#ak)}
+  </style>
+  ${ax.join('\n')}
+</svg>`);
+add(`<div class="abs lbl" style="left:${hc.x + 20}px;top:${(HY + HH + DY) / 2 - 15}px">버전끼리 비교</div>`);
+</script>
+</body>
+</html>
