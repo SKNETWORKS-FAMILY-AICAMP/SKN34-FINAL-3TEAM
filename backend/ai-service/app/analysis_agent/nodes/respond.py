@@ -26,6 +26,10 @@ from app.analysis_agent.state import AnalysisState
 from app.analysis_agent.verification import verify
 from app.llm.base import LlmUnavailable
 
+# 답변 출력 상한. gpt-6-luna는 max_completion_tokens에 추론 토큰이 포함됨. 원문 인용 질문에서
+# 보이는 답 약 374자인데 출력 931~1024토큰이라 1024에서 잘려 대체 응답이 됨(2026-12-07)
+ANSWER_MAX_TOKENS = 2048
+
 
 async def answer(state: AnalysisState, runtime: Runtime[AgentContext]) -> AnalysisState:
     runtime.stream_writer(status("답변을 쓰는 중"))
@@ -37,7 +41,7 @@ async def answer(state: AnalysisState, runtime: Runtime[AgentContext]) -> Analys
         ),
         call_type="ANALYSIS",
         prompt_version=runtime.context.prompt.version,
-        max_tokens=1024,
+        max_tokens=ANSWER_MAX_TOKENS,
         deadline=runtime.context.deadline,
     )
     parts: list[str] = []
