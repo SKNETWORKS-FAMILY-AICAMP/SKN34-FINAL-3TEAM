@@ -2033,6 +2033,7 @@ PR #966 검증 때 `tests/queryHooks.test.ts`의 '#950 자녀 삭제 접수 응�
 - 「지워도 이미 쓴 질문 횟수는 돌아오지 않아요」 안내는 넣은 시안·뺀 시안을 비교한 뒤 뺌(사용자 결정 2026-12-07). 화면 어디에도 남은 횟수가 안 보여 이 칸에서만 꺼내면 헷갈림. 참고: 이용권 요약 `EntitlementSummary`의 「하루 기록에 물어보기 N회」 줄은 `report` 모드로만 쓰여 실제로는 안 보임(이번 범위 밖)
 - 리포트에서 「이 리포트로 질문하기」로 들어간 화면은 목록이 없어 그대로
 - 기존 파일: 학부모 둘러보기 「대화와 연결한 기록」 설명에 「필요 없는 대화는 휴지통으로 지울 수 있습니다.」를 더함(`parentSpotlightTour.ts`). `reportWorkspace.spec.ts`의 현재 대화 선택자를 `.pc-history-list button[aria-current=true]` → `.pc-history-open[aria-current=true]`로 바꿈
+- 기존 파일(PR 뒤 CI): `tests/auth-browser/parentNavigation.spec.ts` 답변 평가 시험이 이전 대화를 `getByRole('button', { name: /학습 질문/ })`로 찾아, 휴지통 이름 「학습 질문 대화 삭제」까지 잡혀 browser-prod가 실패함. 대화 여는 버튼(`.pc-history-open`)만 찾도록 바꿈. 채팅 화면을 쓰는 다른 시험 18개 파일에서 이전 대화를 이름 일부로 찾는 곳은 이것뿐이었음
 
 ### 확인
 
