@@ -25,6 +25,10 @@ interface ConversationMapper {
     fun rate(@Param("id") id: UUID, @Param("rating") rating: String, @Param("now") now: OffsetDateTime): Int
     fun evidence(id: UUID): List<EvidenceRow>
     fun insertEvidence(row: EvidenceRow): Int
+    fun retryActive(id: UUID): Boolean
+    fun deleteEvidence(id: UUID): Int
+    fun deleteMessages(id: UUID): Int
+    fun delete(id: UUID): Int
 }
 @Repository
 class ConversationRepository(private val mapper: ConversationMapper) {
@@ -45,6 +49,9 @@ class ConversationRepository(private val mapper: ConversationMapper) {
     fun rate(id: UUID, rating: String) = mapper.rate(id, rating, OffsetDateTime.now()) == 1
     fun evidence(id: UUID) = mapper.evidence(id)
     fun insertEvidence(row: EvidenceRow) { check(mapper.insertEvidence(row) == 1) }
+    fun retryActive(id: UUID) = mapper.retryActive(id)
+    /** 대화 하나 삭제(#1275). 다시 시도 표는 메시지 FK CASCADE로 지워지고, 결제 사용 기록은 남긴다 */
+    fun delete(id: UUID) { mapper.deleteEvidence(id); mapper.deleteMessages(id); check(mapper.delete(id) == 1) }
 }
 
 /** 완료 메시지의 jsonb 칸(#947). service는 JsonNode를 넘기고 문자열 직렬화는 하지 않는다 */

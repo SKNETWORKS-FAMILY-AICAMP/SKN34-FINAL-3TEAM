@@ -36,6 +36,10 @@ class ConversationController(private val conversations: ConversationService, pri
     @GetMapping("/api/v1/conversations/{conversationId}")
     fun detail(@PathVariable conversationId: UUID) = conversations.detail(conversationId)
 
+    @DeleteMapping("/api/v1/conversations/{conversationId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun delete(@PathVariable conversationId: UUID) = conversations.delete(conversationId)
+
     @PostMapping("/api/v1/conversations/{conversationId}/messages", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
     fun message(@PathVariable conversationId: UUID, @Valid @RequestBody request: SendMessage): ResponseEntity<SseEmitter> {
         val scope = request.scope?.let {

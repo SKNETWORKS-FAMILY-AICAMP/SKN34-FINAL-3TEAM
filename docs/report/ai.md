@@ -99,6 +99,8 @@ START → classify ─(범위 불명확·충돌)→ END [clarification]
 - 구성: `analysis_agent/graph.py`(조립), `service.py`(`AnalysisService`: 범위·기한·프롬프트 선택, 그래프 실행·최종 상태 → 이벤트, #253), `state.py`, `context.py`(`AgentContext`), `nodes/`(understand·retrieve·respond), `tools.py`(`RecordTools`, 호출마다 권한 재확인), `calculators.py`, `verification.py`, `templates.py`, `prompts.py`(`analysis@7`, #454·#1123·#1268), `router.py`(SSE), `clients/learning_client.py`(learning 기록 조회 HTTP, #65)
 - LLM 호출은 기존 `LlmClient` 사용(재시도·사용량 이벤트 `ANALYSIS`·대체 모델 유지). classify는 `generate`(구조화 출력), answer는 `stream`(일반 텍스트). LangGraph는 분기·상태·스트리밍만
 - 출력 상한: classify 256토큰, answer 2048토큰(`respond.py` `ANSWER_MAX_TOKENS`). gpt-6-luna는 `max_completion_tokens`에 추론 토큰이 포함되어, 보이는 답이 약 374자인 원문 인용 답도 출력 931~1024토큰이 된다. 1024에서는 `finish_reason=length`(`LLM_INVALID_OUTPUT`)로 잘려 `AI_UNAVAILABLE` 대체 응답이 되어 2048로 올렸다(2026-12-07, 12/7 하루 8건)
+  - 2048 운영 실측(B, 2026-12-07 19시, 시연 자녀 1명): 원문 인용 질문(답 1,394자)은 answer 출력 1,872토큰으로 통과. 「문제마다 답과 돌아보기 글을 원문 그대로 전부」처럼 긴 답을 요구한 질문(주간 범위)은 첫 answer 호출이 2,048토큰에 닿아 `LLM_INVALID_OUTPUT`, `LlmClient` 재시도가 1,547토큰으로 통과해 LLM 답(1,612자)이 나갔다(질문부터 답까지 약 47초)
+  - 한계: 2048에서도 긴 인용을 요구하는 질문은 상한에 닿을 수 있고, 재시도까지 닿으면 `AI_UNAVAILABLE` 대체 응답이 된다. 상한을 더 올리면 긴 답의 생성 시간이 함께 늘어(2,048토큰 약 14초) 응답 시간 제한과 같이 봐야 해서 이번에는 2048로 둔다
 - 도구 선택은 질문 유형 → 도구 표(6유형). 학생·기간은 LLM이 아니라 core가 확인한 `scope`만 사용
 
   | 질문 유형 | 조회 |

@@ -92,10 +92,22 @@
 #class-journal .ws-parent .pc-history-search{display:flex;align-items:center;gap:7px;border-bottom:1px solid #cbd6ca;padding:8px 4px;color:#5d705e}
 #class-journal .ws-parent .pc-history-search input{width:100%;min-width:0;border:0;background:none;padding:0;font-size:13px;border-radius:0}
 #class-journal .ws-parent .pc-history-list{display:flex;flex-direction:column;gap:4px;flex:1;overflow:auto;min-height:0}
-#class-journal .ws-parent .pc-history-list button{display:grid;text-align:left;gap:6px;width:100%;border:0;background:transparent;padding:12px;border-radius:8px;color:#2b4034}
-#class-journal .ws-parent .pc-history-list button:hover,#class-journal .ws-parent .pc-history-list button[aria-current=true]{background:#e2e9dd}
-#class-journal .ws-parent .pc-history-list button span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;font-weight:500;line-height:1.7;overflow-wrap:anywhere}
-#class-journal .ws-parent .pc-history-list button small{font-size:11px;color:#5b6b60}
+#class-journal .ws-parent .pc-history-item{position:relative;flex-shrink:0}
+#class-journal .ws-parent .pc-history-list .pc-history-open{display:grid;justify-content:start;text-align:left;gap:6px;width:100%;border:0;background:transparent;padding:12px 40px 12px 12px;border-radius:8px;color:#2b4034}
+#class-journal .ws-parent .pc-history-list .pc-history-open:hover,#class-journal .ws-parent .pc-history-list .pc-history-open[aria-current=true],#class-journal .ws-parent .pc-history-item:hover .pc-history-open{background:#e2e9dd}
+#class-journal .ws-parent .pc-history-list .pc-history-open:not(:disabled):hover{box-shadow:none}
+#class-journal .ws-parent .pc-history-open span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;font-weight:500;line-height:1.7;overflow-wrap:anywhere}
+#class-journal .ws-parent .pc-history-open small{font-size:11px;color:#5b6b60}
+#class-journal .ws-parent .pc-history-list .pc-history-delete{position:absolute;top:8px;right:4px;display:flex;align-items:center;justify-content:center;width:32px;height:32px;min-height:0;padding:0;border:0;border-radius:6px;background:transparent;color:#7b8b80}
+#class-journal .ws-parent .pc-history-list .pc-history-delete:not(:disabled):hover,#class-journal .ws-parent .pc-history-list .pc-history-delete:focus-visible{background:#d5dfd0;color:#2b4034;box-shadow:none}
+#class-journal .ws-parent .pc-history-confirm{display:grid;gap:8px;padding:12px;border:1px solid #cad6c8;border-radius:8px;background:#fff;color:#2b4034}
+#class-journal .ws-parent .pc-history-confirm :is(strong,p){margin:0;word-break:keep-all}
+#class-journal .ws-parent .pc-history-confirm strong{font-size:13px;font-weight:600}
+#class-journal .ws-parent .pc-history-confirm p{font-size:11px;line-height:1.5;color:#5b6b60}
+#class-journal .ws-parent .pc-history-confirm div{display:flex;gap:6px}
+#class-journal .ws-parent .pc-history-list .pc-history-confirm button{flex:1;min-height:34px;padding:6px 10px;font-size:12px;border-radius:7px}
+#class-journal .ws-parent .pc-history-list .pc-history-danger{background:#a3352a;border-color:#a3352a;color:#fff}
+#class-journal .ws-parent .pc-history-blocked{margin:4px 12px 0;font-size:11px;line-height:1.5;color:#8a3b12;word-break:keep-all}
 #class-journal .ws-parent .pc-new-chat{display:flex;align-items:center;justify-content:center;gap:8px;background:#fff;border:1px solid #cad6c8;font-size:13px}
 #class-journal .ws-parent .parent-insights .pc-layout>.pc-conversation-panel{max-height:none;padding:0;overflow:hidden;display:flex;flex-direction:column;gap:0;min-width:0}
 #class-journal .ws-parent .pc-thread{flex:1;min-height:220px;max-height:480px;overflow:auto;overscroll-behavior:contain;padding:24px 32px;scrollbar-gutter:stable}

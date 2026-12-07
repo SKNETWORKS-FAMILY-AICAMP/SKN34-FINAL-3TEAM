@@ -589,6 +589,16 @@ export const parentHandlers = [
   http.get('/api/v1/conversations/:conversationId', ({ request, params }) =>
     respond(() => conversationGuard(request, String(params.conversationId))),
   ),
+  // 대화 하나 삭제(#1275): 답을 만드는 중이면 409, 남의 대화는 404
+  http.delete('/api/v1/conversations/:conversationId', ({ request, params }) =>
+    respond(async () => {
+      const id = String(params.conversationId), c = await conversationGuard(request, id)
+      if (c.messages.some((m) => m.status === 'RUNNING'))
+        fail('ANALYSIS_IN_PROGRESS', '진행 중인 질문이 있거나 재시도 중입니다.', 409)
+      conversations.delete(id)
+      conversationOwners.delete(id)
+    }, 204),
+  ),
   http.post('/api/v1/conversations/:conversationId/messages', async ({ request, params }) => {
     try {
       const c = await conversationGuard(request, String(params.conversationId)),

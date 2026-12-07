@@ -217,5 +217,28 @@ test('chat period and composer leave space for verified answers @responsive', as
   await expect(page.getByText(/출처 (LLM|TEMPLATE)/)).toHaveCount(0)
   await expect(page.getByText(/연결된 리포트를 선택해야/)).toHaveCount(0)
   await expect(page.locator('.pc-message .ws-metrics')).toHaveCount(0)
-  await expect(page.locator('.pc-history-list button[aria-current=true]')).toContainText('이번 주 학습 기록을')
+  await expect(page.locator('.pc-history-open[aria-current=true]')).toContainText('이번 주 학습 기록을')
+})
+
+test('parent deletes a past conversation after confirming in place @responsive', async ({ page }) => {
+  await page.goto('/parent/report?view=chat&reportDemo=structured&childId=demo-report-grade5&from=2026-11-01&to=2026-11-07')
+  await page.getByRole('textbox', { name: '기록에 대한 질문' }).fill('이번 주 학습 기록을 알려주세요.')
+  await page.getByRole('button', { name: '질문 보내기' }).click()
+  await expect(page.getByRole('heading', { name: '기록을 바탕으로 한 답변' })).toBeVisible()
+  const item = page.locator('.pc-history-item').filter({ hasText: '이번 주 학습 기록을' })
+  await expect(item).toHaveCount(1)
+
+  await item.getByRole('button', { name: '이번 주 학습 기록을 대화 삭제' }).click()
+  // 확인 칸으로 바뀌면 제목이 사라지므로 화면 전체에서 찾는다
+  const confirm = page.getByRole('group', { name: '대화 삭제 확인' })
+  await expect(confirm).toContainText('이 대화를 지울까요?')
+  await expect(confirm.getByRole('button', { name: '취소' })).toBeFocused()
+  await confirm.getByRole('button', { name: '취소' }).click()
+  await expect(item.locator('.pc-history-open')).toHaveAttribute('aria-current', 'true')
+
+  await item.getByRole('button', { name: '이번 주 학습 기록을 대화 삭제' }).click()
+  await confirm.getByRole('button', { name: '지우기' }).click()
+  await expect(confirm).toHaveCount(0)
+  await expect(page.locator('.pc-history-list')).not.toContainText('이번 주 학습 기록을')
+  await expect(page.getByRole('heading', { name: /어떤 점이 궁금하세요\?/ })).toBeVisible()
 })

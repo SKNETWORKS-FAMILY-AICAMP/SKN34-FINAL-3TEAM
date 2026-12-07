@@ -104,6 +104,16 @@ class ConversationService(private val repository: ConversationRepository, privat
             view(row, messages.map { messageView(it, it.id in corrected) }, messages.firstOrNull()?.question)
         }
     }
+    /** 학부모가 대화 하나를 지운다(#1275). 답을 만드는 중이면 409, 남의 대화는 404. 이미 쓴 질문 횟수(결제 사용 기록)는 그대로 둔다 */
+    fun delete(id: UUID) {
+        locked(parent(), id) { conversation ->
+            val running = repository.messages(id).any { it.status == "RUNNING" } && !stale(conversation, OffsetDateTime.now())
+            if (running || repository.retryActive(id)) conflict()
+            repository.delete(id)
+        }
+    }
+    /** 멈춘 작업자가 대화를 영원히 잡지 않게, 이 시간보다 오래 RUNNING이면 끝난 것으로 본다 */
+    private fun stale(conversation: ConversationRow, now: OffsetDateTime) = conversation.updatedAt.isBefore(now.minusSeconds(130))
     /** Parent -> student -> conversation order matches #45. Never lock the conversation before the student. */
     fun <T : Any> locked(parent: UUID, id: UUID, block: (ConversationRow) -> T): T = tx.execute {
         val first = repository.find(id) ?: missing()
@@ -123,7 +133,7 @@ class ConversationService(private val repository: ConversationRepository, privat
             // A crashed worker cannot hold the conversation forever. Its old generation is fenced at completion.
             val now = OffsetDateTime.now()
             messages.filter { it.status == "RUNNING" }.forEach {
-                if (conversation.updatedAt.isBefore(now.minusSeconds(130))) failGeneration(it.id, it.retryCount, "STREAM_INTERRUPTED")
+                if (stale(conversation, now)) failGeneration(it.id, it.retryCount, "STREAM_INTERRUPTED")
                 else conflict()
             }
             val previous = retryId?.let { target -> repository.message(target)?.takeIf { it.conversationId == id } ?: missing() }

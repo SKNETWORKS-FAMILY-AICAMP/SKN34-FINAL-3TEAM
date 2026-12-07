@@ -128,7 +128,7 @@ test('분석 답변 평가를 저장·변경하고 새로 열 때 저장된 값�
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
   await page.reload({ waitUntil: 'commit' })
-  await page.getByRole('button', { name: /학습 질문/ }).click()
+  await page.locator('.pc-history-open').filter({ hasText: '학습 질문' }).click() // 휴지통(「학습 질문 대화 삭제」)과 구분 (#1275)
   await expect(rated.getByRole('button', { name: '도움이 됐어요' })).toHaveAttribute('aria-pressed', 'true')
   await expect(unrated.getByText(prompt)).toBeVisible()
   ratings.responseStatus = 200

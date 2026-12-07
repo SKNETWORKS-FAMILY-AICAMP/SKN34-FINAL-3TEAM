@@ -83,6 +83,8 @@ export const parentApi = {
     apiFetch<Page<Conversation>>(`/conversations?childId=${item(childId)}`, { signal }),
   conversation: (id: string, signal?: AbortSignal) =>
     apiFetch<Conversation>(`/conversations/${item(id)}`, { signal }),
+  /** 대화 하나 삭제(#1275). 답을 만드는 중이면 409 ANALYSIS_IN_PROGRESS */
+  deleteConversation: (id: string) => apiFetch<void>(`/conversations/${item(id)}`, { method: 'DELETE' }),
   async rateMessage(id: string, messageId: string, rating: ConversationRating) {
     const response = await apiRequest(
       `/conversations/${item(id)}/messages/${item(messageId)}/rating`,

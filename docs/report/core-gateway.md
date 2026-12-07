@@ -1226,3 +1226,24 @@ ROLLBACK;
 - DB(V62): `feedback_requested boolean NOT NULL DEFAULT false`, `rating`(CHECK `GOOD`·`BAD`), `rated_at`, "평가는 요청한 메시지에만, 시각과 함께" CHECK. 기본값 false는 묻지 않는 쪽으로 닫힌 값이라 ERD 검사기의 기본값 예외 목록에 넣었다(평가 칸을 모르는 기존 삽입 경로 유지).
 - 지표: 저장한 값이 바뀔 때 OTel 카운터 `llm.user.ratings`(`call_type=analysis`·`rating`·`prompt_version`)를 커밋 뒤 1 늘린다. 원문·학부모/학생 ID·메시지 ID는 넣지 않는다(NFR-SEC-05). 평가를 바꾸면 한 번 더 세므로 정확한 메시지 단위 비율은 주간 SQL(#1163)로 본다.
 - 하지 않음: BAD 사유 입력(기존 오류 신고 사용), 평가 기반 자동 전환, Langfuse score, 경보.
+
+## 42. 학부모 분석 대화 하나 삭제 API (#1275, 2026-12-07)
+
+- 목적: 학부모가 「기록에 물어보기」 이전 대화를 하나씩 지운다. 그전에는 대화가 탈퇴·자녀 삭제 때만 한꺼번에 지워졌다(api-spec 「대화 이력은 이용 중 보관, 탈퇴·자녀 삭제 시 파기」).
+- API: `DELETE /api/v1/conversations/{conversationId}` → 204. `ConversationService.delete`가 기존 `locked`(학부모→학생→대화 잠금 순서, #45)로 본인 대화·자녀 연결·동의를 확인하므로 남의 대화와 없는 대화는 상세 조회와 같이 404 `NOT_FOUND`, 연결·동의가 없으면 403.
+- 답을 만드는 중이면 409 `ANALYSIS_IN_PROGRESS`(기존 `conflict()`): RUNNING 메시지가 있고 대화 `updated_at`이 130초 안이거나, 다시 시도 요청(`conversation_job_retry`)이 QUEUED·RUNNING일 때. 130초는 질문 받을 때 멈춘 작업자를 끝난 것으로 보는 기준과 같고, 두 곳이 어긋나지 않게 `stale()` 함수 하나로 묶었다(기존 `prepareFor`의 같은 식을 이 함수로 바꿈).
+- 지우는 것: `message_evidence` → `conversation_message` → `conversation` 순서(탈퇴 때 쓰는 `ConversationTransferMapper`와 같은 순서, 조건만 대화 하나). `conversation_job_retry`는 메시지 FK `ON DELETE CASCADE`(V19), 리포트 양식 제안 연결 `proposal_conversation_id`는 `ON DELETE SET NULL`(V22)로 따라간다.
+- 남기는 것: 결제 사용 기록 `payment_premium_usage`(kind `CONVERSATION`)는 지우지 않는다. 하루 질문 한도(프리미엄 30회)는 이 기록으로 세므로, 대화를 지워도 이미 쓴 횟수는 돌아오지 않는다. 운영 정정 `correction`(target_type `ANALYSIS`)도 자녀 삭제 때처럼 그대로 둔다.
+- 다시 로그인 확인(재인증)은 받지 않는다. 학부모 자신의 질문 기록이고 자녀 학습 기록 삭제(P09 `CHILD_DELETE`)와 다르다.
+- 계약: `contracts/openapi/core-service.yaml`에 `delete_conversations_conversationId`, api-spec 2.4 표·보관 문구, 기능 명세 FN-AGT-11, 클래스 다이어그램 `ConversationController`·`ConversationService`에 `delete`를 더함.
+- 시험: `ConversationIntegrationTest`에 1건(남의 대화 404, RUNNING 409, 재시도 대기 409, 지운 뒤 상세 404·메시지·근거·재시도 0건·목록 0건, 결제 차감 1회 그대로, 200초 멈춘 RUNNING은 204). 이 클래스 26건, core 전체 803건(건너뜀 3) 통과. 기존 파일: `scripts/tests/test_conversation_openapi.py`가 컨트롤러의 `@DeleteMapping`도 읽게 하고 대화 경로 수를 8→9로(`scripts/tests` 425건 통과).
+
+| 설계와 다르게 한 것 | 설계 | 구현 | 근거 |
+|---|---|---|---|
+| 대화 보관 | 이용 중 보관, 탈퇴·자녀 삭제 시 파기 | 학부모가 지우면 그 대화만 바로 파기 | #1275, 설계 문서도 함께 고침 |
+
+| 결정 | 근거 | 누가·언제 |
+|---|---|---|
+| 대화 하나 삭제를 넣는다 | 지난 대화를 지울 방법이 없음 | 사용자 결정, 팀 확인 완료(2026-12-07) |
+| 재인증 없이 확인 칸만 | 자녀 기록 삭제와 다른 학부모 본인 기록 | 이슈 #1275에 적고 진행(2026-12-07) |
+| 결제 사용 기록은 남김 | 지우면 하루 한도가 되돌아감 | 이슈 #1275(2026-12-07) |
