@@ -235,13 +235,9 @@ AWS 데모의 배포 구성과 주요 진입 경로입니다. CloudFront가 웹 
 | 웹 | React 빌드 결과물을 S3에 게시한 뒤 CloudFront 캐시를 갱신합니다. |
 | 백엔드 | 이미지를 ECR에 게시하고 해당 이미지의 digest를 지정한 PR을 승인·병합합니다. Argo CD는 EKS에서 필요한 DB 마이그레이션을 먼저 실행한 뒤 앱을 동기화합니다. |
 
-**현재 AWS 구성도**
+**AWS 구성도**
 
 [![사고뭉치 AWS 구성도. CloudFront·S3 웹, ALB·EKS 서비스, SageMaker·RDS·S3·ECR, Argo CD](docs/assets/readme/system-architecture-aws.png)](docs/assets/readme/system-architecture-aws.png)
-
-**기존 전체 구성도** · 그림 하단에는 초기 Helm 배포 경로가 표시돼 있습니다.
-
-[![사고뭉치 시스템 아키텍처](docs/assets/readme/system-architecture.png)](docs/assets/readme/system-architecture.png)
 
 서비스별 호출은 아래 4.2에서, 환경별 적용·검증 상태는 [8.4 배포 환경](#deployment)에서 설명합니다. [아키텍처 명세](docs/design/architecture.md) · [운영 배포 절차](infrastructure/cd/README.md)
 
